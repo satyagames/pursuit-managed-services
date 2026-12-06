@@ -426,6 +426,7 @@
     margin: 0;
     font-size: var(--adm-fs-title);
     line-height: var(--adm-lh-title);
+    font-weight: var(--fw-bold);
   }
 
   .content-check--none p {

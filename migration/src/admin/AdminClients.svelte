@@ -449,7 +449,7 @@
       <button class="link ws__back" type="button" onclick={() => write('#clients')}><Icon name="arrow-left" size={16} />Back to clients</button>
       <Breadcrumb parts={[{ label: 'Clients', onclick: () => write('#clients') }, { label: client.name }]} />
     </div>
-    <PageHead id="workspace-heading" title={client.name} focusable bind:heading={workspaceHeading}
+    <PageHead id="workspace-heading" headClass="ws__head" title={client.name} focusable bind:heading={workspaceHeading}
       description="Plan this client's sessions and choose who runs them; a Producer starts a session on Today.">
       {#snippet extra()}{#if client.id === liveClientId}<span class="chip chip--live" data-testid="ws-state">Live now</span>{:else if client.status === 'archived'}<span class="chip chip--amber" data-testid="ws-state">Archived</span>{/if}{/snippet}
     </PageHead>
@@ -633,6 +633,34 @@
 
   .ws__back:hover {
     text-decoration: underline;
+  }
+
+  /* (Prompt 45 recheck, design page 5: the trail on the Back link's line; the head's own 32 px under it is the grid's gap here.) */
+  .ws__top :global(.crumbs__list) {
+    margin: 0;
+  }
+
+  .ws :global(.ws__head) {
+    margin-bottom: 0;
+  }
+
+  /* (Prompt 45 recheck, design page 5: the name, with its Live now or Archived chip beside it, and the line of words under both.) */
+  .ws :global(.ws__head > div:first-child) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: var(--adm-s1) var(--adm-s3);
+  }
+
+  .ws :global(.ws__head > div:first-child > p) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .ws :global(.ws__head > div:first-child > .chip) {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: start;
   }
 
   .ws__tabs {

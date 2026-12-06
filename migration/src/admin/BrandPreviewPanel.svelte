@@ -70,19 +70,29 @@
     padding: 0 0.75rem;
   }
 
+  /* (Prompt 45 recheck: the design draws the screens as one row that runs out of the column; here they wrap to a second line instead, since a
+     row that scrolls is a scroll box with nothing to focus in it when Brand is view only, which axe rightly reports.) */
   .brand__switch {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: var(--adm-s2);
   }
 
-  /* Prompt 45 (design page 10): the device a segmented control across the column, the screens pills. */
+  .brand__switch > .brand__pill {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  /* Prompt 45 (design page 10): the device a segmented control across the column, the screens pills. Each device's name on one line. */
   .brand__devices {
     display: flex;
   }
 
   .brand__devices > button {
+    flex: 1 1 auto;
     min-height: 44px;
+    padding-inline: var(--adm-s3);
+    white-space: nowrap;
   }
 
   .brand__pill {
@@ -102,7 +112,7 @@
   .brand__device {
     display: grid;
     gap: 0.6rem;
-    padding: 1rem;
+    padding: var(--adm-s5);
   }
 
   .brand__device h3,

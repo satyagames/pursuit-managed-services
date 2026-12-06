@@ -1963,9 +1963,10 @@ The general alignment rules, for every admin screen:
    edges are `--adm-inset`, so the wordmark and the first card's edge line up, and the person's chip ends on the content's right edge. No other
    side margin, wrapper or gutter element. `.adm-grid` and `.adm-span-N` in the look (`styles/admin/look.css`) are the grid; a screen's own split uses
    `repeat(12, minmax(0, 1fr))` and spans.
-2. **The title row**: icon, title and a one-line description on the left, the page's actions on the right, on one baseline (`.panel__head`,
-   `admin.css`, from 1,024 px). The description sits beside the title only when it fits there on one line; longer, it goes under the title and
-   never wraps beside a button.
+2. **The title row**: icon, title and a one-line description on the left, the page's actions on the right (`.panel__head`,
+   `styles/admin/layout.css`, from 1,024 px). The description always goes under the title (Prompt 45, the design's pages 1, 4, 5, 18 and 20),
+   never beside it and never beside a button; a client's Live now or Archived chip sits beside its name. The title is 32 px, 700; 32 px below
+   the row before what follows.
 3. **A split view's columns start on one top line** and use the same card padding: Today 8 + 4, Clients 4 (at least 340 px) + 8 with the title
    and Add client above both, Content's activities 5 + questions 7, Brand's controls 5 + preview 7 (Prompt 40), Results' sessions 3 (at least 280 px) + the
    session 9, People 4 + 8 with the title row above both. A side column sticks under the bar only while all of it fits above the bottom bar

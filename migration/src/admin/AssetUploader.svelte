@@ -241,7 +241,7 @@
     align-content: start;
     gap: 0.6rem;
     min-width: 0;
-    padding: 1rem;
+    padding: var(--adm-s5);
   }
 
   /* Prompt 45 (design page 10): on a wide card the picture sits on the right, beside the words and the buttons. */

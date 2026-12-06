@@ -144,6 +144,17 @@
   border-color: var(--adm-line);
 }
 
+/* (Prompt 45 recheck, design page 7: "Live" beside an activity's switch is in the primary, as the switch is; "Off" stays ink.) */
+.activity .switch input:checked ~ .switch__text {
+  color: var(--adm-primary);
+}
+
+/* (Prompt 45 recheck: an arrow that cannot move stays bare, only its arrow greyed, not a grey box.) */
+body.admin .activity__actions .btn--icon:disabled {
+  border-color: transparent;
+  background: transparent;
+}
+
 .activity__actions .btn--danger {
   margin-left: auto;
 }

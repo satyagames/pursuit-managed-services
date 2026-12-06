@@ -246,9 +246,14 @@
       min-width: 0;
     }
 
-    /* A person's row, compact: name and email on one line, the roles under them. */
-    .people__list .row {
+    /* A person's row, compact while a person is open beside the list (Prompt 32): name and email on one line, the roles under them. With
+       nobody open the rows have the design's room (page 18, below). */
+    .people--open .people__list .row {
       padding-block: 0.4rem;
+    }
+
+    .people--open .people__list .row__main {
+      row-gap: 0;
     }
 
     .people__list .row__main {
@@ -256,7 +261,6 @@
       flex-wrap: wrap;
       align-items: baseline;
       column-gap: 0.75rem;
-      row-gap: 0;
     }
 
     .people__list .row__main > :last-child {
@@ -330,10 +334,16 @@
     gap: var(--adm-s3);
   }
 
+  /* (Prompt 45 recheck, design page 18: room inside each card, 16 by 24, and the role line 8 px under the name.) */
   .people__list .row {
+    padding: var(--adm-s4) var(--adm-s5);
     border: 1px solid var(--adm-line);
     border-radius: var(--adm-radius-sm);
     background: var(--adm-surface);
+  }
+
+  .people__list .row__main {
+    row-gap: var(--adm-s2);
   }
 
   .people__none {

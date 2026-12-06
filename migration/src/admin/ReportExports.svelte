@@ -212,7 +212,7 @@
     align-items: center;
     gap: 0.5rem;
     margin: 0;
-    font-size: 1.1rem;
+    font-size: var(--adm-fs-title);
   }
 
   .report-exports__groups {

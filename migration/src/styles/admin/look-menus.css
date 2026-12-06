@@ -23,6 +23,29 @@
   position: relative;
 }
 
+/* (Prompt 45 recheck, design page 4: its "···" is bare, in the primary, with no edge until hovered. In the guest list it keeps the edge of the
+   edit button beside it, as page 15 draws them as a pair.) */
+.adm-menu > .btn--icon {
+  border-color: transparent;
+  background: transparent;
+  color: var(--adm-primary);
+}
+
+/* (Its three dots drawn as dots, as heavy as the design's, not as hairline points.) */
+.adm-menu > .btn--icon [data-icon='more'] path {
+  stroke-width: 3.5;
+}
+
+.adm-menu > .btn--icon:is(:hover, [aria-expanded='true']):not(:disabled) {
+  border-color: var(--adm-line);
+  background: var(--adm-primary-wash);
+}
+
+.guests__table .adm-menu > .btn--icon {
+  border-color: var(--adm-line);
+  color: var(--adm-ink);
+}
+
 .adm-menu__list {
   position: absolute;
   inset-inline-end: 0;

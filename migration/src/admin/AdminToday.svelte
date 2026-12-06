@@ -674,7 +674,7 @@
     margin: 0;
     font-size: var(--adm-fs-title);
     line-height: var(--adm-lh-title);
-    font-weight: var(--fw-semibold);
+    font-weight: var(--fw-bold);
   }
 
   .ready__head {
@@ -685,11 +685,20 @@
     gap: var(--adm-s3);
   }
 
+  /* (Prompt 45 recheck, design pages 1 and 2: the buttons sit at the right of the title and its line, and go under them only when the card is
+     too narrow for both.) */
+  .ready__head > div:first-child {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+
   .ready__head p {
     margin: var(--adm-s1) 0 0;
   }
 
   .ready__actions {
+    flex: 0 1 auto;
+    min-width: 0;
     display: flex;
     flex-wrap: wrap;
     gap: var(--adm-s2);

@@ -612,8 +612,11 @@
     margin-bottom: var(--adm-s5);
   }
 
+  /* (Prompt 45 recheck: an eyebrow in the label's size, as Today's "Session"; the page's h3 size had made it a 20 px heading in capitals.) */
   .lead h3 {
     margin: 0;
+    font-size: var(--adm-fs-label);
+    line-height: var(--adm-lh-label);
   }
 
   .lead__figures {
@@ -681,7 +684,7 @@
     min-height: var(--target-min);
     padding: 0;
     font-size: var(--adm-fs-h2);
-    font-weight: var(--fw-semibold);
+    font-weight: var(--fw-bold);
     list-style: none;
     cursor: pointer;
   }

@@ -118,11 +118,11 @@
   /* D2 (Prompt 45): the admin's face in one token, so a change of face is one line (and a subset font measured against the bundle). */
   --font-admin: var(--font-sans);
   /* Type (Open Sans only). Running text keeps the repo's 16 px floor (CLAUDE.md rule 9), so Body and Small are 16 px, not the brief's 14 and 13. */
-  --adm-fs-display: 1.75rem; /* 28 / 36, 600 */
-  --adm-lh-display: 2.25rem;
-  --adm-fs-title: 1.25rem; /* 20 / 28, 600 */
+  --adm-fs-display: 2rem; /* 32 / 40, 700 (design pages 1, 4, 5, 18, 20) */
+  --adm-lh-display: 2.5rem;
+  --adm-fs-title: 1.25rem; /* 20 / 28, 700 */
   --adm-lh-title: 1.75rem;
-  --adm-fs-h2: 1.125rem; /* 18 / 26, 600 */
+  --adm-fs-h2: 1.125rem; /* 18 / 26, 700 */
   --adm-lh-h2: 1.625rem;
   --adm-fs-h3: 1rem; /* 16 / 24, 600 */
   --adm-lh-h3: 1.5rem;

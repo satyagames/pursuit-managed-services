@@ -165,7 +165,7 @@
     margin: 0;
     font-size: var(--adm-fs-title);
     line-height: var(--adm-lh-title);
-    font-weight: var(--fw-semibold);
+    font-weight: var(--fw-bold);
   }
 
   .settings__head {

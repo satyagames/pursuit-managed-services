@@ -314,9 +314,16 @@
   align-items: center;
 }
 
-.guests__qr {
+/* (Design page 15: Show QR and Generate QR are outlined in the primary. Two classes, so the look's ink edge on every .btn, loaded later, does not
+   win.) */
+.guests__actions .guests__qr {
   border-color: var(--adm-primary);
   color: var(--adm-primary);
+}
+
+/* (Design page 15: the guest's name is the row's strongest words.) */
+.guests__table tbody th .row__title {
+  font-weight: var(--fw-semibold);
 }
 
 .guests__code {

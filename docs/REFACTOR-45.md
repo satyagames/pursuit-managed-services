@@ -95,7 +95,7 @@ Each capability the old page had is still there; these are the places it went, o
 
 | Page | Before (pms-44) | After |
 |---|---|---|
-| Admin (`admin.html`) | 719,913 B | 719,069 B |
+| Admin (`admin.html`) | 719,913 B | 719,621 B (719,069 B before the recheck) |
 | Participant (`index.html`) | 193,942 B | 193,942 B (unchanged) |
 
 The admin page is under the 720,000 B ceiling in `scripts/bundle-budget.js`, not under the prompt's 700,000 B (see the conflicts above).
@@ -115,3 +115,38 @@ The admin page is under the 720,000 B ceiling in `scripts/bundle-budget.js`, not
 - **People (18, 19)** and **Results (20, 21):** layout and order match. The sample site has no answers, so page 20's "with answers" order was
   checked by the Results specs, not pictured; with none, Downloads come first (D6, page 21).
 - Not pictured: page 3 (Clients with no clients) and pages 12 and 13 (icons only).
+
+## The recheck (each screen against its page again, 1,360 px)
+
+Each screen was set beside its page of the PDF again, for alignment, type sizes and colours, and the differences fixed:
+
+- **Type.** Titles of 18 px and more are 700 (Open Sans 600 reads lighter than the design's face): the page title 32 px (was 28), card and
+  section titles 20 px, card headings 18 px. 16 px group headings and labels stay 600. One rule in `styles/admin/look-type-bar.css`, as
+  specific as the 600 default and after it. Results' eyebrow over its three figures was a 20 px heading in capitals: it is the label's 13 px.
+- **Title rows.** A screen's line of words goes under its title, never beside it (pages 1, 4, 5, 18, 20); 32 px under the row. A client's Live
+  now or Archived chip sits beside its name. Rule 2 of the alignment rules in [RULES.md](RULES.md) says so now.
+- **Today (pages 1, 2).** Check again, End session and Go live sit at the right of the readiness title and its line, going under them only
+  when the card is too narrow. The participant link's read-only field is on the inset grey (every read-only field is).
+- **Clients and the workspace (4, 5).** The "···" button is bare, in the primary, with dots as heavy as the design's; edged on hover. The
+  breadcrumb is grey without an underline (underlined on hover and focus) and on the Back link's line. A flat list's rows (the team) start at
+  the card's edge of words, not inset.
+- **Activities (7, 8).** "Live" beside a switch that is on is in the primary. An arrow that cannot move is a grey arrow, not a grey box.
+  "No confidence check" is a 700 title.
+- **Brand (10, 11).** Cards have the design's 24 px padding. The device names stay on one line each. The screens wrap to a second line when
+  the column is narrower, rather than the design's one row that runs out of the column: a row that scrolls is a scroll box with nothing to
+  focus in it when Brand is view only (axe, `role-scoping.spec.ts`). The contrast table's rows are in the body's type (they were 13 px capitals, as column heads are), with
+  its head on the grey band.
+- **Guests & QR (15).** Show QR, Generate QR and New visit code are outlined in the primary (the rule was there and lost to the look's ink
+  edge). A guest's name is 600. The guest list's "···" keeps its edge, beside the edit button, as the design draws the pair.
+- **People (18).** Each person's card has 16 by 24 px of room and 8 px between the name line and the roles; while a person is open beside the
+  list on a laptop the rows stay compact, as Prompt 32 has them (`people-wide.spec.ts`). An end of the pager is grey on
+  grey, as every disabled button is.
+- **Results (20).** Dark and Light are one segmented control (joined, the chosen one in the primary), as the design draws them, on Results and
+  the Live display. Downloads is a 20 px title.
+- **Buttons the design does not draw** keep the design's three kinds (outline ink, primary filled, danger outlined), 44 px high, 16 px, 600:
+  Refresh, Make QR codes, Add activity, Copy from another client, Copy brand, Show QR code, Open, Copy, Preview. Found, not changed: the
+  charts' "View as table" stays 14 px with a grey edge, because it is drawn by the chart card the wall shares and scales
+  (`migration/src/admin/charts/ResultCard.svelte`, rule 8).
+
+Not done in the recheck: the date field stays the browser's own (the design draws "2 Dec 2026" with a calendar icon); the switches stay 44 px
+high; running text stays 16 px (the design's 14 and 13 px).

@@ -436,7 +436,7 @@
   .brand__card {
     display: grid;
     gap: 1rem;
-    padding: 1rem;
+    padding: var(--adm-s5); /* (Prompt 45 recheck: a card's 24 px, design page 10) */
     min-width: 0;
   }
 
@@ -447,7 +447,7 @@
   .brand__actions {
     display: grid;
     gap: 0.6rem;
-    padding: 1rem;
+    padding: var(--adm-s5);
   }
 
   .brand__actions p {

@@ -185,6 +185,12 @@ body.admin :is(.input, .select):disabled {
   color: var(--adm-disabled-text);
 }
 
+/* (Prompt 45 recheck, design page 1: a field that is only there to be copied sits on the grey of an inset, its words still ink.) */
+body.admin .input[readonly] {
+  background-color: var(--adm-surface-2);
+  border-color: var(--adm-line);
+}
+
 .field {
   gap: 6px;
 }
@@ -631,4 +637,9 @@ html:has(.adm-bar) {
   margin: 0;
   font-size: var(--adm-fs-h3);
   color: var(--adm-danger-ink);
+}
+
+/* (Prompt 45 recheck, design pages 5 and 7: a flat list's rows, divided by a line, start at the card's own edge of words, not inset.) */
+.rows--flat > .row {
+  padding-inline: 0;
 }
