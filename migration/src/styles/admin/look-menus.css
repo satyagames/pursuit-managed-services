@@ -14,8 +14,8 @@
 
 .activity--selected {
   border-color: var(--adm-primary);
-  background: var(--adm-primary-wash);
-  box-shadow: inset 3px 0 0 var(--adm-accent); /* Prompt 41: a selected card's edge is the accent, on the wash */
+  background: var(--adm-surface);
+  box-shadow: inset 0 0 0 1px var(--adm-primary); /* Prompt 45 (design page 7): the chosen card on white, its edge the primary, twice as thick */
 }
 
 /* ---- A "more" menu ------------------------------------------------------------------------ */
