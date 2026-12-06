@@ -42,7 +42,7 @@
   }
 }
 
-/* ---- Cards: radius 14, a 1 px line, a soft shadow; status goes in a chip, never in the border ---- */
+/* ---- Cards (Prompt 45): radius 12, a 1 px line, no shadow (shadows are the dialogs' and the sticky bar's); status goes in a chip ---- */
 .card,
 .content-editor,
 .step,
@@ -50,7 +50,7 @@
   border: 1px solid var(--adm-line);
   border-radius: var(--adm-radius);
   background: var(--adm-surface);
-  box-shadow: var(--adm-shadow);
+  box-shadow: none;
 }
 
 .card {
@@ -114,9 +114,10 @@
   padding-bottom: var(--adm-s5);
 }
 
-/* ---- Controls ------------------------------------------------------------------------------ */
+/* ---- Controls (Prompt 45): outline buttons are ink on white with an ink edge; primary is filled; danger is an outline in its colour; a
+ * disabled one is grey on grey, whatever its kind. ---- */
 .btn {
-  border-color: var(--adm-line-strong);
+  border: 1px solid var(--adm-ink);
   border-radius: var(--adm-radius-sm);
   background: var(--adm-surface);
   color: var(--adm-ink);
@@ -125,7 +126,14 @@
 
 .btn:hover:not(:disabled) {
   background: var(--adm-primary-wash);
-  border-color: var(--adm-line-strong);
+  border-color: var(--adm-ink);
+}
+
+body.admin .btn:disabled {
+  border-color: var(--adm-disabled-bg);
+  background: var(--adm-disabled-bg);
+  color: var(--adm-disabled-text);
+  opacity: 1;
 }
 
 .btn--primary {
@@ -142,7 +150,7 @@
 
 .btn--danger {
   color: var(--adm-danger-ink);
-  border-color: var(--adm-bad-line);
+  border-color: var(--adm-danger);
 }
 
 .btn--danger:hover:not(:disabled) {
@@ -161,7 +169,7 @@
 .color,
 .login__pin,
 body.admin textarea {
-  border-color: var(--adm-line-strong);
+  border-color: var(--adm-line);
   border-radius: var(--adm-radius-sm);
   background-color: var(--adm-surface);
   color: var(--adm-ink);
@@ -172,14 +180,18 @@ body.admin textarea {
   border-color: var(--adm-ink-2);
 }
 
+body.admin :is(.input, .select):disabled {
+  background-color: var(--adm-disabled-bg);
+  color: var(--adm-disabled-text);
+}
+
 .field {
   gap: 6px;
 }
 
-/* Prompt 40: every field's label starts where the field's words do (its 1 px border and 12 px padding in), not at the rounded edge; one rule for
- * every label over a field on the admin page (filters, editors, dialogs). The words stay 16 px (body text never under 16 px). */
+/* Prompt 45: a field's label sits over the field's edge, as the design draws it (Prompt 40 inset it). The words stay 16 px. */
 .field__label {
-  padding-inline-start: var(--adm-field-inset);
+  padding-inline-start: 0;
   font-size: var(--adm-fs-body);
   font-weight: var(--fw-semibold);
   color: var(--adm-ink);
@@ -190,22 +202,26 @@ body.admin a:not(.btn) {
   color: var(--adm-link);
 }
 
-/* ---- Chips: an icon and a word, never a dot alone ------------------------------------------- */
+/* ---- Chips (Prompt 45): a word in a round pill, 13 px semibold; neutral grey, green wash, amber, or an outline ("Turned off") ---- */
 .chip {
   display: inline-flex;
   align-items: center;
   gap: var(--adm-s1);
-  min-height: 28px;
-  padding: 0 var(--adm-s3) 0 var(--adm-s2);
+  min-height: 24px;
+  padding: 0 var(--adm-s3);
   border-radius: 999px;
-  background: var(--adm-idle-bg);
-  box-shadow: inset 0 0 0 1px var(--adm-line); /* the neutral chip is --adm-surface-2, nearly white: its edge shows it */
-  color: var(--adm-idle-ink);
-  font-size: var(--adm-fs-body);
+  background: var(--adm-chip);
+  box-shadow: none;
+  color: var(--adm-ink);
+  font-size: var(--adm-fs-label);
   font-weight: var(--fw-semibold);
   line-height: 1;
   white-space: nowrap;
 }
+
+.chip--outline { background: var(--adm-surface); box-shadow: inset 0 0 0 1px var(--adm-ink); }
+.chip--amber { background: var(--adm-warn-wash); box-shadow: inset 0 0 0 1px var(--adm-warn); color: var(--adm-warn-ink); }
+.chip--live { background: var(--adm-primary-wash-2); color: var(--adm-primary); text-transform: uppercase; }
 
 /* In a row (a question's type), a chip is as tall as its words. */
 .row__main .chip {
@@ -218,11 +234,11 @@ body.admin a:not(.btn) {
   height: 16px;
 }
 
-.chip--ok { background: var(--adm-ok-wash); box-shadow: none; color: var(--adm-ok-ink); }
+.chip--ok { background: var(--adm-ok-wash); box-shadow: none; color: var(--adm-primary); }
 .chip--warn { background: var(--adm-warn-wash); box-shadow: none; color: var(--adm-warn-ink); }
 .chip--danger { background: var(--adm-danger-wash); box-shadow: none; color: var(--adm-danger-ink); }
 .chip--info { background: var(--adm-info-wash); box-shadow: none; color: var(--adm-info-ink); }
-.chip--primary { background: var(--adm-primary-wash); box-shadow: none; color: var(--adm-primary-deep); }
+.chip--primary { background: var(--adm-primary-wash-2); box-shadow: none; color: var(--adm-primary); }
 /* Prompt 41: a status chip's icon is in its status colour (3:1 or better on its wash); the word stays the darker ink. */
 .chip--ok .icon { color: var(--adm-ok); }
 .chip--warn .icon { color: var(--adm-warn); }
@@ -243,7 +259,7 @@ body.admin a:not(.btn) {
 .pill--in-progress,
 .pill--archived { background: var(--adm-warn-wash); color: var(--adm-warn-ink); }
 
-/* ---- Messages: what happened and what to do, in ink on a wash, with its icon ----------------- */
+/* ---- Messages: what happened and what to do, in ink on a wash, with its icon; the info one is the design's grey bar ----------------- */
 .notice {
   border-radius: var(--adm-radius-sm);
   background: var(--adm-warn-wash);
@@ -256,8 +272,81 @@ body.admin a:not(.btn) {
   gap: var(--adm-s3);
   padding: var(--adm-s3) var(--adm-s4);
   border-radius: var(--adm-radius-sm);
-  background: var(--adm-info-wash);
+  background: var(--adm-chip);
   color: var(--adm-ink);
+}
+
+/* The decision box (design page 1): an amber wash, its edge, an upper-case label, a bold title, the words, a bold action line. */
+.adm-decision {
+  display: grid;
+  gap: var(--adm-s1);
+  padding: var(--adm-s4);
+  border: 1px solid var(--adm-warn-line);
+  border-radius: var(--adm-radius-sm);
+  background: var(--adm-warn-wash);
+  color: var(--adm-ink);
+}
+
+.adm-decision--danger {
+  border-color: var(--adm-danger-line);
+  background: var(--adm-danger-wash);
+}
+
+.adm-decision__label {
+  color: var(--adm-warn-ink);
+  font-size: var(--adm-fs-label);
+  font-weight: var(--fw-semibold);
+  text-transform: uppercase;
+}
+
+.adm-decision--danger .adm-decision__label {
+  color: var(--adm-danger);
+}
+
+/* A segmented control (design pages 1, 10, 20): one edge, the chosen segment filled with the primary, white words; no check mark. */
+.adm-seg {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--adm-ink);
+  border-radius: var(--adm-radius-sm);
+  background: var(--adm-surface);
+}
+
+.adm-seg > button {
+  flex: 1 1 0;
+  min-height: 40px;
+  padding: 0 var(--adm-s4);
+  border: 0;
+  background: transparent;
+  color: var(--adm-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.adm-seg > button[aria-pressed='true'],
+.adm-seg > button[aria-checked='true'] {
+  background: var(--adm-primary);
+  color: var(--adm-on-primary);
+  font-weight: var(--fw-semibold);
+}
+
+.adm-seg > button:disabled {
+  cursor: default;
+}
+
+/* A stat card (design pages 14, 20): a small label and a large figure. */
+.adm-stat {
+  display: grid;
+  gap: var(--adm-s1);
+  padding: var(--adm-s3) var(--adm-s4);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-sm);
+  background: var(--adm-surface);
+}
+
+.adm-stat strong {
+  font-size: 1.5rem;
+  line-height: 2rem;
 }
 
 .adm-message > .icon {

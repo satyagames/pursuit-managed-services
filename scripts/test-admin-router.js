@@ -1,8 +1,10 @@
-// Prompt 44: the admin page's addresses (migration/src/lib/admin/router.ts) and its one list of tabs (lib/admin/tabs.js).
-//   1. The router reads and writes exactly the addresses the page always had (#today ... #users, #content/brand, the old #sections, the QR sheet,
-//      the Live display and the wall), and holds a screen the role does not open to the first tab shown, as AdminApp.svelte did.
-//   2. The tab list is the one AdminApp.svelte, the Menu, the role matrix's TAB_ACTIONS and the tests read: same ids, order, words and icons
-//      as the page had, and AdminApp.svelte has no list of its own, a panel for every tab, and no hash parsing of its own.
+// Prompt 44, rewritten for Prompt 45's four tabs: the admin page's addresses (migration/src/lib/admin/router.ts) and its one list of tabs
+// (lib/admin/tabs.js).
+//   1. The router reads and writes the addresses (#today, #clients and a client's workspace, #results, #users, the QR sheet, the Live display and
+//      the wall); every old address (#content, #content/brand, #sections, #guests, #people) lands where its screen is now; a screen the role does
+//      not open is held to the first tab shown, as before.
+//   2. The four tabs hold the role matrix's screens, so the same people reach the same screens as before (Leadership: Results only), and
+//      AdminApp.svelte has no list of its own, a panel for every tab, and no hash parsing of its own.
 // Run: node --test scripts/test-admin-router.js (also part of npm test)
 
 import { describe, it } from 'node:test';
@@ -12,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { transformWithEsbuild } from 'vite';
-import { ADMIN_TABS, DEFAULT_TAB, legacyTabs } from '../migration/src/lib/admin/tabs.js';
+import { ADMIN_TABS, DEFAULT_TAB, legacyTabs, tabShown, tabsShown } from '../migration/src/lib/admin/tabs.js';
 import { TAB_ACTIONS, firstTab, tabsFor } from '../migration/src/lib/access/scope.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -32,31 +34,39 @@ async function loadRouter() {
 const router = await loadRouter();
 const ids = (tabs) => tabs.map((tab) => tab.id);
 
-describe('the admin page\'s tabs (lib/admin/tabs.js)', () => {
-  it('are the six the page had, in its order, with its words and icons', () => {
-    assert.deepEqual(ADMIN_TABS.map(({ id, title, icon }) => [id, title, icon]), [
-      ['today', 'Today', 'calendar-check'], ['clients', 'Clients', 'building'], ['content', 'Content', 'layers'],
-      ['guests', 'Guests and QR', 'qr'], ['results', 'Results', 'bar-chart'], ['users', 'People', 'users'],
-    ]);
+// (The access shape of scripts/test-scope.js.)
+export const accessOf = (role, scopeType = 'global', more = {}) => ({
+  person: { key: 'x@deloitte.com', email: 'x@deloitte.com', name: 'X', loginName: '' }, owner: false, legacy: false, user: { id: 'x@deloitte.com', status: 'Active' },
+  assignments: [{ id: `x|${role}`, userKey: 'x@deloitte.com', role, scopeType, clientId: null, sessionId: null, periodFrom: null, periodTo: null, validUntil: null, extras: '', grantedBy: 'v@deloitte.com', ...more }],
+});
+
+describe('the admin page\'s tabs (lib/admin/tabs.js, Prompt 45)', () => {
+  it('are the design\'s four, in its order, with its words and no icons', () => {
+    assert.deepEqual(ADMIN_TABS.map(({ id, title }) => [id, title]), [['today', 'Today'], ['clients', 'Clients'], ['results', 'Results'], ['users', 'People']]);
+    for (const tab of ADMIN_TABS) assert.equal('icon' in tab, false, `${tab.id}: words only`);
     assert.equal(DEFAULT_TAB, 'today');
-    assert.deepEqual(ids(legacyTabs()), ['today', 'clients', 'content', 'guests', 'results'], 'the PIN\'s legacy admin: all but People, as before');
+    assert.deepEqual(ids(legacyTabs()), ['today', 'clients', 'results'], 'the PIN\'s legacy admin: all but People, as before');
   });
 
-  it('take the actions that open them from the role matrix\'s TAB_ACTIONS, one tab for each', () => {
-    assert.deepEqual(ids(ADMIN_TABS).sort(), Object.keys(TAB_ACTIONS).sort());
-    for (const tab of ADMIN_TABS) assert.equal(tab.actions, TAB_ACTIONS[tab.id]);
+  it('hold the role matrix\'s screens (TAB_ACTIONS), each screen in exactly one tab; Clients holds the old Content and Guests and QR', () => {
+    assert.deepEqual(ADMIN_TABS.flatMap((tab) => tab.screens).sort(), Object.keys(TAB_ACTIONS).sort());
+    assert.deepEqual(ADMIN_TABS.find((tab) => tab.id === 'clients').screens, ['clients', 'content', 'guests']);
   });
 
-  it('give the first tab a role sees (firstTab) and the menu (tabsFor) in their order', () => {
-    // (The access shape of scripts/test-scope.js.)
-    const accessOf = (role, scopeType = 'global', more = {}) => ({
-      person: { key: 'x@deloitte.com', email: 'x@deloitte.com', name: 'X', loginName: '' }, owner: false, legacy: false, user: { id: 'x@deloitte.com', status: 'Active' },
-      assignments: [{ id: `x|${role}`, userKey: 'x@deloitte.com', role, scopeType, clientId: null, sessionId: null, periodFrom: null, periodTo: null, validUntil: null, extras: '', grantedBy: 'v@deloitte.com', ...more }],
-    });
-    assert.equal(firstTab(accessOf('Super admin'), ADMIN_TABS), 'today');
-    assert.deepEqual(ids(tabsFor(accessOf('Super admin'), ADMIN_TABS)), ids(ADMIN_TABS));
-    assert.equal(firstTab(accessOf('Leadership', 'client', { clientId: 'acme' }), ADMIN_TABS), 'results');
-    assert.deepEqual(ids(tabsFor(accessOf('Producer', 'client', { clientId: 'acme' }), ADMIN_TABS)), ['today', 'content', 'guests', 'results']);
+  it('show for a role exactly when it may open one of the tab\'s screens: the same people reach the same screens as before', () => {
+    const roles = [['Super admin'], ['Admin'], ['Producer', 'client', { clientId: 'acme' }], ['Designer', 'client', { clientId: 'acme' }], ['Leadership', 'client', { clientId: 'acme' }]];
+    for (const [role, scope, more] of roles) {
+      const access = accessOf(role, scope, more);
+      const before = ids(tabsFor(access, Object.keys(TAB_ACTIONS).map((id) => ({ id }))));
+      const now = ids(tabsShown(access));
+      for (const tab of ADMIN_TABS) assert.equal(now.includes(tab.id), tab.screens.some((screen) => before.includes(screen)), `${role}: ${tab.id}`);
+      assert.equal(tabShown(access, 'clients'), now.includes('clients'));
+    }
+    assert.deepEqual(ids(tabsShown(accessOf('Super admin'))), ['today', 'clients', 'results', 'users']);
+    assert.deepEqual(ids(tabsShown(accessOf('Producer', 'client', { clientId: 'acme' }))), ['today', 'clients', 'results']);
+    assert.deepEqual(ids(tabsShown(accessOf('Designer', 'client', { clientId: 'acme' }))), ['clients']);
+    assert.deepEqual(ids(tabsShown(accessOf('Leadership', 'client', { clientId: 'acme' }))), ['results'], 'Leadership: Results only, no Clients tab');
+    assert.equal(firstTab(accessOf('Leadership', 'client', { clientId: 'acme' }), ADMIN_TABS.map(({ id }) => ({ id: id === 'clients' ? 'content' : id }))), 'results');
   });
 
   it('are AdminApp.svelte\'s: it has no list of its own, draws a panel for every tab, and reads addresses only through the router', async () => {
@@ -64,33 +74,33 @@ describe('the admin page\'s tabs (lib/admin/tabs.js)', () => {
     assert.match(app, /import \{[^}]*ADMIN_TABS[^}]*\} from '\.\/lib\/admin\/tabs\.js'/);
     assert.match(app, /from '\.\/lib\/admin\/router\.js'/);
     assert.doesNotMatch(app, /title: '(Today|Clients|Content|Guests and QR|Results|People)'/, 'no tab written out in AdminApp.svelte');
-    assert.doesNotMatch(app, /wallOfHash|liveDisplayOfHash|viewOfHash|'#print-guests'/, 'no address read or written out in AdminApp.svelte');
+    assert.doesNotMatch(app, /wallOfHash|liveDisplayOfHash|viewOfHash|workspaceOfHash|'#print-guests'/, 'no address read or written out in AdminApp.svelte');
     for (const tab of ADMIN_TABS) assert.match(app, new RegExp(`activeTab === '${tab.id}'`), `a panel for ${tab.id}`);
+    assert.doesNotMatch(app, /activeTab === '(content|guests)'/, 'no Content or Guests and QR tab');
   });
 });
 
-describe('the admin page\'s addresses (lib/admin/router.ts)', () => {
+describe('the admin page\'s addresses (lib/admin/router.ts, Prompt 45)', () => {
   const all = ADMIN_TABS;
   const noPeople = legacyTabs();
 
-  it('reads a tab from its address, among the tabs shown, and Content from its views\' addresses', () => {
+  it('reads a tab from its address; a client\'s workspace is Clients\'; every old address lands where its screen is now', () => {
     for (const tab of all) assert.equal(router.tabOfHash(`#${tab.id}`, all), tab.id);
-    assert.equal(router.tabOfHash('#content/brand', all), 'content');
-    assert.equal(router.tabOfHash('#sections', all), 'content', 'the old Activities tab lands on Content');
-    assert.equal(router.tabOfHash('#content/nothing', all), 'content');
+    for (const hash of ['#clients/kroger', '#clients/kroger/activities', '#clients/kroger/activities/s1', '#clients/kroger/brand', '#clients/kroger/guests']) {
+      assert.equal(router.tabOfHash(hash, all), 'clients', hash);
+    }
+    for (const hash of ['#content', '#content/activities', '#content/brand', '#sections', '#content/nothing', '#guests']) assert.equal(router.tabOfHash(hash, all), 'clients', hash);
+    assert.equal(router.tabOfHash('#people', all), 'users', '#people is People');
     assert.equal(router.tabOfHash('#results?x=1', all), 'results', 'a query after the tab is ignored');
     assert.equal(router.tabOfHash('#users', noPeople), null, 'a tab not shown is not followed');
     assert.equal(router.tabOfHash('#live-display', all), null);
     assert.equal(router.tabOfHash('', all), null);
   });
 
-  it('writes the same addresses back', () => {
-    assert.equal(router.hashOfTab('today', 'activities'), '#today');
-    assert.equal(router.hashOfTab('content', 'activities'), '#content');
-    assert.equal(router.hashOfTab('content', 'brand'), '#content/brand');
-    assert.equal(router.hashOfTab('users', 'brand'), '#users');
-    assert.equal(router.contentViewOf('#content/brand'), 'brand');
-    assert.equal(router.contentViewOf('#today'), 'activities');
+  it('writes a tab\'s address', () => {
+    assert.equal(router.hashOfTab('today'), '#today');
+    assert.equal(router.hashOfTab('clients'), '#clients');
+    assert.equal(router.hashOfTab('users'), '#users');
   });
 
   it('reads and writes the Live display and the wall', () => {
@@ -106,25 +116,27 @@ describe('the admin page\'s addresses (lib/admin/router.ts)', () => {
 
   it('opens the shell where the address says, and holds a screen the role does not open to the first tab shown', () => {
     const yes = () => true;
-    assert.deepEqual(router.openingScreen('#print-guests', all, yes), { tab: 'guests', printing: true, liveDisplay: null, wall: false });
+    assert.deepEqual(router.openingScreen('#print-guests', all, yes), { tab: 'clients', printing: true, liveDisplay: null, wall: false });
     assert.deepEqual(router.openingScreen('#live-display/s1/wall', all, yes), { tab: 'results', printing: false, liveDisplay: 's1', wall: true });
-    assert.deepEqual(router.openingScreen('#content/brand', all, yes), { tab: 'content', printing: false, liveDisplay: null, wall: false });
+    assert.deepEqual(router.openingScreen('#content/brand', all, yes), { tab: 'clients', printing: false, liveDisplay: null, wall: false });
+    assert.deepEqual(router.openingScreen('#guests', all, yes), { tab: 'clients', printing: false, liveDisplay: null, wall: false });
     assert.deepEqual(router.openingScreen('#nothing', all, yes), { tab: 'today', printing: false, liveDisplay: null, wall: false });
     const resultsOnly = [{ id: 'results' }];
     const only = (tab) => tab === 'results';
     assert.deepEqual(router.openingScreen('#print-guests', resultsOnly, only), { tab: 'results', printing: false, liveDisplay: null, wall: false }, 'no QR sheet without Guests');
-    const contentOnly = [{ id: 'content' }];
-    assert.deepEqual(router.openingScreen('#live-display/s1', contentOnly, (tab) => tab === 'content'), { tab: 'content', printing: false, liveDisplay: null, wall: false }, 'no Live display without Results');
-    assert.deepEqual(router.openingScreen('#print-guests', all, null), { tab: 'guests', printing: true, liveDisplay: null, wall: false }, 'no access to ask: as the address says');
+    assert.deepEqual(router.openingScreen('#guests', resultsOnly, only), { tab: 'results', printing: false, liveDisplay: null, wall: false }, 'no workspace without Clients');
+    const clientsOnly = [{ id: 'clients' }];
+    assert.deepEqual(router.openingScreen('#live-display/s1', clientsOnly, (tab) => tab === 'content'), { tab: 'clients', printing: false, liveDisplay: null, wall: false }, 'no Live display without Results');
+    assert.deepEqual(router.openingScreen('#print-guests', all, null), { tab: 'clients', printing: true, liveDisplay: null, wall: false }, 'no access to ask: as the address says');
     assert.equal(router.openingScreen('', [], yes).tab, 'today', 'no tab at all: Today');
   });
 
   it('moves along the bar with the arrows, Home and End, wrapping', () => {
-    assert.equal(router.tabKeyTarget('ArrowRight', 5, 6), 0);
-    assert.equal(router.tabKeyTarget('ArrowLeft', 0, 6), 5);
-    assert.equal(router.tabKeyTarget('ArrowRight', 2, 6), 3);
-    assert.equal(router.tabKeyTarget('Home', 4, 6), 0);
-    assert.equal(router.tabKeyTarget('End', 1, 6), 5);
-    assert.equal(router.tabKeyTarget('Enter', 1, 6), null);
+    assert.equal(router.tabKeyTarget('ArrowRight', 3, 4), 0);
+    assert.equal(router.tabKeyTarget('ArrowLeft', 0, 4), 3);
+    assert.equal(router.tabKeyTarget('ArrowRight', 1, 4), 2);
+    assert.equal(router.tabKeyTarget('Home', 3, 4), 0);
+    assert.equal(router.tabKeyTarget('End', 1, 4), 3);
+    assert.equal(router.tabKeyTarget('Enter', 1, 4), null);
   });
 });

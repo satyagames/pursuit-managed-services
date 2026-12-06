@@ -378,18 +378,18 @@ export function evaluateReadiness({ client, date, today, sections, questions, op
   if (live.length === 0) {
     add({ id: 'activities', level: 'blocker', title: 'Live activities',
       detail: owned.length === 0 ? `${name} has no activities.` : `${name} has ${owned.length} activit${owned.length === 1 ? 'y' : 'ies'}, none switched on.`,
-      fix: owned.length === 0 ? 'Add activities under Content, then switch them on there.' : 'Switch at least one on under Content.',
-      go: { label: 'Open Content', tab: 'content' } });
+      fix: owned.length === 0 ? 'Add activities under Activities, then switch them on there.' : 'Switch at least one on under Activities.',
+      go: { label: 'Open Activities', tab: 'content' } });
   } else {
     add({ id: 'activities', level: 'pass', title: 'Live activities', detail: `${live.length} activit${live.length === 1 ? 'y is' : 'ies are'} live: ${list(live.map((section) => section.title))}.` });
     if (live.length === 1) {
       add({ id: 'one-activity', level: 'warning', title: 'Only one activity', detail: `Participants will see a single activity (${live[0].title}).`,
-        fix: 'Switch on another under Content if you want more.', go: { label: 'Open Content', tab: 'content' } });
+        fix: 'Switch on another under Activities if you want more.', go: { label: 'Open Activities', tab: 'content' } });
     }
     const empty = live.filter((section) => (section.questionIds ?? []).length === 0);
     if (empty.length > 0) {
       add({ id: 'empty-activity', level: 'warning', title: 'Empty activity', detail: `${list(empty.map((section) => section.title))} ${empty.length === 1 ? 'is' : 'are'} live but ${empty.length === 1 ? 'has' : 'have'} no questions.`,
-        fix: 'Add questions under Content, or switch it off there.', go: { label: 'Open Content', tab: 'content' } });
+        fix: 'Add questions under Activities, or switch it off there.', go: { label: 'Open Activities', tab: 'content' } });
     }
   }
 
@@ -401,7 +401,7 @@ export function evaluateReadiness({ client, date, today, sections, questions, op
   if (bare.length > 0) {
     add({ id: 'no-options', level: 'blocker', title: 'Answer options',
       detail: `${list(bare.map((question) => `${quoted(question.prompt)} (${sectionOf(question)})`), 2)} ${bare.length === 1 ? 'has' : 'have'} no answer options.`,
-      fix: 'Open the question under Content and add its answers.', go: { label: 'Open Content', tab: 'content' } });
+      fix: 'Open the question under Activities and add its answers.', go: { label: 'Open Activities', tab: 'content' } });
   }
   // (Until Phase 12 a single choice or true-or-false whose answers were all "not correct" was a blocker, "marked as graded but no answer
   // is marked correct". That is a poll: Content allows it for both types, the pager runs it as one, and on SharePoint every poll reads
@@ -429,7 +429,7 @@ export function evaluateReadiness({ client, date, today, sections, questions, op
   }
   if (target?.participationMode === 'client-visit' && (roster ?? []).filter((guest) => guest.enabled !== false).length === 0) {
     add({ id: 'guests', level: 'warning', title: 'Guests', detail: 'Guests scan a personal QR is on, but no guests are added.',
-      fix: 'Add their names under Guests and QR, or switch to Staff sign in.', go: { label: 'Open Guests and QR', tab: 'guests' } });
+      fix: 'Add their names under Guests & QR, or switch to Staff sign in.', go: { label: 'Open Guests & QR', tab: 'guests' } });
   }
   if (isStaffMode(target)) {
     add({ id: 'staff-signin', level: 'warning', title: 'Staff mode', detail: STAFF_MODE_WARNING,

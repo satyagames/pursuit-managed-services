@@ -1,6 +1,6 @@
 <script lang="ts">
   import { errorText } from '../lib/admin/session-notice.js';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { PER_PAGE, hashWithPage, pageOfHash, pageRows, pagerState } from '../lib/common/paging.js';
   import { focusHeading } from '../lib/common/focus.js';
@@ -10,13 +10,19 @@
   import PageHead from './ui/PageHead.svelte';
   import MoreMenu from './MoreMenu.svelte';
   import { embeddedAssetUrl } from '../lib/brand/assets.js';
-  import { viewById } from '../lib/admin/admin-content-views.js';
+  import Breadcrumb from './ui/Breadcrumb.svelte';
+  import AdminContent from './AdminContent.svelte';
+  import AdminGuests from './AdminGuests.svelte';
+  import { mayLeave } from '../lib/admin/unsaved.js';
+  import { lastClientId, rememberClient } from '../lib/admin/admin-content.js';
+  import { LAST, LIVE, WORKSPACE_TABS, clientKey, clientOfKey, workspaceHash, workspaceOfHash, workspaceTabsFor, workspaceView } from '../lib/admin/workspace.js';
+  import { tabKeyTarget } from '../lib/admin/router.js';
+  import { reachOf, readQueries, tabAllowed } from '../lib/access/scope.js';
   import SampleNotice from './SampleNotice.svelte';
   import ClientTagChips from './ClientTagChips.svelte';
   import ClientWorkspace from './ClientWorkspace.svelte';
   import { confirmSampleClient, readSessionResponses } from '../lib/admin/adminData.js';
   import { withoutRetiredLogo } from '../lib/brand/retired-logos.js';
-  import { showInColumn } from '../lib/admin/sticky-fit.js';
   import {
     MAX_CLIENT_NAME, clientProblems, clientRows, clientUsage, createClientRecord, defaultEventTitle, formOf, isClientLive, recentCodes, setClientStatus, slugProblem,
     updateClientRecord,
@@ -34,17 +40,20 @@
   type Token = { id: string; clientId: string; sessionId: string; used?: boolean; expiredAt?: string | null; createdAt?: string };
   type CreatedToken = { id: string; sessionId: string };
 
-  let { onToast, adminName = '', access = null, onNavigate = () => {} }: {
+  let { onToast, adminName = '', access = null, address = '#clients', onAddress = () => {}, onNavigate = () => {}, onPrint = () => {} }: {
     onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
     adminName?: string;
-    /** The signed-in person's access (lib/access), for the client's page: who may plan sessions and pick the team (Prompt 21, Phase 3). */
+    /** The signed-in person's access (lib/access): which clients are listed, which workspace tabs are drawn, who may plan and pick the team. */
     access?: any;
-    /** Opens another tab: Brand opens Content's Brand view on that client (Phase 18). */
-    onNavigate?: (tab: string, to?: { view?: string; clientId?: string; rows?: { settings: unknown[]; clients: unknown[]; sections: unknown[] } }) => void;
+    /** Prompt 45: the address (#clients, or a client's workspace, lib/admin/workspace.js); the screen follows it and writes it with onAddress. */
+    address?: string;
+    onAddress?: (hash: string) => void;
+    /** Opens another tab (Today, from Guests & QR). */
+    onNavigate?: (tab: string) => void;
+    /** Opens the guests' QR sheet. */
+    onPrint?: () => void;
   } = $props();
-  /** Content's view of a client's look, which Brand opens. */
   type ClientRead = [{ id: string; activeSessionId?: string; activeClientId?: string }[], Client[], Session[], Section[]];
-  const brand = viewById('brand');
   const localHosts = ['localhost', '127.0.0.1', '[::1]'];
 
   let clients = $state<Client[]>([]);
@@ -79,19 +88,67 @@
   let qrWarning = $state('');
   let qrSessionDate = $state('');
   let qrCodes = $state<Token[]>([]);
-  /** The client whose page (its sessions and team) is open, Prompt 21 Phase 3: beside the list on a laptop, in its place below 1,100 px (Prompt 32). */
+  /** The client whose workspace is open (Prompt 45, design pages 5 to 17): a page of its own in the list's place, with four tab cards. */
   let workspace = $state<Client | null>(null);
-  /** (Prompt 33) The client's own details are being edited from its page: the editor is drawn there, under Client details. */
+  /** Its tab showing, and the tabs made so far: a tab is made the first time it is opened and kept, out of sight, while another shows. */
+  let view = $state('team');
+  let opened = $state<string[]>([]);
+  let workspaceHeading = $state<HTMLElement>();
+  /** "Open a client, then Guests & QR.": an old #guests address with nothing live. */
+  let notice = $state('');
+  /** (Prompt 33) The client's own details are being edited from its page: the editor is drawn there, by Industry and region. */
   const inWorkspace = $derived(Boolean(workspace && editing && editing.id === workspace.id));
-  /** (Prompt 40) The list, which holds under the bar while the client's page scrolls beside it; the open client's row is brought into its view. */
-  let listBox = $state<HTMLElement>();
+  const shownTabs = $derived(workspace ? workspaceTabsFor(access, workspace.id) : []);
+  const tabsOf = $derived(WORKSPACE_TABS.filter((tab) => shownTabs.includes(tab.id)));
+
+  /** Writes the address (and the shell's copy of it). */
+  function write(hash: string) {
+    if (window.location.hash !== hash) try { window.history.replaceState(window.history.state, '', hash); } catch { /* the screen still follows */ }
+    onAddress(hash);
+  }
+  const here = () => (workspace ? workspaceHash(clientKey(workspace), view) : '#clients');
+
+  // The screen follows the address once the clients are read: the list, or a client's workspace on one of its tabs. Leaving a client asks first
+  // when a tab holds unsaved changes (Brand), and the address goes back when the person stays.
   $effect(() => {
-    const id = workspace?.id;
-    if (!id) return;
-    void tick().then(() => showInColumn(listBox, listBox?.querySelector('.client-row[aria-current="true"]')));
+    const hash = address;
+    if (!loading) untrack(() => void follow(hash));
   });
+  async function follow(hash: string) {
+    const want = workspaceOfHash(hash);
+    let next: Client | null = null;
+    if (want) {
+      const id = want.key === LIVE ? liveClientId : want.key === LAST ? lastClientId(liveClientId) ?? liveClientId : null;
+      next = want.key === LIVE || want.key === LAST ? clients.find((client) => client.id === id) ?? null : clientOfKey(clients, want.key);
+      notice = !next && want.key === LIVE ? 'Open a client, then Guests & QR.' : '';
+    }
+    if (workspace && next?.id !== workspace.id) {
+      if (!(await mayLeave())) { write(here()); return; }
+      workspace = null;
+      opened = [];
+    }
+    if (!next || !want) { write('#clients'); return; }
+    const entering = !workspace;
+    workspace = next;
+    rememberClient(next.id, liveClientId);
+    view = workspaceView(workspaceTabsFor(access, next.id), want.view);
+    if (!opened.includes(view)) opened = [...opened, view];
+    write(workspaceHash(clientKey(next), view, want.activity));
+    if (entering) void tick().then(() => { window.scrollTo({ top: 0 }); if (workspaceHeading) focusHeading(workspaceHeading); });
+  }
+  /** Opens a client on a tab (View details, its "···" menu, a new client). */
+  const openClient = (client: Client, tab = 'team') => write(workspaceHash(clientKey(client), tab));
+  function onTabKey(event: KeyboardEvent, index: number) {
+    const next = tabKeyTarget(event.key, index, tabsOf.length);
+    if (next === null) return;
+    event.preventDefault();
+    write(workspaceHash(clientKey(workspace!), tabsOf[next].id));
+    void tick().then(() => document.getElementById(`ws-tab-${tabsOf[next].id}`)?.focus());
+  }
 
   const rows = $derived(clientRows({ clients, sessions, sections, liveClientId }));
+  /** Whether the role adds, edits and archives clients (the old Clients tab's action); a Designer or a Producer opens their clients' workspaces only. */
+  const tabAllowedHere = $derived(!access || tabAllowed(access, 'clients'));
   const where = $derived(pagerState({ total: rows.length, pageSize: PER_PAGE.clients, page }));
   const shownRows = $derived(pageRows(rows, where));
   /** A change of page: kept in the address, so a reload comes back to it. */
@@ -118,9 +175,15 @@
     const held = heldRead('clients', dataService.writesSent() as number);
     if (held) { adopt(held as ClientRead); loading = false; }
     // (Each client's counts come from these two grouped reads, never one read a client. The sessions are an index since Prompt 26.)
-    const read = await dataService.readLists([
-      { list: 'appsettings' }, { list: 'clients' }, { list: 'sessions', columns: ['clientId', 'date', 'status', 'endedAt'] }, { list: 'sections' },
-    ] as never) as unknown as ClientRead;
+    // (Prompt 45: a role that holds some clients reads those clients, their sessions and their activities, as Content did; a global role the four.)
+    const reach = access ? reachOf(access) : null;
+    const columns = ['clientId', 'date', 'status', 'endedAt'];
+    const parts = reach && !reach.all
+      ? [readQueries(reach, 'clients'), readQueries(reach, 'sessions').map((query) => ({ ...query, columns })), readQueries(reach, 'sections')]
+      : [[{ list: 'clients' }], [{ list: 'sessions', columns }], [{ list: 'sections' }]];
+    const answers = await dataService.readLists([{ list: 'appsettings' }, ...parts.flat()] as never) as unknown as unknown[][];
+    let at = 1;
+    const read = [answers[0], ...parts.map((part) => answers.slice(at, (at += part.length)).flat())] as unknown as ClientRead;
     if (holdRead('clients', read, dataService.writesSent() as number)) adopt(read);
     error = '';
   }
@@ -195,7 +258,7 @@
       await refresh();
       if (workspace) workspace = clients.find((each) => each.id === workspace?.id) ?? workspace;
       // (Prompt 38: a new client opens on its own page, where its sessions, team and QR check-in are the next steps.)
-      else if (added) workspace = clients.find((each) => each.slug === form.slug) ?? null;
+      else if (added) { const made = clients.find((each) => each.slug === form.slug); if (made) openClient(made); }
     } catch (cause) {
       formError = cause instanceof Error ? cause.message : 'Could not save this client.';
     } finally {
@@ -256,7 +319,7 @@
   function qrFailure(cause: unknown, client: Client) {
     const code = (cause as { code?: string } | null)?.code;
     if (['session-not-active', 'session-missing', 'client-session-mismatch'].includes(code ?? '')) return `${client.name} is not live. Go live with it on Today first; a check-in code joins the live session.`;
-    if (code === 'visitor-required') return 'The live session is set to guests with personal codes. Make their codes under Guests and QR.';
+    if (code === 'visitor-required') return 'The live session is set to guests with personal codes. Make their codes under Guests & QR, inside the client.';
     return cause instanceof Error ? cause.message : 'Could not create a check-in code.';
   }
 
@@ -354,43 +417,84 @@
     </section>
 {/snippet}
 
-<!-- Prompt 39: the title and Add client on one row above both columns; with a client open, the list is 4 of the 12 columns (at least 340 px)
-     and its sessions and team 8, both on one top line. -->
-<div class="clients" class:clients--open={workspace !== null}>
-  <PageHead headClass="clients__head" icon="building" title="Clients" focusable bind:heading={clientsHeading}
+{#if workspace}
+  {@const client = workspace}
+  {@const counts = rows.find((row) => row.client.id === client.id)}
+  <!-- Prompt 45 (design pages 5 to 17): a client's workspace, a page of its own: the way back, where it is, its name, and four tab cards. -->
+  <section class="panel ws" aria-labelledby="workspace-heading">
+    <div class="ws__top">
+      <button class="link ws__back" type="button" onclick={() => write('#clients')}><Icon name="arrow-left" size={16} />Back to clients</button>
+      <Breadcrumb parts={[{ label: 'Clients', onclick: () => write('#clients') }, { label: client.name }]} />
+    </div>
+    <PageHead id="workspace-heading" title={client.name} focusable bind:heading={workspaceHeading}
+      description="Plan this client's sessions and choose who runs them; a Producer starts a session on Today." />
+    <div class="ws__tabs" role="tablist" aria-label="{client.name}">
+      {#each tabsOf as tab, index (tab.id)}
+        <button id="ws-tab-{tab.id}" class="ws__tab" type="button" role="tab" aria-selected={view === tab.id} tabindex={view === tab.id ? 0 : -1}
+          aria-controls={tab.id === 'activities' || tab.id === 'brand' ? `content-view-${tab.id}` : `ws-panel-${tab.id}`} data-view={tab.id}
+          onkeydown={(event) => onTabKey(event, index)} onclick={() => write(workspaceHash(clientKey(client), tab.id))}>
+          <span class="ws__name">{tab.label}{#if tab.id === 'activities' && counts}<span>{counts.activities}</span><span class="ws__live">{counts.liveActivities} live</span>{/if}</span>
+          <span class="ws__meaning">{tab.meaning}</span>
+        </button>
+      {/each}
+    </div>
+    {#key client.id}
+      {#if opened.includes('team')}
+        <div id="ws-panel-team" role="tabpanel" aria-labelledby="ws-tab-team" hidden={view !== 'team'}>
+          <ClientWorkspace {client} {clients} {access} {onToast} onEdit={() => openEditor(client)} editor={editorOpen && inWorkspace ? clientEditor : undefined} />
+        </div>
+      {/if}
+      {#if opened.includes('activities') || opened.includes('brand')}
+        <div hidden={view !== 'activities' && view !== 'brand'}>
+          <AdminContent embedded {access} {onToast} {adminName} view={view === 'brand' ? 'brand' : 'activities'} clientRequest={client.id}
+            rows={{ settings: settingsRows, clients, sections }} onView={(next) => write(workspaceHash(clientKey(client), next))} />
+        </div>
+      {/if}
+      {#if opened.includes('guests')}
+        <div id="ws-panel-guests" role="tabpanel" aria-labelledby="ws-tab-guests" hidden={view !== 'guests'}>
+          <AdminGuests embedded clientId={client.id} {access} {onToast} {onNavigate} {onPrint} />
+        </div>
+      {/if}
+    {/key}
+  </section>
+{:else}
+<div class="clients">
+  <PageHead headClass="clients__head" title="Clients" focusable bind:heading={clientsHeading}
     description="The clients you visit: open one to plan its sessions and choose its team, or open its Brand to set its look.">
-    {#snippet actions()}<button class="btn btn--primary btn--with-icon" type="button" onclick={() => openEditor(null)} disabled={busy}><Icon name="plus" /> Add client</button>{/snippet}
+    {#snippet actions()}{#if tabAllowedHere}<button class="btn btn--primary" type="button" onclick={() => openEditor(null)} disabled={busy}>Add client</button>{/if}{/snippet}
   </PageHead>
-<section class="panel clients-panel clients__list" class:adm-sticky-col={workspace !== null} bind:this={listBox} aria-busy={loading || busy} aria-label="Clients">
+{#if notice}<p class="adm-message" role="status">{notice}</p>{/if}
+<section class="panel clients-panel" aria-busy={loading || busy} aria-label="Clients">
   {#if loading}<div class="adm-card adm-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p class="sr-only" role="status">Loading clients...</p>
   {:else if error}<p class="error" role="alert">{error}</p>
-  {:else if clients.length === 0}<div class="adm-empty"><Icon name="building" /><p>No clients yet. Add the first one you are visiting.</p><button class="btn btn--with-icon" type="button" onclick={() => openEditor(null)} disabled={busy}><Icon name="plus" />Add client</button></div>
+  {:else if rows.length === 0}<div class="adm-card adm-empty"><h3>No clients yet</h3><p>Add the first client you visit, then plan its sessions and team.</p>{#if tabAllowedHere}<button class="btn btn--primary" type="button" onclick={() => openEditor(null)} disabled={busy}>Add client</button>{/if}</div>
   {:else}
-    <ul class="rows">
+    <ul class="clients__cards">
       {#each shownRows as row (row.client.id)}
         {@const client = row.client}
-        <li class="row client-row" class:client-row--archived={row.archived} class:row--open={workspace?.id === client.id} class:adm-selected={workspace?.id === client.id} aria-current={workspace?.id === client.id ? 'true' : undefined}>
-          {#if withoutRetiredLogo(client.logoUrl)}<img class="logo" src={embeddedAssetUrl(withoutRetiredLogo(client.logoUrl) ?? '') ?? ''} alt="" onerror={(event) => { (event.currentTarget as HTMLImageElement).hidden = true; }} />{/if}
-          <div class="row__main">
-            <span class="row__title">{client.name}
-              {#if row.liveNow}<span class="pill pill--live">LIVE NOW</span>{/if}
-              <span class="pill" class:pill--archived={row.archived}>{row.archived ? 'Archived' : 'Active'}</span>
-            </span>
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+        <li class="adm-card client-card" class:client-card--live={row.liveNow} class:client-card--archived={row.archived}
+          onclick={(event) => { if (!(event.target as HTMLElement).closest('button, a, input, details')) openClient(client); }}>
+          <div class="client-card__main">
+            <h3 class="client-card__title">{client.name}
+              <span class="chip" class:chip--amber={row.archived}>{row.archived ? 'Archived' : 'Active'}</span>
+              {#if row.liveNow}<span class="chip chip--live">Live now</span>{/if}
+            </h3>
             <ClientTagChips {client} />
-            <span class="muted small">{row.activities} activit{row.activities === 1 ? 'y' : 'ies'} ({row.liveActivities} live) · Last live {row.lastLive ?? 'never'}{client.slug ? ` · ${client.slug}` : ''}</span>
+            <span class="client-card__meta">{row.activities} activit{row.activities === 1 ? 'y' : 'ies'} ({row.liveActivities} live) | Last live {row.lastLive ?? 'never'}{client.slug ? ` | ${client.slug}` : ''}</span>
             <SampleNotice {client} {busy} onConfirm={() => void confirmSample(client)} />
           </div>
-          <div class="row__actions">
-            <button class="btn" id="sessions-{client.id}" type="button" onclick={() => { workspace = client; }} disabled={busy} aria-label="Sessions and team: {client.name}">Sessions and team</button>
-            <button class="btn" type="button" onclick={() => onNavigate('content', { view: brand.id, clientId: client.id, rows: { settings: settingsRows, clients, sections } })} disabled={busy} aria-label="{brand.label}: {client.name}">{brand.label}</button>
-            <button class="btn" type="button" onclick={() => void generateQr(client)} disabled={busy || row.archived}>Generate QR</button>
-            <button class="btn" type="button" onclick={() => openEditor(client)} disabled={busy}>Edit</button>
-            <!-- (Prompt 38: Archive, Restore and Delete, needed now and then, are in the row's more menu; each still asks first.) -->
+          <div class="client-card__actions">
+            <button class="btn" id="sessions-{client.id}" type="button" onclick={() => openClient(client)} disabled={busy} aria-label="View details: {client.name}">View details</button>
+            <!-- (Prompt 45: what the old row's buttons did is in the "···" menu; Archive, Restore and Delete still ask first.) -->
             <MoreMenu label="More actions for {client.name}" items={[
-              row.archived
-                ? { label: 'Restore', icon: 'refresh', onclick: () => void changeStatus(client, 'active'), disabled: busy }
-                : { label: row.liveNow ? 'Archive (not while live)' : 'Archive', icon: 'eye-off', onclick: () => void changeStatus(client, 'archived'), disabled: busy || row.liveNow },
-              { label: 'Delete', icon: 'trash', danger: true, onclick: () => void removeClient(client), disabled: busy },
+              ...workspaceTabsFor(access, client.id).map((id) => ({ label: WORKSPACE_TABS.find((tab) => tab.id === id)!.label, icon: 'chevron-right' as const, onclick: () => openClient(client, id) })),
+              { label: 'Generate QR', icon: 'qr', onclick: () => void generateQr(client), disabled: busy || row.archived },
+              ...(tabAllowedHere ? [{ label: 'Edit', icon: 'pencil' as const, onclick: () => openEditor(client), disabled: busy },
+                row.archived
+                  ? { label: 'Restore', icon: 'refresh' as const, onclick: () => void changeStatus(client, 'active'), disabled: busy }
+                  : { label: row.liveNow ? 'Archive (not while live)' : 'Archive', icon: 'eye-off' as const, onclick: () => void changeStatus(client, 'archived'), disabled: busy || row.liveNow },
+                { label: 'Delete', icon: 'trash' as const, danger: true, onclick: () => void removeClient(client), disabled: busy }] : []),
             ]} />
           </div>
         </li>
@@ -418,108 +522,134 @@
     </section>
   {/if}
 </section>
-{#if workspace}
-  <div class="clients__detail">
-    {#key workspace.id}
-      <ClientWorkspace client={workspace} {clients} {access} {onToast} onEdit={() => { if (workspace) openEditor(workspace); }} editor={editorOpen && inWorkspace ? clientEditor : undefined} onBack={() => { const back = workspace?.id; workspace = null; void refresh().catch(() => {}); void tick().then(() => document.getElementById(`sessions-${back}`)?.focus()); }} />
-    {/key}
-  </div>
-{/if}
 </div>
+{/if}
 
 <style>
-  .clients {
+  .clients__cards {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0 var(--adm-gutter);
-    align-items: start;
+    gap: var(--adm-s4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
+  .client-card {
+    display: flex;
+    align-items: center;
+    gap: var(--adm-s4);
+    cursor: pointer;
+  }
 
-  .clients > *,
-  .clients > :global(.clients__head) {
-    grid-column: 1 / -1;
+  .client-card--live {
+    border-color: var(--adm-primary);
+  }
+
+  .client-card__main {
+    display: grid;
+    flex: 1;
+    gap: var(--adm-s2);
     min-width: 0;
   }
 
-  /* Below 1,100 px a client's page replaces the list, as before. */
-  @media (max-width: 1099px) {
-    .clients--open .clients__list {
-      display: none;
-    }
-  }
-
-  /* On a laptop the list stays on the left (4 of 12, at least 340 px) and the client's sessions and team open on the right (8 of 12). */
-  @media (min-width: 1100px) {
-    .clients--open {
-      grid-template-columns: minmax(340px, 4fr) minmax(0, 8fr);
-    }
-
-    .clients--open .clients__list {
-      grid-column: 1;
-      grid-row: 2;
-    }
-
-    .clients--open .clients__detail {
-      grid-column: 2;
-      grid-row: 2;
-    }
-  }
-
-  /* The actions right-aligned; in the full list, from 1,280 px, on one line. */
-  .client-row {
-    flex-wrap: wrap;
-  }
-
-  .client-row .row__actions {
-    justify-content: flex-end;
-    margin-left: auto;
-  }
-
-  @media (min-width: 1280px) {
-    .clients:not(.clients--open) .client-row {
-      flex-wrap: nowrap;
-    }
-
-    .clients:not(.clients--open) .client-row .row__actions {
-      flex: none;
-      flex-wrap: nowrap;
-    }
-  }
-
-  .client-row--archived .row__title {
-    color: var(--adm-muted);
-  }
-
-  .row__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--adm-s2);
-  }
-
-  .row__title {
+  .client-card__title {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--adm-s2);
+    margin: 0;
+    font-size: 1.25rem;
   }
 
-  .pill--live {
-    color: var(--adm-ok-ink);
-    background: var(--adm-ok-bg);
-    letter-spacing: 0.03em;
+  .client-card--archived .client-card__title {
+    color: var(--adm-muted);
   }
 
-  .pill--archived {
-    color: var(--adm-warn-ink);
-    background: var(--adm-warn-bg);
+  .client-card__meta {
+    color: var(--adm-text-2);
+  }
+
+  .client-card__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--adm-s2);
+  }
+
+  .ws {
+    display: grid;
+    gap: var(--adm-s5);
+  }
+
+  .ws__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--adm-s5);
+  }
+
+  .ws__back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--adm-s1);
+    font-weight: var(--fw-semibold);
+  }
+
+  .ws__tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    border-bottom: 1px solid var(--adm-primary);
+  }
+
+  .ws__tab {
+    display: grid;
+    gap: var(--adm-s1);
+    margin-bottom: -1px;
+    padding: var(--adm-s3) var(--adm-s4);
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: var(--adm-radius) var(--adm-radius) 0 0;
+    background: transparent;
+    color: var(--adm-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .ws__tab + .ws__tab {
+    box-shadow: -1px 0 0 var(--adm-line-soft);
+  }
+
+  .ws__tab:hover {
+    background: var(--adm-primary-wash-2);
+  }
+
+  .ws__tab[aria-selected='true'] {
+    border-bottom-color: var(--adm-primary);
+    background: var(--adm-surface);
+    box-shadow: 0 -2px 8px var(--adm-line-soft);
+  }
+
+  .ws__name {
+    display: flex;
+    gap: var(--adm-s2);
+    font-weight: var(--fw-semibold);
+  }
+
+  .ws__tab[aria-selected='true'] .ws__name {
+    color: var(--adm-primary);
+  }
+
+  .ws__live {
+    margin-left: auto;
+    color: var(--adm-primary);
+  }
+
+  .ws__meaning {
+    color: var(--adm-text-2);
   }
 
   .mono {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-
-  .error {
-    color: var(--adm-bad-ink);
   }
 </style>

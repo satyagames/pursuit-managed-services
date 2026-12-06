@@ -64,7 +64,7 @@
       value: controlSession?.participationMode === 'client-visit' ? 'client-visit' : 'staff',
       set: (id: string) => onSetMode(id as 'client-visit' | 'staff'),
       choices: [
-        { id: 'client-visit', title: 'Guests scan a personal QR', hint: 'Each guest has a single-use code (Guests and QR).' },
+        { id: 'client-visit', title: 'Guests scan a personal QR', hint: 'Each guest has a single-use code (Guests & QR).' },
         { id: 'staff', title: 'Staff sign in', hint: 'Greeted by their signed-in SharePoint name.' },
       ],
     },
@@ -80,7 +80,7 @@
       set: (id: string) => onSetCheck(id === 'on'),
       choices: [
         { id: 'off', title: 'Off', hint: 'Not asked in this session.' },
-        { id: 'on', title: 'On', hint: 'Ask it before the first activity and after the last. Needs a confidence check in Content.' },
+        { id: 'on', title: 'On', hint: 'Ask it before the first activity and after the last. Needs a confidence question in Activities.' },
       ],
     },
   ]);

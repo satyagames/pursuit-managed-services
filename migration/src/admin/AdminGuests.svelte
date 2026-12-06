@@ -22,7 +22,11 @@
 
   type QrDisplay = { visitor: GuestVisitor; url: string; image: string };
   type Progress = { label: string; done: number; total: number };
-  let { access = null, onToast, onNavigate, onPrint }: {
+  let { access = null, onToast, onNavigate, onPrint, embedded = false, clientId = null }: {
+    /** (Prompt 45) Drawn as a client's Guests & QR tab: the workspace's header stands for this screen's. */
+    embedded?: boolean;
+    /** The client whose workspace this is: when another client's session is live, nothing of it is shown here. */
+    clientId?: string | null;
     /** The signed-in person's access (Phase 4): the live session is shown only when it is one they hold. */
     access?: any;
     onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
@@ -89,7 +93,7 @@
   onMount(() => {
     let active = true;
     let polling = false;
-    void load().catch((cause) => { if (active) error = errorText(cause, 'Could not load Guests and QR.'); })
+    void load().catch((cause) => { if (active) error = errorText(cause, 'Could not load Guests & QR.'); })
       .finally(() => { if (active) loading = false; });
 
     // Who has joined, and who has finished, while the tab is on show: the roster, the codes and the
@@ -326,14 +330,14 @@
 </script>
 
 <section class="panel guests-panel" aria-busy={loading || busy}>
-  <PageHead icon="qr" title="Guests and QR codes" description="Add the people you expect, make a QR code for each, then print or share them.">
-    {#snippet actions()}{#if session && guestMode}<div class="panel__actions"><button class="btn" type="button" onclick={() => void refresh()} disabled={busy}>Refresh</button></div>{/if}{/snippet}
-  </PageHead>
-  {#if loading}<div class="adm-card adm-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p class="sr-only" role="status">Loading Guests and QR...</p>
-  {:else if elsewhere}<p class="notice" role="status" data-testid="guests-elsewhere">A session you have not been given is live. Guests and QR works on the live session of the clients and sessions you hold.</p>
+  {#snippet refreshAction()}{#if session && guestMode}<div class="panel__actions"><button class="btn" type="button" onclick={() => void refresh()} disabled={busy}>Refresh</button></div>{/if}{/snippet}
+  {#if !embedded}<PageHead icon="qr" title="Guests and QR codes" description="Add the people you expect, make a QR code for each, then print or share them." actions={refreshAction} />
+  {:else}{@render refreshAction()}{/if}
+  {#if loading}<div class="adm-card adm-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p class="sr-only" role="status">Loading Guests & QR...</p>
+  {:else if elsewhere}<p class="notice" role="status" data-testid="guests-elsewhere">A session you have not been given is live. Guests & QR works on the live session of the clients and sessions you hold.</p>
   {:else if error && !session}<p class="error" role="alert">{error}</p>
-  {:else if !session}
-    <div class="adm-empty"><Icon name="broadcast" /><p>Nothing is live, so there is no session to add guests to. Go live on Today first.</p><button class="btn btn--primary btn--with-icon" type="button" onclick={() => onNavigate('today')}><Icon name="calendar-check" />Open Today</button></div>
+  {:else if !session || (clientId && session.clientId !== clientId)}
+    <div class="adm-empty"><Icon name="broadcast" /><p>{session ? 'Another client is live. Guests and their QR codes belong to the live session: go live with this client on Today first.' : 'Nothing is live, so there is no session to add guests to. Go live on Today first.'}</p><button class="btn btn--primary btn--with-icon" type="button" onclick={() => onNavigate('today')}><Icon name="calendar-check" />Open Today</button></div>
   {:else}
     <p class="muted">Live session: <strong>{client?.name ?? session.clientId}</strong>, {session.date ?? 'undated'}{ended ? ' (ended)' : ''}. Only this session is offered on participant devices; how guests are identified is chosen on Today.</p>
     {#if error}<p class="error" role="alert">{error}</p>{/if}

@@ -1,44 +1,50 @@
 /* Colours, type, spacing and surfaces for the admin page and Setup. The participant page never loads this file, so nothing here reaches it.
- * The Phase 1 tokens (tokens.css) still give the font stack and the targets; the focus ring's colour is re-pointed here (--focus).
+ * The Phase 1 tokens (tokens.css) still give the targets; the focus ring's colour is re-pointed here (--focus).
  *
- * Prompt 41: the Deloitte green palette. Every colour of the admin page is written here and nowhere else (scripts/test-admin-palette.js fails on a
- * hex, rgb() or hsl() in an admin component). The six brand values, and only tints and shades of them:
- *   neutral #222222 at 60%, accent #0DF200, secondary accent #26890D, graphs #0097A9, #00A3E0 and #75787B.
- * The brief's alpha values (#222222 at 60%, 75%, 10%, 20%) are written as the solid colour each makes on white, so a pair's contrast is the same
- * on every surface it sits on.
- *
- * Four groups:
- *   1. The palette, by the brief's names with the admin's prefix (--adm-ink, --adm-neutral, --adm-primary, --adm-accent, --adm-graph-1, ...).
- *      (The bare names are taken: --accent is the legacy sheets' button colour, so the palette keeps --adm-.)
- *   2. Status: success, info, warning, danger, live, disabled.
- *   3. The names the screens already used (--adm-card, --adm-muted, --adm-deep, ...), each pointed at the palette.
- *   4. The charts' names (--viz-*), re-pointed at the graph colours for the admin page only. The paper files keep styles/results-tokens.css.
+ * Prompt 45: the designer's palette ("PMS Admin - Updated designs", docs/design/). Every colour of the admin page is written here and nowhere else
+ * (scripts/test-admin-palette.js fails on a hex, rgb() or hsl() in an admin component). The design's names, with the admin's prefix (the bare
+ * --line, --card, --danger, --accent are taken by the legacy sheets and the participant's tokens):
+ *   --bar #000000 (--adm-bar), --page #F4F4F2 (--adm-bg), --card #FFFFFF (--adm-surface), --line #D9D9D6 (--adm-line),
+ *   --line-soft #E6E6E3 (--adm-line-soft), --ink #1A1A1A (--adm-ink), --text-2 #3D3D3D (--adm-text-2), --muted #5C5C5C (--adm-neutral-strong),
+ *   --disabled-bg / --disabled-text #E6E6E3 / #949494, --primary #00593E, --primary-wash #F1F7E8, --primary-wash-2 #E6F1D2, --avatar #2E5E00,
+ *   --amber-wash / --amber-line / --amber-ink #FFF4D6 / #E5C78A / #B87500 (words on the wash #6B4A00), --danger #A4262C,
+ *   --bar-text / --bar-text-2 #FFFFFF / #C5C5C5.
+ * The accent is the design's tab underline, Deloitte green #86BC25: decoration only (2.2:1 on white), as Prompt 41's lime was. The graph colours
+ * #0097A9, #00A3E0 and #75787B stay for the chart kinds the design does not show.
  *
  * What the numbers forced (scripts/test-admin-palette.js prints every pair):
- *   - #0DF200 is 1.5:1 on white: decoration only (the active tab's underline, a selected card's edge, a progress bar's end, the live dot, the
- *     focus glow). Never words, never behind words, never a large fill.
- *   - #26890D is 4.50:1 on white, and white words on it 4.50:1: buttons, chips, Go live, links on a card. On the page (#F5F6F4) and on its own
- *     wash it is under 4.5:1, so words there take --adm-primary-hover (#1F7009, 5.5:1 or better).
- *   - --adm-neutral (#7A7A7A) is 4.29:1 on white, under the 4.5:1 that 16 px words need (rule 9, axe): icons, placeholders, rules and large
- *     figures only. Secondary words are --adm-neutral-strong (#595959, 7.0:1), at every size. */
+ *   - #86BC25 is 2.2:1 on white: the active tab's underline (9.6:1 on the black bar), a live dot, the focus glow. Never words.
+ *   - #B87500 is 3.4:1 on white: an icon and an outline; words on the amber wash are #6B4A00.
+ *   - --adm-neutral (#7A7A7A) is 4.29:1 on white: icons, placeholders and large figures only. Secondary words are --adm-neutral-strong (#5C5C5C).
+ *   - #949494 (disabled words) is 2.5:1: WCAG exempts a disabled control, and each one also says why in words beside it or in its title. */
 
 :root {
   /* ---- 1. The palette ------------------------------------------------------------------- */
-  --adm-ink: #222222; /* headings, body text, values */
-  --adm-neutral: #7a7a7a; /* #222222 at 60% on white, 4.29:1: icons at rest, placeholders, large figures. Never words under 24 px. */
-  --adm-neutral-strong: #595959; /* #222222 at 75% on white, 7.0:1: every secondary word, hints, meta lines */
-  --adm-line: #e9e9e9; /* #222222 at 10%: card strokes, dividers, table lines, a bar's track */
-  --adm-line-strong: #d3d3d3; /* #222222 at 20%: input borders, the off switch */
-  --adm-bg: #f5f6f4; /* the page */
-  --adm-surface: #ffffff; /* cards */
-  --adm-surface-2: #fafaf9; /* stripes, inset areas, a neutral chip */
-  --adm-primary: #26890d; /* primary buttons (white words), links on a card, active icons, the focus ring, a selected edge, a switch that is on */
-  --adm-primary-hover: #1f7009; /* the primary darkened 15%: hover and pressed; primary words on the page or on a wash */
-  --adm-primary-wash: #eaf4e6; /* the primary at 10% on white: selected rows, chips, the hover wash */
+  --adm-ink: #1a1a1a; /* headings, body text, values, an outline button's words and edge */
+  --adm-text-2: #3d3d3d; /* secondary text that is still reading text */
+  --adm-neutral: #7a7a7a; /* icons at rest, placeholders, large figures. Never words under 24 px. */
+  --adm-neutral-strong: #5c5c5c; /* the design's muted: hints, captions, meta lines */
+  --adm-line: #d9d9d6; /* card and input borders */
+  --adm-line-soft: #e6e6e3; /* table rules, dividers inside a card, a bar's track */
+  --adm-line-strong: #949494; /* the off switch's track edge; a field's edge is --adm-line */
+  --adm-bg: #f4f4f2; /* the page */
+  --adm-surface: #ffffff; /* cards, inputs */
+  --adm-surface-2: #f4f4f2; /* a table's head band, inset areas */
+  --adm-chip: #e6e6e3; /* a neutral chip ("Ended", a role) and the grey notice */
+  --adm-primary: #00593e; /* primary buttons, a selected segment, the selected tab card, a switch that is on, links, correct bars */
+  --adm-primary-hover: #00452f; /* hover and pressed */
+  --adm-primary-wash: #f1f7e8; /* pass rows, Active, the confidence note, Live */
+  --adm-primary-wash-2: #e6f1d2; /* In progress, a tab card's hover */
   --adm-on-primary: #ffffff;
-  --adm-accent: #0df200; /* decoration only: see above */
-  --adm-on-accent: #222222; /* words or an icon on an accent fill */
-  --adm-accent-glow: rgb(13 242 0 / 0.35); /* the focus ring's outer glow */
+  --adm-avatar: #2e5e00; /* the initials disc */
+  --adm-accent: #86bc25; /* decoration only: see above */
+  --adm-on-accent: #1a1a1a;
+  --adm-accent-glow: rgb(134 188 37 / 0.35); /* the focus ring's outer glow */
+  --adm-bar: #000000; /* the top bar */
+  --adm-bar-text: #ffffff; /* the bar's active tab and its words */
+  --adm-bar-text-2: #c5c5c5; /* the bar's other tabs */
+  --adm-disabled-bg: #e6e6e3;
+  --adm-disabled-text: #949494;
   --adm-graph-1: #0097a9;
   --adm-graph-2: #00a3e0;
   --adm-graph-3: #75787b;
@@ -67,15 +73,16 @@
   --adm-info: var(--adm-graph-1); /* 3.5:1: an icon only */
   --adm-info-wash: var(--adm-graph-1-10);
   --adm-info-ink: var(--adm-ink);
-  --adm-warn: #b7791f; /* alert-triangle, 3.6:1: an icon only */
-  --adm-warn-wash: #fbf3e2;
-  --adm-warn-ink: #7a4e12; /* the amber's shade, for words on its wash (6.5:1) */
-  --adm-danger: #b4443a; /* alert-octagon; 5.5:1 on white, 4.8:1 on its wash, so also its words */
-  --adm-danger-wash: #fbedeb;
+  --adm-warn: #b87500; /* alert-triangle and the amber outline, 3.4:1: never words */
+  --adm-warn-wash: #fff4d6;
+  --adm-warn-line: #e5c78a; /* the decision box's edge */
+  --adm-warn-ink: #6b4a00; /* words on the amber wash (7.3:1) */
+  --adm-danger: #a4262c; /* Remove, Delete, errors, alert-octagon: 7.0:1 on white, so also its words */
+  --adm-danger-wash: #fcedee;
   --adm-danger-ink: var(--adm-danger);
-  --adm-danger-line: #e5beba; /* the danger colour at 35% */
+  --adm-danger-line: #e2b8ba; /* the danger colour at 35% */
   --adm-live: var(--adm-accent); /* the dot; the word "Live" is --adm-ink */
-  --adm-disabled: #bdbdbd; /* --adm-neutral at 50% */
+  --adm-disabled: var(--adm-disabled-text);
 
   /* Bars and meters: left to right, the colour at 45% to the full colour (decoration: the value is written in --adm-ink beside it). */
   --adm-grad-graph-1: linear-gradient(90deg, var(--adm-graph-1-45), var(--adm-graph-1));
@@ -108,6 +115,8 @@
   --adm-paper-ink: #000000;
   --adm-dark-sample: #0b1f3a; /* Brand's "on a dark background" sample: a client's colour is shown on it, so it stays the client's dark */
 
+  /* D2 (Prompt 45): the admin's face in one token, so a change of face is one line (and a subset font measured against the bundle). */
+  --font-admin: var(--font-sans);
   /* Type (Open Sans only). Running text keeps the repo's 16 px floor (CLAUDE.md rule 9), so Body and Small are 16 px, not the brief's 14 and 13. */
   --adm-fs-display: 1.75rem; /* 28 / 36, 600 */
   --adm-lh-display: 2.25rem;
@@ -133,10 +142,10 @@
   --adm-s5: 24px;
   --adm-s6: 32px;
   --adm-s7: 48px;
-  /* Prompt 39: the page is the window's width, centred only past 1,920 px, with clamp(16px, 2vw, 32px) at each side; the bar is 56 px. */
-  --adm-page-max: 1920px;
-  --adm-page-pad: clamp(16px, 2vw, 32px);
-  --adm-bar-h: 56px;
+  /* Prompt 45: the page and the bar share one container, at most 1,440 px wide and centred, 32 px at each side; the bar is 64 px. */
+  --adm-page-max: 1440px;
+  --adm-page-pad: clamp(16px, 2.5vw, 32px);
+  --adm-bar-h: 64px;
   --adm-gutter: 24px;
   /* Prompt 40: a header tab's 14 px at each side and the 9 px between two tabs (4 px, the 1 px divider, 4 px); a field label's inset, the
      field's 1 px border and its 12 px padding, so the label starts where the field's words do. */
@@ -145,8 +154,8 @@
   --adm-field-inset: 13px;
 
   /* Surfaces. */
-  --adm-radius: 14px;
-  --adm-radius-sm: 10px;
+  --adm-radius: 12px;
+  --adm-radius-sm: 8px;
   --adm-radius-bar: 6px;
   --adm-shadow: 0 1px 2px rgb(34 34 34 / 0.05), 0 8px 24px rgb(34 34 34 / 0.06);
   --adm-shadow-up: 0 -6px 20px rgb(34 34 34 / 0.07);
@@ -163,7 +172,6 @@
   --adm-subtle: var(--adm-neutral); /* marks only */
   --adm-primary-deep: var(--adm-primary-hover);
   --adm-dark1: var(--adm-dark);
-  --adm-bar: var(--adm-dark);
   --adm-ok-bg: var(--adm-ok-wash);
   --adm-warn-bg: var(--adm-warn-wash);
   --adm-bad-bg: var(--adm-danger-wash);

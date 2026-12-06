@@ -184,7 +184,7 @@ describe('readiness', () => {
     const off = byId(evaluateReadiness(goodInput({ sections: [section({ enabled: false })] })));
     assert.equal(off.activities.level, 'blocker');
     assert.match(off.activities.detail, /1 activity, none switched on/);
-    assert.match(off.activities.fix, /Content/);
+    assert.match(off.activities.fix, /Activities/);
   });
 
   it('blocks: a question with no answer options, but not an open-text question, which has none by design', () => {

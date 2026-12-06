@@ -113,20 +113,21 @@
     min-height: var(--target-min);
     max-width: 100%;
     padding: 0.15rem 0.6rem 0.15rem 0.25rem;
-    border: 1px solid var(--adm-line);
+    border: 1px solid var(--adm-neutral-strong);
     border-radius: 999px;
-    background: var(--adm-card);
-    color: var(--adm-ink);
+    background: transparent;
+    color: var(--adm-bar-text);
     font: inherit;
     text-align: left;
     cursor: pointer;
   }
 
   .who__chip:hover {
-    background: var(--adm-wash);
+    background: var(--adm-dark-2);
   }
 
   .who__chip:focus-visible {
+    outline-color: var(--adm-bar-text);
     outline-offset: 2px;
     box-shadow: none;
   }
@@ -135,11 +136,12 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 1.75rem;
+    height: 1.75rem;
     border-radius: 50%;
-    background: var(--adm-green-wash);
-    color: var(--adm-deep);
+    background: var(--adm-avatar);
+    color: var(--adm-on-primary);
+    font-size: 0.8125rem;
     font-weight: var(--fw-semibold);
   }
 
@@ -162,7 +164,6 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    font-weight: var(--fw-semibold);
     white-space: nowrap;
   }
 

@@ -19,13 +19,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TOKENS = 'migration/src/styles/admin-tokens.css';
 const read = (file) => readFile(path.join(ROOT, file), 'utf8');
 
-/** The brief's table (Prompt 41), with its alpha values as the solid colour they make on white. */
+/** The design's table (Prompt 45, docs/design/PMS-Admin-Updated-designs.pdf), by the admin's names (docs/REFACTOR-45.md). */
 const PALETTE = {
-  'adm-ink': '#222222', 'adm-neutral': '#7a7a7a', 'adm-neutral-strong': '#595959', 'adm-line': '#e9e9e9', 'adm-line-strong': '#d3d3d3',
-  'adm-bg': '#f5f6f4', 'adm-surface': '#ffffff', 'adm-surface-2': '#fafaf9', 'adm-primary': '#26890d', 'adm-primary-hover': '#1f7009',
-  'adm-primary-wash': '#eaf4e6', 'adm-accent': '#0df200', 'adm-on-accent': '#222222', 'adm-graph-1': '#0097a9', 'adm-graph-2': '#00a3e0',
-  'adm-graph-3': '#75787b', 'adm-warn': '#b7791f', 'adm-warn-wash': '#fbf3e2', 'adm-danger': '#b4443a', 'adm-danger-wash': '#fbedeb',
-  'adm-dark': '#222222', 'adm-ok': '#26890d', 'adm-info': '#0097a9', 'adm-live': '#0df200',
+  'adm-bar': '#000000', 'adm-bg': '#f4f4f2', 'adm-surface': '#ffffff', 'adm-line': '#d9d9d6', 'adm-line-soft': '#e6e6e3', 'adm-ink': '#1a1a1a',
+  'adm-text-2': '#3d3d3d', 'adm-neutral-strong': '#5c5c5c', 'adm-disabled-bg': '#e6e6e3', 'adm-disabled-text': '#949494', 'adm-primary': '#00593e',
+  'adm-primary-wash': '#f1f7e8', 'adm-primary-wash-2': '#e6f1d2', 'adm-avatar': '#2e5e00', 'adm-warn-wash': '#fff4d6', 'adm-warn-line': '#e5c78a',
+  'adm-warn': '#b87500', 'adm-warn-ink': '#6b4a00', 'adm-danger': '#a4262c', 'adm-bar-text': '#ffffff', 'adm-bar-text-2': '#c5c5c5',
+  'adm-accent': '#86bc25', 'adm-graph-1': '#0097a9', 'adm-graph-2': '#00a3e0', 'adm-graph-3': '#75787b', 'adm-ok': '#00593e', 'adm-info': '#0097a9',
 };
 
 /** Words on their grounds: 4.5:1. [ink, ground, where] */
@@ -38,7 +38,9 @@ export const TEXT = [
   ['adm-neutral-strong', 'adm-surface-2', 'a neutral chip'], ['adm-neutral-strong', 'adm-primary-wash', 'a hint in a selected row'],
   ['adm-on-primary', 'adm-primary', 'a primary button, a chip, Go live'], ['adm-on-primary', 'adm-primary-hover', 'a primary button, hovered'],
   ['adm-primary', 'adm-surface', 'a link on a card'], ['adm-primary-hover', 'adm-bg', 'a link on the page'], ['adm-primary-hover', 'adm-primary-wash', 'a word in a success chip'],
-  ['adm-danger', 'adm-surface', 'a danger button'], ['adm-danger', 'adm-danger-wash', 'a word in a danger chip'], ['adm-warn-ink', 'adm-warn-wash', 'a word in a warning chip'],
+  ['adm-danger', 'adm-surface', 'a danger button'], ['adm-text-2', 'adm-surface', 'secondary reading text'], ['adm-ink', 'adm-chip', 'a neutral chip, the grey notice'],
+  ['adm-primary', 'adm-primary-wash', 'Active, Live, a pass row words'], ['adm-primary', 'adm-primary-wash-2', 'In progress'], ['adm-on-primary', 'adm-avatar', 'the initials disc'],
+  ['adm-bar-text', 'adm-bar', 'the active tab'], ['adm-bar-text-2', 'adm-bar', 'the other tabs'], ['adm-ink', 'adm-primary-wash-2', 'a tab card, hovered'], ['adm-danger', 'adm-danger-wash', 'a word in a danger chip'], ['adm-warn-ink', 'adm-warn-wash', 'a word in a warning chip'],
   ['adm-on-primary', 'adm-dark', 'words on the dark wall, a tooltip'],
 ];
 /** Marks that carry meaning: 3:1. */
@@ -49,15 +51,16 @@ export const MARKS = [
   ['adm-warn', 'adm-warn-wash', 'alert-triangle on its wash'], ['adm-danger', 'adm-danger-wash', 'alert-octagon on its wash'], ['adm-neutral', 'adm-surface', 'an icon at rest'],
   ['adm-graph-1', 'adm-surface', 'a series-1 mark'], ['adm-graph-3', 'adm-surface', 'a series-3 mark'],
   ['adm-graph-1', 'adm-dark', 'series 1 on the dark wall'], ['adm-graph-2', 'adm-dark', 'series 2 on the dark wall'], ['adm-graph-3', 'adm-dark', 'series 3 on the dark wall'],
-  ['adm-accent', 'adm-dark', 'an accent line or dot on the dark wall'], ['adm-ink', 'adm-surface', 'a baseline marker'],
+  ['adm-accent', 'adm-dark', 'an accent line or dot on the dark wall'], ['adm-accent', 'adm-bar', 'the active tab underline on the bar'],
+  ['adm-warn', 'adm-warn-wash', 'the amber outline of "Not live yet"'], ['adm-ink', 'adm-surface', 'a baseline marker'],
 ];
 /** The brand's own colours under a floor: measured and printed, and held to the use the sources may make of them. */
 export const REPORTED = [
-  ['adm-accent', 'adm-surface', 1.6, 'decoration only (underline, edge, dot, glow): never words, never behind words'],
-  ['adm-accent', 'adm-bg', 1.6, 'decoration only'],
+  ['adm-accent', 'adm-surface', 3, 'decoration only (underline, edge, dot, glow): never words, never behind words'],
+  ['adm-accent', 'adm-bg', 3, 'decoration only'],
   ['adm-neutral', 'adm-surface', 4.5, 'icons, placeholders and large figures; words use --adm-neutral-strong'],
-  ['adm-primary', 'adm-bg', 4.5, 'words on the page use --adm-primary-hover'],
-  ['adm-primary', 'adm-primary-wash', 4.5, 'words on a wash use --adm-primary-hover'],
+  ['adm-disabled-text', 'adm-disabled-bg', 4.5, 'a disabled control only (WCAG 1.4.3 exempts it); each says why in words'],
+  ['adm-warn', 'adm-surface', 4.5, 'an icon or an outline; words on amber are --adm-warn-ink'],
   ['adm-graph-2', 'adm-surface', 3, 'a bar\'s value is always written beside it in --adm-ink'],
   ['adm-on-primary', 'adm-graph-1', 4.5, 'no white words on a heat tile: they are ink'],
 ];
@@ -145,12 +148,12 @@ export function codeColours(text) {
   return [...code.matchAll(/['"`]\s*(#[0-9a-f]{3,8})\b/gi)].map((match) => match[1]);
 }
 
-describe('the Deloitte green palette (Prompt 41)', () => {
+describe('the designer palette (Prompt 45, on the tests of Prompt 41)', () => {
   it('every token of the brief exists with its value', async () => {
     const value = resolver(await read(TOKENS));
     for (const [name, hex] of Object.entries(PALETTE)) assert.equal(value(name), hex, `--${name}`);
     const css = await read(TOKENS);
-    assert.match(css, /--adm-accent-glow: rgb\(13 242 0 \/ 0\.35\);/, 'the focus glow: the accent at 35%');
+    assert.match(css, /--adm-accent-glow: rgb\(134 188 37 \/ 0\.35\);/, 'the focus glow: the accent at 35%');
     assert.match(css, /--adm-shadow: 0 1px 2px rgb\(34 34 34 \/ 0\.05\), 0 8px 24px rgb\(34 34 34 \/ 0\.06\);/, 'the card shadow');
     for (const name of ['adm-grad-graph-1', 'adm-grad-graph-2', 'adm-grad-graph-3']) {
       const n = name.slice(-1);
@@ -158,9 +161,9 @@ describe('the Deloitte green palette (Prompt 41)', () => {
     }
   });
 
-  it('the old palette is gone: no colour of Prompt 38 is left', async () => {
+  it('the old palettes are gone: no colour of Prompt 38 or Prompt 41 is left', async () => {
     const css = (await read(TOKENS)).toLowerCase();
-    for (const old of ['#1f2a24', '#2f6b4f', '#a9cb6b', '#22513b', '#16231c', '#4b574f', '#3b7f8c', '#3f8f5a', '#e7ebe3', '#f6f7f3']) assert.ok(!css.includes(old), old);
+    for (const old of ['#26890d', '#0df200', '#1f7009', '#eaf4e6', '#1f2a24', '#2f6b4f', '#a9cb6b', '#22513b', '#16231c', '#4b574f', '#3b7f8c', '#3f8f5a', '#e7ebe3', '#f6f7f3']) assert.ok(!css.includes(old), old);
   });
 
   it('the charts on the admin page draw with the three graph colours and their tints only', async () => {
@@ -172,8 +175,8 @@ describe('the Deloitte green palette (Prompt 41)', () => {
       assert.ok(allowed.has(value(name)), `--${name} is ${value(name)}, not a graph colour or its tint`);
     }
     assert.match(css, /--viz-bar: var\(--adm-grad-graph-1\);/);
-    assert.equal(value('viz-correct'), '#26890d', 'Correct is the tick in the primary, not a bar colour');
-    assert.equal(value('viz-heat-ink'), '#222222');
+    assert.equal(value('viz-correct'), '#00593e', 'Correct is the tick in the primary, not a bar colour');
+    assert.equal(value('viz-heat-ink'), '#1a1a1a');
     // results-tokens.css (the paper files' palette) is loaded first, so the admin's names win on the page.
     const main = await read('migration/src/admin-main.ts');
     assert.ok(main.indexOf("'./styles/results-tokens.css'") < main.indexOf("'./styles/admin-tokens.css'"), 'admin-tokens.css after results-tokens.css');
@@ -252,7 +255,7 @@ describe('the Deloitte green palette (Prompt 41)', () => {
     const ring = /:where\(a, button, input, select, textarea, summary, \[tabindex\]\):focus-visible \{([^}]*)\}/.exec(admin)?.[1] ?? '';
     assert.match(ring, /outline: 2px solid var\(--focus\);/);
     assert.match(ring, /box-shadow: 0 0 0 \d+px var\(--adm-accent-glow\);/);
-    assert.equal(resolver(await read(TOKENS))('focus'), '#26890d');
+    assert.equal(resolver(await read(TOKENS))('focus'), '#00593e');
     const look = (await Promise.all(['look-type-bar.css', 'look-surfaces.css', 'look-menus.css'].map((file) => read(`migration/src/styles/admin/${file}`)))).join(String.fromCharCode(10));
     assert.match(look, /border-bottom-color: var\(--adm-accent\);/);
   });

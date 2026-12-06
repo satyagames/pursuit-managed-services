@@ -106,7 +106,7 @@
       <p class="muted small">Print on {paper === 'Letter' ? 'US Letter' : 'A4'} at 100% (not "fit to page"), with headers and footers off. On an iPad, tap Print, or Share and then Print; pinch the preview to save it as a PDF.</p>
     </div>
     {#if cards.length === 0}
-      <p class="muted print-note no-print">No guest has a code waiting. Make the codes on Guests and QR, then come back.</p>
+      <p class="muted print-note no-print">No guest has a code waiting. Make the codes under Guests & QR, inside the client, then come back.</p>
     {/if}
     <div class="print-sheet-wrap" bind:this={wrap}>
       <div class="print-sheet" style:--sheet-zoom={zoom}>
@@ -128,5 +128,5 @@
 </div>
 <StickyBar label="QR sheet" icon="printer" context={loading ? 'Building the sheet...' : `${cards.length} card${cards.length === 1 ? '' : 's'} · ${paper === 'Letter' ? 'US Letter' : 'A4'}, ${perPage} to a page`}
   primary={{ label: 'Print or save as PDF', icon: 'printer', onclick: () => window.print(), disabled: loading || cards.length === 0 }}
-  secondary={{ label: 'Back to Guests and QR', icon: 'arrow-left', onclick: onClose }} />
+  secondary={{ label: 'Back to Guests & QR', icon: 'arrow-left', onclick: onClose }} />
 <svelte:head>{@html `<style>@page { size: ${paper === 'Letter' ? 'letter' : 'A4'}; }</style>`}</svelte:head>
