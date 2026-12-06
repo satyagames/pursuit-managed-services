@@ -163,7 +163,7 @@
   >
     <header class="asset__head">
       <h4 id="{uid}-title">{spec.title}</h4>
-      {#if status}<span class="pill" data-testid="{spec.id}-status">{status}</span>{/if}
+      {#if status}<span class="chip" data-testid="{spec.id}-status">{status}</span>{/if}
     </header>
     <p class="muted small asset__where">{spec.where}</p>
 
@@ -216,7 +216,7 @@
 
     <div class="asset__actions">
       {@render picker(url ? 'Replace picture...' : 'Choose picture...')}
-      {#if url && onremove}<button class="btn" type="button" disabled={disabled || Boolean(busy)} onclick={onremove}>Remove</button>{/if}
+      {#if url && onremove}<button class="btn btn--danger" type="button" disabled={disabled || Boolean(busy)} onclick={onremove}>Remove</button>{/if}
     </div>
     <p class="muted small asset__drop">Or drop a picture here. PNG, JPEG or WebP, up to {formatBytes(MAX_INPUT_BYTES)}; it is cropped and shrunk here, in your browser, to the size above. SVG and animated GIF are not accepted.</p>
     {#if message}<p class="asset__problem" role="alert">{message}</p>{/if}
@@ -242,6 +242,29 @@
     gap: 0.6rem;
     min-width: 0;
     padding: 1rem;
+  }
+
+  /* Prompt 45 (design page 10): on a wide card the picture sits on the right, beside the words and the buttons. */
+  @media (min-width: 1100px) {
+    .asset:not(.asset--compact) {
+      grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
+      column-gap: var(--adm-s5);
+    }
+
+    .asset:not(.asset--compact) > * {
+      grid-column: 1;
+    }
+
+    .asset:not(.asset--compact) > .asset__frame {
+      grid-column: 2;
+      grid-row: 1 / span 6;
+      align-self: start;
+    }
+
+    .asset:not(.asset--compact) > .asset__guidehint {
+      grid-column: 2;
+      grid-row: 7;
+    }
   }
 
   .asset--compact {

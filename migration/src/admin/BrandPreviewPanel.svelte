@@ -30,14 +30,14 @@
   const FRAME = 'Preview of the';
 </script>
 
-<div class="brand__switch" role="group" aria-label="Device">
+<div class="adm-seg brand__devices" role="group" aria-label="Device">
   {#each DEVICES as entry (entry.id)}
-    <button class="btn brand__tab" type="button" aria-pressed={deviceId === entry.id} onclick={() => onDevice(entry.id)}>{entry.label}</button>
+    <button type="button" aria-pressed={deviceId === entry.id} onclick={() => onDevice(entry.id)}>{entry.label}</button>
   {/each}
 </div>
 <div class="brand__switch" role="group" aria-label="Screen">
   {#each SCENES as entry (entry.id)}
-    <button class="btn brand__tab" type="button" aria-pressed={sceneId === entry.id} onclick={() => onScene(entry.id as Look['scene'])}>{entry.label}</button>
+    <button class="btn brand__tab brand__pill" type="button" aria-pressed={sceneId === entry.id} onclick={() => onScene(entry.id as Look['scene'])}>{entry.label}</button>
   {/each}
 </div>
 <BrandPreview {look} {tokens} {device} label="{FRAME} {scene.label} screen on {device.label}, {device.width} by {device.height} pixels" />
@@ -74,6 +74,19 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
+  }
+
+  /* Prompt 45 (design page 10): the device a segmented control across the column, the screens pills. */
+  .brand__devices {
+    display: flex;
+  }
+
+  .brand__devices > button {
+    min-height: 44px;
+  }
+
+  .brand__pill {
+    border-radius: 999px;
   }
 
   .brand__tab[aria-pressed='true'] {
