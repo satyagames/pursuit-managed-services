@@ -131,7 +131,7 @@
               <td>{row.when}{#if row.session.id === fresh}<span class="sessions__new">Just added</span>{/if}{#if row.sequence}<span class="muted small sessions__order">{row.sequence}</span>{/if}</td>
               <td>{row.title || '-'}</td>
               <td>{row.period || '-'}</td>
-              <td><span class="pill" class:pill--live={row.stage === 'Live'} class:pill--ended={row.stage === 'Ended'}>{row.stage}</span></td>
+              <td><span class="chip" class:chip--live={row.stage === 'Live'}>{row.stage}</span></td>
               <td>{sessionTeamWords(assignments, users, row.session)}</td>
             </tr>
           {/each}
@@ -201,8 +201,28 @@
     height: 1.25rem;
   }
 
+  /* (Prompt 45, design page 5) The sessions in their own edge, the head row on the grey band, its words as written. */
   .sessions__scroll {
     overflow-x: auto;
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius-sm);
+  }
+
+  .sessions th {
+    background: var(--adm-surface-2);
+    color: var(--adm-ink);
+    font-size: var(--adm-fs-label);
+    font-weight: var(--fw-semibold);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .sessions tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .sessions td {
+    vertical-align: middle;
   }
 
   .sessions {
@@ -212,7 +232,7 @@
 
   .sessions th,
   .sessions td {
-    padding: 0.6rem 0.75rem;
+    padding: var(--adm-s3) var(--adm-s4);
     border-bottom: 1px solid var(--adm-line);
     text-align: left;
     vertical-align: top;
@@ -222,14 +242,6 @@
     display: block;
   }
 
-  .pill--live {
-    color: var(--adm-ok-ink);
-    background: var(--adm-ok-bg);
-  }
-
-  .pill--ended {
-    color: var(--adm-muted);
-  }
 
 
   .error {

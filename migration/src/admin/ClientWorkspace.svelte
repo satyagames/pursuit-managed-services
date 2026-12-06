@@ -100,4 +100,16 @@
   .workspace > :global(*) {
     margin: 0;
   }
+
+  /* (Prompt 45, design page 5) Sessions and Team each on a card; the one-live note across the page. */
+  .workspace > :global(.part) {
+    padding: var(--adm-s5);
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius);
+    background: var(--adm-surface);
+  }
+
+  .workspace > :global(.adm-message) {
+    max-width: none;
+  }
 </style>
