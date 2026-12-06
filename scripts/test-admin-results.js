@@ -205,3 +205,13 @@ describe('Prompt 38: Results leads with three figures', () => {
     assert.deepEqual(adminResults.leadFigures(rows, { ...check, shift: null })[2], { key: 'shift', figure: '–', label: 'confidence shift · no guest answered both' });
   });
 });
+
+describe('Results: Charts or Downloads first (Prompt 45, decision D6; design pages 20 and 21)', () => {
+  it('Charts first once there is an answer; Downloads first while there is none', async () => {
+    const { downloadsFirst } = await import('../migration/src/lib/results/results-chart-model.js');
+    assert.equal(downloadsFirst({ answers: 0, devices: 0 }), true, 'no answers: Downloads above the waiting charts');
+    assert.equal(downloadsFirst({ answers: 1, devices: 1 }), false, 'an answer: the charts first');
+    assert.equal(downloadsFirst({ answers: 12, devices: 3 }), false);
+    assert.equal(downloadsFirst(null), true, 'nothing read yet: Downloads first');
+  });
+});

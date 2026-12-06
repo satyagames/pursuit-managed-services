@@ -14,7 +14,7 @@
   import { createPageWatcher, type PageWatcher } from '../lib/common/page-watch.js';
   import { adminDelay } from '../lib/common/poll-schedule.js';
   import { REMOVE_VISIT_CONFIRM, canRemoveVisit, forgetNameSources, glanceOf, leadFigures, holdNameSources, keepShownOrder, newestFirst, readNameSources, resultRows, rowsInOrder, rowsToLookForAgain, sessionsNeedingNames, type NameSources } from '../lib/admin/admin-results.js';
-  import { answerCounts, answersFrom, answersOf, chartsOf, namesFor, picturesFor } from '../lib/results/results-chart-model.js';
+  import { answerCounts, answersFrom, answersOf, downloadsFirst, chartsOf, namesFor, picturesFor } from '../lib/results/results-chart-model.js';
   import { GuestAvatar } from '../preview/index.js';
   import { DELETE_SESSION, cardCounts, deleteSessionData, deleteSessionWarning, deletedText, progressText, refusedText, stoppedText } from '../lib/admin/session-delete.js';
   import { focusHeading } from '../lib/common/focus.js';
@@ -468,10 +468,11 @@
 
 <section class="panel sessions-panel" aria-busy={loading || busy}>
   <!-- (Prompt 39: one title row: the title and its line on the left; the view switch, Hide names, Refresh and the time on the right.) -->
-  <PageHead headClass="results-head" icon="bar-chart" title="Results" focusable bind:heading={pageHeading}
-    description={`How each session went: open one for its charts, the people who took part and the reports for leaders; the live session refreshes every ${local ? 'few seconds' : '15 seconds'}.`}>
-    {#snippet actions()}<div class="results-actions">{@render viewSwitch?.()}{#if mayName}<label class="choice"><input type="checkbox" checked={hideNames} onchange={(event) => onHideNames((event.currentTarget as HTMLInputElement).checked)} /><span>Hide names</span></label>{/if}<button class="btn btn--small" type="button" onclick={() => refreshAll()} disabled={busy}>Refresh</button><span class="muted results-updated" data-testid="results-updated">{updated}</span></div>{/snippet}
+  <PageHead headClass="results-head" title="Results" focusable bind:heading={pageHeading}
+    description={`How each session went: open one for its charts, the people who took part and the reports for leaders. The live session refreshes every ${local ? 'few seconds' : '15 seconds'}.`}>
   </PageHead>
+  <!-- (Prompt 45, design page 20: the view switch, Hide names, Refresh and the time on one row under the title.) -->
+  <div class="results-actions">{@render viewSwitch?.()}{#if mayName}<label class="choice"><input type="checkbox" checked={hideNames} onchange={(event) => onHideNames((event.currentTarget as HTMLInputElement).checked)} /><span>Hide names</span></label>{/if}<button class="btn btn--small" type="button" onclick={() => refreshAll()} disabled={busy}>Refresh</button><span class="muted results-updated" data-testid="results-updated">{updated}</span></div>
   {#if loading}<div class="adm-card adm-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p class="sr-only" role="status">Loading results...</p>
   {:else if error}<p class="error" role="alert">{error}</p>
   {:else if sessionRows.length === 0}<div class="adm-empty"><Icon name="bar-chart" /><p>No sessions yet. Results appear here once a session has gone live on Today.</p></div>
@@ -537,7 +538,9 @@
           {#each glanceOf(card.tracks, answered) as each (each.key)}<li class="glance__item" data-glance={each.key}><span class="glance__figure">{each.figure}</span><span class="glance__label">{each.label}</span></li>{/each}
         </ul>
         {#if card.unreadable}<p class="notice card__unreadable" role="status" data-testid="unreadable-notice"><strong>{card.unreadable}</strong></p>{/if}
-        {#if may('results.export', session)}<ReportExports sessionId={session.id} clientName={card.clientName} {hideNames} {onToast} />{/if}
+        {#snippet downloads()}{#if may('results.export', session)}<ReportExports sessionId={session.id} clientName={card.clientName} {hideNames} {onToast} />{/if}{/snippet}
+        <!-- (Prompt 45, decision D6: Downloads first while the session has no answer, after the charts once it has.) -->
+        {#if downloadsFirst(answered)}{@render downloads()}{/if}
         <!-- (Phase 12, F-08: the charts before the people. Prompt 34: open unless folded, the confidence check first.) -->
         <details class="tally" open={!shutResults.includes(session.id)} ontoggle={(event) => { const isOpen = (event.currentTarget as HTMLDetailsElement).open; if (isOpen) void readRosterForFaces(session.id); shutResults = isOpen ? shutResults.filter((id) => id !== session.id) : [...new Set([...shutResults, session.id])]; }}>
           <summary class="tally__summary"><Icon name="chevron-right" size={18} /><span>Charts</span><span class="muted">{answersFrom(answered)}</span></summary>
@@ -558,6 +561,7 @@
             </div>
           {/if}
         </details>
+        {#if !downloadsFirst(answered)}{@render downloads()}{/if}
         <!-- (Prompt 33: the people who took part are folded under the charts, closed on every visit; Prompt 34: the QR codes' count beside them.) -->
         <Fold title="People" icon="users" summary={[card.tracks.length === 1 ? '1 person' : `${card.tracks.length} people`, card.codes.length ? `QR codes: ${counts(card.codes)}` : ''].filter(Boolean).join(' · ')} testid="participant-details">
           {#if card.tracks.length === 0}<p class="card__note muted">No one has joined yet: people appear here as their iPads open the session.</p>
@@ -637,7 +641,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: flex-start;
+    margin-bottom: var(--adm-s4);
     gap: var(--adm-s3);
   }
 
@@ -760,6 +765,7 @@
   }
 
   /* Every row two lines, one height: the client; the date, the status's chip and the answers. The chosen one a 3 px primary edge on a wash. */
+  /* Prompt 45 (design page 20): each session a card, its state's chip on the right; the chosen one a thick primary edge. */
   .session-list__item {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -769,11 +775,10 @@
     gap: var(--adm-s1);
     width: 100%;
     min-height: 72px;
-    padding: var(--adm-s3) var(--adm-s4) var(--adm-s3) calc(var(--adm-s4) - 3px);
+    padding: var(--adm-s3) var(--adm-s4);
     border: 1px solid var(--adm-line);
-    border-left: 3px solid transparent;
-    border-radius: 0;
-    background: var(--adm-card);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface);
     color: var(--adm-ink);
     font: inherit;
     text-align: left;
@@ -781,12 +786,12 @@
   }
 
   .session-list__item:hover {
-    background: var(--adm-wash);
+    background: var(--adm-primary-wash);
   }
 
   .session-list__item[aria-current='true'] {
-    border-left-color: var(--adm-primary);
-    background: var(--adm-primary-wash);
+    border-color: var(--adm-primary);
+    box-shadow: inset 0 0 0 1px var(--adm-primary);
   }
 
   .session-list__name {
@@ -866,9 +871,10 @@
   .glance__item {
     display: grid;
     gap: 0.1rem;
-    padding: 0.75rem 1rem;
-    border-left: 4px solid var(--adm-lime);
-    background: var(--adm-wash);
+    padding: var(--adm-s3) var(--adm-s4);
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface);
   }
 
   .glance__figure {

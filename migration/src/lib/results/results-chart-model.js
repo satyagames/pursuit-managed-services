@@ -22,7 +22,7 @@ import { aopResults, byGroup, countedGrid, whereToStart } from './aop-math.js';
 import { people, byTime, whoOf, wholePercents, listOf, labelOf } from './chart-answers.js';
 import { topWords } from './chart-words.js';
 // (Prompt 44: who answered and the shares are lib/results/chart-answers.js, the words of written answers lib/results/chart-words.js; their names are passed on here, as before.)
-export { namesFor, picturesFor, answersOf, people, numberWords, FEW_ANSWERS, fewAnswersLine, answerCounts, answersFrom, wholePercents } from './chart-answers.js';
+export { namesFor, picturesFor, answersOf, people, numberWords, FEW_ANSWERS, fewAnswersLine, answerCounts, answersFrom, wholePercents, downloadsFirst } from './chart-answers.js';
 export { TOP_WORDS, FIRST_COMMENTS, STOP_WORDS, wordsIn, foldPlural, topWords, segmentsOf } from './chart-words.js';
 
 /** @typedef {{ id: string, label?: string, value?: unknown, correct?: boolean | null, count?: number, score?: number, [key: string]: any }} TallyOption */
