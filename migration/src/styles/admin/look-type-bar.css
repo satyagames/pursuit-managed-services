@@ -160,6 +160,11 @@ html {
   background: var(--adm-dark-2);
 }
 
+/* (The primary green ring is under 3:1 on the black bar: the bar's ring is its white, as the tabs' is.) */
+.btn--bar:focus-visible {
+  outline-color: var(--adm-bar-text);
+}
+
 .login__brand {
   background: var(--adm-surface);
   border: 1px solid var(--adm-line);
@@ -229,7 +234,7 @@ html {
 .shell__nav .tab:focus-visible {
   outline-color: var(--adm-bar-text);
   outline-offset: -6px;
-  box-shadow: none;
+  box-shadow: inset 0 0 0 8px var(--adm-accent-glow);
 }
 
 /* Menu: below 1,024 px only. */
@@ -307,9 +312,36 @@ html {
 /* A phone: the bar may take two lines; the product's words go (the wordmark and the spoken name stay). */
 @media (max-width: 599px) {
   .shell__bar {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: 'brand end' 'nav who';
+    row-gap: 0;
     height: auto;
     min-height: var(--adm-bar-h);
     padding-block: var(--adm-s1);
+  }
+
+  /* (Menu and the person's name take the second line, Lock stays on the first: nothing sits on the name or cuts it.) */
+  .shell__brand {
+    grid-area: brand;
+  }
+
+  .shell__nav {
+    grid-area: nav;
+  }
+
+  .shell__end {
+    display: contents;
+  }
+
+  .shell__end > :first-child {
+    grid-area: who;
+    justify-self: end;
+    min-width: 0;
+  }
+
+  .shell__end > .btn--bar {
+    grid-area: end;
+    justify-self: end;
   }
 
   .shell__title {

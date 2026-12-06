@@ -1,3 +1,4 @@
+import { chooseTab } from './admin-local.js';
 import { test, expect, type Page } from '@playwright/test';
 import { encodeAnswer } from '../../migration/src/lib/participant/aop-answer.js';
 import { mockApi } from './fixtures.js';
@@ -33,8 +34,8 @@ const shot = async (page: Page, name: string) => {
   await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true, mask: [page.locator('[data-volatile], time, .toast')] });
 };
 const tab = async (page: Page, name: string) => {
-  await page.getByRole('tab', { name, exact: true }).click();
-  await expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
+  await chooseTab(page, name); // (Prompt 45: Content and Guests & QR open in a client's workspace)
+  if (name !== 'Content' && name !== 'Guests and QR') await expect(page.getByRole('tab', { name: name, exact: true })).toHaveAttribute('aria-selected', 'true');
 };
 
 async function openAdmin(page: Page, width = 1440, hash = '') {
@@ -52,7 +53,8 @@ test.describe('the admin page, every screen', () => {
     test(`the shell and Today at ${width}`, async ({ page }) => {
       await openAdmin(page, width);
       await shot(page, `admin-today-${width}`);
-      await page.getByRole('button', { name: /^Change/ }).first().click();
+      // (Prompt 45: Session settings is a card, open by default; the picture is of it folded.)
+      await page.getByTestId('settings-toggle').click();
       await shot(page, `admin-today-settings-${width}`);
     });
   }
@@ -61,14 +63,14 @@ test.describe('the admin page, every screen', () => {
     await openAdmin(page);
     await tab(page, 'Clients');
     await shot(page, 'admin-clients');
-    await page.getByRole('button', { name: 'Sessions and team: Kroger' }).click();
-    await expect(page.locator('.clients__detail')).toBeVisible();
+    await page.getByRole('button', { name: 'View details: Kroger' }).click();
+    await expect(page.locator('.workspace')).toBeVisible();
     await shot(page, 'admin-clients-open');
 
     await tab(page, 'Content');
     await expect(page.locator('.content-activities')).toBeVisible();
     await shot(page, 'admin-content-activities');
-    await page.locator('.content-strip__tab[data-view="brand"]').click();
+    await page.locator('.ws__tab[data-view="brand"]').click();
     await expect(page.locator('.brand__preview')).toBeVisible();
     await shot(page, 'admin-content-brand');
 

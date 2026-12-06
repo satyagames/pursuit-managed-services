@@ -305,6 +305,10 @@ seven sizes.
   inside Playwright's Chromium, no system tool; also `node scripts/render-pdf-pages.js <file.pdf>`) and its times to
   `test-results/report/browser.json`. Run it after touching `migration/src/lib/exports/` (`leader-report*.js`, `report-fonts.js`),
   `admin/ReportExports.svelte` or `scripts/build-report-fonts.py`, and LOOK at the pictures.
+- `scripts/migration-tests/design-compare.spec.ts` (Prompt 45) — the designer's PDF beside the built admin page at 1,360 px: render the PDF
+  first with `node scripts/render-pdf-pages.js docs/design/PMS-Admin-Updated-designs.pdf test-results/design-compare/pdf --scale 1`, then run
+  the spec (Chromium); each page's pair is `test-results/design-compare/pNN-design.png` and `pNN-page.png`, to be looked at side by side. It
+  asserts only that each screen opened. What was found is in [docs/REFACTOR-45.md](REFACTOR-45.md).
 - `npm run build:report-fonts` — `python3 scripts/build-report-fonts.py` (needs `pip install fonttools`): subsets Open Sans Regular and Bold
   for the leader report's PDF into `migration/src/assets/report-fonts/open-sans-report.js` (generated, committed, with the licence text
   beside it). Re-run only when the source TTFs or the ranges change; builds never need Python.

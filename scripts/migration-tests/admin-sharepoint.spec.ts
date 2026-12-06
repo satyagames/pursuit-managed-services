@@ -145,7 +145,7 @@ test('Go live costs only what it needs: the session, AppSettings, and one read t
 
   // The client that is live has no Go live to press again (Prompt 38: the bar offers the wall instead), and nothing is sent.
   fake.reset();
-  await expect(page.getByTestId('bar-wall')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open display' })).toBeVisible(); // (Prompt 45: Share's Open display)
   await expect(goLiveButton(page)).toHaveCount(0);
   await quiet(page);
   expect(fake.requests.filter((entry) => entry.method !== 'GET' && !/\$batch|contextinfo/.test(entry.path))).toEqual([]);

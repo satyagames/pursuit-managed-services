@@ -5,6 +5,7 @@ import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { inspectPdf, squash } from '../pdf-inspect.js';
 import { axeCheck, describeFindings, type Finding } from './a11y-support.js';
+import { chooseTab } from './admin-local.js';
 import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, type Fake } from './sharepoint.js';
 import { TITLE } from '../sharepoint-fake.js';
 
@@ -299,7 +300,14 @@ function asSeededBefore(fake: Fake) {
     if (row.AppId === 'c-kroger') row.LogoUrl = OLD_LOGO;
   }
 }
-const clientRow = (page: Page, name: string) => page.locator('.client-row').filter({ hasText: name });
+const clientRow = (page: Page, name: string) => page.locator('.client-card').filter({ hasText: name });
+const SLUGS: Record<string, string> = { Kroger: 'kroger', "Domino's": 'dominos', 'Acme Foods': 'acme' };
+/** Prompt 45: a client's Activities, opened by its address (Content's client picker is gone). */
+async function openActivities(page: Page, name: string) {
+  await page.evaluate((hash) => { window.location.hash = hash; }, `#clients/${SLUGS[name]}/activities`);
+  await expect(page.locator('#workspace-heading')).toHaveText(name);
+  await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
+}
 
 test('Clients and Content say "Sample content" for the two seeded clients until somebody confirms, which records who and when; a client made by hand shows none (SAM-2)', async ({ page }) => {
   const { fake } = await sampleSite();
@@ -324,16 +332,16 @@ test('Clients and Content say "Sample content" for the two seeded clients until 
   expect(stored.ThemeVersion, 'and its version did not move').toBe(1);
 
   // Content: the same notice for the client chosen there.
-  await page.getByRole('tab', { name: 'Content', exact: true }).click();
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: "Domino's" });
+  await chooseTab(page, 'Content');
+  await openActivities(page, "Domino's");
   await expect(page.getByTestId('sample-notice')).toHaveText(new RegExp(`^${SAMPLE_NOTICE}\\s*Mark as confirmed$`));
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Kroger' });
+  await openActivities(page, 'Kroger');
   await expect(page.getByTestId('sample-notice')).toHaveCount(0);
   await expect(page.getByTestId('sample-confirmed')).toContainText('Confirmed by Facilitator (Casey Example)');
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Acme Foods' });
+  await openActivities(page, 'Acme Foods');
   await expect(page.locator('[data-testid^="sample-"]')).toHaveCount(0);
   // Confirm Domino's from Content, and the list agrees after a reload (it is stored, not remembered by the page).
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: "Domino's" });
+  await openActivities(page, "Domino's");
   await page.getByTestId('sample-notice').getByRole('button', { name: 'Mark as confirmed' }).click();
   await expect(page.getByTestId('sample-confirmed')).toContainText('Confirmed by');
   await page.reload();
@@ -370,7 +378,8 @@ test('a site seeded before Phase 9b: Kroger shows its name in type, not the draw
   await expect(clientRow(page, 'Kroger')).toBeVisible();
   await expect(clientRow(page, 'Kroger').locator('img.logo')).toHaveCount(0);
   await expect(clientRow(page, 'Kroger').getByTestId('sample-notice')).toBeVisible();
-  await expect(clientRow(page, 'Acme Foods').locator('img.logo')).toHaveCount(1);
+  // (Prompt 45, design page 4: a client's card draws no logo, so no card has one, a client made by hand included.)
+  await expect(page.locator('.client-card img')).toHaveCount(0);
   // The Live display: no logo chip.
   await page.goto(`${pageUrl('admin.html')}#live-display/${session.id}`);
   await expect(page.locator('.live__client')).toHaveText('Kroger');
@@ -442,14 +451,14 @@ test('axe finds nothing on the new states: the notices, the Remove buttons, the 
   await clientRow(admin, 'Kroger').getByRole('button', { name: 'Mark as confirmed' }).click();
   await expect(clientRow(admin, 'Kroger').getByTestId('sample-confirmed')).toBeVisible();
   await look(admin, 'Clients with a confirmed sample');
-  await admin.getByRole('tab', { name: 'Content', exact: true }).click();
-  await admin.getByLabel('Client', { exact: true }).selectOption({ label: "Domino's" });
+  await openActivities(admin, "Domino's");
   await expect(admin.getByTestId('sample-notice')).toBeVisible();
   await look(admin, 'Content with the sample notice');
   // Today with the warning beside "How people are identified" (a live staff-mode session).
   await admin.getByRole('tab', { name: 'Today', exact: true }).click();
   await admin.getByRole('button', { name: 'Go live' }).click();
-  await admin.getByTestId('settings-toggle').click(); // (Prompt 43: the notice is in the open panel, under Identification)
+  // (Prompt 43: the notice is in the open panel, under Identification; Prompt 45: the panel starts open.)
+  if (await admin.getByTestId('settings-toggle').getAttribute('aria-expanded') !== 'true') await admin.getByTestId('settings-toggle').click();
   await expect(admin.getByTestId('staff-mode-warning')).toBeVisible();
   await look(admin, 'Today with the staff-mode warning beside the controls');
 

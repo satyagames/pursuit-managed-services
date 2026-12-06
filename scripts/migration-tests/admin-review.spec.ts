@@ -10,7 +10,7 @@ import { open, settled, site, type Site } from './explain-support.js';
 const out = fileURLToPath(new URL('../../test-results/admin/review/', import.meta.url));
 const SIZES = [{ width: 1366, height: 650 }, { width: 1920, height: 950 }, { width: 683, height: 700 }] as const;
 /** What the primary green of the main action paints (--adm-primary; the browser code at the line that checks it spells the same colour). */
-const GREEN = 'rgb(47, 107, 79)'; // --adm-primary, #2F6B4F (Prompt 38; it was #237F0C)
+const GREEN = 'rgb(0, 89, 62)'; // --adm-primary, #00593E (Prompt 45, D3; it was #2F6B4F, Prompt 38)
 /** Problems left on purpose, by the start of their words: each one is in the report with its reason. */
 const LEFT: string[] = [];
 
@@ -19,9 +19,10 @@ const VIEWS: View[] = [
   { name: 'Today', hash: 'today' },
   { name: 'Clients', hash: 'clients' },
   { name: 'Clients › Kroger', hash: 'clients', then: async (page) => { await page.locator('#sessions-c-kroger').click(); } },
-  { name: 'Content › Activities', hash: 'content' },
-  { name: 'Content › Brand', hash: 'content/brand' },
-  { name: 'Guests and QR', hash: 'guests' },
+  // (Prompt 45: Activities, Brand and Guests & QR are tabs inside the client.)
+  { name: 'Content › Activities', hash: 'clients/kroger/activities' },
+  { name: 'Content › Brand', hash: 'clients/kroger/brand' },
+  { name: 'Guests and QR', hash: 'clients/kroger/guests' },
   { name: 'Results', hash: 'results' },
   { name: 'People', hash: 'users' },
   { name: 'People › Mathur, Pulkit', hash: 'users', then: async (page) => { await page.getByRole('button', { name: 'Open Mathur, Pulkit' }).click(); } },
@@ -33,11 +34,11 @@ function readPage() {
   const shown = (el: Element) => { const box = (el as HTMLElement).getBoundingClientRect(); return box.width > 0 && box.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
   const words = (el: Element) => (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim();
   const body = document.querySelector('.shell__body')!;
-  const head = [...body.querySelectorAll('.panel__head')].find(shown);
+  const head = [...body.querySelectorAll('.panel__head, .today__head')].find(shown); // (Prompt 45: Today's head is its own)
   if (!head) problems.push('no title line');
   else {
     const title = head.querySelector('h2');
-    if (!title?.querySelector('svg')) problems.push(`title "${words(title ?? head)}" has no icon`);
+    if (title?.querySelector('svg')) problems.push(`title "${words(title ?? head)}" has an icon`); // (Prompt 45: the design's titles are words only)
     if (!head.querySelector('p')) problems.push(`title "${words(title ?? head)}" has no sentence under it`);
     const mains = [...head.querySelectorAll('.btn--primary')].filter(shown);
     if (mains.length > 1) problems.push(`title line has ${mains.length} main actions: ${mains.map(words).join(', ')}`);
@@ -50,7 +51,8 @@ function readPage() {
     if (/^(Save|OK|Submit)$/i.test(name)) problems.push(`a button only says "${name}"`);
     if (box.height < 43.5 || box.width < 43.5) problems.push(`"${name}" is ${Math.round(box.width)} x ${Math.round(box.height)} px, under 44`);
     if ((button as HTMLElement).scrollWidth > (button as HTMLElement).clientWidth + 1) problems.push(`"${name}" is clipped`);
-    if (button.classList.contains('btn--primary') && getComputedStyle(button).backgroundColor !== 'rgb(47, 107, 79)') problems.push(`main action "${name}" is not the primary green`);
+    // (Prompt 45: a main action that cannot be pressed yet, Save brand with nothing changed or Add guest with no name, is drawn as disabled.)
+    if (button.classList.contains('btn--primary') && !(button as HTMLButtonElement).disabled && getComputedStyle(button).backgroundColor !== 'rgb(0, 89, 62)') problems.push(`main action "${name}" is not the primary green`);
   }
   for (const foot of [...body.querySelectorAll('.dialog__actions, .form__foot')].filter(shown)) {
     const buttons = [...foot.querySelectorAll('button')].filter(shown);

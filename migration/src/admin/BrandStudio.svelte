@@ -462,7 +462,7 @@
 
   .brand__preview {
     position: sticky;
-    top: calc(var(--adm-sticky-top, 0px) + var(--adm-s4));
+    top: calc(var(--adm-sticky-top, var(--adm-bar-h, 0px)) + var(--adm-s4));
     display: grid;
     gap: 0.6rem;
     min-width: 0;

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { sha256Hex } from '../../migration/src/lib/admin/sha256.js';
 import { localDate } from '../../migration/src/lib/admin/admin-today.js';
 import { qrImage } from '../../migration/src/lib/admin/admin-links.js';
+import { chooseTab } from './admin-local.js';
 import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, shape, type Fake } from './sharepoint.js';
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
@@ -96,7 +97,8 @@ test('Content loads in 3 requests from the PIN, and an activity or a client pick
   expect(load, `from Unlock to Content: ${load.join(' | ')}`).toHaveLength(3);
   expect(load.some((entry) => /contextinfo/.test(entry)), 'no second write token').toBe(false);
   expect(load.filter((entry) => entry.startsWith('POST /$batch'))).toHaveLength(2);
-  expect(fake.requests.find((entry) => entry.parts)!.parts!.map(shape)).toEqual(['GET appsettings', 'GET clients', 'GET sections']);
+  // (Prompt 45: Content opens inside the client workspace, whose tab cards and Live now chip need the sessions: the same batch gains one part.)
+  expect(fake.requests.find((entry) => entry.parts)!.parts!.map(shape)).toEqual(['GET appsettings', 'GET clients', 'GET sessions', 'GET sections']);
   expect(fake.requests.filter((entry) => entry.method !== 'GET' && !/contextinfo|\$batch/.test(entry.path)), 'it only reads').toEqual([]);
   measured.contentLoadFromPin = { requests: load.length, breakdown: load };
 
@@ -109,7 +111,7 @@ test('Content loads in 3 requests from the PIN, and an activity or a client pick
   measured.selectAnActivity = { requests: 1 };
 
   fake.reset();
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: "Domino's" });
+  await page.evaluate(() => { window.location.hash = '#clients/dominos/activities'; }); // (Prompt 45: a client is opened by its address)
   await expect(titles(page).first()).toHaveText("Domino's History");
   await expect(page.locator('.content-detail .row').first()).toContainText("Domino's");
   await quiet(page);
@@ -146,7 +148,7 @@ test('copying two activities on SharePoint: every record once, the activity last
   const fake = await site('c-kroger');
   await openOn(page, fake);
   await expect(titles(page).first()).toBeVisible();
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: "Domino's" });
+  await page.evaluate(() => { window.location.hash = '#clients/dominos/activities'; });
   await expect(titles(page).first()).toHaveText("Domino's History");
   await quiet(page);
 
@@ -188,7 +190,7 @@ test('copying two activities on SharePoint: every record once, the activity last
 test('a failed write in a copy on SharePoint leaves nothing of that activity, and running it again writes only what is missing', async ({ page }) => {
   const fake = await site('c-kroger');
   await openOn(page, fake);
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: "Domino's" });
+  await page.evaluate(() => { window.location.hash = '#clients/dominos/activities'; });
   await expect(titles(page).first()).toHaveText("Domino's History");
   await page.getByRole('button', { name: 'Copy from another client...' }).click();
   await dialogOf(page).getByRole('checkbox', { name: /^Kroger's History/ }).check();
@@ -287,10 +289,12 @@ test('smoke: Content, a new activity, the copy dialog, and Guests with its print
   page.on('console', (message) => { if (message.type() === 'error') problems.push(`console: ${message.text()}`); });
   const fake = await site('c-kroger', 14);
   const served = await openOn(page, fake);
-  await expect(page.getByRole('navigation', { name: 'Admin sections' }).getByRole('tab')).toHaveText(['Today', 'Clients', 'Content', 'Guests and QR', 'Results']);
-  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('c-kroger');
-  await expect(page.locator('.content-client .pill--live')).toHaveText('LIVE NOW');
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: "Domino's" });
+  await expect(page.getByRole('navigation', { name: 'Admin sections' }).getByRole('tab')).toHaveText(['Today', 'Clients', 'Results']);
+  // (Prompt 45: #content opens the live client's Activities in its workspace; another client is opened by its address.)
+  await expect(page.locator('#workspace-heading')).toHaveText('Kroger');
+  await expect(page.getByTestId('ws-state')).toHaveText('Live now');
+  await page.evaluate(() => { window.location.hash = '#clients/dominos/activities'; });
+  await expect(page.locator('#workspace-heading')).toHaveText("Domino's");
   await expect(titles(page)).toHaveText(["Domino's History", 'Guess the Innovation']);
   await page.getByRole('button', { name: 'Add activity' }).click();
   await dialogOf(page).getByLabel('Name', { exact: true }).fill('Menu Deep Dive');
@@ -308,7 +312,7 @@ test('smoke: Content, a new activity, the copy dialog, and Guests with its print
   expect(await page.locator('.preview__frame').evaluate((element) => (element as HTMLElement).dataset.themeSource)).toBe('stored');
   await page.keyboard.press('Escape');
 
-  await page.getByRole('tab', { name: 'Guests and QR', exact: true }).click();
+  await chooseTab(page, 'Guests and QR');
   await page.getByRole('button', { name: /^Make (\d+ )?QR codes?$/ }).click();
   await expect(page.getByTestId('guest-report')).toHaveText('Made 14 codes. Everyone who can scan has one.', { timeout: 30_000 });
   await page.getByRole('button', { name: /^Print QR sheet/ }).click();
@@ -326,7 +330,7 @@ test('smoke: Content, a new activity, the copy dialog, and Guests with its print
   expect(layout).toEqual([{ cards: 12, columns: 3, rows: 4, width: Math.round((61 * 96) / 25.4), noPrint: 'none' }, { cards: 2, columns: 2, rows: 1, width: Math.round((61 * 96) / 25.4), noPrint: 'none' }]);
   await page.screenshot({ path: `${shots}guests-print-${browserName}.png` });
   await page.emulateMedia({ media: 'screen' });
-  await page.getByRole('button', { name: 'Back to Guests and QR' }).click();
+  await page.getByRole('button', { name: 'Back to Guests & QR' }).click();
   await expect(page.getByRole('heading', { name: 'Guest list' })).toBeVisible();
   expect(served.unexpected).toEqual([]);
   expect(problems).toEqual([]);

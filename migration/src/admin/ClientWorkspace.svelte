@@ -16,7 +16,7 @@
 
   type Client = { id: string; name: string; slug?: string; status?: string; logoUrl?: string | null; industry?: string | null; region?: string | null };
 
-  let { client, clients = [], access = null, onEdit, editor, onToast }: {
+  let { client, clients = [], access = null, onEdit, editor, onToast, onTags }: {
     client: Client;
     /** Every client Clients read: the suggestions for Industry and Region. */
     clients?: Client[];
@@ -26,6 +26,8 @@
     onEdit?: () => void;
     editor?: Snippet;
     onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
+    /** (Prompt 45) Its Industry and Region as just saved, for the clients list it goes back to. */
+    onTags?: (tags: { industry: string; region: string }) => void;
   } = $props();
 
   let settings = $state<any>(null);
@@ -39,7 +41,7 @@
   /** (Prompt 33) Whether Add session or Add team member is open. */
   let planning = $state(false);
   let teaming = $state(false);
-  /** Its Industry and Region as saved here (Clients reads them again on the way back). */
+  /** Its Industry and Region as saved here (Prompt 45: Clients' list takes them through onTags). */
   let tags = $state<{ industry: string; region: string } | null>(null);
   const shown = $derived({ ...client, ...(tags ?? {}) });
 
@@ -83,7 +85,7 @@
   {#if loading}<p class="muted" role="status">Loading sessions and team...</p>
   {:else if error}<p class="error" role="alert">{error}</p>
   {:else}
-    <ClientAbout client={shown} {clients} {access} onSaved={(saved) => { tags = saved; }} {onToast} {onEdit} />
+    <ClientAbout client={shown} {clients} {access} onSaved={(saved) => { tags = saved; onTags?.(saved); }} {onToast} {onEdit} />
     {@render editor?.()}
     <p class="adm-message" data-testid="one-live-limit">{ONE_LIVE_LIMIT}</p>
     <ClientSessions {client} {access} {sessions} {settings} {users} {assignments} {fiscalStartMonth} bind:open={planning} onPlanned={(words, id, ownTeam) => void planned(words, id, ownTeam)} {onToast} />

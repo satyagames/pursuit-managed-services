@@ -183,6 +183,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex: none;
     width: 44px;
     height: 44px;
     margin: -8px -8px 0 0;

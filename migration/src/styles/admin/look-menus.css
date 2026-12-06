@@ -39,6 +39,14 @@
   list-style: none;
 }
 
+/* (Prompt 45) Inside a box that scrolls sideways (the guest list's table), drawn fixed to the window so that box does not cut it; MoreMenu places it. */
+.adm-menu__list--fixed {
+  position: fixed;
+  inset-inline-end: auto;
+  bottom: auto;
+  z-index: 40;
+}
+
 .adm-menu__list button {
   display: flex;
   align-items: center;

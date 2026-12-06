@@ -2183,6 +2183,27 @@ They replace Prompt 38's one line of the three settings with Change and Done (`c
 - **The budget.** The participant page did not change (`PHASE_43` in `scripts/bundle-budget.js`). The brief asked the admin page to stay under
   700,000 B; it already stood at 718,034 B, so it is held to its 720,000 B budget: 719,982 B when the work stopped.
 
+## Rules from Prompt 45 (the admin page as the design draws it; keep them holding)
+
+The designer's "PMS Admin - Updated designs" decides layout, look, order and words; where it is silent the code's behaviour stays. The record is
+[REFACTOR-45.md](REFACTOR-45.md); the decisions D1 to D6 are in [DECISIONS.md](DECISIONS.md#the-client-workspace-prompt-45).
+
+- **The bar** is black with Today, Clients, Results and People (`lib/admin/tabs.js`). Content and Guests & QR are tabs inside a client:
+  `lib/admin/workspace.js` lists the four tab cards, builds and reads their addresses, redirects the old ones, and says which a role draws. A
+  role's reach is unchanged (`workspaceTabsFor` over `tabAllowed` and `contentModes`); a tab it cannot reach is not drawn.
+- **No old address is built** outside `workspace.js` (`#content`, `#sections`, `#guests`, `#people`): a link to a moved screen uses `tabAddress`.
+- **Today** (pages 1 and 2): the title and one line (D1's words), the Session group (client, date, a Live chip), then the readiness card
+  (its head says Ready or Not ready, with Check again, Go live or End session), each open check in its own decision box with a word and an
+  icon, and Passed checks; then Previous sessions. Session settings are segmented radios and switches, saved as they change; Share and the
+  status beside them. `readinessHead` and `sessionRowWords` (`lib/admin/today-view.js`) hold the words.
+- **The shared look** is classes, not components: `.adm-seg`, `.adm-switch` (a 44 px target), `.adm-stat`, `.adm-message`, `.adm-decision`,
+  `.chip` in `styles/admin/`. Body text stays 16 px (CLAUDE.md rule 9) where the design writes 14 px.
+- **Guests & QR** (pages 14 to 16): the message strip, the top actions, four stat cards, Add guest beside the guest list (a table with QR
+  status and the row's actions), the QR card with Copy link and Download PNG. Disable, Enable and Replace code are in the row's "···" menu.
+- **Results** (pages 20 and 21): Charts then Downloads with answers, Downloads first without (`downloadsFirst`).
+- **People** (pages 18 and 19): Active and Turned off as chips, role filters as pills, a card per person, "No people match" with Clear filters.
+- A capability the design does not draw is kept in the quietest sensible place and listed in REFACTOR-45.md, "Found, not changed".
+
 ## Architecture (Prompt 44; keep it holding)
 
 A refactor of structure only: the pages were compared with `pms-43`'s, picture by picture and byte by byte, after every step. The record is

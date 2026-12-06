@@ -15,14 +15,39 @@
   let list = $state<HTMLUListElement>();
   const id = `more-${Math.random().toString(36).slice(2, 9)}`;
 
+  /** (Prompt 45) Where the menu is drawn when a box that scrolls sideways would cut it (the guest list's table): fixed to the window, by its button. */
+  let fixedAt = $state<{ top: number; right: number } | null>(null);
+
   const entries = () => [...(list?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])];
+
+  /** The nearest box around the button that cuts what overflows it, if any. */
+  function clipper(from: HTMLElement) {
+    for (let node = from.parentElement; node && node !== document.body; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.overflowX !== 'visible' || style.overflowY !== 'visible') return node;
+    }
+    return null;
+  }
+
+  /** Puts a fixed menu under its button, or above it when below would run past the window. */
+  function place() {
+    if (!button || !list || !fixedAt) return;
+    const box = button.getBoundingClientRect();
+    const below = box.bottom + 4;
+    const above = box.top - list.offsetHeight - 4;
+    fixedAt = { top: below + list.offsetHeight > window.innerHeight && above > 0 ? above : below, right: window.innerWidth - box.right };
+  }
 
   async function show() {
     open = true;
     up = false;
+    fixedAt = button && clipper(button) ? { top: 0, right: 0 } : null;
     await tick();
-    const room = button?.closest('.adm-sticky-col')?.getBoundingClientRect().bottom ?? window.innerHeight;
-    if (list && button && list.getBoundingClientRect().bottom > room && button.getBoundingClientRect().top - list.offsetHeight > 0) up = true;
+    if (fixedAt) place();
+    else {
+      const room = button?.closest('.adm-sticky-col')?.getBoundingClientRect().bottom ?? window.innerHeight;
+      if (list && button && list.getBoundingClientRect().bottom > room && button.getBoundingClientRect().top - list.offsetHeight > 0) up = true;
+    }
     await tick();
     entries()[0]?.focus();
   }
@@ -49,6 +74,7 @@
 </script>
 
 <svelte:document onpointerdown={onOutside} />
+<svelte:window onscroll={() => { if (open && fixedAt) place(); }} onresize={() => { if (open && fixedAt) place(); }} />
 
 <div class="adm-menu">
   <button bind:this={button} class="btn btn--icon" type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={id}
@@ -57,7 +83,8 @@
   </button>
   {#if open}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <ul bind:this={list} id={id} class="adm-menu__list" class:adm-menu__list--up={up} role="menu" aria-label={label} onkeydown={onKey}>
+    <ul bind:this={list} id={id} class="adm-menu__list" class:adm-menu__list--up={up} class:adm-menu__list--fixed={fixedAt !== null}
+      style={fixedAt ? `top: ${fixedAt.top}px; right: ${fixedAt.right}px;` : undefined} role="menu" aria-label={label} onkeydown={onKey}>
       {#each items as item (item.label)}
         <li role="none">
           <button type="button" role="menuitem" class:is-danger={item.danger} disabled={item.disabled} onclick={() => { hide(); item.onclick(); }}>

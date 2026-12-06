@@ -41,6 +41,10 @@ async function unlock(page: Page, hash = '#clients') {
   await page.getByRole('button', { name: 'Unlock' }).click();
 }
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
+/** Guests & QR, a tab inside the live client since Prompt 45 (its old address, #guests, opens it). */
+async function openGuests(page: Page) {
+  await page.evaluate(() => { window.location.hash = '#guests'; });
+}
 const banner = (page: Page) => page.getByTestId('session-banner');
 const RAW = /\b403\b|access denied|you do not have permission|FedAuth|digest|token/i;
 /** The page's words, without the banner's Details (which holds SharePoint's own on purpose). */
@@ -54,12 +58,12 @@ test('a sign-in that stopped being accepted is renewed by the hidden frame: the 
   const fake = await site();
   const renewal = await serve(page, fake);
   await unlock(page);
-  await expect(page.locator('.row').filter({ hasText: 'Kroger' })).toBeVisible();
+  await expect(page.locator('.client-card').filter({ hasText: 'Kroger' })).toBeVisible();
   fake.reset();
   fake.expireSession();
-  await tab(page, 'Guests and QR').click();
-  await expect(page.getByRole('heading', { name: 'Guests and QR codes', exact: true })).toBeVisible();
-  await expect(page.getByText('Could not load Guests and QR.')).toHaveCount(0);
+  await openGuests(page);
+  await expect(page.locator('#workspace-heading')).toBeVisible();
+  await expect(page.getByText('Could not load Guests & QR.')).toHaveCount(0);
   await expect.poll(() => fake.sessionExpired).toBe(false);
   await page.waitForTimeout(500);
   await expect(banner(page)).toHaveCount(0);
@@ -73,15 +77,15 @@ test('a sign-in that cannot be renewed: one calm banner, no SharePoint words on 
   const fake = await site();
   const renewal = await serve(page, fake);
   await unlock(page);
-  await expect(page.locator('.row').filter({ hasText: 'Kroger' })).toBeVisible();
+  await expect(page.locator('.client-card').filter({ hasText: 'Kroger' })).toBeVisible();
   renewal.works = false;
   fake.expireSession();
   const focused = await page.evaluate(() => document.activeElement?.textContent ?? '');
-  await tab(page, 'Guests and QR').click();
+  await openGuests(page);
   await expect(banner(page)).toBeVisible();
   await expect(banner(page)).toHaveAttribute('role', 'alert');
   await expect(banner(page)).toContainText('Your SharePoint sign-in needs refreshing. Reload this page to carry on.');
-  await expect(page.getByText('Could not load Guests and QR.')).toBeVisible();
+  await expect(page.getByText('Could not load Guests & QR.')).toBeVisible();
   expect(await shownWords(page)).not.toMatch(RAW);
   expect(await page.evaluate(() => document.activeElement?.closest('[data-testid="session-banner"]') === null)).toBe(true);
   expect(focused).toBeDefined();
@@ -102,13 +106,13 @@ test('Reload reloads; the banner does not reload by itself', async ({ page }) =>
   const fake = await site();
   const renewal = await serve(page, fake);
   await unlock(page);
-  await expect(page.locator('.row').filter({ hasText: 'Kroger' })).toBeVisible();
+  await expect(page.locator('.client-card').filter({ hasText: 'Kroger' })).toBeVisible();
   renewal.works = false;
   fake.expireSession();
-  await tab(page, 'Guests and QR').click();
+  await openGuests(page);
   await expect(banner(page)).toBeVisible();
   await page.waitForTimeout(1500);
-  await expect(page.getByRole('heading', { name: 'Guests and QR codes', exact: true })).toBeVisible();
+  await expect(page.locator('#workspace-heading')).toBeVisible();
   fake.renewSession();
   await Promise.all([page.waitForEvent('load'), banner(page).getByRole('button', { name: 'Reload' }).click()]);
   await expect(page.getByRole('textbox', { name: 'PIN' })).toBeVisible();
@@ -117,7 +121,7 @@ test('Reload reloads; the banner does not reload by itself', async ({ page }) =>
 test('unsaved Brand changes: the banner warns, offers to stay, and nothing is lost', async ({ page }) => {
   const fake = await site();
   const renewal = await serve(page, fake);
-  await unlock(page, '#content/brand');
+  await unlock(page, '#clients/kroger/brand');
   await expect(page.getByRole('heading', { level: 3, name: 'Brand · Kroger' })).toBeVisible();
   await page.getByLabel('Primary', { exact: true }).fill('#5B3A99');
   renewal.works = false;
@@ -137,10 +141,10 @@ test('the banner: axe finds nothing, its controls are reached with the keyboard,
   const fake = await site();
   const renewal = await serve(page, fake);
   await unlock(page);
-  await expect(page.locator('.row').filter({ hasText: 'Kroger' })).toBeVisible();
+  await expect(page.locator('.client-card').filter({ hasText: 'Kroger' })).toBeVisible();
   renewal.works = false;
   fake.expireSession();
-  await tab(page, 'Guests and QR').click();
+  await openGuests(page);
   await expect(banner(page)).toBeVisible();
   const { findings } = await axeCheck(page, 'session banner');
   expect(findings).toEqual([]);

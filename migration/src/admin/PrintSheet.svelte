@@ -102,7 +102,7 @@
           {[left.none ? `${left.none} with no code` : '', left.joined ? `${left.joined} who already joined` : '', left.disabled ? `${left.disabled} disabled` : ''].filter(Boolean).join(', ')}.
         {/if}
       </p>
-      {#if !guestMode}<p class="notice" role="note">Staff sign in is on, so these codes would not be accepted. Choose "Guests scan a personal QR" on Today first.</p>{/if}
+      {#if !guestMode}<p class="notice" role="note">Staff sign-in is on, so these codes would not be accepted. Choose "Personal QR code" in Session settings on Today first.</p>{/if}
       <p class="muted small">Print on {paper === 'Letter' ? 'US Letter' : 'A4'} at 100% (not "fit to page"), with headers and footers off. On an iPad, tap Print, or Share and then Print; pinch the preview to save it as a PDF.</p>
     </div>
     {#if cards.length === 0}

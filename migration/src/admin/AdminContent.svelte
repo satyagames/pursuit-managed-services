@@ -17,7 +17,7 @@
   type Section = { id: string; title: string; enabled: boolean; order?: number; questionIds?: string[]; clientId?: string | null; description?: string | null };
   type Settings = { id: string; activeSessionId?: string | null; activeClientId?: string | null };
 
-  let { access = null, onToast, adminName = '', view = DEFAULT_VIEW, clientRequest = null, rows = null, onView = () => {} }: {
+  let { access = null, onToast, adminName = '', view = DEFAULT_VIEW, clientRequest = null, rows = null, onView = () => {}, onBrandDirty = () => {} }: {
     /** (Prompt 45) Always drawn inside a client's workspace (AdminClients.svelte), whose tab cards are its strip. */
     embedded?: boolean;
     onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
@@ -33,6 +33,8 @@
     rows?: { settings: unknown[]; clients: unknown[]; sections: unknown[] } | null;
     /** The person chose another view on the strip. */
     onView?: (view: string) => void;
+    /** Brand holds unsaved changes, or no longer does: the workspace's Brand card says so while another tab shows. */
+    onBrandDirty?: (dirty: boolean) => void;
     /** The signed-in person's access (Phase 4): which clients Content lists, and which of its two views they may change (lib/access/scope.js). */
     access?: any;
   } = $props();
@@ -173,7 +175,7 @@
               </ViewOnly>
             {:else if entry.component === 'brand'}
               <ViewOnly readOnly={modes.brand !== 'edit'} words={`Your role can look at ${client.name}'s look but not change it. Ask an admin if you need to.`}>
-                <BrandStudio embedded client={client as never} clients={clients as never} {onToast} onDirty={(dirty) => { brandDirty = dirty; }}
+                <BrandStudio embedded client={client as never} clients={clients as never} {onToast} onDirty={(dirty) => { brandDirty = dirty; onBrandDirty(dirty); }}
                   onSaved={(record) => { clients = clients.map((item) => (item.id === record.id ? { ...item, ...record } : item)); }} />
               </ViewOnly>
               <section class="card content-bridge" aria-labelledby="content-bridge-title">

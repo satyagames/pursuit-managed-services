@@ -4,7 +4,7 @@
 //
 // Addresses: #clients (the list), #clients/<key> (Session and team), #clients/<key>/activities[/<activityId>], #clients/<key>/brand,
 // #clients/<key>/guests. <key> is the client's short name (its slug), or its id when it has none. Two keys stand for a client the page works
-// out once the clients are read: @last (the client last opened this visit, else the live one) and @live (the live session's client).
+// out once the clients are read: @last (the client last opened this visit, else the live one, else the first active client by name, as the old Content tab opened) and @live (the live session's client).
 
 import { contentModes, tabAllowed } from '../access/scope.js';
 

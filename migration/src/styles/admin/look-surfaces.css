@@ -338,14 +338,15 @@ body.admin a:not(.btn) {
   cursor: default;
 }
 
-/* A switch (design pages 1, 7): a pill that says On or Off, filled with the primary when on, so never told by colour alone. */
+/* A switch (design pages 1, 7): a pill that says On or Off, filled with the primary when on, so never told by colour alone. It is 44 px high
+   (the design draws 32): a target is at least 44 px. */
 .adm-switch {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 48px;
-  min-height: 32px;
-  padding: 0 var(--adm-s3);
+  min-width: 56px;
+  min-height: 44px;
+  padding: 0 var(--adm-s4);
   border: 1px solid var(--adm-line-strong);
   border-radius: 999px;
   background: var(--adm-surface);
@@ -355,13 +356,6 @@ body.admin a:not(.btn) {
   font-weight: var(--fw-semibold);
   cursor: pointer;
   position: relative;
-}
-
-/* (The pill is 32 px high; its target reaches 44 px.) */
-.adm-switch::before {
-  content: '';
-  position: absolute;
-  inset: -6px;
 }
 
 .adm-switch[aria-checked='true'] {

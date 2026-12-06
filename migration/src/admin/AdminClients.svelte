@@ -9,12 +9,11 @@
   import Icon from './Icon.svelte';
   import PageHead from './ui/PageHead.svelte';
   import MoreMenu from './MoreMenu.svelte';
-  import { embeddedAssetUrl } from '../lib/brand/assets.js';
   import Breadcrumb from './ui/Breadcrumb.svelte';
   import AdminContent from './AdminContent.svelte';
   import AdminGuests from './AdminGuests.svelte';
   import { mayLeave } from '../lib/admin/unsaved.js';
-  import { lastClientId, rememberClient } from '../lib/admin/admin-content.js';
+  import { defaultClientId, lastClientId, rememberClient } from '../lib/admin/admin-content.js';
   import { LAST, LIVE, WORKSPACE_TABS, clientKey, clientOfKey, workspaceHash, workspaceOfHash, workspaceTabsFor, workspaceView } from '../lib/admin/workspace.js';
   import { tabKeyTarget } from '../lib/admin/router.js';
   import { reachOf, readQueries, tabAllowed } from '../lib/access/scope.js';
@@ -22,7 +21,6 @@
   import ClientTagChips from './ClientTagChips.svelte';
   import ClientWorkspace from './ClientWorkspace.svelte';
   import { confirmSampleClient, readSessionResponses } from '../lib/admin/adminData.js';
-  import { withoutRetiredLogo } from '../lib/brand/retired-logos.js';
   import {
     MAX_CLIENT_NAME, clientProblems, clientRows, clientUsage, createClientRecord, defaultEventTitle, formOf, isClientLive, recentCodes, setClientStatus, slugProblem,
     updateClientRecord,
@@ -65,6 +63,10 @@
   /** AppSettings as last read: handed to Content with the clients and the activities when Brand opens a client there. */
   let settingsRows = $state<unknown[]>([]);
   let loading = $state(true);
+  /** This visit's own read has come back (or failed): not only the one held from earlier. */
+  let fresh = $state(false);
+  /** Brand holds unsaved changes (its tab card says so while another tab shows). */
+  let brandUnsaved = $state(false);
   let busy = $state(false);
   let error = $state('');
   let editorOpen = $state(false);
@@ -109,16 +111,20 @@
   const here = () => (workspace ? workspaceHash(clientKey(workspace), view) : '#clients');
 
   // The screen follows the address once the clients are read: the list, or a client's workspace on one of its tabs. Leaving a client asks first
-  // when a tab holds unsaved changes (Brand), and the address goes back when the person stays.
+  // when a tab holds unsaved changes (Brand), and the address goes back when the person stays. @last and @live wait for this visit's own read:
+  // the read held from earlier may name a client that is no longer live.
   $effect(() => {
     const hash = address;
-    if (!loading) untrack(() => void follow(hash));
+    const read = fresh;
+    if (loading) return;
+    const key = workspaceOfHash(hash)?.key;
+    if (read || (key !== LAST && key !== LIVE)) untrack(() => void follow(hash));
   });
   async function follow(hash: string) {
     const want = workspaceOfHash(hash);
     let next: Client | null = null;
     if (want) {
-      const id = want.key === LIVE ? liveClientId : want.key === LAST ? lastClientId(liveClientId) ?? liveClientId : null;
+      const id = want.key === LIVE ? liveClientId : want.key === LAST ? defaultClientId({ clients, liveClientId, last: lastClientId(liveClientId) }) : null;
       next = want.key === LIVE || want.key === LAST ? clients.find((client) => client.id === id) ?? null : clientOfKey(clients, want.key);
       notice = !next && want.key === LIVE ? 'Open a client, then Guests & QR.' : '';
     }
@@ -126,24 +132,41 @@
       if (!(await mayLeave())) { write(here()); return; }
       workspace = null;
       opened = [];
+      brandUnsaved = false;
     }
     if (!next || !want) { write('#clients'); return; }
-    const entering = !workspace;
+    const entering = !workspace || workspace.id !== next.id;
+    if (entering) scrolledAt = {};
     workspace = next;
     rememberClient(next.id, liveClientId);
+    const was = view;
     view = workspaceView(workspaceTabsFor(access, next.id), want.view);
+    if (!entering && was !== view) {
+      scrolledAt[was] = window.scrollY;
+      const back = scrolledAt[view];
+      // (The tab may still be growing as it is drawn: try again over a few frames until the page reaches that place.)
+      if (back !== undefined) void tick().then(() => { let tries = 0; const go = () => { window.scrollTo({ top: back }); if (Math.abs(window.scrollY - back) > 1 && ++tries < 20) requestAnimationFrame(go); }; go(); });
+    }
     if (!opened.includes(view)) opened = [...opened, view];
     write(workspaceHash(clientKey(next), view, want.activity));
     if (entering) void tick().then(() => { window.scrollTo({ top: 0 }); if (workspaceHeading) focusHeading(workspaceHeading); });
   }
   /** Opens a client on a tab (View details, its "···" menu, a new client). */
   const openClient = (client: Client, tab = 'team') => write(workspaceHash(clientKey(client), tab));
+  /** A tab card pressed: its tab, and the focus on Activities' or Brand's heading (as Content's strip did), the page where it was. */
+  /** Where the page was in each tab of this client, so a tab comes back where it was left (as Content's strip did; follow() keeps it). */
+  let scrolledAt: Record<string, number> = {};
+  function openTab(id: string) {
+    write(workspaceHash(clientKey(workspace!), id));
+    const heading = id === 'brand' ? 'brand-title' : id === 'activities' ? 'activities-heading' : '';
+    if (heading) void tick().then(() => { const element = document.getElementById(heading); if (element && document.activeElement !== element) { element.tabIndex = -1; focusHeading(element); } });
+  }
   function onTabKey(event: KeyboardEvent, index: number) {
     const next = tabKeyTarget(event.key, index, tabsOf.length);
     if (next === null) return;
     event.preventDefault();
     write(workspaceHash(clientKey(workspace!), tabsOf[next].id));
-    void tick().then(() => document.getElementById(`ws-tab-${tabsOf[next].id}`)?.focus());
+    void tick().then(() => document.getElementById(`ws-tab-${tabsOf[next].id}`)?.focus({ preventScroll: true }));
   }
 
   const rows = $derived(clientRows({ clients, sessions, sections, liveClientId }));
@@ -165,7 +188,7 @@
   onMount(() => {
     let active = true;
     void refresh().catch((cause) => { if (active) error = errorText(cause, 'Could not load clients.'); })
-      .finally(() => { if (active) loading = false; });
+      .finally(() => { if (active) { loading = false; fresh = true; } });
     return () => { active = false; };
   });
 
@@ -427,13 +450,15 @@
       <Breadcrumb parts={[{ label: 'Clients', onclick: () => write('#clients') }, { label: client.name }]} />
     </div>
     <PageHead id="workspace-heading" title={client.name} focusable bind:heading={workspaceHeading}
-      description="Plan this client's sessions and choose who runs them; a Producer starts a session on Today." />
+      description="Plan this client's sessions and choose who runs them; a Producer starts a session on Today.">
+      {#snippet extra()}{#if client.id === liveClientId}<span class="chip chip--live" data-testid="ws-state">Live now</span>{:else if client.status === 'archived'}<span class="chip chip--amber" data-testid="ws-state">Archived</span>{/if}{/snippet}
+    </PageHead>
     <div class="ws__tabs" role="tablist" aria-label="{client.name}">
       {#each tabsOf as tab, index (tab.id)}
         <button id="ws-tab-{tab.id}" class="ws__tab" type="button" role="tab" aria-selected={view === tab.id} tabindex={view === tab.id ? 0 : -1}
           aria-controls={tab.id === 'activities' || tab.id === 'brand' ? `content-view-${tab.id}` : `ws-panel-${tab.id}`} data-view={tab.id}
-          onkeydown={(event) => onTabKey(event, index)} onclick={() => write(workspaceHash(clientKey(client), tab.id))}>
-          <span class="ws__name">{tab.label}{#if tab.id === 'activities' && counts}<span>{counts.activities}</span><span class="ws__live">{counts.liveActivities} live</span>{/if}</span>
+          onkeydown={(event) => onTabKey(event, index)} onclick={() => openTab(tab.id)}>
+          <span class="ws__name">{tab.label}{#if tab.id === 'activities' && counts}<span>{counts.activities}</span><span class="ws__live">{counts.liveActivities} live</span>{/if}{#if tab.id === 'brand' && brandUnsaved}<span class="ws__flag" data-testid="content-flag-brand"><span class="ws__dot" aria-hidden="true"></span>Unsaved changes</span>{/if}</span>
           <span class="ws__meaning">{tab.meaning}</span>
         </button>
       {/each}
@@ -441,13 +466,13 @@
     {#key client.id}
       {#if opened.includes('team')}
         <div id="ws-panel-team" role="tabpanel" aria-labelledby="ws-tab-team" hidden={view !== 'team'}>
-          <ClientWorkspace {client} {clients} {access} {onToast} onEdit={() => openEditor(client)} editor={editorOpen && inWorkspace ? clientEditor : undefined} />
+          <ClientWorkspace {client} {clients} {access} {onToast} onTags={(saved) => { clients = clients.map((one) => one.id === client.id ? { ...one, ...saved } : one); }} onEdit={() => openEditor(client)} editor={editorOpen && inWorkspace ? clientEditor : undefined} />
         </div>
       {/if}
       {#if opened.includes('activities') || opened.includes('brand')}
         <div hidden={view !== 'activities' && view !== 'brand'}>
           <AdminContent embedded {access} {onToast} {adminName} view={view === 'brand' ? 'brand' : 'activities'} clientRequest={client.id}
-            rows={{ settings: settingsRows, clients, sections }} onView={(next) => write(workspaceHash(clientKey(client), next))} />
+            rows={{ settings: settingsRows, clients, sections }} onView={(next) => write(workspaceHash(clientKey(client), next))} onBrandDirty={(dirty) => { brandUnsaved = dirty; }} />
         </div>
       {/if}
       {#if opened.includes('guests')}
@@ -534,10 +559,13 @@
     list-style: none;
   }
 
+  /* (A narrow window: the buttons go under the words rather than out of the card.) */
   .client-card {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--adm-s4);
+    min-width: 0;
     cursor: pointer;
   }
 
@@ -547,7 +575,7 @@
 
   .client-card__main {
     display: grid;
-    flex: 1;
+    flex: 1 1 16rem;
     gap: var(--adm-s2);
     min-width: 0;
   }
@@ -588,11 +616,23 @@
     gap: var(--adm-s5);
   }
 
+  /* (Design page 5: a green link, no box; 44 px high as a target.) */
   .ws__back {
     display: inline-flex;
     align-items: center;
+    min-height: 44px;
     gap: var(--adm-s1);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--adm-primary);
+    font: inherit;
     font-weight: var(--fw-semibold);
+    cursor: pointer;
+  }
+
+  .ws__back:hover {
+    text-decoration: underline;
   }
 
   .ws__tabs {
@@ -647,6 +687,21 @@
 
   .ws__meaning {
     color: var(--adm-text-2);
+  }
+
+  .ws__flag {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--adm-s1);
+    color: var(--adm-warn-ink);
+    font-size: var(--adm-fs-label);
+  }
+
+  .ws__dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: currentColor;
   }
 
   .mono {

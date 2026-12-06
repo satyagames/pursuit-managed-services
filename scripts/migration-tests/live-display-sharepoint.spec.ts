@@ -247,7 +247,9 @@ test('every other admin screen, left open for five minutes on SharePoint: Today 
   for (const [tab, name] of [['today', 'Today'], ['content', 'Content'], ['guests', 'Guests and QR']] as const) {
     const fresh = await page.context().newPage();
     await openAdmin(fresh, fake, `#${tab}`);
-    await expect(fresh.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
+    // (Prompt 45: Content and Guests and QR are tabs inside the client; their old addresses open them.)
+    if (tab === 'today') await expect(fresh.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
+    else await expect(fresh.locator(`#ws-tab-${tab === 'content' ? 'activities' : 'guests'}`)).toHaveAttribute('aria-selected', 'true');
     await quiet(fresh);
     await fresh.waitForTimeout(500);
     const sent = await fiveMinutes(fresh, fake);

@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { startLocal, stopLocal, openAdmin, type Local, today, ds } from './admin-local.js';
+import { chooseTab, startLocal, stopLocal, openAdmin, type Local, today, ds } from './admin-local.js';
 import { choices, nextButton, notLivePage, openParticipant, retryButton, settle, themedSite, THEMES, walkParticipant } from './a11y-support.js';
 import { layoutProblems, safeAreaRules, type Insets } from './layout-support.js';
 
@@ -94,12 +94,13 @@ test.describe('the admin page on every device profile', () => {
       const look = async (label: string) => { await settle(page); for (const problem of await layoutProblems(page, { touch: profile.touch, insets: applied })) problems.push(`${label}: ${problem}`); };
       await look('Today');
       for (const tab of ['Clients', 'Content', 'Guests and QR', 'Results']) {
-        await page.getByRole('tab', { name: tab, exact: true }).click();
-        await expect(page.getByRole('heading', { name: tab === 'Guests and QR' ? 'Guests and QR codes' : tab, exact: true }).first()).toBeVisible();
+        await chooseTab(page, tab);
+        // (Prompt 45: Content and Guests & QR are tabs of a client's workspace, titled with the client's name.)
+        await expect(tab === 'Content' || tab === 'Guests and QR' ? page.locator('#workspace-heading') : page.getByRole('heading', { name: tab, exact: true }).first()).toBeVisible();
         await look(tab);
       }
-      await page.getByRole('tab', { name: 'Today', exact: true }).click();
-      await page.getByRole('button', { name: 'Live display' }).click();
+      await chooseTab(page, 'Today'); // (through Menu on a narrow screen)
+      await page.getByRole('button', { name: 'Live display in Results' }).click();
       await expect(page.getByRole('heading', { name: 'Live results' })).toBeVisible();
       await look('Live display');
       if (browserName === 'chromium') await page.screenshot({ path: `${shots}${profile.slug}-admin-live-display.png` });

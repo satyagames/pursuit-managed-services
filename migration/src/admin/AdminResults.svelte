@@ -469,7 +469,7 @@
 <section class="panel sessions-panel" aria-busy={loading || busy}>
   <!-- (Prompt 39: one title row: the title and its line on the left; the view switch, Hide names, Refresh and the time on the right.) -->
   <PageHead headClass="results-head" title="Results" focusable bind:heading={pageHeading}
-    description={`How each session went: open one for its charts, the people who took part and the reports for leaders. The live session refreshes every ${local ? 'few seconds' : '15 seconds'}.`}>
+    description={`How each session went: open one for its charts, the people who took part and the reports for leaders; the live session refreshes every ${local ? 'few seconds' : '15 seconds'}.`}>
   </PageHead>
   <!-- (Prompt 45, design page 20: the view switch, Hide names, Refresh and the time on one row under the title.) -->
   <div class="results-actions">{@render viewSwitch?.()}{#if mayName}<label class="choice"><input type="checkbox" checked={hideNames} onchange={(event) => onHideNames((event.currentTarget as HTMLInputElement).checked)} /><span>Hide names</span></label>{/if}<button class="btn btn--small" type="button" onclick={() => refreshAll()} disabled={busy}>Refresh</button><span class="muted results-updated" data-testid="results-updated">{updated}</span></div>

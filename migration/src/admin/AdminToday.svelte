@@ -359,7 +359,7 @@
     try {
       const updated = await dataService.setSessionParticipationMode(controlSession.id, mode) as Session;
       sessions = upsert(sessions, { ...controlSession, ...updated });
-      onToast(mode === 'client-visit' ? 'Guests now scan a personal QR' : 'Staff now sign in', 'success');
+      onToast(mode === 'client-visit' ? 'Guests now scan a personal QR code' : 'Staff now sign in', 'success');
       if (client && targetId === controlSession.id) await recheckInputs();
     } catch (cause) {
       settingFailed(cause, 'Could not change how people are identified.', () => void setMode(mode));
@@ -474,7 +474,7 @@
       {#if loaded && !loadError}<TodayStatus {status} {participants} since={sinceText(status.since, today)} {pollError} />{/if}
     </div>
     {#if loaded && !loadError}
-      <section class="today__session" aria-labelledby="golive-heading">
+      <section class="today__session">
         <div class="session__top">
           <h3 id="golive-heading" class="adm-label">Session</h3>
           <span class="chip" class:chip--live={alreadyLive} class:chip--amber={!alreadyLive} data-testid="live-chip">{liveChip}</span>

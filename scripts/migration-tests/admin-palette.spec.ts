@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { openAdmin, startLocal, stopLocal, type Local } from './admin-local.js';
+import { chooseTab, openAdmin, startLocal, stopLocal, type Local } from './admin-local.js';
 
 // Prompt 41: the Deloitte green palette, on the built admin page with the local server's sample data, at 1440 px:
 //   - what the browser draws: the active tab's underline is the accent #0DF200, the primary button #26890D with white words, the page
@@ -13,16 +13,16 @@ import { openAdmin, startLocal, stopLocal, type Local } from './admin-local.js';
 //     state) goes to test-results/admin/palette/ to be looked at.
 
 const pictures = fileURLToPath(new URL('../../test-results/admin/palette/', import.meta.url));
-const ACCENT = 'rgb(13, 242, 0)';
-const PRIMARY = 'rgb(38, 137, 13)';
+const ACCENT = 'rgb(134, 188, 37)'; // #86BC25 (Prompt 45, D3; it was #0DF200)
+const PRIMARY = 'rgb(0, 89, 62)'; // #00593E (Prompt 45, D3; it was #26890D)
 
 let local: Local | undefined;
 test.beforeEach(async () => { local = await startLocal(); });
 test.afterEach(async () => { await stopLocal(local); local = undefined; });
 
 const openTab = async (page: Page, tab: string) => {
-  await page.getByRole('tab', { name: tab, exact: true }).click();
-  await expect(page.getByRole('tab', { name: tab, exact: true })).toHaveAttribute('aria-selected', 'true');
+  await chooseTab(page, tab); // (Prompt 45: Content and Guests & QR open in a client's workspace)
+  if (tab !== 'Content' && tab !== 'Guests and QR') await expect(page.getByRole('tab', { name: tab, exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#admin-panel [aria-busy="true"]')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 };
@@ -55,9 +55,9 @@ test('the palette as drawn: the accent underline, the primary button, the page, 
     primary.textContent = 'Go live';
     document.querySelector('#admin-panel')!.append(primary);
     return {
-      underline: getComputedStyle(active).borderBottomColor,
+      underline: getComputedStyle(active, '::after').backgroundColor,
       activeWords: getComputedStyle(active).color,
-      activeIcon: getComputedStyle(active.querySelector('.icon')!).color,
+      icons: active.querySelectorAll('.icon').length,
       inactiveWords: getComputedStyle(inactive).color,
       primary: [getComputedStyle(primary).backgroundColor, getComputedStyle(primary).color],
       page: getComputedStyle(document.body).backgroundColor,
@@ -65,19 +65,21 @@ test('the palette as drawn: the accent underline, the primary button, the page, 
       removed: primary.remove(),
     };
   });
-  expect(drawn.underline, 'the active tab is underlined in #0DF200').toBe(ACCENT);
-  expect(drawn.activeWords, 'its words are ink').toBe('rgb(34, 34, 34)');
-  expect(drawn.activeIcon, 'its icon the primary').toBe(PRIMARY);
-  expect(drawn.inactiveWords, 'the other tabs are the 75% neutral (words: the 60% one is 4.3:1)').toBe('rgb(89, 89, 89)');
-  expect(drawn.primary, 'a primary button is #26890D with white words').toEqual([PRIMARY, 'rgb(255, 255, 255)']);
-  expect(drawn.page, 'the page').toBe('rgb(245, 246, 244)');
-  expect(drawn.bar, 'the bar is white').toBe('rgb(255, 255, 255)');
+  // (Prompt 45, D3: the design's palette. A black bar with white words, the open tab underlined in #86BC25; #00593E the primary.)
+  expect(drawn.underline, 'the active tab is underlined in #86BC25').toBe(ACCENT);
+  expect(drawn.activeWords, 'its words are white on the black bar').toBe('rgb(255, 255, 255)');
+  expect(drawn.icons, 'the tabs are words only').toBe(0);
+  expect(drawn.inactiveWords, 'the other tabs are the light grey (12.2:1 on black)').toBe('rgb(197, 197, 197)');
+  expect(drawn.primary, 'a primary button is #00593E with white words').toEqual([PRIMARY, 'rgb(255, 255, 255)']);
+  expect(drawn.page, 'the page').toBe('rgb(244, 244, 242)');
+  expect(drawn.bar, 'the bar is black').toBe('rgb(0, 0, 0)');
 
-  // The ring: Tab to the first control of the bar.
+  // The ring: Tab to the first control of the bar (on the black bar it is drawn in the bar's words, inside the control).
   await page.keyboard.press('Tab');
   const ring = await page.evaluate(() => { const style = getComputedStyle(document.activeElement!); return [style.outlineStyle, style.outlineWidth, style.outlineColor, style.boxShadow]; });
-  expect(ring.slice(0, 3), 'the ring is 2 px of the primary').toEqual(['solid', '2px', PRIMARY]);
-  expect(ring[3], 'with the accent at 35% outside it').toContain('rgba(13, 242, 0, 0.35)');
+  expect(ring.slice(0, 2), 'the ring is 2 px').toEqual(['solid', '2px']);
+  expect([PRIMARY, 'rgb(255, 255, 255)'], 'of the primary, or white on the bar').toContain(ring[2]);
+  expect(ring[3], 'with the accent at 35% about it').toContain('rgba(134, 188, 37, 0.35)');
 });
 
 test('every screen: axe finds nothing, the accent is never words, and a picture of each at 1440 px', async ({ page }) => {
@@ -99,10 +101,10 @@ test('every screen: axe finds nothing, the accent is never words, and a picture 
     await openTab(page, tab);
     await look(name);
     if (tab === 'Content') {
-      await page.locator('.content-strip__tab[data-view="brand"]').click();
+      await page.locator('.ws__tab[data-view="brand"]').click();
       await expect(page.locator('.brand__preview')).toBeVisible();
       await look('content-brand');
-      await page.locator('.content-strip__tab[data-view="activities"]').click();
+      await page.locator('.ws__tab[data-view="activities"]').click();
     }
   }
   const people = page.getByRole('tab', { name: 'People', exact: true });

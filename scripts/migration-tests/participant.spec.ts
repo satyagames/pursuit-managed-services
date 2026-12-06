@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { sharePointFolderPath } from '../deployment-config.js';
@@ -6,6 +6,13 @@ import { makeImage } from './brand-images.js';
 import { addFeedbackFixture, addQuestionTypeFixture, mockApi } from './fixtures.js';
 
 const appPath = (page: string) => `${sharePointFolderPath}${page}`;
+
+
+/** Content, since Prompt 45 the Activities tab inside a client: its old address opens it for the last or the live client. */
+async function openContent(page: Page) {
+  await page.evaluate(() => { window.location.hash = '#content'; });
+  await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
+}
 
 test('finishing an activity keeps earlier completion on the first hub paint, with one write and one read of its own item', async ({ page }) => {
   const fixture = await mockApi(page);
@@ -306,8 +313,8 @@ test('Content Preview is read-only, preserves the title, and closes cleanly', as
   await page.goto(appPath('/admin.html'));
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await page.getByRole('tab', { name: 'Content' }).click();
-  await expect(page.getByRole('heading', { name: 'Content', exact: true })).toBeVisible();
+  await openContent(page);
+  await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
   const title = await page.title();
   await page.locator('.row').filter({ hasText: 'Module A' }).getByRole('button', { name: 'Preview' }).click();
   await expect(page.locator('dialog button.pill[data-state="correct"]')).toHaveCount(1);
@@ -343,7 +350,8 @@ test('Admin session end/reopen failures stay retryable and stale polls cannot un
   await expect.poll(() => fixture.releaseSessionRead !== null).toBe(true);
   page.once('dialog', (dialog) => dialog.accept());
   await end.click();
-  const reopen = page.getByRole('button', { name: 'Reopen session' });
+  // (Prompt 45: the ended session's Reopen is under Previous sessions.)
+  const reopen = page.locator('.previous__row').filter({ has: page.locator('[title="session-a"]') }).getByRole('button', { name: /^Reopen/ });
   await expect(reopen).toBeVisible();
   // The poll that began before the click answers now, with the session as it was before: it must not put it back.
   const stale = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/sessions' && response.url().includes('id=session-a') && response.request().method() === 'GET');
@@ -351,7 +359,7 @@ test('Admin session end/reopen failures stay retryable and stale polls cannot un
   await stale;
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   await expect(reopen).toBeVisible();
-  await expect(page.getByText('NOT LIVE', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('live-chip')).toHaveText('Not live yet'); // (Prompt 45: the head's chip)
   fixture.failNextSessionUpdate = true;
   await reopen.click();
   await expect(page.locator('.toast')).toContainText('Synthetic session update failure');
@@ -366,7 +374,7 @@ test('Admin Content rolls back failed live changes and Preview supports Escape/t
   await page.goto(appPath('/admin.html'));
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await page.getByRole('tab', { name: 'Content' }).click();
+  await openContent(page);
   const live = page.getByRole('checkbox', { name: 'Set Module A live' });
   const liveSwitch = page.locator('label.switch').filter({ has: live });
   await expect(live).toBeChecked();
@@ -396,7 +404,7 @@ test('Admin Content rolls back a partial create and preserves the editable draft
   await page.goto(appPath('/admin.html'));
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await page.getByRole('tab', { name: 'Content' }).click();
+  await openContent(page);
   await page.getByRole('button', { name: 'Add question', exact: true }).click();
   await page.getByLabel('Question', { exact: true }).fill('Synthetic new draft');
   await page.getByLabel('Option 1 text').fill('First');
@@ -415,7 +423,7 @@ test('Admin Content converts question types, updates records, and unlinks delete
   await page.goto(appPath('/admin.html'));
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await page.getByRole('tab', { name: 'Content' }).click();
+  await openContent(page);
   await page.locator('[data-activity="section-b"] .activity__select').click();
   const row = page.locator('.row').filter({ hasText: 'Question B' });
   await row.getByRole('button', { name: 'Edit' }).click();
@@ -445,11 +453,11 @@ test('Admin Today ignores action completions after switching tabs', async ({ pag
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'End session' }).click();
   await expect.poll(() => fixture.releaseSessionUpdate !== null).toBe(true);
-  await page.getByRole('tab', { name: 'Content' }).click();
+  await openContent(page);
   const completed = page.waitForResponse((response) => response.url().endsWith('/api/sessions/session-a') && response.request().method() === 'PATCH');
   fixture.releaseSessionUpdate!();
   await completed;
-  await expect(page.getByRole('heading', { name: 'Content', exact: true })).toBeVisible();
+  await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.toast')).toHaveCount(0);
 });
 
@@ -459,7 +467,7 @@ test('Admin Clients blocks deleting a referenced client, and Brand Studio surfac
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
   await page.getByRole('tab', { name: 'Clients' }).click();
-  const client = page.locator('.row').filter({ hasText: 'Synthetic Alpha' });
+  const client = page.locator('.client-card').filter({ hasText: 'Synthetic Alpha' });
   let confirmationOpened = false;
   page.on('dialog', (dialog) => { confirmationOpened = true; void dialog.dismiss(); });
   await client.getByRole('button', { name: 'More actions for Synthetic Alpha' }).click(); // (Prompt 38: Delete is in the row's more menu)
@@ -468,7 +476,8 @@ test('Admin Clients blocks deleting a referenced client, and Brand Studio surfac
   expect(fixture.clientDeletes).toEqual([]);
   expect(confirmationOpened).toBe(false);
   // The logo is Brand Studio's now (it was the Clients form's): a file over the limit is refused before any upload, and a denied upload says so.
-  await client.getByRole('button', { name: 'Brand: Synthetic Alpha' }).click();
+  await client.getByRole('button', { name: 'More actions for Synthetic Alpha' }).click(); // (Prompt 45: Brand is in the card's "···" menu)
+  await client.getByRole('menuitem', { name: 'Brand', exact: true }).click();
   const fileInput = page.locator('input[type="file"][data-slot="logo"]');
   await fileInput.setInputFiles({ name: 'oversized.png', mimeType: 'image/png', buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
   await expect(page.locator('section.asset[data-slot="logo"]').getByRole('alert')).toContainText('over the 10 MB limit');
@@ -510,8 +519,9 @@ test('Admin Clients generates a QR code, rotates it, and can show the prior unus
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
   await page.getByRole('tab', { name: 'Clients' }).click();
-  const client = page.locator('.row').filter({ hasText: 'Synthetic Alpha' });
-  await client.getByRole('button', { name: 'Generate QR' }).click();
+  const client = page.locator('.client-card').filter({ hasText: 'Synthetic Alpha' });
+  await client.getByRole('button', { name: 'More actions for Synthetic Alpha' }).click(); // (Prompt 45: in the card's "···" menu)
+  await client.getByRole('menuitem', { name: 'Generate QR' }).click();
   await expect(page.getByRole('img', { name: 'QR code that checks an iPad in' })).toBeVisible();
   const link = page.getByRole('textbox', { name: 'Check-in link' });
   await expect(link).toHaveValue(/\?qr=synthetic-token-1$/);
@@ -531,17 +541,22 @@ test('Admin Clients creates and edits a client record', async ({ page }) => {
   await page.getByRole('button', { name: 'Add client' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Synthetic New Client');
   await page.getByRole('region', { name: 'Add a client' }).getByRole('button', { name: 'Add client' }).click(); // (Prompt 38: the form's button says Add client)
-  const client = page.locator('.row').filter({ hasText: 'Synthetic New Client' });
+  // (Prompt 45: a new client opens its workspace; Back returns to the list, where Edit is in the card's "···" menu.)
+  await page.getByRole('button', { name: 'Back to clients' }).click();
+  const client = page.locator('.client-card').filter({ hasText: 'Synthetic New Client' });
   await expect(client).toBeVisible();
-  await client.getByRole('button', { name: 'Edit' }).click();
+  await client.getByRole('button', { name: 'More actions for Synthetic New Client' }).click();
+  await client.getByRole('menuitem', { name: 'Edit' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Synthetic Edited Client');
   await expect(page.getByLabel('Primary color'), 'colours are not on the Clients form any more').toHaveCount(0);
   await page.getByRole('button', { name: 'Save client' }).click();
-  await expect(page.locator('.row').filter({ hasText: 'Synthetic Edited Client' })).toBeVisible();
+  const edited = page.locator('.client-card').filter({ hasText: 'Synthetic Edited Client' });
+  await expect(edited).toBeVisible();
   // A new client's older colour fields come from the default palette, and the name edit left them alone.
   expect(fixture.records.clients.find((entry) => entry.id === 'client-created')).toMatchObject({ name: 'Synthetic Edited Client', primaryColor: '#045BCC', secondaryColor: '#296CD4' });
   // The colours are Brand Studio's: saving there writes the older fields from the theme.
-  await page.locator('.row').filter({ hasText: 'Synthetic Edited Client' }).getByRole('button', { name: /^Brand/ }).click();
+  await edited.getByRole('button', { name: 'More actions for Synthetic Edited Client' }).click();
+  await edited.getByRole('menuitem', { name: 'Brand', exact: true }).click();
   await page.getByLabel('Primary', { exact: true }).fill('#123456');
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
   await expect(page.getByTestId('brand-status')).toHaveText('All changes saved');
@@ -557,26 +572,28 @@ test('Admin Today and Guests and QR: live session, visit mode, roster, QR codes,
   // The session that is live, and the identification switch, are on Today.
   await expect(page.getByTestId('participants')).toHaveText('1');
   await expect(page.getByText('session-a', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Change', exact: true }).click(); // (Prompt 38: the settings are one line, with Change)
-  await page.getByRole('radio', { name: /Guests scan a personal QR/ }).check();
-  await expect(page.locator('.toast')).toContainText('Guests now scan a personal QR');
+  await page.getByRole('radio', { name: 'Personal QR code' }).check();
+  await expect(page.locator('.toast')).toContainText('Guests now scan a personal QR code');
   expect(fixture.records.sessions[0].participationMode).toBe('client-visit');
   expect(fixture.records.appsettings[0].activeSessionId).toBe('session-a');
-  await page.getByRole('tab', { name: 'Guests and QR' }).click();
-  await expect(page.getByRole('heading', { name: 'Guests and QR codes', exact: true })).toBeVisible();
-  await page.getByRole('textbox', { name: 'Visitor name' }).fill('Jordan Lee');
-  await page.getByRole('button', { name: 'Add visitor' }).click();
-  const visitorRow = page.getByRole('listitem').filter({ hasText: 'Jordan Lee' });
+  // (Prompt 45: Guests & QR is a tab inside the live client; its old address opens it. A guest's other actions are in its menu.)
+  await page.evaluate(() => { window.location.hash = '#guests'; });
+  await expect(page.locator('#ws-tab-guests')).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('textbox', { name: 'Guest name (required)' }).fill('Jordan Lee');
+  await page.getByRole('button', { name: 'Add guest', exact: true }).click();
+  const visitorRow = page.getByRole('row').filter({ hasText: 'Jordan Lee' });
   await expect(visitorRow).toBeVisible();
   await visitorRow.getByRole('button', { name: 'Generate QR' }).click();
   await expect(page.getByRole('img', { name: /Single-use check-in QR code for Jordan Lee/ })).toBeVisible();
   expect(fixture.records.tokens[0]).toMatchObject({ visitorId: 'visitor-1', sessionId: 'session-a' });
-  await visitorRow.getByRole('button', { name: 'Replace code' }).click();
+  await visitorRow.getByRole('button', { name: 'More actions for Jordan Lee' }).click();
+  await page.getByRole('menuitem', { name: 'Replace code' }).click();
   await expect.poll(() => fixture.tokenCreates).toBe(2);
   expect(fixture.records.tokens[0].used).toBe(true);
   expect(fixture.records.tokens[0].expiredAt).toBeTruthy();
   expect(fixture.records.tokens).toHaveLength(2);
-  await visitorRow.getByRole('button', { name: 'Disable' }).click();
+  await visitorRow.getByRole('button', { name: 'More actions for Jordan Lee' }).click();
+  await page.getByRole('menuitem', { name: 'Disable' }).click();
   await expect(visitorRow).toContainText('Disabled');
   expect(fixture.records.visitors[0].enabled).toBe(false);
   expect(fixture.records.tokens[1].used).toBe(true);
@@ -587,8 +604,7 @@ test('Admin Today and Guests and QR: live session, visit mode, roster, QR codes,
 
   // Another existing session can be made live from Today; with a participant in this one, it asks first.
   await page.getByRole('tab', { name: 'Today' }).click();
-  await page.getByText(/^All sessions/).click();
-  await page.locator('.row').filter({ hasText: 'session-b' }).getByRole('button', { name: 'Make live' }).click();
+  await page.locator('.previous__row').filter({ has: page.locator('[title="session-b"]') }).getByRole('button', { name: /^(Make live|Continue)/ }).click();
   await expect(page.getByRole('heading', { name: 'Switch from Synthetic Alpha to Synthetic Beta?' })).toBeVisible();
   await page.getByRole('button', { name: 'Switch to Synthetic Beta' }).click();
   await expect(page.getByText('Verified: participants now see Synthetic Beta')).toBeVisible();

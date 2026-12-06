@@ -10,10 +10,12 @@ import { themedSite, openParticipant, a11yPack, pageUrl, serveSharePoint, THEMES
 
 const RING = ['solid', '3px', 'rgb(134, 188, 37)'];
 // Prompt 41: the admin page's ring is 2 px of its primary, #26890D, with the accent's glow outside it.
-const ADMIN_RING = ['solid', '2px', 'rgb(38, 137, 13)'];
-const ringOf = (page: Page) => (/admin.html/.test(page.url()) ? ADMIN_RING : RING);
+const ADMIN_RING = ['solid', '2px', 'rgb(0, 89, 62)']; // (Prompt 45, D3: the design's primary, #00593E, is the ring)
+// (Prompt 45: on the black bar the ring is the bar's white, as the green would be under 3:1 against black; the contrast spec measures it.)
+const BAR_RING = ['solid', '2px', 'rgb(255, 255, 255)'];
+const ringOf = (page: Page, stop?: Stop) => (/admin.html/.test(page.url()) ? (stop?.bar ? BAR_RING : ADMIN_RING) : RING);
 
-type Stop = { uid: number; tag: string; name: string; ring: string[]; heading: boolean; marked: boolean; inside: string | null };
+type Stop = { uid: number; tag: string; name: string; ring: string[]; heading: boolean; marked: boolean; inside: string | null; bar: boolean };
 
 /** A number for an element in the page, the same every time it is asked (so that two fields with the same label are still two stops), and a name for it. */
 const identify = () => {
@@ -37,6 +39,7 @@ async function stopOf(page: Page): Promise<Stop | null> {
       tag: element.tagName.toLowerCase(),
       name: nameOf(element),
       ring: [style.outlineStyle, style.outlineWidth, style.outlineColor],
+      bar: Boolean(element.closest('.shell__bar')),
       heading: /^H[1-6]$/.test(element.tagName),
       marked: element.hasAttribute('data-keyboard-focus'),
       inside: visible ? (element.closest('[role="group"]')?.classList.contains('pms-options') ? 'options' : element.closest('[role="tablist"]') ? 'tabs' : null) : 'hidden',
@@ -67,7 +70,7 @@ class Keys {
     await this.page.keyboard.press(key(this.browserName, shift));
     const stop = await stopOf(this.page);
     if (stop && stop.inside !== 'hidden' && !stop.name.startsWith('__tab-')) {
-      expect(stop.ring, `the ring on "${stop.name}"`).toEqual(ringOf(this.page));
+      expect(stop.ring, `the ring on "${stop.name}"`).toEqual(ringOf(this.page, stop));
       this.stops.push(stop.name);
     }
     return stop;

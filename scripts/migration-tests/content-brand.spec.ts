@@ -2,31 +2,31 @@ import { test, expect, type Page } from '@playwright/test';
 import { makeImage } from './brand-images.js';
 import { axeCheck, describeFindings } from './a11y-support.js';
 import { CONTENT_VIEWS } from '../../migration/src/lib/admin/admin-content-views.js';
-import { PIN, activityRow, addActivity, adminUrl, ds, expectFits, openAdmin, pickClient, startLocal, stopLocal, today, type Local } from './admin-local.js';
+import { WORKSPACE_TABS } from '../../migration/src/lib/admin/workspace.js';
+import { chooseTab, PIN, activityRow, addActivity, adminUrl, ds, expectClient, expectFits, openAdmin, pickClient, startLocal, stopLocal, today, type Local } from './admin-local.js';
 
-// Phase 18: Brand Studio in the Content tab. Content is one client's workspace: a client header (logo or initial, the picker, Live now or
-// Archived) and a strip of views from CONTENT_VIEWS (lib/admin/admin-content-views.js), Activities and Brand, each with what it holds in words.
-// A view is made the first time it is opened and kept, out of sight, while the other shows, so a switch loses nothing and asks nothing; the
-// guards still ask on a change of client, another top tab, Lock and closing the page, from a view out of sight too. The BUILT admin page against
-// the REAL local server on a scratch copy of server/data, one server per test.
+// Phase 18: Brand Studio beside a client's activities. Since Prompt 45 they are two of the four tab cards of a client's workspace
+// (lib/admin/workspace.js), at #clients/<key>/activities and #clients/<key>/brand; the old #content addresses land there. A view is made the
+// first time it is opened and kept, out of sight, while the other shows, so a switch loses nothing and asks nothing; the guards still ask on a
+// change of client, another top tab, Lock and closing the page, from a view out of sight too. The BUILT admin page against the REAL local
+// server on a scratch copy of server/data, one server per test.
 
 let local: Local;
 // (Kroger is live in every test, so Content opens on it; with nobody live it would open on the first client by name.)
 test.beforeEach(async () => { local = await startLocal(); await ds.activateClient('c-kroger', today); });
 test.afterEach(async () => { await stopLocal(local); });
 
-const strip = (page: Page) => page.getByRole('tablist', { name: 'Content has two parts' });
-const viewTab = (page: Page, id: string) => page.locator(`#content-tab-${id}`);
+const strip = (page: Page) => page.locator('.ws__tabs');
+const viewTab = (page: Page, id: string) => page.locator(`#ws-tab-${id}`);
 const panel = (page: Page, id: string) => page.locator(`#content-view-${id}`);
 const brandHeading = (page: Page, name: string) => page.getByRole('heading', { level: 3, name: `Brand · ${name}` });
 const leave = (page: Page) => page.getByRole('dialog', { name: 'Leave Brand Studio?' });
 const status = (page: Page) => page.getByTestId('brand-status');
 const primary = (page: Page) => page.getByLabel('Primary', { exact: true });
 const question = (page: Page) => page.getByLabel('Question', { exact: true });
-/** A click where the tab is on the screen, as a pointer makes it (locator.click() first scrolls a sticky element to where it would be unstuck). */
+/** A click on a tab card. (Prompt 45: the cards scroll with the page, so the click brings the card into view first, as a person would.) */
 async function press(page: Page, id: string) {
-  const box = (await viewTab(page, id).boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await viewTab(page, id).click();
 }
 const label = (id: string) => CONTENT_VIEWS.find((view) => view.id === id)!.label;
 
@@ -52,37 +52,37 @@ async function plainClient() {
   return addActivity('c-plain', { title: 'Plain Quiz', enabled: true, questions: [{ prompt: 'Plain question?', options: [['Yes', true], ['No', false]] }] });
 }
 
-test('the strip: the views of the table, in order, Activities first, with what each holds; #content/brand opens Brand and a reload keeps it', async ({ page }) => {
+test('the tab cards: the workspace\'s four, in order, with what each holds; #content/brand opens Brand and a reload keeps it', async ({ page }) => {
   const problems = watchErrors(page);
   await ds.activateClient('c-kroger', today);
   await openAdmin(page, local, 'Content');
-  await expect(strip(page).getByRole('tab')).toHaveCount(CONTENT_VIEWS.length);
-  for (const [index, view] of CONTENT_VIEWS.entries()) await expect(strip(page).getByRole('tab').nth(index)).toContainText(view.label);
+  await expect(strip(page).getByRole('tab')).toHaveCount(WORKSPACE_TABS.length);
+  for (const [index, tab] of WORKSPACE_TABS.entries()) await expect(strip(page).getByRole('tab').nth(index)).toContainText(tab.label);
   await expect(viewTab(page, 'activities')).toHaveAttribute('aria-selected', 'true');
   await expect(viewTab(page, 'brand')).toHaveAttribute('aria-selected', 'false');
   await expect(viewTab(page, 'activities')).toHaveAttribute('aria-controls', 'content-view-activities');
-  expect(new URL(page.url()).hash).toBe('#content');
-  // The badges say what is on the screen: the activities and the live ones; the look.
+  expect(new URL(page.url()).hash).toBe('#clients/kroger/activities');
+  // The Activities card says what is on the screen: the activities and the live ones; Activities says the look.
   const rows = page.locator('.content-activities .activity');
   const count = await rows.count();
   const live = await page.locator('.content-activities .activity input[type="checkbox"]:checked').count();
-  await expect(page.getByTestId('content-badge-activities')).toHaveText(`${count} · ${live} live`);
-  await expect(page.getByTestId('content-badge-brand')).toHaveText('Custom look');
+  await expect(viewTab(page, 'activities').locator('.ws__name')).toContainText(`${count}${live} live`);
   await expect(page.getByTestId('content-look')).toContainText('Look: Custom');
   // Only the view showing is in the page; the other is not made until it is opened.
   await expect(panel(page, 'brand')).toBeHidden();
   await expect(panel(page, 'brand').locator('#brand-title')).toHaveCount(0);
 
-  // The address.
+  // The address: the old one lands on the live client's Brand, and a reload keeps it.
   await unlockAt(page, '#content/brand');
   await expect(viewTab(page, 'brand')).toHaveAttribute('aria-selected', 'true');
   await expect(brandHeading(page, 'Kroger')).toBeVisible();
   await expect(panel(page, 'activities')).toBeHidden();
+  expect(new URL(page.url()).hash).toBe('#clients/kroger/brand');
   await page.reload();
   await page.getByRole('textbox', { name: 'PIN' }).fill(PIN);
   await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(brandHeading(page, 'Kroger')).toBeVisible();
-  expect(new URL(page.url()).hash).toBe('#content/brand');
+  expect(new URL(page.url()).hash).toBe('#clients/kroger/brand');
   // An address changed by hand is followed; an unknown view is the default, and so is the old #sections.
   await page.evaluate(() => { window.location.hash = '#content'; });
   await expect(viewTab(page, 'activities')).toHaveAttribute('aria-selected', 'true');
@@ -91,21 +91,22 @@ test('the strip: the views of the table, in order, Activities first, with what e
   await unlockAt(page, '#content/colours');
   await expect(viewTab(page, 'activities')).toHaveAttribute('aria-selected', 'true');
   await unlockAt(page, '#sections');
-  await expect(page.getByRole('tab', { name: 'Content', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Clients', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(viewTab(page, 'activities')).toHaveAttribute('aria-selected', 'true');
   expect(problems).toEqual([]);
 });
 
-test('the Content tab comes back to the last view of the visit, kept in memory: nothing in browser storage, and blocked storage changes nothing', async ({ page, browser }) => {
+test('the workspace comes back to the client of the visit, on the view asked for, kept in memory: nothing in browser storage, and blocked storage changes nothing', async ({ page, browser }) => {
   await openAdmin(page, local, 'Content');
   await viewTab(page, 'brand').click();
   await page.getByRole('tab', { name: 'Today', exact: true }).click();
-  await page.getByRole('tab', { name: 'Content', exact: true }).click();
+  // (Prompt 45: #content is the client's Activities; its Brand is #content/brand, or the Brand card.)
+  await page.evaluate(() => { window.location.hash = '#content/brand'; });
   await expect(viewTab(page, 'brand')).toHaveAttribute('aria-selected', 'true');
-  expect(new URL(page.url()).hash).toBe('#content/brand');
+  expect(new URL(page.url()).hash).toBe('#clients/kroger/brand');
   await viewTab(page, 'activities').click();
   await page.getByRole('tab', { name: 'Today', exact: true }).click();
-  await page.getByRole('tab', { name: 'Content', exact: true }).click();
+  await chooseTab(page, 'Content');
   await expect(viewTab(page, 'activities')).toHaveAttribute('aria-selected', 'true');
   expect(await page.evaluate(() => sessionStorage.length + localStorage.length), 'the admin page writes nothing to browser storage').toBe(0);
 
@@ -118,28 +119,31 @@ test('the Content tab comes back to the last view of the visit, kept in memory: 
   await viewTab(blocked, 'brand').click();
   await expect(brandHeading(blocked, 'Kroger')).toBeVisible();
   await blocked.getByRole('tab', { name: 'Today', exact: true }).click();
-  await blocked.getByRole('tab', { name: 'Content', exact: true }).click();
+  await blocked.evaluate(() => { window.location.hash = '#content/brand'; });
   await expect(viewTab(blocked, 'brand')).toHaveAttribute('aria-selected', 'true');
   expect(problems).toEqual([]);
   await context.close();
 });
 
-test("Clients' Brand opens Content's Brand view on that client, an archived client too", async ({ page }) => {
+test("a client's Brand, from its \"···\" menu on Clients, opens the workspace's Brand on that client, an archived client too", async ({ page }) => {
   await openAdmin(page, local, 'Clients');
   await expect(page.getByRole('heading', { name: 'Clients', exact: true }).locator('xpath=..')).toContainText(`open its ${label('brand')} to set its look`); // (Prompt 33: one sentence)
-  await page.locator('.row').filter({ hasText: "Domino's" }).getByRole('button', { name: "Brand: Domino's" }).click();
-  await expect(page.getByRole('tab', { name: 'Content', exact: true })).toHaveAttribute('aria-selected', 'true');
+  const brandOf = async (name: string) => {
+    await page.getByRole('button', { name: `More actions for ${name}` }).click();
+    await page.getByRole('menuitem', { name: 'Brand', exact: true }).click();
+  };
+  await brandOf("Domino's");
   await expect(viewTab(page, 'brand')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('c-dominos');
+  await expectClient(page, 'c-dominos');
   await expect(brandHeading(page, "Domino's")).toBeVisible();
-  expect(new URL(page.url()).hash).toBe('#content/brand');
-  await expect(page.getByRole('button', { name: '← Clients' })).toHaveCount(0);
+  expect(new URL(page.url()).hash).toBe('#clients/dominos/brand');
 
   await ds.updateClient('c-dominos', { status: 'archived' });
+  await page.getByRole('tab', { name: 'Today', exact: true }).click();
   await page.getByRole('tab', { name: 'Clients', exact: true }).click();
-  await page.locator('.row').filter({ hasText: "Domino's" }).getByRole('button', { name: "Brand: Domino's" }).click();
-  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('c-dominos');
-  await expect(page.locator('.content-client .pill--archived')).toHaveText('Archived');
+  await brandOf("Domino's");
+  await expectClient(page, 'c-dominos');
+  await expect(page.getByTestId('ws-state')).toHaveText('Archived');
   await expect(brandHeading(page, "Domino's")).toBeVisible();
   await viewTab(page, 'activities').click();
   await expect(page.getByRole('button', { name: 'Add activity' })).toBeDisabled();
@@ -166,8 +170,9 @@ test('a switch keeps everything: the draft colour, device, screen and picture in
   await page.evaluate(() => window.scrollTo({ top: 300 }));
   const scrolledTo = await page.evaluate(() => window.scrollY);
 
-  // Brand: a colour typed, a device and a screen chosen, a picture picked; nothing saved.
-  await press(page, 'brand');
+  // Brand: a colour typed, a device and a screen chosen, a picture picked; nothing saved. (Prompt 45: the tab cards are not sticky, and a
+  // click() scrolls its target into view first, so the switch away from Activities is a click event where the page is, 300 px down.)
+  await page.locator('#ws-tab-brand').dispatchEvent('click');
   await expect(brandHeading(page, 'Kroger')).toBeVisible();
   await primary(page).fill('#5B3A99');
   await page.getByRole('group', { name: 'Device' }).getByRole('button', { name: 'iPad portrait' }).click();
@@ -183,7 +188,7 @@ test('a switch keeps everything: the draft colour, device, screen and picture in
   await press(page, 'activities');
   await expect(leave(page)).toHaveCount(0);
   await expect(page.getByTestId('content-flag-brand')).toHaveText('Unsaved changes');
-  await expect(page.getByTestId('content-flag-brand').locator('.content-strip__dot')).toHaveCount(1);
+  await expect(page.getByTestId('content-flag-brand').locator('.ws__dot')).toHaveCount(1);
   await expect(activityRow(page, secondId!).locator('.activity__select')).toHaveAttribute('aria-current', 'true');
   await expect(question(page)).toHaveValue('A question typed and not saved');
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolledTo);
@@ -201,16 +206,12 @@ test('a switch keeps everything: the draft colour, device, screen and picture in
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 });
 
-test('Save clears the flag and reaches the badge, the Look line and the activity preview with no reload; badges follow a live switch', async ({ page }) => {
+// (Prompt 45: the design's tab cards carry no "Custom look" badge and the workspace no client chip; the Look line in Activities says the look.)
+test('Save clears the flag and reaches the Look line and the activity preview with no reload', async ({ page }) => {
   const plain = await plainClient();
   await openAdmin(page, local, 'Content');
   await pickClient(page, 'Plain Co');
-  await expect(page.getByTestId('content-badge-brand')).toHaveText('Standard look');
   await expect(page.getByTestId('content-look')).toContainText('Look: Standard');
-  await expect(page.getByTestId('content-chip')).toHaveText('P');
-  await expect(page.getByTestId('content-badge-activities')).toHaveText('1 · 1 live');
-  await page.getByRole('checkbox', { name: 'Set Plain Quiz live' }).uncheck({ force: true });
-  await expect(page.getByTestId('content-badge-activities')).toHaveText('1 · 0 live');
 
   await viewTab(page, 'brand').click();
   await primary(page).fill('#8B2F6F');
@@ -218,7 +219,6 @@ test('Save clears the flag and reaches the badge, the Look line and the activity
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
   await expect(status(page)).toHaveText('All changes saved');
   await expect(page.getByTestId('content-flag-brand')).toHaveCount(0);
-  await expect(page.getByTestId('content-badge-brand')).toHaveText('Custom look');
   await viewTab(page, 'activities').click();
   await expect(page.getByTestId('content-look')).toContainText('Look: Custom');
   await activityRow(page, plain).getByRole('button', { name: /^Preview/ }).click();
@@ -234,19 +234,18 @@ test('changing client with unsaved colours asks; Cancel keeps the draft; Leave s
   await primary(page).fill('#5B3A99');
   await viewTab(page, 'activities').click();
   // From Activities, with Brand out of sight: Brand comes into sight and asks.
-  await pickClient(page, "Domino's");
+  void pickClient(page, "Domino's").catch(() => {});
   await expect(leave(page)).toBeVisible();
   await expect(viewTab(page, 'brand')).toHaveAttribute('aria-selected', 'true');
   await leave(page).getByRole('button', { name: 'Keep editing' }).click();
-  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('c-kroger');
+  await expectClient(page, 'c-kroger');
   await expect(primary(page)).toHaveValue('#5B3A99');
   await expect(brandHeading(page, 'Kroger')).toBeVisible();
 
-  await pickClient(page, "Domino's");
+  void pickClient(page, "Domino's").catch(() => {});
   await leave(page).getByRole('button', { name: 'Leave without saving' }).click();
   await expect(brandHeading(page, "Domino's")).toBeVisible();
-  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('c-dominos');
-  await expect(page.getByRole('status').filter({ hasText: "Showing Domino's" })).toHaveCount(1);
+  await expectClient(page, 'c-dominos');
   await expect(page.getByTestId('content-flag-brand')).toHaveCount(0);
   await expect(page.locator('.content-view').filter({ hasText: 'Kroger' }), 'nothing of the old client is left in the views').toHaveCount(0);
   await viewTab(page, 'activities').click();
@@ -263,7 +262,7 @@ test('another tab, Lock and closing the page still ask about Brand out of sight,
   await expect(leave(page)).toBeVisible();
   await expect(viewTab(page, 'brand')).toHaveAttribute('aria-selected', 'true');
   await leave(page).getByRole('button', { name: 'Keep editing' }).click();
-  await expect(page.getByRole('tab', { name: 'Content', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Clients', exact: true })).toHaveAttribute('aria-selected', 'true');
   await viewTab(page, 'activities').click();
   await page.getByRole('button', { name: 'Lock' }).click();
   await expect(leave(page)).toBeVisible();
@@ -283,7 +282,7 @@ test('another tab, Lock and closing the page still ask about Brand out of sight,
   await expect(viewTab(page, 'activities')).toHaveAttribute('aria-selected', 'true');
   await questionAsk.getByRole('button', { name: 'Keep editing' }).click();
   await expect(question(page)).toHaveValue('Typed, not saved');
-  await expect(page.getByRole('tab', { name: 'Content', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Clients', exact: true })).toHaveAttribute('aria-selected', 'true');
 
   // Closing the page: the browser's own prompt, with Brand out of sight.
   await viewTab(page, 'brand').click();
@@ -320,7 +319,7 @@ test('the bridge: Open Brand switches view; "Preview an activity in this look...
   await expect(page.locator('dialog[open]')).toContainText(await bridge.getByLabel('Activity').locator(`option[value="${chosen}"]`).innerText());
 });
 
-test('keyboard: Left, Right, Home and End on the strip; a click puts focus on the new heading without moving the page', async ({ page }) => {
+test('keyboard: Left, Right, Home and End on the tab cards; a click puts focus on the new heading without moving the page', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await openAdmin(page, local, 'Content');
   await viewTab(page, 'activities').focus();
@@ -329,16 +328,18 @@ test('keyboard: Left, Right, Home and End on the strip; a click puts focus on th
   await expect(viewTab(page, 'brand')).toHaveAttribute('aria-selected', 'true');
   await expect(viewTab(page, 'brand')).toHaveAttribute('tabindex', '0');
   await expect(viewTab(page, 'activities')).toHaveAttribute('tabindex', '-1');
-  await page.keyboard.press('ArrowRight');
-  await expect(viewTab(page, 'activities')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await expect(viewTab(page, 'brand')).toBeFocused();
-  await page.keyboard.press('Home');
   await expect(viewTab(page, 'activities')).toBeFocused();
-  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowRight');
   await expect(viewTab(page, 'brand')).toBeFocused();
+  // (Prompt 45: four cards, so Home is Session and team and End is Guests & QR.)
   await page.keyboard.press('Home');
+  await expect(viewTab(page, 'team')).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(viewTab(page, 'guests')).toBeFocused();
   // A click (or Enter): focus on the view's heading, the page where it was.
+  await viewTab(page, 'activities').click();
+  await expect(page.locator('#activities-heading')).toBeFocused();
   const top = await page.evaluate(() => window.scrollY);
   await viewTab(page, 'brand').click();
   await expect(page.locator('#brand-title')).toBeFocused();
@@ -346,8 +347,8 @@ test('keyboard: Left, Right, Home and End on the strip; a click puts focus on th
   await viewTab(page, 'activities').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#activities-heading')).toBeFocused();
-  // Each tab is a 44px target.
-  for (const view of CONTENT_VIEWS) expect((await viewTab(page, view.id).boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+  // Each card is a 44px target.
+  for (const tab of WORKSPACE_TABS) expect((await viewTab(page, tab.id).boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
 });
 
 test('no request for opening, switching or keeping a view; the hidden view runs no timer or frame; 20 switches do not grow the page', async ({ page, browserName }) => {
@@ -397,43 +398,32 @@ test('no request for opening, switching or keeping a view; the hidden view runs 
 });
 
 for (const size of [{ width: 1366, height: 768 }, { width: 1180, height: 820 }]) {
-  // (Prompt 39: the client's row is full width and scrolls with the page; the strip of the two parts under it sticks under the 56 px bar.)
-  test(`at ${size.width} x ${size.height} the sticky strip with the bar takes at most a fifth of the height, stays in reach, and covers neither Brand's preview nor the Save bar`, async ({ page }) => {
+  // (Prompt 45: the design draws the tab cards in the page, not stuck; only the 64 px bar sticks. The question's Save and Brand's preview are
+  // not under it.)
+  test(`at ${size.width} x ${size.height} the bar covers neither a question's Save nor Brand's preview`, async ({ page }) => {
     // A long list of activities, so that the page scrolls well past the header.
     for (let index = 0; index < 12; index += 1) await addActivity('c-kroger', { title: `Long list ${index + 1}`, enabled: false, questions: [{ prompt: 'Long?', options: [['Yes', true], ['No', false]] }] });
     await page.setViewportSize(size);
     await openAdmin(page, local, 'Content');
     await expect(page.locator('.content-activities h3')).toBeVisible();
-    const geometry = () => page.evaluate(() => {
-      const box = (selector: string) => { const rect = document.querySelector(selector)!.getBoundingClientRect(); return { top: rect.top, bottom: rect.bottom }; };
-      return { nav: box('.shell__bar'), spine: box('.content-strip'), strip: box('.content-strip'), height: window.innerHeight };
-    });
-    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight }));
-    const scrolled = await geometry();
-    expect(scrolled.spine.top, 'stuck under the top tabs').toBeCloseTo(scrolled.nav.bottom, 0);
-    expect(scrolled.spine.bottom, 'the sticky block and the top tabs within a fifth of the height').toBeLessThanOrEqual(scrolled.height * 0.2 + 0.5);
-    expect(scrolled.nav.top).toBeGreaterThanOrEqual(-0.5);
-    expect(scrolled.strip.top, 'the strip in reach').toBeGreaterThanOrEqual(scrolled.nav.bottom - 0.5);
+    const barBottom = () => page.evaluate(() => document.querySelector('.shell__bar')!.getBoundingClientRect().bottom);
 
-    // The question editor's Save bar, with the page scrolled to the editor: below the sticky block.
     await page.locator('.questions [data-edit-question]').last().click();
     await expect(question(page)).toBeVisible();
     const save = page.locator('.questions .content-editor').getByRole('button', { name: /^Save (activity|brand|question|client)$/ });
     await save.scrollIntoViewIfNeeded();
-    const saveBox = (await save.boundingBox())!;
-    expect(saveBox.y, 'the Save bar is not under the sticky block').toBeGreaterThanOrEqual((await geometry()).spine.bottom - 0.5);
+    expect((await save.boundingBox())!.y, 'the Save bar is not under the bar').toBeGreaterThanOrEqual(await barBottom() - 0.5);
     await page.getByRole('button', { name: 'Cancel' }).click();
 
-    // Brand's preview sticks below the block as the controls scroll.
     await viewTab(page, 'brand').click();
     await page.evaluate(() => window.scrollTo({ top: 900 }));
     await page.waitForTimeout(100);
     const preview = await page.locator('.brand__preview').evaluate((element) => element.getBoundingClientRect().top);
-    expect(preview, "Brand's preview is not under the sticky block").toBeGreaterThanOrEqual((await geometry()).spine.bottom - 0.5);
+    expect(preview, "Brand's preview is not under the bar").toBeGreaterThanOrEqual(await barBottom() - 0.5);
   });
 }
 
-test('axe finds nothing on either view or the strip; no sideways scroll and 44px targets at 320, 820, 1180, 1366 and 125% zoom', async ({ page }) => {
+test('axe finds nothing on either view or the tab cards; no sideways scroll and 44px targets at 320, 820, 1180, 1366 and 125% zoom', async ({ page }) => {
   test.setTimeout(180_000);
   await openAdmin(page, local, 'Content');
   for (const size of [{ width: 320, height: 640 }, { width: 820, height: 1180 }, { width: 1180, height: 820 }, { width: 1366, height: 768 }, { width: 1093, height: 614 }]) {
@@ -442,7 +432,7 @@ test('axe finds nothing on either view or the strip; no sideways scroll and 44px
       await viewTab(page, view.id).click();
       await expect(page.locator(`#${view.heading}`)).toBeVisible();
       await expectFits(page, `Content, ${view.label} at ${size.width}x${size.height}`);
-      // The strip may scroll sideways on a narrow screen (never wraps out of sight): the chosen view's tab is on the screen.
+      // The chosen view's card is on the screen.
       const box = (await viewTab(page, view.id).boundingBox())!;
       expect(box.x >= -0.5 && box.x + box.width <= size.width + 0.5, `the ${view.label} tab is on the screen`).toBe(true);
       await expect(strip(page)).toBeVisible();

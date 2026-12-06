@@ -23,33 +23,37 @@ test('admin smoke: unlock, go live, switch tabs, no errors and no stray requests
   await page.goto(pageUrl('admin.html'));
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await expect(page.getByRole('tab')).toHaveText(['Today', 'Clients', 'Content', 'Guests and QR', 'Results']);
-  await expect(page.locator('section[data-live]')).toContainText('NOT LIVE');
+  await expect(page.getByRole('tab')).toHaveText(['Today', 'Clients', 'Results']);
+  await expect(page.getByTestId('live-chip')).toHaveText('Not live yet'); // (Prompt 45: the head's chip)
   await expect(page.getByLabel('Date')).toHaveValue(today);
   await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Kroger' });
   await expect(page.locator('[data-check="lists"]')).toHaveAttribute('data-level', 'pass');
   await page.getByRole('button', { name: 'Go live' }).click();
   await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();
-  await expect(page.locator('section[data-live]')).toContainText('LIVE');
+  await expect(page.getByTestId('live-chip')).toHaveText('Live');
   await expect(page.getByRole('img', { name: 'QR code for the participant link' })).toBeVisible();
-  await expect(page.getByTestId('controls-summary')).toContainText('Staff sign in'); // (Prompt 38: the settings are one line, with Change)
-  await page.getByRole('button', { name: 'Change', exact: true }).click();
-  await expect(page.getByRole('radio', { name: /Staff sign in/ })).toBeChecked();
-  await page.getByRole('radio', { name: /^Open/ }).check();
+  // (Prompt 45: Session settings is a card, open by default.)
+  await expect(page.getByRole('radio', { name: 'Staff sign-in' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Any order' }).check();
   await expect.poll(() => fake.item('sessions', `kroger-${today}`)?.ActivityFlow).toBe('open');
 
   // The keyboard reaches the tab row, and arrows move along it.
   await page.getByRole('tab', { name: 'Today' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab', { name: 'Clients' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.row').filter({ hasText: 'Kroger' })).toContainText('LIVE NOW');
-  await expect(page.locator('.row').filter({ hasText: "Domino's" })).toContainText('Last live never');
-  for (const [tab, heading] of [['Content', 'Content'], ['Guests and QR', 'Guests and QR codes'], ['Results', 'Results']]) {
-    await page.getByRole('tab', { name: tab, exact: true }).click();
-    await expect(page.getByRole('heading', { name: heading, exact: true }).first()).toBeVisible();
+  await expect(page.locator('.client-card').filter({ hasText: 'Kroger' })).toContainText('Live now');
+  await expect(page.locator('.client-card').filter({ hasText: "Domino's" })).toContainText('Last live never');
+  // (Prompt 45: Activities, Brand and Guests & QR are tabs inside the client.)
+  await page.getByRole('button', { name: 'View details: Kroger' }).click();
+  await expect(page.locator('#workspace-heading')).toHaveText('Kroger');
+  for (const view of ['activities', 'brand', 'guests']) {
+    await page.locator(`#ws-tab-${view}`).click();
+    await expect(page.locator(`#ws-tab-${view}`)).toHaveAttribute('aria-selected', 'true');
   }
+  await page.getByRole('tab', { name: 'Results', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Results', exact: true }).first()).toBeVisible();
   await page.getByRole('tab', { name: 'Today' }).click();
-  await expect(page.locator('section[data-live]')).toContainText('Kroger');
+  await expect(page.locator('.today__head')).toContainText('Kroger');
   await page.getByRole('button', { name: 'Lock' }).click();
   await expect(page.getByRole('textbox', { name: 'PIN' })).toBeVisible();
 

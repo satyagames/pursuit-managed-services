@@ -44,7 +44,7 @@ const axe = async (page: Page, label: string) => {
 };
 const openKroger = async (page: Page) => {
   await page.getByRole('tab', { name: 'Clients' }).click();
-  await page.getByRole('button', { name: 'Sessions and team: Kroger' }).click();
+  await page.getByRole('button', { name: 'View details: Kroger' }).click();
   await expect(page.getByRole('heading', { name: 'Kroger', level: 2 })).toBeFocused();
 };
 
@@ -56,14 +56,14 @@ test.describe('a client\'s page: sessions and team', () => {
     await expect(page.getByTestId('one-live-limit')).toContainText('One session can be live at a time');
     await axe(page, 'a client\'s page');
     await page.locator('.part__head').getByRole('button', { name: 'Add session' }).click();
-    await page.getByLabel('Date').fill(DAY);
+    await page.getByLabel('Date', { exact: true }).fill(DAY);
     await page.getByLabel('Start time').fill('09:00');
     await page.getByLabel('Title').fill('Morning');
     await axe(page, 'Add a session');
     await page.getByTestId('create-session').click(); // (Prompt 38: the sticky bar's Create session)
     await expect(page.getByTestId('client-sessions').locator('tbody tr')).toHaveCount(1);
     await page.locator('.part__head').getByRole('button', { name: 'Add session' }).click();
-    await page.getByLabel('Date').fill(DAY);
+    await page.getByLabel('Date', { exact: true }).fill(DAY);
     await page.getByLabel('Start time').fill('14:00');
     await expect(page.getByLabel('Title'), 'a new session starts with a title').not.toHaveValue('');
     await page.getByLabel('Title').fill(''); // (to see the rule for a second session that day)
@@ -83,7 +83,7 @@ test.describe('a client\'s page: sessions and team', () => {
       .toEqual([`kroger-${DAY}-0900`, `kroger-${DAY}-1400`]);
     // A session with a team of its own: once planned, the team form opens on it and the Client team heading takes the focus.
     await page.locator('.part__head').getByRole('button', { name: 'Add session' }).click();
-    await page.getByLabel('Date').fill('2026-11-05');
+    await page.getByLabel('Date', { exact: true }).fill('2026-11-05');
     await page.getByLabel('Start time').fill('10:30');
     await page.getByLabel('Use the client team').uncheck();
     await page.getByTestId('create-session').click();
@@ -141,8 +141,8 @@ test.describe('Today: the Admin plans, the Producer starts', () => {
     const served = await open(page, fake);
     await page.getByRole('tab', { name: 'Today' }).click();
     await page.getByLabel('Client').selectOption({ label: 'Kroger' });
-    await page.getByLabel('Date').fill(DAY);
-    await page.getByLabel('Date').dispatchEvent('change');
+    await page.getByLabel('Date', { exact: true }).fill(DAY);
+    await page.getByLabel('Date', { exact: true }).dispatchEvent('change');
     const session = page.getByLabel('Session', { exact: true });
     await expect(session.locator('option')).toHaveText(['09:00, Morning, 1 of 2 today, Planned', '14:00, Afternoon, 2 of 2 today, Planned']);
     await axe(page, 'Today with the day\'s sessions');
@@ -157,8 +157,8 @@ test.describe('Today: the Admin plans, the Producer starts', () => {
     await page.getByRole('button', { name: 'Go live' }).click();
     await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();
     expect(fake.item('appsettings', 'default').ActiveSessionId).toBe(`kroger-${DAY}-1400`);
-    await page.getByLabel('Date').fill('2026-11-05');
-    await page.getByLabel('Date').dispatchEvent('change');
+    await page.getByLabel('Date', { exact: true }).fill('2026-11-05');
+    await page.getByLabel('Date', { exact: true }).dispatchEvent('change');
     await expect(page.getByText('No session is planned for Kroger on 2026-11-05.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Go live' })).toBeDisabled();
     expect(served.unexpected).toEqual([]);

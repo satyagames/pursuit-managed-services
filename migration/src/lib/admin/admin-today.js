@@ -44,7 +44,7 @@ const CHUNK = 20;
  * sign-in end up on one visit and overwrite each other's answers. The code was deliberately not changed (boot.js): the rule is
  * said out loud instead, beside "How people are identified" and as a warning in the readiness list. It never blocks Go live.
  */
-export const STAFF_MODE_WARNING = "Staff mode: every person needs their own sign-in. iPads that share one sign-in must use Guests scan a personal QR, or two people's answers will be mixed.";
+export const STAFF_MODE_WARNING = "Staff mode: every person needs their own sign-in. iPads that share one sign-in must use Personal QR code, or two people's answers will be mixed.";
 
 /** Is this session (or one that Go live is about to make, `null`) in staff mode? Anything but guests is staff, as the data service has it. */
 export const isStaffMode = (session) => session?.participationMode !== 'client-visit';
@@ -428,12 +428,12 @@ export function evaluateReadiness({ client, date, today, sections, questions, op
       fix: 'Upload a logo on Clients if you have one.', go: { label: 'Open Clients', tab: 'clients' } });
   }
   if (target?.participationMode === 'client-visit' && (roster ?? []).filter((guest) => guest.enabled !== false).length === 0) {
-    add({ id: 'guests', level: 'warning', title: 'Guests', detail: 'Guests scan a personal QR is on, but no guests are added.',
-      fix: 'Add their names under Guests & QR, or switch to Staff sign in.', go: { label: 'Open Guests & QR', tab: 'guests' } });
+    add({ id: 'guests', level: 'warning', title: 'Guests', detail: 'Personal QR code is on, but no guests are added.',
+      fix: 'Add their names under Guests & QR, or switch to Staff sign-in.', go: { label: 'Open Guests & QR', tab: 'guests' } });
   }
   if (isStaffMode(target)) {
     add({ id: 'staff-signin', level: 'warning', title: 'Staff mode', detail: STAFF_MODE_WARNING,
-      fix: 'Fine when every person signs in as themselves. Otherwise switch to Guests scan a personal QR under Controls once the session is live.' });
+      fix: 'Fine when every person signs in as themselves. Otherwise switch to Personal QR code under Session settings once the session is live.' });
   }
   const clash = sessions.filter((session) => session.date === date && session.clientId !== client.id);
   if (clash.length > 0) {

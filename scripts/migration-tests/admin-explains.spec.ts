@@ -3,38 +3,43 @@ import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { ME, PEOPLE, open, settled, site } from './explain-support.js';
 
-// Prompt 33: the admin page explains itself. Each tab's title line (icon, title, one sentence, at most one green main action), names on
+// Prompt 33: the admin page explains itself. (Prompt 45 redrew it from the designer's pages: the tests of the steps, Content's two parts and the
+// title icons now hold the client workspace's tab cards, Guests & QR's figures and plain titles.) Each tab's title line (icon, title, one sentence, at most one green main action), names on
 // every form and panel, breadcrumbs, numbered steps on Guests and QR, the folded low-priority blocks, the role switches and the round red
 // minus, Content's two parts. The BUILT admin page on the mocked SharePoint (explain-support.ts). Pictures go to test-results/admin/explain/.
 
 const pictures = fileURLToPath(new URL('../../test-results/admin/explain/', import.meta.url));
 const SIZES = [{ width: 1366, height: 650 }, { width: 1920, height: 950 }] as const;
-const GREEN = 'rgb(47, 107, 79)'; // --adm-primary, #2F6B4F (Prompt 38; it was #237F0C)
+const GREEN = 'rgb(0, 89, 62)'; // --adm-primary, #00593E (Prompt 45, D3; it was #2F6B4F, and #237F0C before Prompt 38)
 const shoot = async (page: Page, name: string) => {
   await mkdir(pictures, { recursive: true });
   const { width, height } = page.viewportSize()!;
   await page.screenshot({ path: `${pictures}${name}-${width}x${height}.png`, fullPage: true });
 };
-const head = (page: Page) => page.locator('.shell__body .panel__head:visible').first();
+const head = (page: Page) => page.locator('.shell__body :is(.panel__head, .today__head):visible').first();
 
 // ---- The title line, on every tab ---------------------------------------------------------------------------
 
+// (Prompt 45: Content and Guests and QR are tabs inside a client, so a client's workspace stands for them; the design draws no icon in a title,
+// and Today's line is decision D1's words.)
+const ONE = /^[^.]+\.$/;
 const TABS = [
-  { hash: 'today', title: 'Today' }, { hash: 'clients', title: 'Clients' }, { hash: 'content', title: 'Content' },
-  { hash: 'guests', title: 'Guests and QR codes' }, { hash: 'results', title: 'Results' }, { hash: 'users', title: 'People' },
+  { hash: 'today', title: 'Today', line: /^(Nothing is live yet\.|The session is running\. Changes apply to everyone straight away\.)$/ },
+  { hash: 'clients', title: 'Clients', line: ONE }, { hash: 'clients/kroger/activities', title: 'Kroger', line: ONE },
+  { hash: 'clients/kroger/guests', title: 'Kroger', line: ONE }, { hash: 'results', title: 'Results', line: ONE }, { hash: 'users', title: 'People', line: ONE },
 ] as const;
 
-test('every tab: its title has an icon and one sentence, at most one main action, green; no button only says Save, OK or Submit', async ({ page }) => {
+test('every tab: its title and one line, no icon, at most one main action, green; no button only says Save, OK or Submit', async ({ page }) => {
   for (const each of TABS) {
     await open(page, await site(), each.hash);
     await settled(page);
     const line = head(page);
     await expect(line.locator('h2'), `${each.hash}: the title`).toContainText(each.title);
-    await expect(line.locator('h2 svg[data-icon]'), `${each.hash}: the title's icon`).toHaveCount(1);
-    await expect(line.locator('p').first(), `${each.hash}: one sentence`).toHaveText(/^[^.]+\.$/);
+    await expect(line.locator('h2 svg[data-icon]'), `${each.hash}: no icon in the title`).toHaveCount(0);
+    await expect(line.locator('p').first(), `${each.hash}: its line`).toHaveText(each.line);
     const mains = line.locator('.btn--primary:visible');
     expect(await mains.count(), `${each.hash}: at most one main action`).toBeLessThanOrEqual(1);
-    for (const main of await page.locator('.shell__body .btn--primary:visible').all()) {
+    for (const main of await page.locator('.shell__body .btn--primary:visible:not(:disabled)').all()) { // (a main action that is off is grey)
       expect(await main.evaluate((el) => getComputedStyle(el).backgroundColor), `${each.hash}: the main action is green`).toBe(GREEN);
     }
     await expect(page.locator('.shell__body').getByRole('button', { name: /^(Save|OK|Submit)$/ })).toHaveCount(0);
@@ -157,8 +162,10 @@ test('People and Clients: removing a client role is the round red minus, named f
 
   await open(page, await site(), 'clients');
   await page.locator('#sessions-c-kroger').click();
+  // (Prompt 45, design page 5: on a client's Team the remove is a red "Remove" button, named as before.)
   const teamMinus = page.getByRole('button', { name: 'Remove Producer for Kroger from Aedla, Rajeshwar' });
-  await expect(teamMinus.locator('svg[data-icon="minus-circle"]')).toHaveCount(1);
+  await expect(teamMinus).toHaveText('Remove');
+  await expect(teamMinus).toHaveClass(/btn--danger/);
   await teamMinus.click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
@@ -175,16 +182,13 @@ test('breadcrumbs inside a person, a client and its new session, and an activity
 
   await open(page, await site(), 'clients');
   await page.locator('#sessions-c-kroger').click();
-  await expect(crumbs).toHaveText(/Clients\s*›\s*Kroger/);
-  await page.getByRole('button', { name: 'Add session' }).click();
-  await expect(crumbs).toHaveText(/Clients\s*›\s*Kroger\s*›\s*New session/);
-  await crumbs.getByRole('button', { name: 'Kroger' }).click();
-  await expect(page.getByRole('heading', { name: 'Add a session to Kroger' })).toHaveCount(0);
+  // (Prompt 45, design page 5: a client's workspace says Clients › Kroger on every tab; a new session no longer adds a third part.)
+  await expect(crumbs).toHaveText(/^\s*Clients\s*›\s*Kroger\s*$/);
   await crumbs.getByRole('button', { name: 'Clients' }).click();
   await expect(page.locator('.workspace')).toHaveCount(0);
 
-  await open(page, await site(), 'content');
-  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveText(/Content\s*›\s*Activities/);
+  await open(page, await site(), 'clients/kroger/activities');
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveText(/^\s*Clients\s*›\s*Kroger\s*$/);
 });
 
 // ---- Clients: named panels ----------------------------------------------------------------------------------
@@ -196,11 +200,12 @@ test('Clients: a client\'s three sections, and panels that name the verb and the
     await open(page, built, 'clients');
     await page.locator('#sessions-c-kroger').click();
     await settled(page);
-    for (const [name, words] of [['Client details', /^Client details:/], ['Sessions', /^Sessions: each time you run the app for this client\.$/], ['Team', /^Team:/]] as const) {
+    // (Prompt 45, design page 5: Industry and region with its Edit, the one-live note, then Sessions and Team, each on its card.)
+    await expect(page.locator('.workspace section').filter({ has: page.getByRole('heading', { name: 'Industry and region', exact: true }) })).toHaveCount(1);
+    for (const [name, words] of [['Sessions', /^Sessions: each time you run the app for this client\.$/], ['Team', /^Team:/]] as const) {
       const section = page.locator('.workspace section').filter({ has: page.getByRole('heading', { name, exact: true }) }).first();
       await expect(section.locator('.part__intro').first(), name).toHaveText(words);
     }
-    await expect(page.getByRole('button', { name: 'Edit client details' }).locator('svg[data-icon="pencil"]')).toHaveCount(1);
 
     await page.getByRole('button', { name: 'Add session' }).click();
     const form = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Add a session to Kroger' }) });
@@ -217,7 +222,7 @@ test('Clients: a client\'s three sections, and panels that name the verb and the
     expect(await team.locator('.dialog__actions button').allTextContents()).toEqual(['Cancel', 'Add team member']);
     await team.getByRole('button', { name: 'Cancel' }).click();
 
-    await page.getByRole('button', { name: 'Edit client details' }).click();
+    await page.locator('.about').getByRole('button', { name: 'Edit', exact: true }).click();
     const edit = page.getByRole('region', { name: 'Edit client details: Kroger' });
     await expect(edit).toContainText('Participants see this name');
     expect(await edit.locator('.dialog__actions button').allTextContents()).toEqual(['Cancel', 'Save client']);
@@ -225,69 +230,60 @@ test('Clients: a client\'s three sections, and panels that name the verb and the
   }
 });
 
-// ---- Content: two parts -------------------------------------------------------------------------------------
+// ---- A client's workspace: four tab cards (Prompt 45; it was Content's two parts) -------------------------------------
 
-test('Content: two large parts with an icon, a name and a meaning, a labelled tablist with arrows, Home and End', async ({ page }) => {
+test('a client\'s workspace: four tab cards with a name and a meaning, a labelled tablist with arrows, Home and End', async ({ page }) => {
   for (const size of SIZES) {
     await page.setViewportSize(size);
-    await open(page, await site(), 'content');
-    const list = page.getByRole('tablist', { name: 'Content has two parts' });
+    await open(page, await site(), 'clients/kroger/activities');
+    const list = page.getByRole('tablist', { name: 'Kroger' });
     const parts = list.getByRole('tab');
-    await expect(parts).toHaveCount(2);
-    for (const [index, [name, meaning]] of [['Activities', 'What people answer: activities and questions'], ['Brand', 'How it looks: logo, colours and fonts']].entries()) {
+    await expect(parts).toHaveCount(4);
+    for (const [index, [name, meaning]] of [['Session and team', 'Dates, sessions and team'], ['Activities', 'What people answer'], ['Brand', 'How it looks: logo, colours and fonts'], ['Guests & QR', 'Visitors and their QR codes']].entries()) {
       await expect(parts.nth(index)).toContainText(name);
       await expect(parts.nth(index)).toContainText(meaning);
-      await expect(parts.nth(index).locator('svg[data-icon]')).toHaveCount(1);
       expect((await parts.nth(index).boundingBox())!.height).toBeGreaterThanOrEqual(56);
     }
-    await expect(parts.first()).toHaveAttribute('aria-selected', 'true');
-    expect(await parts.first().evaluate((el) => getComputedStyle(el).backgroundColor), 'the chosen part is on the primary wash (Prompt 38; it was deep green)').toBe('rgb(235, 243, 238)');
-    await shoot(page, 'content-activities');
-    await parts.first().focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(parts.nth(1)).toBeFocused();
     await expect(parts.nth(1)).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveText(/Content\s*›\s*Brand/);
+    await shoot(page, 'workspace-activities');
+    await parts.nth(1).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(parts.nth(2)).toBeFocused();
+    await expect(parts.nth(2)).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Home');
     await expect(parts.first()).toBeFocused();
     await page.keyboard.press('End');
-    await expect(parts.nth(1)).toBeFocused();
-    await shoot(page, 'content-brand');
+    await expect(parts.nth(3)).toBeFocused();
+    await shoot(page, 'workspace-guests');
   }
 });
 
-// ---- Guests and QR: three steps ------------------------------------------------------------------------------
+// ---- Guests & QR: four figures (Prompt 45; it was three numbered steps) -------------------------------------------
 
-test('Guests and QR: three steps, the current one marked; Make codes and Print or share are disabled with a reason until they can work', async ({ page }) => {
+test('Guests & QR: four figures in one row; Make codes and Print QR sheet are disabled with a reason until they can work', async ({ page }) => {
   await page.setViewportSize(SIZES[0]);
-  await open(page, await site({ guests: false }), 'guests');
-  const steps = page.getByRole('list', { name: 'Steps' }).getByRole('listitem').filter({ has: page.locator('.step__title') });
-  await expect(steps.locator('.step__title')).toHaveText([/Add guests/, /Make codes/, /Print or share/]);
-  await expect(steps.nth(0)).toHaveAttribute('aria-current', 'step');
+  await open(page, await site({ guests: false }), 'clients/kroger/guests');
+  const stats = page.getByTestId('guest-summary').locator('.adm-stat');
+  await expect(stats.locator('span')).toHaveText(['Guests', 'QR codes ready', 'Need a code', 'Scanned']);
+  await expect(page.getByText('Add your first guest to begin')).toBeVisible();
   const make = page.getByRole('button', { name: /^Make (\d+ )?QR codes?$/ });
   await expect(make).toBeDisabled();
-  await expect(make).toHaveAccessibleDescription('Add at least one guest first.');
   const print = page.getByRole('button', { name: /^Print QR sheet/ });
   await expect(print).toBeDisabled();
-  await expect(print).toHaveAccessibleDescription(/^Make codes first/);
 
-  await open(page, await site(), 'guests');
-  await expect(steps.nth(1)).toHaveAttribute('aria-current', 'step');
-  await expect(steps.nth(0)).toHaveAttribute('data-done', 'true');
-  await expect(steps.nth(0).locator('svg[data-icon="check"]')).toHaveCount(1);
-  await expect(steps.nth(0).locator('.step__summary')).toHaveText('2 guests added.');
+  await open(page, await site(), 'clients/kroger/guests');
+  await expect(stats.first().locator('strong')).toHaveText('2');
   await expect(make).toHaveText('Make 1 QR code');
   await expect(make).toBeEnabled();
   await expect(print).toBeEnabled();
   for (const size of SIZES) {
     await page.setViewportSize(size);
-    const boxes = await steps.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
-    expect(boxes[1].x, 'left to right from 1,100 px').toBeGreaterThan(boxes[0].x);
-    expect(Math.abs(boxes[1].height - boxes[0].height), 'one row, one height').toBeLessThanOrEqual(1);
+    const tops = await stats.evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
+    expect(new Set(tops).size, 'one row').toBe(1);
     await shoot(page, 'guests');
   }
   await make.click();
-  await expect(steps.nth(2)).toHaveAttribute('aria-current', 'step');
+  await expect(stats.nth(2).locator('strong')).toHaveText('0');
 });
 
 // ---- Alignment ------------------------------------------------------------------------------------------
@@ -310,7 +306,7 @@ test('alignment: no sideways scroll, footers right-aligned with the main action 
     expect(footBox!.x + footBox!.width - inset - (lastBox!.x + lastBox!.width), 'the footer is right-aligned').toBeLessThanOrEqual(2);
     await expect(foot.locator('button').last()).toHaveClass(/btn--primary/);
     // Gaps between the sections of a client are multiples of 8 px.
-    const gaps = await page.locator('.workspace__parts > *').evaluateAll((parts) => parts.slice(1).map((part, index) => Math.round(part.getBoundingClientRect().top - parts[index].getBoundingClientRect().bottom)));
+    const gaps = await page.locator('.workspace > *:visible').evaluateAll((parts) => parts.slice(1).map((part, index) => Math.round(part.getBoundingClientRect().top - parts[index].getBoundingClientRect().bottom)));
     for (const gap of gaps) expect(gap % 8, `a gap of ${gap} px`).toBe(0);
   }
 });

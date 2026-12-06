@@ -1,10 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import { pageUrl, serveSharePoint } from './sharepoint.js';
 import { adminSite } from './refactor-site.js';
+import { chooseTab } from './admin-local.js';
 
 // Prompt 44: the admin's shared title row, admin/ui/PageHead.svelte, on the BUILT admin page (a Super admin on the mocked SharePoint REST). Each
 // screen that draws it has the markup it wrote for itself before (header.panel__head > div > h2 then p.muted, its actions after the words), its
-// icon beside the title and hidden from the reader, and a heading that takes focus by script only where the screen asked (tabindex -1), never
+// icon beside the title and hidden from the reader (Prompt 45: no icon now), and a heading that takes focus by script only where the screen asked (tabindex -1), never
 // by Tab. What the other primitives of admin/ui/ own is held where it was: Fold by admin-explains.spec.ts, ConfirmDialog (focus on Cancel, Enter
 // and Esc cancel, focus returns) by session-delete.spec.ts, Pager by users.spec.ts, StickyBar by admin-today.spec.ts.
 
@@ -17,8 +18,8 @@ async function open(page: Page) {
   if (await welcome.count()) await welcome.getByRole('button', { name: 'Got it' }).click();
 }
 const tab = async (page: Page, name: string) => {
-  await page.getByRole('tab', { name, exact: true }).click();
-  await expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
+  await chooseTab(page, name);
+  if (name !== 'Content' && name !== 'Guests and QR') await expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
 };
 /** The first title row on the screen, as its markup reads. */
 const titleRow = (page: Page) => page.locator('#admin-panel header.panel__head').first().evaluate((head) => {
@@ -36,21 +37,22 @@ const titleRow = (page: Page) => page.locator('#admin-panel header.panel__head')
 
 test('every screen\'s title row is the markup it had: the words first, the heading then its line, the actions after them', async ({ page }) => {
   await open(page);
-  const expected: [string, string, string | null, string[]][] = [
-    ['Today', 'Today', '-1', []], // (the shell gives the first screen's heading tabindex -1 when it opens, AdminApp.svelte's newScreen)
+  // (Prompt 45, the design: no icon in a title; Today draws its own head (title, D1's line, the session group), so it is not here; Content and
+  // Guests & QR are a client's workspace, whose title is the client's name and focusable; Results' actions are a row under its title row.)
+  const expected: [string, string | null, string | null, string[]][] = [
     ['Clients', 'Clients', '-1', ['btn']],
-    ['Content', 'Content', null, []],
-    ['Guests and QR', 'Guests and QR codes', null, []], // (Refresh shows only when guests scan a QR; the seeded session is staff sign-in)
-    ['Results', 'Results', '-1', ['results-actions']],
+    ['Content', null, '-1', []],
+    ['Guests and QR', null, '-1', []],
+    ['Results', 'Results', '-1', []],
   ];
   for (const [name, title, tabindex, actions] of expected) {
-    if (name !== 'Today') await tab(page, name);
+    await tab(page, name);
     await expect(page.locator('#admin-panel [aria-busy="true"]')).toHaveCount(0);
     const row = await titleRow(page);
     expect(row.wordsFirst, `${name}: the words come first`).toBe(true);
     expect(row.order, `${name}: the heading, then its line`).toEqual(['h2', 'p.muted']);
-    expect(row.title, `${name}: the title`).toBe(title);
-    expect(row.icon, `${name}: the icon is hidden from the reader`).toBe('true');
+    if (title) expect(row.title, `${name}: the title`).toBe(title); else expect(row.title, `${name}: the client's name`).toMatch(/./);
+    expect(row.icon, `${name}: no icon in the title`).toBeNull();
     expect(row.tabindex, `${name}: focus by script only where asked`).toBe(tabindex);
     expect(row.actions, `${name}: the actions after the words`).toEqual(actions);
   }

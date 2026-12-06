@@ -157,7 +157,7 @@ describe('readiness', () => {
   });
 
   it('Phase 9b, DI-1: staff mode warns that each person needs their own sign-in; guest mode does not; it never blocks', () => {
-    const sentence = "Staff mode: every person needs their own sign-in. iPads that share one sign-in must use Guests scan a personal QR, or two people's answers will be mixed.";
+    const sentence = "Staff mode: every person needs their own sign-in. iPads that share one sign-in must use Personal QR code, or two people's answers will be mixed.";
     assert.equal(STAFF_MODE_WARNING, sentence);
     // Staff mode set on the session, set by default (no value stored), and a session that does not exist yet (Go live makes it staff).
     for (const target of [{ id: 'x', clientId: 'c-a', participationMode: 'staff' }, { id: 'x', clientId: 'c-a' }, null]) {

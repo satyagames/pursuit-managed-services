@@ -51,15 +51,17 @@ const asked = (fake: Fake, text: string) => (fake as unknown as { requests: { ur
   .some((entry) => [entry, ...(entry.parts ?? [])].some((each) => `${each.url ?? ''} ${each.query ?? ''}`.includes(text)));
 
 test.describe('the menu is the role matrix\'s', () => {
-  test('a Producer: Today, Content, Guests and QR, Results; the first tab is Today', async ({ page }) => {
+  // (Prompt 45: Content and Guests and QR are tabs inside a client, reached from Clients.)
+  test('a Producer: Today, Clients, Results; the first tab is Today', async ({ page }) => {
     await open(page, await site(me('raedla', 'Aedla, Rajeshwar'), 'Producer', 'client', { ClientId: 'c-kroger' }));
-    expect(await tabs(page)).toEqual(['Today', 'Content', 'Guests and QR', 'Results']);
+    expect(await tabs(page)).toEqual(['Today', 'Clients', 'Results']);
     await expect(page.getByRole('heading', { name: 'Today', level: 2 })).toBeVisible();
   });
-  test('a Designer: Content only, and it opens there', async ({ page }) => {
+  test('a Designer: Clients only, with their one client, and it opens there', async ({ page }) => {
     await open(page, await site(me('mohammadahussain', 'Hussain, Mohammad Afrid'), 'Designer', 'client', { ClientId: 'c-kroger' }));
-    expect(await tabs(page)).toEqual(['Content']);
-    await expect(page.getByRole('heading', { name: 'Content', level: 2 })).toBeVisible();
+    expect(await tabs(page)).toEqual(['Clients']);
+    await expect(page.locator('.client-card')).toHaveCount(1);
+    await expect(page.locator('.client-card')).toContainText('Kroger');
   });
   test('Leadership: Results only, with no Live display, no Delete session and no restart of a visit', async ({ page }) => {
     await open(page, await site(me('ablepe', 'Lepe, Annabell'), 'Leadership', 'client', { ClientId: 'c-kroger' }));
@@ -78,7 +80,7 @@ test.describe('the menu is the role matrix\'s', () => {
     expect(await tabs(page)).toEqual(['Clients', 'People']);
     const all = await page.context().newPage();
     await open(all, await site(me('vsatyadev', 'Satyadev, Vedala Venkata'), 'Super admin', 'global'));
-    expect(await tabs(all)).toEqual(['Today', 'Clients', 'Content', 'Guests and QR', 'Results', 'People']);
+    expect(await tabs(all)).toEqual(['Today', 'Clients', 'Results', 'People']);
   });
 });
 
@@ -86,25 +88,29 @@ test.describe('Content: view only is shown, not hidden', () => {
   test('a Designer edits the brand and looks at the activities, switched off, with the notice; axe finds nothing', async ({ page }) => {
     const fake = await site(me('mohammadahussain', 'Hussain, Mohammad Afrid'), 'Designer', 'client', { ClientId: 'c-kroger' });
     await open(page, fake);
-    await expect(page.getByLabel('Client')).toBeVisible();
-    await expect(page.getByLabel('Client').locator('option')).toHaveCount(1);
+    await expect(page.locator('.client-card')).toHaveCount(1); // (Prompt 45: their one client, on Clients; its Activities by address)
+    await page.evaluate(() => { window.location.hash = '#clients/kroger/activities'; });
+    await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
     await expect(shown(page)).toContainText('View only');
     await expect(shown(page)).toContainText('activities');
     await expect(page.getByRole('button', { name: 'Add activity' }).first()).toBeDisabled();
     await axe(page, 'Content, activities view only');
-    await page.getByRole('tab', { name: /Brand/ }).click();
+    await page.locator('#ws-tab-brand').click();
     await expect(shown(page)).toHaveCount(0);
     expect(asked(fake, 'c-dominos'), 'no request named another client').toBe(false);
   });
   test('a Designer given the extra edits the activities too', async ({ page }) => {
     await open(page, await site(me('mohammadahussain', 'Hussain, Mohammad Afrid'), 'Designer', 'client', { ClientId: 'c-kroger' }, 'content.edit'));
+    await page.evaluate(() => { window.location.hash = '#clients/kroger/activities'; });
+    await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
     await expect(shown(page)).toHaveCount(0);
   });
   test('a Producer edits the activities and looks at the brand, switched off', async ({ page }) => {
     await open(page, await site(me('raedla', 'Aedla, Rajeshwar'), 'Producer', 'client', { ClientId: 'c-kroger' }));
-    await page.getByRole('tab', { name: 'Content' }).click();
+    await page.evaluate(() => { window.location.hash = '#clients/kroger/activities'; }); // (Prompt 45)
+    await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
     await expect(shown(page)).toHaveCount(0);
-    await page.getByRole('tab', { name: /Brand/ }).click();
+    await page.locator('#ws-tab-brand').click();
     await expect(shown(page)).toContainText('look');
     await axe(page, 'Content, brand view only');
   });
@@ -114,9 +120,11 @@ test.describe('the reads hold the places given', () => {
   test('a Producer\'s Today, Guests and Results never ask for another client', async ({ page }) => {
     const fake = await site(me('raedla', 'Aedla, Rajeshwar'), 'Producer', 'client', { ClientId: 'c-kroger' });
     await open(page, fake);
-    await expect(page.getByLabel('Client')).toBeVisible();
-    await expect(page.getByLabel('Client').locator('option')).toHaveCount(1);
-    for (const name of ['Guests and QR', 'Results']) await page.getByRole('tab', { name }).click();
+    await expect(page.getByLabel('Client', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Client', { exact: true }).locator('option')).toHaveCount(1);
+    await page.evaluate(() => { window.location.hash = '#clients/kroger/guests'; }); // (Prompt 45: Guests & QR inside the client)
+    await expect(page.locator('#ws-tab-guests')).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('tab', { name: 'Results' }).click();
     await expect(page.locator('article[data-session]')).toHaveCount(1);
     expect(asked(fake, 'c-dominos') || asked(fake, 'dominos-2026'), 'no request named the other client or its session').toBe(false);
   });

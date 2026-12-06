@@ -55,7 +55,7 @@ test.describe('on the local server (server/data and its uploads)', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const client of CLIENTS) {
       await openAdmin(page, local, 'Clients');
-      await page.locator('.row').filter({ hasText: client.name }).getByRole('button', { name: 'Brand' }).click();
+      await page.locator('.client-card').filter({ hasText: client.name }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
       await expect(page.getByRole('heading', { name: new RegExp(`Brand · ${client.name}`) })).toBeVisible();
       for (const slot of SLOTS) {
         const card = page.locator(`section.asset[data-slot="${slot}"]`);

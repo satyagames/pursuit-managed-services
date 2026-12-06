@@ -350,7 +350,8 @@
       </div>
       {#if makeWhy && rows.length > 0}<p id="make-why" class="muted small guests-why">{makeWhy}</p>{/if}
       {#if printWhy && rows.length > 0}<p id="print-why" class="muted small guests-why">{printWhy}</p>{/if}
-      <div class="guests-stats" data-testid="guest-summary" aria-label="{plural(rows.length, 'guest', 'guests')}: {counts.none} no code, {counts.waiting} not scanned, {counts.joined} joined, {counts.completed} completed{counts.disabled ? `, ${counts.disabled} disabled` : ''}">
+      <div class="guests-stats" data-testid="guest-summary">
+        <p class="sr-only">{plural(rows.length, 'guest', 'guests')}: {counts.none} no code, {counts.waiting} not scanned, {counts.joined} joined, {counts.completed} completed{counts.disabled ? `, ${counts.disabled} disabled` : ''}.</p>
         <div class="adm-stat"><span>Guests</span><strong>{rows.length}</strong></div>
         <div class="adm-stat"><span>QR codes ready</span><strong>{cardCount}</strong></div>
         <div class="adm-stat"><span>Need a code</span><strong class:guests-stats__warn={counts.none > 0}>{counts.none}</strong></div>
@@ -455,7 +456,7 @@
         </section>
       </div>
     {:else}
-      <p class="hint">Staff sign in is on: participants are greeted by their signed-in SharePoint display name and need no code. To use personal QR codes for guests, choose "Guests scan a personal QR" on Today.</p>
+      <p class="hint">Staff sign-in is on: participants are greeted by their signed-in SharePoint display name and need no code. To use personal QR codes for guests, choose "Personal QR code" in Session settings on Today.</p>
       <button class="btn" type="button" onclick={() => onNavigate('today')}>Open Today</button>
     {/if}
     <Fold title="Recent app entries" icon="clock" summary={recentSummary} testid="visits-fold">
