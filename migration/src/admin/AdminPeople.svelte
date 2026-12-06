@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Icon from './Icon.svelte';
   // Users (Prompt 21, Phase 2; boards 3 and 4): the people who may use the admin page, and what each may do. Shown to a Super admin, to an Admin
   // (who may look, and give team roles) and to nobody else (the menu comes from the role matrix: AdminApp.svelte). It reads the four lists once, as an index (people, their
   // assignments, the names of clients and sessions: lib/admin/list-index.js), filters them here (lib/access/people.js: role chips, search, Client and Session, Status, pages of 5) and
@@ -103,14 +102,14 @@
 <div class="people" class:people--open={open} class:people--waiting={waitingRows !== null && can(access, 'roles.global', {})}>
     <header class="panel__head people__head">
       <div>
-        <h2 id="users-heading" bind:this={heading} tabindex="-1"><Icon name="users" />People</h2>
+        <h2 id="users-heading" bind:this={heading} tabindex="-1">People</h2>
         <p class="muted">Who can use the admin page, and what each person may do for all clients, one client or one session.</p>
       </div>
       <div class="panel__actions">
         {#if can(access, 'roles.global', {}) && !loading && !error}<button class="btn" type="button" onclick={() => void drift?.check()} disabled={driftBusy}>{driftBusy ? 'Checking...' : 'Check site access'}</button>{/if}
-        {#if mayReview}<button class="btn" type="button" onclick={() => { reviewing = true; }}><Icon name="clock" /> History of changes</button>{/if}
-        {#if mayAdd}<button class="btn btn--with-icon" type="button" onclick={() => { adding = true; giveNext = false; }}><Icon name="plus" /> Add user</button>
-          <button class="btn btn--primary btn--with-icon" type="button" onclick={() => { adding = true; giveNext = true; }}><Icon name="key" /> Give access</button>{/if}
+        {#if mayReview}<button class="btn" type="button" onclick={() => { reviewing = true; }}>History of changes</button>{/if}
+        {#if mayAdd}<button class="btn" type="button" onclick={() => { adding = true; giveNext = false; }}>Add user</button>
+          <button class="btn btn--primary" type="button" onclick={() => { adding = true; giveNext = true; }}>Give access</button>{/if}
       </div>
     </header>
   <section class="panel people__list" class:adm-sticky-col={open !== null} bind:this={listBox} aria-labelledby="users-heading" aria-busy={loading}>
@@ -143,19 +142,22 @@
       </div>
 
       <p class="muted" role="status" data-testid="users-count">
-        {#if shown.length === 0}No one matches.{:else}Showing {(paged.page - 1) * PAGE_SIZE + 1} to {(paged.page - 1) * PAGE_SIZE + paged.items.length} of {shown.length} {shown.length === 1 ? 'person' : 'people'}.{/if}
-        {#if filtering}<button class="btn" type="button" onclick={clear}>Clear filters</button>{/if}
+        {#if shown.length === 0}No people match.{:else}Showing {(paged.page - 1) * PAGE_SIZE + 1} to {(paged.page - 1) * PAGE_SIZE + paged.items.length} of {shown.length} {shown.length === 1 ? 'person' : 'people'}.{/if}
+        {#if filtering && shown.length > 0}<button class="btn" type="button" onclick={clear}>Clear filters</button>{/if}
       </p>
 
       {#if everyone.length === 0}
         <p class="muted">No one has been added yet.{mayAdd ? ' Use Add user to start.' : ''}</p>
+      {:else if shown.length === 0}
+        <!-- (Prompt 45, design page 19) Nobody matches the filters: say so, and the one way back. -->
+        <div class="adm-empty people__none" data-testid="people-none"><strong>No people match</strong><p>Try another name or email, or clear the filters to see everyone.</p>{#if filtering}<button class="btn" type="button" onclick={clear}>Clear filters</button>{/if}</div>
       {:else}
         <ul class="rows" aria-label="People">
           {#each paged.items as row (row.key)}
             <li class="row" class:row--open={row.key === openKey} class:adm-selected={row.key === openKey} data-testid="user-row" aria-current={row.key === openKey ? 'true' : undefined}>
               <div class="row__main">
                 <span class="row__title">{row.name}
-                  {#if row.status === 'Disabled'}<span class="pill pill--expired">Turned off</span>{/if}
+                  {#if row.status === 'Disabled'}<span class="chip chip--outline">Turned off</span>{:else}<span class="chip chip--ok">Active</span>{/if}
                 </span>
                 <span class="muted small">{row.email}</span>
                 <span class="small">{row.roles.length ? row.roles.join(', ') : 'No access yet'}{row.reach.length ? `: ${row.reach.join('; ')}` : ''}</span>
@@ -311,10 +313,42 @@
     margin-bottom: 0.75rem;
   }
 
+  /* Prompt 45 (design page 18): the role filters are pills, the chosen one filled with ink; it is also aria-pressed. */
+  .users__chip {
+    border-radius: 999px;
+  }
+
   .users__chip[aria-pressed='true'] {
-    border-color: var(--ink);
-    background: var(--ink);
+    border-color: var(--adm-ink);
+    background: var(--adm-ink);
     color: var(--adm-on-primary);
+  }
+
+  /* Each person a card of their own. */
+  .people__list :global(.rows) {
+    display: grid;
+    gap: var(--adm-s3);
+  }
+
+  .people__list .row {
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface);
+  }
+
+  .people__none {
+    display: grid;
+    justify-items: center;
+    gap: var(--adm-s2);
+    text-align: center;
+  }
+
+  .people__none strong {
+    font-size: var(--adm-fs-title);
+  }
+
+  .people__none p {
+    margin: 0;
   }
 
 </style>
