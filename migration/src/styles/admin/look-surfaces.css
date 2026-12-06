@@ -293,6 +293,10 @@ body.admin a:not(.btn) {
 }
 
 .adm-decision__label {
+  display: flex;
+  align-items: center;
+  gap: var(--adm-s1);
+  margin: 0;
   color: var(--adm-warn-ink);
   font-size: var(--adm-fs-label);
   font-weight: var(--fw-semibold);
@@ -332,6 +336,55 @@ body.admin a:not(.btn) {
 
 .adm-seg > button:disabled {
   cursor: default;
+}
+
+/* A switch (design pages 1, 7): a pill that says On or Off, filled with the primary when on, so never told by colour alone. */
+.adm-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 32px;
+  padding: 0 var(--adm-s3);
+  border: 1px solid var(--adm-line-strong);
+  border-radius: 999px;
+  background: var(--adm-surface);
+  color: var(--adm-text-2);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  position: relative;
+}
+
+/* (The pill is 32 px high; its target reaches 44 px.) */
+.adm-switch::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.adm-switch[aria-checked='true'] {
+  border-color: var(--adm-primary);
+  background: var(--adm-primary);
+  color: var(--adm-on-primary);
+}
+
+.adm-switch:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* A setting on one row: its name and one line on the left, its switch on the right. */
+.adm-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--adm-s4);
+}
+
+.adm-switch-row p {
+  margin: 0;
 }
 
 /* A stat card (design pages 14, 20): a small label and a large figure. */

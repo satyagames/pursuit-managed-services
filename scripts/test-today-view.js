@@ -4,7 +4,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  failureText, goLiveLabel, goLiveWhy, levelCounts, otherSessionsOf, pickableClients, readinessSummary, settingsChips, sinceText, staffNotice, upsertSession,
+  failureText, goLiveLabel, goLiveWhy, levelCounts, otherSessionsOf, pickableClients, readinessHead, readinessSummary, sessionRowWords, settingsChips, sinceText, staffNotice, upsertSession,
 } from '../migration/src/lib/admin/today-view.js';
 import { STAFF_MODE_WARNING, localDate } from '../migration/src/lib/admin/admin-today.js';
 import { readFile } from 'node:fs/promises';
@@ -66,19 +66,20 @@ describe("the admin's Today screen, worked out before it draws (Phase 17)", () =
     assert.ok(settingsChips({}).slice(1).every((chip) => chip.warning === ''), 'only the Identification chip carries it');
   });
 
-  it('Prompt 43: without events.run for the session shown, the chips are not buttons and there is no toggle or panel; the toggle never says Done', async () => {
+  it('Prompt 45 (was Prompt 43): without events.run for the session shown, the settings are plain chips, with no controls and no fold; with it, the open card', async () => {
     const read = (file) => readFile(path.join(ROOT, 'migration/src/admin', file), 'utf8');
     const [controls, today] = await Promise.all([read('TodayControls.svelte'), read('AdminToday.svelte')]);
     assert.match(today, /mayChange=\{!access \|\| can\(access, 'events\.run', \{ clientId: controlSession\?\.clientId \}\)\}/, 'AdminToday asks can() for the session shown');
     const markup = controls.slice(controls.indexOf('</script>'), controls.indexOf('<style>'));
-    const chipsAt = markup.indexOf('{#each chips as chip');
-    const chipBlock = markup.slice(chipsAt, markup.indexOf('{/each}', chipsAt));
-    assert.match(chipBlock, /this=\{mayChange \? 'button' : 'span'\}/, 'a button only when the person may change it, else a plain chip');
-    assert.match(controls, /button\.chip \{[^}]*cursor: pointer/, 'the pointer and the hover only on a chip that is a button');
-    assert.match(chipBlock, /onclick=\{mayChange \? /, 'a plain chip opens nothing');
-    assert.equal((markup.match(/\{#if mayChange\}/g) ?? []).length, 2, 'the toggle and the panel each behind mayChange');
-    assert.ok(!/>\s*Done\s*</.test(markup) && !/'Done'/.test(controls), 'no Done in the card');
-    assert.match(markup, />Change<\/span><span[^>]*>Hide<\/span>/, 'both words, one shown');
+    assert.match(markup, /\{#if controlSession && mayChange\}\s*<button[^>]*data-testid="settings-toggle"/, 'the fold only for a person who may change them');
+    const plainAt = markup.indexOf('{#if !mayChange}');
+    const plain = markup.slice(plainAt, markup.indexOf('{:else}', plainAt));
+    assert.match(plain, /\{#each chips as chip/, 'without it: the chips');
+    assert.doesNotMatch(plain, /<button|onclick|type="radio"/, 'which open nothing and change nothing');
+    const panel = markup.slice(markup.indexOf('{:else}', plainAt));
+    assert.match(panel, /type="radio"[\s\S]*role="switch"/, 'with it: the segmented radios, then the confidence switch');
+    assert.match(markup, /Changes are saved as you make them\./, 'the design’s line under the title (decision D1: nothing locked)');
+    assert.doesNotMatch(markup, /locked/i, 'and no word of locking on the card');
   });
 
   it('the readiness line: checking, blockers (and warnings), ready with warnings, ready', () => {
@@ -141,5 +142,22 @@ describe("the admin's Today screen, worked out before it draws (Phase 17)", () =
     assert.equal(failureText(new Error('SharePoint (403): Access denied.'), 'Could not go live.'), 'SharePoint (403): Access denied.');
     assert.equal(failureText('a string', 'Could not go live.'), 'Could not go live.');
     assert.equal(failureText(undefined, 'Could not refresh.'), 'Could not refresh.');
+  });
+});
+
+describe('Today, as the design draws it (Prompt 45, design pages 1 and 2)', () => {
+  it('the readiness card title and line: checks passed first, then what needs a decision; what to fix leads', () => {
+    assert.deepEqual(readinessHead({ inputsBusy: true, blockers: 1, warnings: 1, passed: 3 }), { title: 'Checking...', detail: 'Reading what the session needs.', tone: 'busy' });
+    assert.deepEqual(readinessHead({ inputsBusy: false, blockers: 0, warnings: 1, passed: 4 }), { title: 'Ready to go live', detail: '4 checks passed. 1 thing needs your decision.', tone: 'warning' });
+    assert.deepEqual(readinessHead({ inputsBusy: false, blockers: 0, warnings: 0, passed: 1 }), { title: 'Ready to go live', detail: '1 check passed.', tone: 'pass' });
+    assert.deepEqual(readinessHead({ inputsBusy: false, blockers: 2, warnings: 3, passed: 0 }), { title: 'Not ready to go live', detail: '2 things to fix. 3 things need your decision.', tone: 'blocker' });
+    assert.deepEqual(readinessHead({ inputsBusy: false, blockers: 1, warnings: 0, passed: 2 }), { title: 'Not ready to go live', detail: '1 thing to fix. 2 checks passed.', tone: 'blocker' });
+  });
+
+  it('a row of Previous sessions: its state in a word, and the button it offers (Reopen, Continue, Make live)', () => {
+    assert.deepEqual(sessionRowWords({ status: 'completed' }), { state: 'Ended', action: 'Reopen' });
+    assert.deepEqual(sessionRowWords({ status: 'in-progress' }), { state: 'In progress', action: 'Continue' });
+    assert.deepEqual(sessionRowWords({ status: 'not-started' }), { state: 'Planned', action: 'Make live' });
+    assert.deepEqual(sessionRowWords({}), { state: 'Planned', action: 'Make live' });
   });
 });

@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The body of Today's Share card, inside AdminToday.svelte's section and under its heading while something is live (Prompt 38: the participant link,
-  // its QR and the wall's link in one place, each with Copy and Open). The participant link and its image are AdminToday's, made while a session is
+  // The body of Today's Share card, inside AdminToday.svelte's section and under its heading while something is live (Prompt 45, design page 1:
+  // the participant link with Copy link and its QR; Room display with Copy display link and Open display; Prompt 38's Open and Live display kept, quieter). The participant link and its image are AdminToday's, made while a session is
   // live; the wall is Results' Live display as the wall, in a new tab, or here through Live display.
   import { copyText } from '../lib/admin/admin-links.js';
   import Icon from './Icon.svelte';
@@ -31,33 +31,29 @@
 </script>
 
 <div class="share__group">
-  <p class="share__label"><Icon name="link" />Participant link</p>
+  <p class="share__label" id="share-participant">Participant link</p>
   <div class="share__link">
-    <input bind:this={shareField} class="input mono" readonly value={shareUrl} aria-label="Participant link" />
-    <button class="btn btn--with-icon" type="button" onclick={() => void copyLink()} disabled={!shareUrl}><Icon name="copy" />Copy</button>
-    <a class="btn btn--with-icon" href={shareUrl || './index.html'} target="_blank" rel="noopener"><Icon name="external" />Open<span class="sr-only"> participant view</span></a>
+    <input bind:this={shareField} class="input" readonly value={shareUrl} aria-labelledby="share-participant" />
+    <button class="btn" type="button" onclick={() => void copyLink()} disabled={!shareUrl}>Copy link</button>
   </div>
   {#if shareQr}<img class="share__qr" src={shareQr} alt={`QR code for the participant link`} />{/if}
+  <a class="share__open" href={shareUrl || './index.html'} target="_blank" rel="noopener"><Icon name="external" size={16} />Open the participant view</a>
 </div>
 
 {#if wallAddress}
   <div class="share__group">
-    <p class="share__label"><Icon name="screen" />Wall link</p>
+    <p class="share__label">Room display</p>
+    <p class="muted small share__line">The live results screen the room sees.</p>
+    <input bind:this={wallField} class="sr-only" tabindex="-1" aria-hidden="true" readonly value={wallAddress} />
     <div class="share__link">
-      <input bind:this={wallField} class="input mono" readonly value={wallAddress} aria-label="Wall link" />
-      <button class="btn btn--with-icon" type="button" onclick={() => void copyWall()}><Icon name="copy" />Copy<span class="sr-only"> wall link</span></button>
-      <a class="btn btn--with-icon" href={wallAddress} target="_blank" rel="noopener"><Icon name="external" />Open<span class="sr-only"> the wall</span></a>
+      <button class="btn" type="button" onclick={() => void copyWall()}>Copy display link</button>
+      <a class="btn" href={wallAddress} target="_blank" rel="noopener">Open display</a>
     </div>
+    <button class="share__open" type="button" onclick={onLive}><Icon name="bar-chart" size={16} />Live display in Results</button>
   </div>
 {/if}
-<button class="btn btn--with-icon" type="button" onclick={onLive}><Icon name="bar-chart" />Live display</button>
 
 <style>
-  .mono {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.95em;
-  }
-
   .share__group {
     display: grid;
     gap: var(--adm-s2);
@@ -71,8 +67,24 @@
     font-weight: var(--fw-semibold);
   }
 
-  .share__label :global(.icon) {
-    color: var(--adm-primary);
+  .share__line {
+    margin: 0;
+  }
+
+  /* The quieter ways in: a link's look, 44 px high. */
+  .share__open {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--adm-s1);
+    justify-self: start;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--adm-link);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
 
   /* The link, then Copy and Open; in a narrow column the link takes a row of its own rather than shrinking under a finger's width. */

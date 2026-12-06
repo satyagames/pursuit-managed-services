@@ -2,7 +2,6 @@
   import { onMount } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import Icon from './Icon.svelte';
-  import PageHead from './ui/PageHead.svelte';
   import {
     POLL_MS, blockedReason, evaluateReadiness, goLive, isCalendarDate, liveStatus, loadReadinessInputs, heldSchemaOf, holdSchema, loadToday, localDate, makeSessionLive,
     needsSwitchConfirmation, pollToday, startPlannedSession, switchDialog,
@@ -11,7 +10,7 @@
   import { can } from '../lib/access/can.js';
   import { participantPageUrl, qrImage } from '../lib/admin/admin-links.js';
   import {
-    failureText as failed, goLiveLabel, goLiveWhy, levelCounts, otherSessionsOf, pickableClients, readinessSummary, sinceText, upsertSession as upsert,
+    failureText as failed, goLiveLabel, goLiveWhy, levelCounts, otherSessionsOf, pickableClients, readinessHead, sinceText, upsertSession as upsert,
   } from '../lib/admin/today-view.js';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import TodayControls from './TodayControls.svelte';
@@ -20,9 +19,7 @@
   import TodaySessions from './TodaySessions.svelte';
   import TodayShare from './TodayShare.svelte';
   import TodayStatus from './TodayStatus.svelte';
-  import StickyBar from './ui/StickyBar.svelte';
   import { stickyIfFits } from '../lib/admin/sticky-fit.js';
-  import type { IconName } from './Icon.svelte';
   import { writeSummary } from '../lib/admin/session-summaries.js';
 
   type Client = { id: string; name: string; status?: string; logoUrl?: string | null; theme?: { assets?: { logo?: string | null; hero?: string | null } } | null };
@@ -82,10 +79,9 @@
   let shareUrl = $state('');
   let shareQr = $state('');
   let allSessions = $state(false);
-  /** Prompt 43: the last session setting that could not be written, and how to write it again; Go live and End session fold the panel. */
+  /** Prompt 43: the last session setting that could not be written, and how to write it again. */
   let saveError = $state('');
   let retrySetting = () => {};
-  let foldSignal = $state(0);
 
   let alive = true;
   let polling = false;
@@ -130,25 +126,13 @@
   /** The wall's address in a new tab (Results' Live display as the wall), while something is live. */
   const wallUrl = $derived(status.live && status.session ? `${window.location.pathname}#live-display/${status.session.id}/wall` : '');
 
-  type BarAction = { label: string; icon: IconName; onclick: () => void; disabled?: boolean; describedBy?: string; testid?: string };
-  /**
-   * The sticky bar (Prompt 38): where the day stands and its one next step. Not live yet: the readiness line and Go live. The picked session is live:
-   * "<client> is live" and the wall. Re-check is the one secondary. End is never here: it is destructive, and stays in Session settings.
-   */
-  const bar = $derived.by((): { context: string; icon: IconName; tone: 'neutral' | 'ok' | 'warn' | 'danger'; primary: BarAction; secondary: BarAction } => {
-    const secondary: BarAction = { label: 'Re-check', icon: 'refresh', onclick: () => void recheckInputs({ everything: true }), disabled: busy || inputsBusy };
-    if (alreadyLive && status.session) {
-      const sessionId = status.session.id;
-      return { context: `${client?.name ?? 'The session'} is live`, icon: 'broadcast', tone: 'ok', primary: { label: 'Show the wall', icon: 'screen', onclick: () => onLiveDisplay(sessionId), testid: 'bar-wall' }, secondary };
-    }
-    return {
-      context: readinessSummary({ inputsBusy, blockers, warnings }),
-      icon: inputsBusy ? 'clock' : blockers > 0 ? 'alert-octagon' : warnings > 0 ? 'alert-triangle' : 'check-circle',
-      tone: blockers > 0 ? 'danger' : warnings > 0 ? 'warn' : 'ok',
-      primary: { label: goLiveLabel({ goingLive, checking, alreadyLive }), icon: 'broadcast', onclick: () => void attempt(goLiveWanted()), disabled: !canGo, describedBy: why ? 'go-live-why' : undefined, testid: 'go-live' },
-      secondary,
-    };
-  });
+  /** Prompt 45 (design pages 1 and 2): the readiness card's title and line, from the rows. */
+  const head = $derived(readinessHead({ inputsBusy, blockers, warnings, passed: rows.filter((row: { level: string }) => row.level === 'pass').length }));
+  /** The chip beside the session picker: Live (the session picked), another client's live session, or not live yet. */
+  const liveChip = $derived(alreadyLive ? 'Live' : status.live ? `${status.client?.name ?? 'Another session'} is live` : 'Not live yet');
+  /** The live session that End session ends (it sits in the readiness card's head while something is live). */
+  const endable = $derived(status.live && controlSession && controlSession.status !== 'completed' ? controlSession : null);
+
   onMount(() => {
     void reload();
     const tick = () => { if (!document.hidden) void poll(); };
@@ -326,7 +310,6 @@
 
   async function execute(wanted: Wanted) {
     epoch += 1;
-    foldSignal += 1;
     goingLive = true;
     problem = '';
     verified = '';
@@ -427,7 +410,6 @@
     if (controlsBusy) return;
     const owner = nameOf(session.clientId);
     if (!window.confirm(`End the ${owner} session? iPads can't join or resume afterwards, and QR codes nobody has scanned stop working.`)) return;
-    foldSignal += 1;
     controlsBusy = true;
     epoch += 1;
     problem = '';
@@ -483,7 +465,28 @@
 </script>
 
 <section class="today" aria-busy={!loaded || busy}>
-  <PageHead icon="calendar-check" title="Today" description="Pick the client and the date, check it is ready, then Go live from the bar below." />
+  <!-- Prompt 45 (design pages 1 and 2): the head (Today, where the day stands, and the session to go live with its chip); then the readiness card
+       (Check again, Go live or End session), Previous sessions; beside them Session settings and Share. No bottom bar. -->
+  <header class="today__head">
+    <div class="today__title">
+      <h2>Today</h2>
+      <p class="muted" data-testid="today-line">{status.live ? 'The session is running. Changes apply to everyone straight away.' : 'Nothing is live yet.'}</p>
+      {#if loaded && !loadError}<TodayStatus {status} {participants} since={sinceText(status.since, today)} {pollError} />{/if}
+    </div>
+    {#if loaded && !loadError}
+      <section class="today__session" aria-labelledby="golive-heading">
+        <div class="session__top">
+          <h3 id="golive-heading" class="adm-label">Session</h3>
+          <span class="chip" class:chip--live={alreadyLive} class:chip--amber={!alreadyLive} data-testid="live-chip">{liveChip}</span>
+        </div>
+        <TodayGoLive
+          {pickable} {clientId} bind:date {busy} {why} {verified} {problem}
+          onPickClient={pickClient} onPickDate={() => void pickDate()} {onNavigate}
+          {sessionChoices} sessionId={target?.id ?? ''} onPickSession={(event) => void pickSession(event)} {oneLive}
+        />
+      </section>
+    {/if}
+  </header>
 
   {#if !loaded}
     <div class="today__grid" aria-hidden="true">
@@ -501,40 +504,45 @@
       </div>
     </div>
   {:else}
-    <!-- Prompt 38: is it ready, and what next. The main column: the live session, Readiness (its summary first) and the session picked; the side:
-         the session's settings in one line and Share. Go live (or, once live, the wall) is the bar's one primary action; End stays in its card. -->
     <div class="today__grid">
       <div class="today__main">
-        <section class="card-panel status" class:status--live={status.live} aria-labelledby="status-heading" data-live={status.live}>
-          <TodayStatus {status} {participants} since={sinceText(status.since, today)} {pollError} />
-          <!-- (The session picked, in the same card: what is live, then what Go live would start.) -->
-          <section class="golive" aria-labelledby="golive-heading">
-            <h3 id="golive-heading" class="adm-label">Session to go live</h3>
-            <TodayGoLive
-              {pickable} {clientId} bind:date {busy} {why} {verified} {problem}
-              onPickClient={pickClient} onPickDate={() => void pickDate()} {onNavigate}
-              {sessionChoices} sessionId={target?.id ?? ''} onPickSession={(event) => void pickSession(event)} {oneLive}
-            />
-          </section>
-        </section>
-
-        <section class="card-panel" aria-labelledby="ready-heading">
+        <section class="card-panel" aria-labelledby="ready-heading" data-live={status.live}>
           <div class="ready__head">
-            <h3 id="ready-heading">Readiness{client ? ` for ${client.name}` : ''}</h3>
-            <button class="btn btn--small btn--with-icon btn--quiet" type="button" onclick={() => void recheckInputs({ everything: true })} disabled={busy || inputsBusy}><Icon name="refresh" />Re-check</button>
+            <div data-testid="readiness-summary" data-tone={head.tone}>
+              <h3 id="ready-heading">{head.title}</h3>
+              <p class="muted">{head.detail}{client ? ` For ${client.name}.` : ''}</p>
+            </div>
+            <div class="ready__actions">
+              <button class="btn" type="button" onclick={() => void recheckInputs({ everything: true })} disabled={busy || inputsBusy}>Check again</button>
+              {#if endable}<button class="btn btn--danger" type="button" data-testid="end-session" onclick={() => void endIt(endable)} disabled={controlsBusy}>End session</button>{/if}
+              {#if !alreadyLive}
+                <button class="btn btn--primary" type="button" data-testid="go-live" onclick={() => void attempt(goLiveWanted())} disabled={!canGo} aria-describedby={why ? 'go-live-why' : undefined}>{goLiveLabel({ goingLive, checking, alreadyLive })}</button>
+              {/if}
+            </div>
           </div>
-          <TodayReadiness {rows} summary={readinessSummary({ inputsBusy, blockers, warnings })} {busy} onRowAction={rowAction} />
+          <TodayReadiness {rows} {busy} onRowAction={rowAction} />
         </section>
 
+        {#if otherSessions.length > 0}
+          <details class="card-panel others" open>
+            <summary>
+              <span><h3>Previous sessions</h3><span class="muted">Ended sessions can be reopened to view or run again.</span></span>
+              <span class="others__chevron"><Icon name="chevron-down" /></span>
+            </summary>
+            <TodaySessions
+              sessions={otherSessions} all={allSessions} {busy} {nameOf} canMakeLive={(session) => sessionWanted(session as Session) !== null}
+              onReopen={(session) => void reopenIt(session as Session)} onMakeLive={(session) => void attempt(sessionWanted(session as Session))} onShowAll={() => { allSessions = true; }}
+            />
+          </details>
+        {/if}
       </div>
 
       <div class="today__side" use:stickyIfFits>
         <section class="card-panel controls" aria-labelledby="controls-heading">
-          <h3 id="controls-heading">Session settings</h3>
           <TodayControls
             {controlSession} {controlClient} owner={controlSession ? nameOf(controlSession.clientId) : ''} live={status.live} {controlsBusy}
-            mayChange={!access || can(access, 'events.run', { clientId: controlSession?.clientId })} {saveError} {foldSignal} onRetry={() => retrySetting()}
-            onSetMode={(mode) => void setMode(mode)} onSetFlow={(flow) => void setFlow(flow)} onSetCheck={(on) => void setCheck(on)} onEnd={(session) => void endIt(session)} onReopen={(session) => void reopenIt(session)}
+            mayChange={!access || can(access, 'events.run', { clientId: controlSession?.clientId })} {saveError} onRetry={() => retrySetting()}
+            onSetMode={(mode) => void setMode(mode)} onSetFlow={(flow) => void setFlow(flow)} onSetCheck={(on) => void setCheck(on)}
             onMotionSaved={(written) => { clients = clients.map((entry) => (entry.id === written.id ? { ...entry, theme: written.theme as Client['theme'] } : entry)); }} {onToast}
           />
         </section>
@@ -545,20 +553,8 @@
             <TodayShare {shareUrl} {shareQr} {wallUrl} onLive={() => onLiveDisplay(status.session!.id)} {onToast} />
           </section>
         {/if}
-
-        {#if otherSessions.length > 0}
-          <details class="card-panel others adm-fold">
-            <summary><Icon name="chevron-right" />All sessions <span class="adm-fold__summary">{otherSessions.length} more</span></summary>
-            <TodaySessions
-              sessions={otherSessions} all={allSessions} {busy} {nameOf} canMakeLive={(session) => sessionWanted(session as Session) !== null}
-              onReopen={(session) => void reopenIt(session as Session)} onMakeLive={(session) => void attempt(sessionWanted(session as Session))} onShowAll={() => { allSessions = true; }}
-            />
-          </details>
-        {/if}
       </div>
     </div>
-
-    <StickyBar label="Today's next step" {...bar} />
   {/if}
 </section>
 
@@ -575,7 +571,58 @@
 {/if}
 
 <style>
-  /* Prompt 39: 8 + 4 of the page's 12 columns from 1,000 px, both columns on one top line; one column under it. */
+  .today {
+    display: grid;
+    gap: var(--adm-s5);
+  }
+
+  /* The head (design page 1): the title and its line on the left, the session picker on the right. */
+  .today__head {
+    display: grid;
+    gap: var(--adm-s4) var(--adm-gutter);
+    align-items: start;
+  }
+
+  .today__title {
+    display: grid;
+    gap: var(--adm-s2);
+    align-content: start;
+  }
+
+  .today__title h2 {
+    margin: 0;
+    font-size: var(--adm-fs-display);
+    line-height: var(--adm-lh-display);
+    font-weight: var(--fw-bold);
+  }
+
+  .today__title p {
+    margin: 0;
+  }
+
+  .today__session {
+    display: grid;
+    gap: var(--adm-s3);
+  }
+
+  .session__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--adm-s3);
+  }
+
+  .session__top h3 {
+    margin: 0;
+    font-size: var(--adm-fs-label);
+    line-height: var(--adm-lh-label);
+    text-transform: uppercase;
+  }
+
+  .session__top .chip:not(.chip--live) {
+    text-transform: none;
+  }
+
   .today__grid {
     display: grid;
     gap: var(--adm-gutter);
@@ -590,36 +637,28 @@
     min-width: 0;
   }
 
+  /* 7 + 5 of the page's 12 columns from 1,000 px (the design's two columns), one column under it. */
   @media (min-width: 1000px) {
+    .today__head,
     .today__grid {
       grid-template-columns: repeat(12, minmax(0, 1fr));
     }
 
+    .today__title,
     .today__main {
-      grid-column: span 8;
+      grid-column: span 7;
     }
 
+    .today__session,
     .today__side {
-      grid-column: span 4;
+      grid-column: span 5;
     }
 
-    /* The side column stays under the bar as the page scrolls, only while all of it fits above the bottom bar (lib/admin/sticky-fit.js). */
+    /* The side column stays under the bar as the page scrolls, only while all of it fits the window (lib/admin/sticky-fit.js). */
     .today__side:global([data-sticky='true']) {
       position: sticky;
       top: calc(var(--adm-bar-h) + var(--adm-s4));
     }
-  }
-
-  .golive {
-    display: grid;
-    gap: var(--adm-s3);
-    padding-top: var(--adm-s4);
-    border-top: 1px solid var(--adm-line);
-  }
-
-  .golive h3 {
-    font-size: var(--adm-fs-label);
-    line-height: var(--adm-lh-label);
   }
 
   .card-panel {
@@ -629,26 +668,66 @@
     background: var(--adm-surface);
     border: 1px solid var(--adm-line);
     border-radius: var(--adm-radius);
-    box-shadow: var(--adm-shadow);
   }
 
   h3 {
     margin: 0;
-    font-size: var(--adm-fs-h2);
-    line-height: var(--adm-lh-h2);
+    font-size: var(--adm-fs-title);
+    line-height: var(--adm-lh-title);
     font-weight: var(--fw-semibold);
   }
 
   .ready__head {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: var(--adm-s3);
   }
 
+  .ready__head p {
+    margin: var(--adm-s1) 0 0;
+  }
+
+  .ready__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--adm-s2);
+  }
+
+  .ready__actions .btn {
+    min-width: 8rem;
+  }
+
   .others {
     display: block;
+  }
+
+  .others summary {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--adm-s3);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .others summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .others summary > span:first-child {
+    display: grid;
+    gap: var(--adm-s1);
+  }
+
+  .others__chevron {
+    display: flex;
+    transform: rotate(0deg);
+  }
+
+  .others[open] .others__chevron {
+    transform: rotate(180deg);
   }
 
   .panel-error h2 {

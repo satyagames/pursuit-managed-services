@@ -34,6 +34,28 @@ export function readinessSummary({ inputsBusy, blockers, warnings }) {
   return 'Ready to go live';
 }
 
+const things = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+
+/**
+ * The readiness card's title and the line under it (Prompt 45, design pages 1 and 2: "Ready to go live", "4 checks passed. 1 setting needs your
+ * decision."). A warning is said as a thing that needs a decision (not every warning is a setting); what to fix leads when there is any.
+ * @param {{ inputsBusy: boolean, blockers: number, warnings: number, passed: number }} state
+ * @returns {{ title: string, detail: string, tone: 'busy' | 'blocker' | 'warning' | 'pass' }}
+ */
+export function readinessHead({ inputsBusy, blockers, warnings, passed }) {
+  if (inputsBusy) return { title: 'Checking...', detail: 'Reading what the session needs.', tone: 'busy' };
+  const decide = warnings ? `${things(warnings, 'thing needs', 'things need')} your decision.` : '';
+  const ok = passed ? `${things(passed, 'check', 'checks')} passed.` : '';
+  if (blockers) return { title: 'Not ready to go live', detail: [`${things(blockers, 'thing', 'things')} to fix.`, decide || ok].filter(Boolean).join(' '), tone: 'blocker' };
+  return { title: 'Ready to go live', detail: [ok, decide].filter(Boolean).join(' '), tone: warnings ? 'warning' : 'pass' };
+}
+
+/** A row of Previous sessions (Prompt 45): the session's state in a word and the button it offers. @param {{ status?: string }} session */
+export const sessionRowWords = (session) => (
+  session.status === 'completed' ? { state: 'Ended', action: 'Reopen' }
+    : session.status === 'in-progress' ? { state: 'In progress', action: 'Continue' } : { state: 'Planned', action: 'Make live' }
+);
+
 /**
  * Why Go live cannot be pressed, in words ('' when it can, or before the screen has loaded). `reason` is blockedReason() of the rows. `mayRun`
  * (Prompt 21, Phase 3): whether this person may start a session (events.run, the role matrix's): an Admin plans, a Producer starts.

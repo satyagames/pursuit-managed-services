@@ -550,8 +550,9 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.equal(PHASE_43.participantAfter - PHASE_43.participantBefore, PHASE_43.participantAllowance, 'as measured when Prompt 43 ended');
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_43.participantUtilities], "the participant page's Tailwind rules are the ones it had");
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
-    assert.match(built.admin.html, /Changes save automatically/, 'the admin page has the settings footer');
-    assert.doesNotMatch(built.participant.html, /Changes save automatically|settings__fold/, 'and the participant page none of it');
+    // (Prompt 45: the design's words, "Changes are saved as you make them.", under the card's title; the fold went with the chips.)
+    assert.match(built.admin.html, /Changes are saved as you make them\./, 'the admin page says settings save as they are made');
+    assert.doesNotMatch(built.participant.html, /Changes are saved as you make them|Changes save automatically|settings__panel/, 'and the participant page none of it');
   });
 
   it('Prompt 44 (the refactor) left the participant page exactly as it was, with its Tailwind rules, and the admin page no larger than it found it', () => {

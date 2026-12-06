@@ -70,7 +70,7 @@ flowchart LR
 | `migration/src/components/` | The participant page's building blocks (Svelte): the shell, pills, buttons, the hero plate, tiles, the progress bar, the sound switch. | 17 |
 | `migration/src/dev/` | The styleguide, `#/styleguide` on the dev server only (absent from builds). | 2 |
 | `migration/src/lib/access/` | Roles and access (Prompt 21): the role matrix (board 10), the one check can(), AccessDenied, the data layer's write guard, who is signed in, grants and their guards, the audit writer, the copy of the old admins list. | 20 |
-| `migration/src/lib/admin/` | The admin page's rules and data: Today, Clients, Content, Guests and QR, Results, the Live display's session, the PIN check. | 33 |
+| `migration/src/lib/admin/` | The admin page's rules and data: Today, Clients, Content, Guests and QR, Results, the Live display's session, the PIN check. | 34 |
 | `migration/src/lib/brand/` | A client's look: deriving a readable theme from a colour, the stored theme, Brand Studio's rules, picture slots, cropping, compressing and naming. | 18 |
 | `migration/src/lib/common/` | Shared by the pages: the product name, the heading focus rule, kiosk lock-down, the polling schedule and its one timer, the admin page's address. | 10 |
 | `migration/src/lib/data/` | The data layer: dataService.js, the door every page imports, over its parts (core.js holds the state and alone talks to SharePoint REST or, on the local server, its JSON API), and grouping of long id lists into short reads. Every page carries it. | 25 |
@@ -87,7 +87,7 @@ flowchart LR
 | `migration/src/routes/` | The participant page's screens: Welcome, the Activities hub, the quiz route, the finale, "not live", the preview, and the old addresses that redirect. | 10 |
 | `migration/src/setup/` | Setup's pieces (Svelte): the copy panel, where the lists are, the plan view, and the sample pictures as data. | 6 |
 | `migration/src/unsupported/` | The "needs a recent browser" notice: a page and an ES5 check, put into each HTML shell at build time. | 1 |
-| `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 178 |
+| `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 179 |
 | `scripts/local-site/` | The local PCOE stand-in (`npm run local:site`), its scenarios and VJR's dummy dataset, the screenshot harness and the measurements. | 11 |
 | `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 103 |
 | `scripts/rehearsal-tests/` | The rehearsal of RUNBOOK.md on the mock with a package's own pages (`npm run test:rehearsal`). | 1 |
@@ -101,7 +101,7 @@ Roles and access (Prompt 21): the role matrix (board 10), the one check can(), A
 
 - **Imports from:** `lib/common`, `lib/schema`
 - **Imported by:** `lib/admin`, `lib/setup`, `src`, `src/admin`, `src/setup`
-- **Node suites that import it:** `test-access-message.js`, `test-access-recheck.js`, `test-access.js`, `test-admin-defaults.js`, `test-admin-router.js`, `test-aop-editor.js`, `test-hardening.js`, `test-identity-words.js`, `test-leader-dashboard.js`, `test-paging.js`, `test-reporting-settings.js`, `test-scope.js`, `test-sessions-plan.js`, `test-site-access-words.js`, `test-site-access.js`, `test-site-sync.js`, `test-users.js`
+- **Node suites that import it:** `test-access-message.js`, `test-access-recheck.js`, `test-access.js`, `test-admin-defaults.js`, `test-admin-router.js`, `test-admin-workspace.js`, `test-aop-editor.js`, `test-hardening.js`, `test-identity-words.js`, `test-leader-dashboard.js`, `test-paging.js`, `test-reporting-settings.js`, `test-scope.js`, `test-sessions-plan.js`, `test-site-access-words.js`, `test-site-access.js`, `test-site-sync.js`, `test-users.js`
 
 | Module | What it is (its header) | Exports |
 |---|---|---|
@@ -132,7 +132,7 @@ The admin page's rules and data: Today, Clients, Content, Guests and QR, Results
 
 - **Imports from:** `lib/access`, `lib/brand`, `lib/common`, `lib/data`, `lib/exports`, `lib/participant`, `lib/results`, `lib/schema`
 - **Imported by:** `lib/exports`, `lib/results`, `lib/setup`, `src`, `src/admin`, `src/admin/ui`
-- **Node suites that import it:** `test-admin-content-views.js`, `test-admin-content.js`, `test-admin-defaults.js`, `test-admin-look.js`, `test-admin-results.js`, `test-admin-router.js`, `test-admin-today.js`, `test-aop-editor.js`, `test-brand-studio-view.js`, `test-column-names.js`, `test-confidence-check.js`, `test-duplicates.js`, `test-fewer-calls.js`, `test-guest-group.js`, `test-guest-picture.js`, `test-hide-names.js`, `test-leader-dashboard.js`, `test-live-display.js`, `test-live-view.js`, `test-local-site.js`, `test-motion-switch.js`, `test-named-reads.js`, `test-paging.js`, `test-participant-names.js`, `test-reporting-settings.js`, `test-results-chart-model.js`, `test-results-wall.js`, `test-review-9a.js`, `test-review-9b.js`, `test-sample-pictures.js`, `test-schema-upgrade.js`, `test-scope.js`, `test-session-delete.js`, `test-session.js`, `test-sessions-plan.js`, `test-setup-admins.js`, `test-sharepoint.js`, `test-text-limits.js`, `test-today-view.js`, `test-ux-12.js`
+- **Node suites that import it:** `test-admin-content-views.js`, `test-admin-content.js`, `test-admin-defaults.js`, `test-admin-look.js`, `test-admin-results.js`, `test-admin-router.js`, `test-admin-today.js`, `test-admin-workspace.js`, `test-aop-editor.js`, `test-brand-studio-view.js`, `test-column-names.js`, `test-confidence-check.js`, `test-duplicates.js`, `test-fewer-calls.js`, `test-guest-group.js`, `test-guest-picture.js`, `test-hide-names.js`, `test-leader-dashboard.js`, `test-live-display.js`, `test-live-view.js`, `test-local-site.js`, `test-motion-switch.js`, `test-named-reads.js`, `test-paging.js`, `test-participant-names.js`, `test-reporting-settings.js`, `test-results-chart-model.js`, `test-results-wall.js`, `test-review-9a.js`, `test-review-9b.js`, `test-sample-pictures.js`, `test-schema-upgrade.js`, `test-scope.js`, `test-session-delete.js`, `test-session.js`, `test-sessions-plan.js`, `test-setup-admins.js`, `test-sharepoint.js`, `test-text-limits.js`, `test-today-view.js`, `test-ux-12.js`
 
 | Module | What it is (its header) | Exports |
 |---|---|---|
@@ -167,8 +167,9 @@ The admin page's rules and data: Today, Clients, Content, Guests and QR, Results
 | `sticky-bar.ts` | The admin's sticky bottom bar and an iPad's keyboard (Prompt 38). | `followKeyboard` |
 | `sticky-fit.js` | A side column that sticks under the bar only while it fits the window (Prompt 39): | `STICKY_ROOM`, `fitsWindow`, `stickyIfFits`, `scrollToShow`, `showInColumn` |
 | `tabs.js` | The admin page's tabs (Prompt 44; four since Prompt 45): the one list of them. | `ADMIN_TABS`, `tabShown`, `tabsShown`, `DEFAULT_TAB`, `legacyTabs` |
-| `today-view.js` | What the admin's Today screen works out for itself before it draws: the words of its status ("Live since"), of its Go live button and of the reason it is off, of its readiness line, which clients it offers, the order of the other sessions, and how a changed session joins the list. | `sinceText`, `levelCounts`, `readinessSummary`, `goLiveWhy`, `goLiveLabel`, `pickableClients`, `otherSessionsOf`, `upsertSession`, `failureText`, `SETTINGS_DEFAULTS`, `staffNotice`, `settingsChips` |
+| `today-view.js` | What the admin's Today screen works out for itself before it draws: the words of its status ("Live since"), of its Go live button and of the reason it is off, of its readiness line, which clients it offers, the order of the other sessions, and how a changed session joins the list. | `sinceText`, `levelCounts`, `readinessSummary`, `readinessHead`, `sessionRowWords`, `goLiveWhy`, `goLiveLabel`, `pickableClients`, `otherSessionsOf`, `upsertSession`, `failureText`, `SETTINGS_DEFAULTS`, `staffNotice`, `settingsChips` |
 | `unsaved.ts` | "You have unsaved changes": a screen that holds some (Brand Studio, a question being edited) registers a guard here, and the shell asks before it switches tab or locks the page; Content asks before it changes client. | `setLeaveGuard`, `hasUnsaved`, `mayLeave`, `provideReveal`, `revealer` |
+| `workspace.js` | A client's workspace (Prompt 45, design pages 5 to 17): the four tab cards inside a client (Session and team, Activities, Brand, Guests & QR), their addresses under #clients, the old addresses that land in them, and which of them a person's role draws. | `WORKSPACE_TABS`, `LAST`, `LIVE`, `clientKey`, `clientOfKey`, `workspaceOfHash`, `workspaceHash`, `redirectHash`, `tabAddress`, `workspaceTabsFor`, `workspaceView` |
 
 ## `lib/brand/`
 
