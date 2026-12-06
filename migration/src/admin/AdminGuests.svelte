@@ -12,6 +12,7 @@
   import Icon, { type IconName } from './Icon.svelte';
   import PageHead from './ui/PageHead.svelte';
   import Fold from './ui/Fold.svelte';
+  import MoreMenu from './MoreMenu.svelte';
   import { loadGuestState, refreshGuestState, type GuestState, type GuestToken, type GuestVisitor } from '../lib/admin/adminData.js';
   import { copyText, participantPageUrl, qrImage } from '../lib/admin/admin-links.js';
   import { isAccessDenied } from '../lib/access/access-denied.js';
@@ -81,9 +82,6 @@
   const cardCount = $derived(printCards(rows, (id) => id).cards.length);
   const missing = $derived(counts.none);
   /** (Prompt 33) The three steps, in the order they are done: add the guests, make their codes, print or share them. */
-  const addedDone = $derived(rows.length > 0);
-  const codesDone = $derived(addedDone && missing === 0);
-  const step = $derived(!addedDone ? 1 : !codesDone ? 2 : 3);
   const makeWhy = $derived(ended ? 'The session has ended.' : rows.length === 0 ? 'Add at least one guest first.' : missing === 0 ? 'Everyone who can scan already has a code.' : '');
   const printWhy = $derived(cardCount === 0 ? 'Make codes first: no guest has a code waiting to be scanned.' : '');
   /** Recent app entries, newest first: what the guest state already holds (nothing is read for the fold). */
@@ -332,25 +330,48 @@
 <section class="panel guests-panel" aria-busy={loading || busy}>
   {#snippet refreshAction()}{#if session && guestMode}<div class="panel__actions"><button class="btn" type="button" onclick={() => void refresh()} disabled={busy}>Refresh</button></div>{/if}{/snippet}
   {#if !embedded}<PageHead icon="qr" title="Guests and QR codes" description="Add the people you expect, make a QR code for each, then print or share them." actions={refreshAction} />
-  {:else}{@render refreshAction()}{/if}
+  {/if}
   {#if loading}<div class="adm-card adm-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p class="sr-only" role="status">Loading Guests & QR...</p>
   {:else if elsewhere}<p class="notice" role="status" data-testid="guests-elsewhere">A session you have not been given is live. Guests & QR works on the live session of the clients and sessions you hold.</p>
   {:else if error && !session}<p class="error" role="alert">{error}</p>
   {:else if !session || (clientId && session.clientId !== clientId)}
     <div class="adm-empty"><Icon name="broadcast" /><p>{session ? 'Another client is live. Guests and their QR codes belong to the live session: go live with this client on Today first.' : 'Nothing is live, so there is no session to add guests to. Go live on Today first.'}</p><button class="btn btn--primary btn--with-icon" type="button" onclick={() => onNavigate('today')}><Icon name="calendar-check" />Open Today</button></div>
   {:else}
-    <p class="muted">Live session: <strong>{client?.name ?? session.clientId}</strong>, {session.date ?? 'undated'}{ended ? ' (ended)' : ''}. Only this session is offered on participant devices; how guests are identified is chosen on Today.</p>
+    <p class="adm-message" data-testid="guests-live"><span>Live session: <strong>{client?.name ?? session.clientId}</strong>, {session.date ?? 'undated'}{ended ? ' (ended)' : ''}. Only this session is offered on participant devices; codes are single-use, and how guests are identified is chosen on Today.</span></p>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if guestMode}
-      <ol class="steps" aria-label="Steps">
-        <li class="step" aria-current={step === 1 ? 'step' : undefined} data-done={addedDone}>
-          <h3 class="step__title"><span class="step__mark" aria-hidden="true">{#if addedDone}<Icon name="check" size={18} />{:else}1{/if}</span><span class="sr-only">Step 1{addedDone ? ', done' : ''}:</span>Add guests{#if step === 1}<span class="step__now">Do this now</span>{/if}</h3>
-          <p class="muted step__summary">{addedDone ? `${plural(rows.length, 'guest', 'guests')} added.` : 'Paste the names you expect, one per line.'}</p>
-          <!-- (Prompt 38: a guest needs a name only; the group and the picture are folded, and pasting a list is the folded bulk tool.) -->
+      <!-- Prompt 45 (design pages 14 and 15): Export CSV and Print QR sheet at the top right (and Make codes for everyone without one, which the
+           design does not show), four counts, then Add guest and the guest list side by side. -->
+      <div class="guests-top">
+        {#if embedded}<button class="btn" type="button" onclick={() => void refresh()} disabled={busy}>Refresh</button>{/if}
+        <button class="btn" type="button" onclick={() => void generateAll()} disabled={busy || Boolean(makeWhy)} aria-describedby={makeWhy ? 'make-why' : undefined}>{missing ? `Make ${plural(missing, 'QR code', 'QR codes')}` : 'Make QR codes'}</button>
+        <button class="btn" type="button" onclick={exportCsv} disabled={rows.length === 0}>Export CSV</button>
+        <button class="btn btn--primary" type="button" onclick={onPrint} disabled={busy || cardCount === 0} aria-describedby={printWhy ? 'print-why' : undefined}>Print QR sheet{cardCount ? ` (${cardCount})` : ''}</button>
+      </div>
+      {#if makeWhy && rows.length > 0}<p id="make-why" class="muted small guests-why">{makeWhy}</p>{/if}
+      {#if printWhy && rows.length > 0}<p id="print-why" class="muted small guests-why">{printWhy}</p>{/if}
+      <div class="guests-stats" data-testid="guest-summary" aria-label="{plural(rows.length, 'guest', 'guests')}: {counts.none} no code, {counts.waiting} not scanned, {counts.joined} joined, {counts.completed} completed{counts.disabled ? `, ${counts.disabled} disabled` : ''}">
+        <div class="adm-stat"><span>Guests</span><strong>{rows.length}</strong></div>
+        <div class="adm-stat"><span>QR codes ready</span><strong>{cardCount}</strong></div>
+        <div class="adm-stat"><span>Need a code</span><strong class:guests-stats__warn={counts.none > 0}>{counts.none}</strong></div>
+        <div class="adm-stat"><span>Scanned</span><strong>{counts.joined + counts.completed}</strong></div>
+      </div>
+        {#if progress}
+          <div role="status" class="guests-progress" data-testid="guest-progress">
+            <p><strong>{progress.label}</strong>: {progress.done} of {progress.total}</p>
+            <progress max={progress.total} value={progress.done} aria-label={progress.label}></progress>
+          </div>
+        {/if}
+        {#if report}<p class="guests-report guests-report--{report.level}" role="status" data-testid="guest-report">{report.text}</p>{/if}
+
+      <div class="guests-grid">
+        <section class="adm-card guests-card" aria-labelledby="add-guest-heading">
+          <h3 id="add-guest-heading">Add guest</h3>
+          <p class="muted">Add the people you expect. Each gets a single-use QR code to scan on a participant device.</p>
           <form class="guest-one" onsubmit={addVisitor}>
             <div class="guest-one__line">
-              <label class="field"><span class="field__label">Visitor name</span><input class="input" bind:value={visitorName} maxlength={MAX_GUEST_NAME} autocomplete="off" disabled={busy || ended} /></label>
-              <button class="btn btn--with-icon" class:btn--primary={step === 1} type="submit" disabled={busy || ended || !visitorName.trim()}><Icon name="plus" />Add visitor</button>
+              <label class="field"><span class="field__label">Guest name <span class="muted">(required)</span></span><input class="input" bind:value={visitorName} maxlength={MAX_GUEST_NAME} autocomplete="off" disabled={busy || ended} /></label>
+              <button class="btn btn--with-icon" class:btn--primary={true} type="submit" disabled={busy || ended || !visitorName.trim()}>Add guest</button>
             </div>
             <details class="adm-fold">
               <summary><Icon name="chevron-right" />Group and picture <span class="adm-fold__summary">{[visitorGroup.trim() ? `Group ${visitorGroup.trim()}` : 'No group', newPicture ? 'picture chosen' : 'no picture'].join(' · ')}</span></summary>
@@ -372,106 +393,67 @@
             <button class="btn" type="button" onclick={() => void addPasted()} disabled={busy || ended || parsed.names.length === 0}>{parsed.names.length > 0 ? `Add ${plural(parsed.names.length, 'guest', 'guests')}` : 'Add guests'}</button>
           </div>
           </details>
-        </li>
-        <li class="step" aria-current={step === 2 ? 'step' : undefined} data-done={codesDone}>
-          <h3 class="step__title"><span class="step__mark" aria-hidden="true">{#if codesDone}<Icon name="check" size={18} />{:else}2{/if}</span><span class="sr-only">Step 2{codesDone ? ', done' : ''}:</span>Make codes{#if step === 2}<span class="step__now">Do this now</span>{/if}</h3>
-          <p class="muted step__summary">{codesDone ? 'Every guest has a code.' : addedDone ? `${plural(missing, 'guest has', 'guests have')} no code yet.` : 'Each guest gets a single-use QR code.'}</p>
-          <div class="step__actions">
-            <button class="btn" class:btn--primary={step === 2} type="button" onclick={() => void generateAll()} disabled={busy || Boolean(makeWhy)} aria-describedby={makeWhy ? 'make-why' : undefined}>{missing ? `Make ${plural(missing, 'QR code', 'QR codes')}` : 'Make QR codes'}</button>
-          </div>
-          {#if makeWhy}<p id="make-why" class="step__why">{makeWhy}</p>{/if}
-        </li>
-        <li class="step" aria-current={step === 3 ? 'step' : undefined}>
-          <h3 class="step__title"><span class="step__mark" aria-hidden="true">3</span><span class="sr-only">Step 3:</span>Print or share{#if step === 3}<span class="step__now">Do this now</span>{/if}</h3>
-          <p class="muted step__summary">{cardCount ? `${plural(cardCount, 'code is', 'codes are')} ready to print.` : "Print a sheet of the codes, or share one guest's link."}</p>
-          <div class="step__actions">
-            <button class="btn" class:btn--primary={step === 3} type="button" onclick={onPrint} disabled={busy || cardCount === 0} aria-describedby={printWhy ? 'print-why' : undefined}><Icon name="printer" /> Print QR sheet{cardCount ? ` (${cardCount})` : ''}</button>
-            <button class="btn" type="button" onclick={exportCsv} disabled={rows.length === 0}><Icon name="download" /> Export CSV</button>
-          </div>
-          {#if printWhy}<p id="print-why" class="step__why">{printWhy}</p>{/if}
-          <p class="muted">To share one guest's link, choose Show QR beside their name, then Copy link.</p>
-        </li>
-      </ol>
+        </section>
 
-        {#if progress}
-          <div role="status" class="guests-progress" data-testid="guest-progress">
-            <p><strong>{progress.label}</strong>: {progress.done} of {progress.total}</p>
-            <progress max={progress.total} value={progress.done} aria-label={progress.label}></progress>
-          </div>
-        {/if}
-        {#if report}<p class="guests-report guests-report--{report.level}" role="status" data-testid="guest-report">{report.text}</p>{/if}
-
-      <section class="user-setup__roster" aria-labelledby="roster-heading">
-        <div class="panel__head">
-          <div>
-            <h3 id="roster-heading" bind:this={rosterHeading} tabindex="-1">Guest list</h3>
-            <p class="muted" data-testid="guest-summary">
-              {#if rows.length === 0}No guests yet.{:else}{plural(rows.length, 'guest', 'guests')}: {counts.none} no code, {counts.waiting} not scanned, {counts.joined} joined, {counts.completed} completed{counts.disabled ? `, ${counts.disabled} disabled` : ''}.{/if}
-            </p>
-            {#if rows.length > 0}<p class="muted small" data-testid="guest-pictures-line">{picturesLine(guestState?.visitors ?? [])}</p>{/if}
-          </div>
-        </div>
-        <div class="guests__codes">
-
-        {#if groups.length > 0}
-          <div class="field">
-            <label class="field__label" for="guest-group-filter">Show guests in</label>
-            <select id="guest-group-filter" class="select" bind:value={groupFilter}>
-              <option value="">All groups</option>
-              {#each groups as group (group)}<option value={group}>{group}</option>{/each}
-            </select>
-          </div>
-        {/if}
-        {#if rows.length === 0}<div class="adm-empty"><Icon name="users" /><p>No visitors added for this session. Add the first by name above.</p></div>
-        {:else}
+        <section class="adm-card guests-card user-setup__roster" aria-labelledby="roster-heading">
+          <h3 id="roster-heading" bind:this={rosterHeading} tabindex="-1">Guest list</h3>
+          {#if rows.length > 0}<p class="muted small" data-testid="guest-pictures-line">{picturesLine(guestState?.visitors ?? [])}</p>{/if}
+          <div class="guests__codes">
+          {#if rows.length === 0}
+            <div class="adm-empty guests-empty"><span class="guests-empty__mark" aria-hidden="true"><Icon name="plus" /></span><strong>Add your first guest to begin</strong><p>Add a guest by name, then make their QR code.</p></div>
+          {:else}
           {#if rows.length > PER_PAGE.guests}
             <div class="field"><label class="field__label" for="guest-search">Search guests</label>
               <input id="guest-search" class="input" type="search" autocomplete="off" bind:value={guestSearch} oninput={() => { guestPage = 1; }} /></div>
           {/if}
-          <!-- Prompt 39: rows the width of the page, in columns: the guest, their group, their status, their code, what can be done. -->
-          <div class="guests__scroll">
-          <table class="guests__table">
-            <thead><tr><th scope="col">Guest</th><th scope="col">Group</th><th scope="col">Status</th><th scope="col">Code</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-            <tbody>
-            {#each shownRows as row (row.visitor.id)}
-              {@const visitor = row.visitor}
-              <tr data-guest={guestKey(visitor.displayName)} data-status={row.key}>
-                <th scope="row"><span class="guests__who"><GuestAvatar src={visitor.pictureUrl} size={40} /><span class="row__title">{visitor.displayName}</span></span></th>
-                <td>{#if visitor.guestGroup}<span class="tag" data-testid="guest-group">{visitor.guestGroup}</span>{:else}<span class="muted">None</span>{/if}</td>
-                <td><span class="chip pill {pillClass[row.key]} {chipOf[row.key]?.tone ?? ''}"><Icon name={chipOf[row.key]?.icon ?? 'info'} size={16} />{row.label}</span></td>
-                <td class="guests__code">{#if row.code}...{row.code.id.slice(-8)}{:else}<span class="muted">None</span>{/if}</td>
-                <td><div class="row__actions">
-                  <button class="btn btn--small" type="button" onclick={() => { picturing = visitor; }} disabled={busy || ended}>{visitor.pictureUrl ? 'Replace picture' : 'Add picture'}</button>
-                  <button class="btn btn--small" type="button" onclick={() => void setVisitorEnabled(visitor)} disabled={busy || ended}>{visitor.enabled === false ? 'Enable' : 'Disable'}</button>
-                  {#if row.key === 'disabled'}
-                    <!-- nothing else for a guest who is switched off -->
-                  {:else if row.joined && !row.code?.used}
-                    <button class="btn btn--small" type="button" onclick={() => void showQr(visitor)} disabled={busy || ended}>Show QR</button>
-                    <button class="btn btn--small" type="button" onclick={() => void showQr(visitor, true)} disabled={busy || ended}>Replace code</button>
-                  {:else if row.joined}
-                    <button class="btn btn--small" type="button" onclick={() => void showQr(visitor, true)} disabled={busy || ended}>New visit code</button>
-                  {:else}
-                    <button class="btn btn--small" type="button" onclick={() => void showQr(visitor)} disabled={busy || ended}>{row.code ? 'Show QR' : 'Generate QR'}</button>{#if row.code}<button class="btn btn--small" type="button" onclick={() => void showQr(visitor, true)} disabled={busy || ended}>Replace code</button>{/if}
-                  {/if}
-                </div></td>
-              </tr>
-            {/each}
-            </tbody>
-          </table>
-          </div>
-          <Pager state={guestPager} label="Pages of guests" onPage={(next) => { guestPage = next; void tick().then(() => { if (rosterHeading) focusHeading(rosterHeading); }); }} />
-        {/if}
-        {#if qrDisplay}
-          <section class="content-editor user-setup__qr" aria-labelledby="visitor-qr-heading">
-            <h3 id="visitor-qr-heading">Check-in code for {qrDisplay.visitor.displayName}</h3>
-            <img class="qr__image" src={qrDisplay.image} alt={`Single-use check-in QR code for ${qrDisplay.visitor.displayName}`} />
-            <div class="field"><label class="field__label" for="guest-qr-url">Participant link</label>
-              <div class="qr__url qr__url--short"><input id="guest-qr-url" class="input" readonly value={qrDisplay.url} /><button class="btn" type="button" onclick={() => void copyLink()}>Copy link</button></div>
+            <div class="guests__scroll">
+            <table class="guests__table">
+              <thead><tr><th scope="col">Guest</th><th scope="col">Group</th><th scope="col">QR status</th><th scope="col">Actions</th></tr></thead>
+              <tbody>
+              {#each shownRows as row (row.visitor.id)}
+                {@const visitor = row.visitor}
+                <tr data-guest={guestKey(visitor.displayName)} data-status={row.key}>
+                  <th scope="row"><span class="guests__who"><GuestAvatar src={visitor.pictureUrl} size={40} /><span><span class="row__title">{visitor.displayName}</span>{#if row.code}<span class="muted small guests__code">Code ...{row.code.id.slice(-8)}</span>{/if}</span></span></th>
+                  <td>{#if visitor.guestGroup}<span data-testid="guest-group">{visitor.guestGroup}</span>{:else}<span class="muted">No group</span>{/if}</td>
+                  <td><span class="chip pill {pillClass[row.key]} {chipOf[row.key]?.tone ?? ''}"><Icon name={chipOf[row.key]?.icon ?? 'info'} size={16} />{row.label}</span></td>
+                  <td><div class="row__actions guests__actions">
+                    {#if row.key === 'disabled'}
+                      <!-- nothing to show for a guest who is switched off -->
+                    {:else if row.joined && !row.code?.used}
+                      <button class="btn btn--small guests__qr" type="button" onclick={() => void showQr(visitor)} disabled={busy || ended}>Show QR</button>
+                    {:else if row.joined}
+                      <button class="btn btn--small guests__qr" type="button" onclick={() => void showQr(visitor, true)} disabled={busy || ended}>New visit code</button>
+                    {:else}
+                      <button class="btn btn--small guests__qr" type="button" onclick={() => void showQr(visitor)} disabled={busy || ended}>{row.code ? 'Show QR' : 'Generate QR'}</button>
+                    {/if}
+                    <button class="btn btn--icon btn--small" type="button" aria-label="{visitor.pictureUrl ? 'Replace picture' : 'Add picture'}: {visitor.displayName}" title={visitor.pictureUrl ? 'Replace picture' : 'Add picture'} onclick={() => { picturing = visitor; }} disabled={busy || ended}><Icon name="pencil" size={16} /></button>
+                    <MoreMenu label="More actions for {visitor.displayName}" items={[
+                      ...(row.key !== 'disabled' && row.code && !row.code.used ? [{ label: 'Replace code', icon: 'refresh' as IconName, onclick: () => void showQr(visitor, true), disabled: busy || ended }] : []),
+                      { label: visitor.enabled === false ? 'Enable' : 'Disable', icon: 'power' as IconName, onclick: () => void setVisitorEnabled(visitor), disabled: busy || ended },
+                    ]} />
+                  </div></td>
+                </tr>
+              {/each}
+              </tbody>
+            </table>
             </div>
-          </section>
-        {/if}
-        </div>
-      </section>
+            <p class="muted small">Guests without a code say No code. Print the sheet once everyone has one.</p>
+          <Pager state={guestPager} label="Pages of guests" onPage={(next) => { guestPage = next; void tick().then(() => { if (rosterHeading) focusHeading(rosterHeading); }); }} />
+          {/if}
+          {#if qrDisplay}
+            <section class="content-editor user-setup__qr guests-qr" aria-labelledby="visitor-qr-heading">
+              <h3 id="visitor-qr-heading">QR code: {qrDisplay.visitor.displayName}</h3>
+              {#if qrDisplay.visitor.guestGroup}<p class="muted small">{qrDisplay.visitor.guestGroup}</p>{/if}
+              <img class="qr__image" src={qrDisplay.image} alt={`Single-use check-in QR code for ${qrDisplay.visitor.displayName}`} />
+              <div class="field"><label class="field__label" for="guest-qr-url">Participant link</label>
+                <div class="qr__url qr__url--short"><input id="guest-qr-url" class="input" readonly value={qrDisplay.url} /><button class="btn" type="button" onclick={() => void copyLink()}>Copy link</button></div>
+              </div>
+              <a class="btn guests-qr__png" href={qrDisplay.image} download="{guestKey(qrDisplay.visitor.displayName) || 'guest'}-qr.png">Download PNG</a>
+            </section>
+          {/if}
+          </div>
+        </section>
+      </div>
     {:else}
       <p class="hint">Staff sign in is on: participants are greeted by their signed-in SharePoint display name and need no code. To use personal QR codes for guests, choose "Guests scan a personal QR" on Today.</p>
       <button class="btn" type="button" onclick={() => onNavigate('today')}>Open Today</button>

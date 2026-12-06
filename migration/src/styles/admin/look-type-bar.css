@@ -64,7 +64,7 @@ body.admin :is(h1, h2, h3, h4) {
   font-variant-numeric: tabular-nums;
 }
 
-.shell__body p:not(.live p) {
+.shell__body p:not(.live p, .adm-message) {
   max-width: var(--adm-measure);
 }
 

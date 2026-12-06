@@ -108,8 +108,4 @@
     border-radius: var(--adm-radius);
     background: var(--adm-surface);
   }
-
-  .workspace > :global(.adm-message) {
-    max-width: none;
-  }
 </style>
