@@ -1,10 +1,6 @@
 /* Prompt 44: Guests and QR, the guest QR sheet and its print sheet, what was src/admin.css lines 800 to 1018, unchanged. */
 /* ---- Guests and QR ---- */
 
-.guests-actions {
-  justify-content: flex-end;
-}
-
 .guests-progress {
   margin: 0.75rem 0;
 }
@@ -167,10 +163,6 @@
 @media (max-width: 760px) {
   .opt__picture {
     grid-template-columns: 1fr;
-  }
-
-  .guests-actions {
-    justify-content: flex-start;
   }
 
   /* A guest's name gets the whole line; their buttons sit under it. */

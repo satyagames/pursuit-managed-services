@@ -210,46 +210,6 @@ body.admin div.error[role='alert']::before {
   box-shadow: inset 3px 0 0 var(--adm-accent); /* Prompt 41: a selected card's edge is the accent, on the wash */
 }
 
-/* The open client's context strip: its logo, name and status and the way back, held at the top of the right column while it scrolls. */
-.adm-context {
-  position: sticky;
-  top: var(--adm-sticky-top, var(--adm-bar-h));
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: var(--adm-s3);
-  box-sizing: border-box;
-  min-height: 48px;
-  padding: 0 var(--adm-s3);
-  border-bottom: 1px solid var(--adm-line);
-  background: var(--adm-surface);
-}
-
-.adm-context__logo {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  object-fit: contain;
-}
-
-.adm-context__name {
-  overflow: hidden;
-  min-width: 0;
-  font-weight: var(--fw-semibold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.adm-context > .btn {
-  flex: none;
-  margin-inline-start: auto;
-}
-
-/* What the keyboard or a focused heading brings into view stops under the strip too. */
-html:has(.adm-context) {
-  --adm-sticky-room: calc(var(--adm-bar-h) + 48px + var(--adm-s4));
-}
-
 /* A row's more menu at the foot of a column that scrolls inside itself opens upward (MoreMenu.svelte). */
 .adm-menu__list.adm-menu__list--up {
   top: auto;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import Icon from './Icon.svelte';
   import {
@@ -10,10 +10,11 @@
   import { can } from '../lib/access/can.js';
   import { participantPageUrl, qrImage } from '../lib/admin/admin-links.js';
   import {
-    failureText as failed, goLiveLabel, goLiveWhy, levelCounts, otherSessionsOf, pickableClients, readinessHead, sinceText, upsertSession as upsert,
+    failureText as failed, goLiveLabel, goLiveWhy, levelCounts, otherSessionsOf, pickableClients, readinessHead, sinceText, todayLines, upsertSession as upsert,
   } from '../lib/admin/today-view.js';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import TodayControls from './TodayControls.svelte';
+  import Lines from './ui/Lines.svelte';
   import TodayGoLive from './TodayGoLive.svelte';
   import TodayReadiness from './TodayReadiness.svelte';
   import TodaySessions from './TodaySessions.svelte';
@@ -458,8 +459,16 @@
     return { sessionId: session.id, client: owner, date: session.date ?? '', run: () => makeSessionLive(dataService, session.id) as ReturnType<Wanted['run']> };
   }
 
+  /** Prompt 46: the staff-mode box's action: Session settings open (its toggle), the chosen option of How people are identified focused. */
+  async function showSettings() {
+    document.querySelector<HTMLElement>('[data-testid="settings-toggle"][aria-expanded="false"]')?.click();
+    await tick();
+    document.querySelector<HTMLInputElement>('#today-settings [data-group="mode"] :checked')?.focus();
+  }
+
   function rowAction(row: { go?: { tab?: string; action?: string } }) {
-    if (row.go?.action === 'reopen' && target) void reopenIt(target).then(() => recheckInputs());
+    if (row.go?.action === 'settings') void showSettings();
+    else if (row.go?.action === 'reopen' && target) void reopenIt(target).then(() => recheckInputs());
     else if (row.go?.tab) onNavigate(row.go.tab);
   }
 </script>
@@ -470,7 +479,7 @@
   <header class="today__head">
     <div class="today__title">
       <h2>Today</h2>
-      <p class="muted" data-testid="today-line">{status.live ? 'The session is running. Changes apply to everyone straight away.' : 'Nothing is live yet.'}</p>
+      <p class="muted page-desc" data-testid="today-line"><Lines lines={todayLines(status.live)} /></p>
       {#if loaded && !loadError}<TodayStatus {status} {participants} since={sinceText(status.since, today)} {pollError} />{/if}
     </div>
     {#if loaded && !loadError}

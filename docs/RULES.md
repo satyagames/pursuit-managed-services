@@ -2205,6 +2205,23 @@ The designer's "PMS Admin - Updated designs" decides layout, look, order and wor
 - **People** (pages 18 and 19): Active and Turned off as chips, role filters as pills, a card per person, "No people match" with Clear filters.
 - A capability the design does not draw is kept in the quietest sensible place and listed in REFACTOR-45.md, "Found, not changed".
 
+## Text wrapping (Prompt 46; keep it holding)
+
+The record is [REFACTOR-46.md](REFACTOR-46.md).
+
+- **Stacked sentences** where the design stacks them go through `lines`: PageHead's `lines` prop, or `admin/ui/Lines.svelte` inside a
+  paragraph the screen owns. Each sentence is a `span.line` with a plain space between; a line is never joined to the next. No hard `<br>` in copy.
+- **Balance and pretty** (`styles/admin/text.css`, last in `look.css`): titles, legends, `.page-desc` and the tab cards' lines balance;
+  paragraphs, list items, cells and muted words are pretty (no one-word last line). Nothing page-specific goes in `text.css`, and no layout
+  depends on `text-wrap` (a browser without it wraps as before).
+- **Measures**: page description 60ch, card paragraphs and notices' words 68ch, `.hint` 52ch, paragraphs in a dialog 56ch.
+- **No-break rules**: words are never hyphenated or split (`overflow-wrap: anywhere` only for `.email`, `.mono` and `code`); buttons, chips,
+  pills, tags, tab titles, a list table's column heads and the pager never wrap (a Results chart's grid keeps wrapping heads).
+- **`nb()`** (`lib/admin/text-wrap.js`) keeps a number with its unit or noun and a date or a size whole with non-breaking spaces. Call it
+  where the words are drawn, never on words that are stored, exported or compared; never type a non-breaking space by hand in markup. A test
+  that compares visible text reads U+00A0 as a space.
+- `scripts/migration-tests/line-endings.spec.ts` holds these on every screen of the walk-through at 1024, 1280, 1440 and 1920 px.
+
 ## Architecture (Prompt 44; keep it holding)
 
 A refactor of structure only: the pages were compared with `pms-43`'s, picture by picture and byte by byte, after every step. The record is

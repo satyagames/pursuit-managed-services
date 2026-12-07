@@ -5,7 +5,12 @@
   // Open by default. Nothing is locked while live (decision D1). Every write is AdminToday's: this draws the controls and hands each change back.
   // A person who may not run the session (events.run) sees the settings as chips only, and the Animations switch. End and Reopen are in the
   // readiness card's head and in Previous sessions.
+  // Prompt 46: stacked sentences as the design draws them (Lines): the card's sub-line ("Changes are saved as you make them." / "For <client>,
+  // <date>."), each option's hint and the confidence check's. The staff-mode sentence is Today's once, in the readiness card's Decision needed
+  // box; here How people are identified carries a marker, and the box's "Open session settings" opens the card (its toggle) and focuses the
+  // chosen option (AdminToday.svelte).
   import { settingsChips, staffNotice } from '../lib/admin/today-view.js';
+  import Lines from './ui/Lines.svelte';
   import Icon from './Icon.svelte';
   import type { IconName } from './Icon.svelte';
   import MotionSwitch from './MotionSwitch.svelte';
@@ -53,7 +58,7 @@
       value: controlSession?.participationMode === 'client-visit' ? 'client-visit' : 'staff',
       set: (id: string) => onSetMode(id as 'client-visit' | 'staff'),
       choices: [
-        { id: 'client-visit', title: 'Personal QR code', hint: 'Each guest scans their own code (Guests & QR). Best for shared devices and guests without a Deloitte sign-in.' },
+        { id: 'client-visit', title: 'Personal QR code', hint: ['Each guest scans their own code (Guests & QR).', 'Best for shared devices and guests without a Deloitte sign-in.'] },
         { id: 'staff', title: 'Staff sign-in', hint: 'Greeted by their signed-in SharePoint name.' },
       ],
     },
@@ -101,7 +106,7 @@
 <div class="settings__head">
   <div>
     <h3 id="controls-heading">Session settings</h3>
-    <p class="muted">Changes are saved as you make them.</p>
+    <p class="muted card-sub"><Lines lines={['Changes are saved as you make them.', controlSession ? `For ${owner}, ${controlSession.date ?? 'undated'}${live ? '' : ' (not live)'}.` : '']} /></p>
   </div>
   {#if controlSession && mayChange}
     <button
@@ -114,7 +119,6 @@
 {#if !controlSession}
   <p class="muted">Go live first. These apply to the live session.</p>
 {:else}
-  <p class="muted small">For {owner}, {controlSession.date ?? 'undated'}{live ? '' : ' (not live)'}.</p>
   {#if !mayChange}
     <div class="settings__chips" data-testid="controls-summary">
       {#each chips as chip (chip.group)}
@@ -128,18 +132,18 @@
     <div id="today-settings" class="settings__panel" role="group" aria-labelledby="controls-heading" hidden={!open} bind:this={panel} onkeydown={onSegKey}>
       {#each groups as group (group.id)}
         <fieldset class="field" data-group={group.id} disabled={controlsBusy || ended}>
-          <legend class="field__label">{group.label}</legend>
+          <legend class="field__label">{group.label}{#if group.id === 'mode' && notice}<span
+              class="settings__mark" data-testid="staff-mode-marker" role="img" aria-label="Decision needed: Staff mode"><Icon name="alert-triangle" size={16} /></span>{/if}</legend>
           <div class="seg">
             {#each group.choices as choice (choice.id)}
               <label class="seg__option"><input type="radio" name={group.name} checked={group.value === choice.id} data-saved={group.value === choice.id} onchange={() => choose(() => group.set(choice.id))} />{choice.title}</label>
             {/each}
           </div>
-          <p class="muted small" data-testid="{group.id}-meaning">{group.choices.find((choice) => choice.id === group.value)?.hint}</p>
-          {#if group.id === 'mode' && notice}<p class="adm-message adm-message--warn" role="note" data-testid="staff-mode-warning"><Icon name="alert-triangle" size={16} /><span>{notice}</span></p>{/if}
+          <p class="muted small hint" data-testid="{group.id}-meaning"><Lines lines={group.choices.find((choice) => choice.id === group.value)?.hint} /></p>
         </fieldset>
       {/each}
       <div class="adm-switch-row" data-group="check">
-        <div><strong id="today-check-name">Confidence check</strong><p class="muted small" data-testid="check-meaning">Asked before the first activity and after the last. Needs a confidence question in Activities.</p></div>
+        <div><strong id="today-check-name">Confidence check</strong><p class="muted small hint" data-testid="check-meaning"><Lines lines={['Asked before the first activity and after the last.', 'Needs a confidence question in Activities.']} /></p></div>
         <button
           class="adm-switch" type="button" role="switch" aria-checked={checkOn} aria-labelledby="today-check-name" data-testid="check-switch"
           disabled={controlsBusy || ended} onclick={() => onSetCheck(!checkOn)}
@@ -213,6 +217,14 @@
   }
 
   .chip__mark {
+    color: var(--adm-warn-ink);
+  }
+
+  /* Prompt 46: the staff-mode marker beside How people are identified (its sentence is in the readiness card's Decision needed box). */
+  .settings__mark {
+    display: inline-flex;
+    margin-left: var(--adm-s1);
+    vertical-align: -2px;
     color: var(--adm-warn-ink);
   }
 

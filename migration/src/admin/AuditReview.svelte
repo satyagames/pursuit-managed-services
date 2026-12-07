@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import PageHead from './ui/PageHead.svelte';
+  import { nb } from '../lib/admin/text-wrap.js';
   // History of changes (Prompt 21, Phase 7): a Super admin's read-only review of the audit list (decision J), opened from People. It reads PMSAuditLog once
   // (as a person's history does) and filters it here (lib/access/audit-review.js: what was done, a person, from and to, 50 lines a page). Nothing on it
   // writes: a line is never changed or removed from the page, and the list's own permissions hold the same (lib/setup/list-permissions.js).
@@ -63,7 +64,7 @@
     </details>
 
     <p class="muted" role="status" data-testid="audit-count">
-      {#if view.total === 0}{lines.length === 0 ? 'Nothing recorded yet.' : 'No change matches.'}{:else}Showing {(view.page - 1) * AUDIT_PAGE + 1} to {(view.page - 1) * AUDIT_PAGE + view.rows.length} of {view.total} {view.total === 1 ? 'change' : 'changes'}.{/if}
+      {#if view.total === 0}{lines.length === 0 ? 'Nothing recorded yet.' : 'No change matches.'}{:else}{nb(`Showing ${(view.page - 1) * AUDIT_PAGE + 1} to ${(view.page - 1) * AUDIT_PAGE + view.rows.length} of ${view.total} ${view.total === 1 ? 'change' : 'changes'}.`)}{/if}
       {#if filtering}<button class="btn" type="button" onclick={clear}>Clear filters</button>{/if}
     </p>
 
@@ -82,7 +83,7 @@
       {#if view.pages > 1}
         <nav class="audit__pages" aria-label="Pages of changes">
           <button class="btn" type="button" onclick={() => { page = view.page - 1; }} disabled={view.page <= 1}>Previous</button>
-          <span>Page {view.page} of {view.pages}</span>
+          <span>{nb(`Page ${view.page} of ${view.pages}`)}</span>
           <button class="btn" type="button" onclick={() => { page = view.page + 1; }} disabled={view.page >= view.pages}>Next</button>
         </nav>
       {/if}

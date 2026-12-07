@@ -6,6 +6,7 @@
   import type { View } from '../lib/brand/crop-math.js';
   import { inspectFile } from '../lib/brand/image-sniff.js';
   import CropDialog from './CropDialog.svelte';
+  import { nb } from '../lib/admin/text-wrap.js';
 
   /**
    * The one way a picture gets chosen: Brand Studio's hero, logo and background, and an answer tile in Content.
@@ -168,10 +169,10 @@
     <p class="muted small asset__where">{spec.where}</p>
 
     <dl class="asset__spec">
-      <div><dt>Size</dt><dd>{lines.size}</dd></div>
-      <div><dt>Shape</dt><dd>{lines.ratio}</dd></div>
+      <div><dt>Size</dt><dd>{nb(lines.size)}</dd></div>
+      <div><dt>Shape</dt><dd>{nb(lines.ratio)}</dd></div>
       <div><dt>Format</dt><dd>{lines.format}</dd></div>
-      <div><dt>Limit</dt><dd>{lines.max}</dd></div>
+      <div><dt>Limit</dt><dd>{nb(lines.max)}</dd></div>
     </dl>
 
     <!-- The picture in a frame of the slot's shape, with the safe-area guide over it. For the background, a click sets the focal point. -->

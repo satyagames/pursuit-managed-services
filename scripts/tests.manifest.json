@@ -37,6 +37,7 @@
       "scripts/test-admin-palette.js",
       "scripts/test-admin-defaults.js",
       "scripts/test-today-view.js",
+      "scripts/test-text-wrap.js",
       "scripts/test-admin-content.js",
       "scripts/test-admin-content-views.js",
       "scripts/test-admin-results.js",

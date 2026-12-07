@@ -130,7 +130,7 @@
             <tr data-session-id={row.session.id} class:sessions__fresh={row.session.id === fresh}>
               <td>{row.when}{#if row.session.id === fresh}<span class="sessions__new">Just added</span>{/if}{#if row.sequence}<span class="muted small sessions__order">{row.sequence}</span>{/if}</td>
               <td>{row.title || '-'}</td>
-              <td>{row.period || '-'}</td>
+              <td class="sessions__period">{row.period || '-'}</td>
               <td><span class="chip" class:chip--live={row.stage === 'Live'}>{row.stage}</span></td>
               <td>{sessionTeamWords(assignments, users, row.session)}</td>
             </tr>
@@ -142,6 +142,11 @@
 </section>
 
 <style>
+  /* Prompt 46: a period such as FY27-Q2 never breaks at its hyphen. */
+  .sessions__period {
+    white-space: nowrap;
+  }
+
   .sessions__fresh td {
     background: var(--adm-green-wash);
   }

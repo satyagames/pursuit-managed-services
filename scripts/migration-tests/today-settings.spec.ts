@@ -127,18 +127,31 @@ test('the keyboard: the chevron, then the groups; the arrows move inside a contr
   await expect(checkSwitch(page)).toBeFocused();
 });
 
-test('the staff-mode notice: in the card once, under How people are identified, only while Staff sign-in is chosen; and in Readiness', async ({ page }) => {
+test('the staff-mode notice: once on Today, in Readiness; a marker on How people are identified, only while Staff sign-in is chosen', async ({ page }) => {
+  // Prompt 46: the design shows the sentence once, in the Decision needed box. The card keeps a marker on the setting, and the box's action
+  // opens the card and focuses the chosen option.
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, await site(SUPER, 'Super admin'));
-  await expect(page.locator('[data-check="staff-signin"]')).toHaveAttribute('data-level', 'warning');
-  await expect(card(page).getByText('own sign-in')).toHaveCount(1);
-  await expect(card(page).getByRole('group', { name: 'How people are identified' }).getByTestId('staff-mode-warning')).toHaveText(STAFF_MODE_WARNING);
-  await shoot(page, 'open-staff-notice-1440');
-  await card(page).getByRole('radio', { name: 'Personal QR code' }).check();
+  const box = page.locator('[data-check="staff-signin"]');
+  await expect(box).toHaveAttribute('data-level', 'warning');
+  await expect(box).toContainText(STAFF_MODE_WARNING);
+  await expect(page.getByText('own sign-in')).toHaveCount(1);
   await expect(card(page).getByText('own sign-in')).toHaveCount(0);
+  const marker = card(page).getByRole('group', { name: 'How people are identified' }).getByTestId('staff-mode-marker');
+  await expect(marker).toBeVisible();
+  await shoot(page, 'open-staff-notice-1440');
+  await page.getByTestId('settings-toggle').click();
+  await expect(page.getByTestId('settings-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await box.getByRole('button', { name: 'Open session settings' }).click();
+  await expect(page.getByTestId('settings-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(card(page).getByRole('radio', { name: 'Staff sign-in' })).toBeFocused();
+  await card(page).getByRole('radio', { name: 'Personal QR code' }).check();
+  await expect(marker).toHaveCount(0);
+  await expect(page.getByText('own sign-in')).toHaveCount(0);
   page.once('dialog', (dialog) => dialog.accept());
   await card(page).getByRole('radio', { name: 'Staff sign-in' }).check();
-  await expect(card(page).getByText('own sign-in')).toHaveCount(1);
+  await expect(marker).toBeVisible();
+  await expect(page.getByText('own sign-in')).toHaveCount(1);
 });
 
 test('a write that fails says so in the footer with Retry, and Retry writes it again', async ({ page }) => {

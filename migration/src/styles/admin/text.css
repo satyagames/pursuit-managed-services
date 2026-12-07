@@ -1,0 +1,52 @@
+/* Prompt 46: soft line endings, the look's half (the words' half is lib/admin/text-wrap.js, nb(), and admin/ui/Lines.svelte). The admin page's
+   sheets have no cascade layers; this one comes last in look.css, so it is the last word on how text wraps, and nothing here is page-specific.
+   Where the design stacks sentences, Lines puts each in a span.line (its own block). Titles break evenly (balance); paragraphs never end on a
+   lone short word (pretty); reading text has a measure; a word is never hyphenated or split, except an address, a link or a file name; the
+   short things (buttons, chips, pills, tab titles, table headers, the pager, status words and counts) never wrap. A browser that does not know
+   text-wrap wraps as it always did: no layout depends on these. */
+
+/* One sentence per line where the design stacks them (Lines.svelte). Each line may still wrap by itself at a narrow width. */
+.admin .line {
+  display: block;
+}
+
+/* Reading text: no one-word last line. */
+.admin :is(p, li, dd, caption, td, .muted) {
+  text-wrap: pretty;
+}
+
+/* Titles, the page description and the tab cards' lines: even lines (after the rule above, which the description also matches). */
+.admin :is(h2, h3, h4, legend, .page-desc, .ws__meaning, .adm-empty > strong) {
+  text-wrap: balance;
+}
+
+/* Measures. (The second selector out-weighs layout.css's `.shell__body .panel__head > div:first-child > p`, max-width 100%.) */
+.admin .page-desc,
+.shell__body .panel__head > div:first-child > p.page-desc {
+  max-width: 60ch;
+}
+
+.admin :is(.adm-card, .card-panel, .card) > p,
+.admin .adm-message > span {
+  max-width: 68ch;
+}
+
+.admin .hint {
+  max-width: 52ch;
+}
+
+.admin dialog p {
+  max-width: 56ch;
+}
+
+/* Words stay whole: the page's own `hyphens: manual` and `overflow-wrap: normal` (both the initial values; no admin sheet sets them on the
+   page). Only an address, a link or a file name may break anywhere. */
+.admin :is(.email, .mono, code) {
+  overflow-wrap: anywhere;
+}
+
+/* The short things never wrap (chips and the pager already say so in their own rules). A list table's column heads do, not a chart's
+   grid's: the Results grids (`*__grid`, `.shift__bars`) have columns of a set width whose long heads must wrap. */
+.admin :is(.btn, .pill, .tag, .ws__name, table:not([class*="grid"], .shift__bars) > thead th) {
+  white-space: nowrap;
+}

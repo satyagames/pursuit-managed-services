@@ -14,6 +14,7 @@
   import CopyActivitiesDialog from './CopyActivitiesDialog.svelte';
   import Icon from './Icon.svelte';
   import MoreMenu from './MoreMenu.svelte';
+  import { nb } from '../lib/admin/text-wrap.js';
 
   type Client = { id: string; name: string; status?: string; theme?: unknown; themeVersion?: number | null; logoUrl?: string | null };
   type Section = { id: string; title: string; enabled: boolean; order?: number; questionIds?: string[]; clientId?: string | null; description?: string | null; kind?: string | null };
@@ -303,7 +304,7 @@
     {#if ownedIndex >= 0}<span class="activity__grip" aria-hidden="true"><Icon name="grip" /><span>{ownedIndex + 1}</span></span>{/if}
     <button class="activity__select" type="button" aria-current={section.id === selectedId ? 'true' : undefined} onclick={() => { selectedId = section.id; }}>
       <span class="row__title">{section.title}</span>
-      <span class="muted small">{plural(questionCount(section), 'question', 'questions')}{section.description ? ` · ${section.description}` : ''}</span>
+      <span class="muted small">{nb(plural(questionCount(section), 'question', 'questions'))}{section.description ? ` · ${section.description}` : ''}</span>
     </button>
     <label class="switch">
       <input type="checkbox" aria-label={`Set ${section.title} live`} checked={section.enabled === true} disabled={pendingIds.includes(section.id)} onchange={(event) => void setEnabled(section, event)} />
@@ -360,7 +361,7 @@
           <li class="row activity content-check__row" class:activity--selected={check.id === selectedId} data-activity={check.id}>
             <button class="activity__select" type="button" aria-current={check.id === selectedId ? 'true' : undefined} onclick={() => { selectedId = check!.id; }}>
               <span class="row__title">{CHECK_TITLE}</span>
-              <span class="muted small">{CHECK_DESCRIPTION} {plural(questionCount(check), 'question', 'questions')}. Switched on for a session in Today's Session settings.</span>
+              <span class="muted small">{CHECK_DESCRIPTION} {nb(plural(questionCount(check), 'question', 'questions'))}. Switched on for a session in Today's Session settings.</span>
             </button>
             <div class="row__actions activity__actions">
               <button class="btn" type="button" aria-label="Preview the confidence check" onclick={() => { preview = { section: check!, client: clients.find((entry) => entry.id === clientId) ?? null }; }}>Preview</button>

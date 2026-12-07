@@ -459,7 +459,9 @@ test('axe finds nothing on the new states: the notices, the Remove buttons, the 
   await admin.getByRole('button', { name: 'Go live' }).click();
   // (Prompt 43: the notice is in the open panel, under Identification; Prompt 45: the panel starts open.)
   if (await admin.getByTestId('settings-toggle').getAttribute('aria-expanded') !== 'true') await admin.getByTestId('settings-toggle').click();
-  await expect(admin.getByTestId('staff-mode-warning')).toBeVisible();
+  // (Prompt 46: the sentence is in Readiness's Decision needed box only; the controls carry a marker.)
+  await expect(admin.getByTestId('staff-mode-marker')).toBeVisible();
+  await expect(admin.locator('[data-check="staff-signin"]')).toBeVisible();
   await look(admin, 'Today with the staff-mode warning beside the controls');
 
   // The participant's two messages.

@@ -19,6 +19,14 @@ export function sinceText(iso, today) {
     : moment.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
+/**
+ * Prompt 46: Today's description under its title, one sentence per line as the design draws it (PageHead's and Lines' `lines`).
+ * @param {boolean} live
+ */
+export const todayLines = (live) => (live
+  ? ['The session is running.', 'Changes apply to everyone straight away.']
+  : ['Nothing is live yet.', 'Pick the client and date, check it is ready, then go live.']);
+
 /** How many of the readiness rows are blockers and how many warnings. @param {{ level: string }[]} rows */
 export const levelCounts = (rows) => ({
   blockers: rows.filter((row) => row.level === 'blocker').length,

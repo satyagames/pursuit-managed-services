@@ -15,6 +15,7 @@
   import { PEOPLE_INDEX } from '../lib/admin/list-index.js';
   import { hashWithPage, pageOfHash, pagerState } from '../lib/common/paging.js';
   import Pager from './ui/Pager.svelte';
+  import { nb } from '../lib/admin/text-wrap.js';
   import UserAdd from './UserAdd.svelte';
   import UserDetail from './UserDetail.svelte';
   import AuditReview from './AuditReview.svelte';
@@ -103,7 +104,7 @@
     <header class="panel__head people__head">
       <div>
         <h2 id="users-heading" bind:this={heading} tabindex="-1">People</h2>
-        <p class="muted">Who can use the admin page, and what each person may do for all clients, one client or one session.</p>
+        <p class="muted page-desc">Who can use the admin page, and what each person may do for all clients, one client or one session.</p>
       </div>
       <div class="panel__actions">
         {#if can(access, 'roles.global', {}) && !loading && !error}<button class="btn" type="button" onclick={() => void drift?.check()} disabled={driftBusy}>{driftBusy ? 'Checking...' : 'Check site access'}</button>{/if}
@@ -142,7 +143,7 @@
       </div>
 
       <p class="muted" role="status" data-testid="users-count">
-        {#if shown.length === 0}No people match.{:else}Showing {(paged.page - 1) * PAGE_SIZE + 1} to {(paged.page - 1) * PAGE_SIZE + paged.items.length} of {shown.length} {shown.length === 1 ? 'person' : 'people'}.{/if}
+        {#if shown.length === 0}No people match.{:else}{nb(`Showing ${(paged.page - 1) * PAGE_SIZE + 1} to ${(paged.page - 1) * PAGE_SIZE + paged.items.length} of ${shown.length} ${shown.length === 1 ? 'person' : 'people'}.`)}{/if}
         {#if filtering && shown.length > 0}<button class="btn" type="button" onclick={clear}>Clear filters</button>{/if}
       </p>
 

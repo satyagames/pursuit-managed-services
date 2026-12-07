@@ -13,29 +13,6 @@
   padding-bottom: calc(var(--adm-bar-height) + var(--adm-s5));
 }
 
-/* The grid: .adm-grid holds 12 columns; .adm-span-N takes N of them (all 12 under 1,100 px, where a split view stacks). */
-.adm-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--adm-gutter);
-  align-items: start;
-}
-
-.adm-grid > * {
-  grid-column: 1 / -1;
-  min-width: 0;
-}
-
-@media (min-width: 1100px) {
-  .adm-span-3 { grid-column: span 3; }
-  .adm-span-4 { grid-column: span 4; }
-  .adm-span-5 { grid-column: span 5; }
-  .adm-span-6 { grid-column: span 6; }
-  .adm-span-7 { grid-column: span 7; }
-  .adm-span-8 { grid-column: span 8; }
-  .adm-span-9 { grid-column: span 9; }
-}
-
 @media (max-width: 899px) {
   :root {
     --adm-gutter: 16px;
@@ -96,24 +73,6 @@
   background: var(--adm-surface);
 }
 
-/* Dividers: 1 px line, inset 24 inside a card. */
-.adm-divider {
-  height: 1px;
-  margin: var(--adm-s4) var(--adm-s5);
-  border: 0;
-  background: var(--adm-line);
-}
-
-/* A long list scrolls inside its card with a soft fade at its foot; the header and the bar stay. */
-.adm-scroll {
-  max-height: min(60vh, 560px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  mask-image: linear-gradient(to bottom, var(--adm-ink) calc(100% - var(--adm-s5)), transparent);
-  -webkit-mask-image: linear-gradient(to bottom, var(--adm-ink) calc(100% - var(--adm-s5)), transparent);
-  padding-bottom: var(--adm-s5);
-}
-
 /* ---- Controls (Prompt 45): outline buttons are ink on white with an ink edge; primary is filled; danger is an outline in its colour; a
  * disabled one is grey on grey, whatever its kind. ---- */
 .btn {
@@ -156,12 +115,6 @@ body.admin .btn:disabled {
 .btn--danger:hover:not(:disabled) {
   background: var(--adm-danger-wash);
   border-color: var(--adm-danger);
-}
-
-.btn--quiet {
-  border-color: transparent;
-  background: transparent;
-  color: var(--adm-link);
 }
 
 .input,
@@ -408,10 +361,6 @@ body.admin a:not(.btn) {
 
 .adm-message--error { background: var(--adm-danger-wash); }
 .adm-message--error > .icon { color: var(--adm-danger); }
-.adm-message--warn { background: var(--adm-warn-wash); }
-.adm-message--warn > .icon { color: var(--adm-warn); }
-.adm-message--ok { background: var(--adm-ok-wash); }
-.adm-message--ok > .icon { color: var(--adm-ok); }
 
 body.admin .error {
   color: var(--adm-danger-ink);
@@ -519,34 +468,12 @@ body.admin .error {
   line-height: var(--adm-lh-title);
 }
 
-.dialog__actions,
-.adm-dialog__actions {
+.dialog__actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--adm-s2);
 }
-
-/* ---- Bars and progress: left-to-right gradients, radius 6, on a line track -------------------- */
-.adm-meter {
-  display: block;
-  height: 12px;
-  overflow: hidden;
-  border-radius: var(--adm-radius-bar);
-  background: var(--adm-line);
-}
-
-.adm-meter > span {
-  display: block;
-  height: 100%;
-  border-radius: var(--adm-radius-bar);
-  background: var(--adm-grad-green);
-}
-
-.adm-meter--teal > span { background: var(--adm-grad-teal); }
-.adm-meter--amber > span { background: var(--adm-grad-amber); }
-.adm-meter--rose > span { background: var(--adm-grad-rose); }
-.adm-meter--slate > span { background: var(--adm-grad-slate); }
 
 /* ---- The sticky bottom bar: 64 px, context on the left, one primary and one secondary on the right ---- */
 .adm-bar {
@@ -619,7 +546,6 @@ html:has(.adm-bar) {
 }
 
 /* ---- The Danger area: last in its card, set apart ----------------------------------------- */
-.adm-danger,
 .card__foot[data-danger] {
   display: grid;
   gap: var(--adm-s3);
@@ -629,7 +555,6 @@ html:has(.adm-bar) {
   background: var(--adm-danger-wash);
 }
 
-.adm-danger h4,
 .card__foot[data-danger] h4 {
   display: flex;
   align-items: center;

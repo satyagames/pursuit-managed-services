@@ -379,11 +379,13 @@ test('each readiness blocker disables Go live and says why; each warning shows a
   await go.click();
   await expect(page.getByText('Verified: participants now see Warn Co')).toBeVisible();
 
-  // Phase 9b (DI-1): the live session is in staff mode, so the rule is on the screen beside "How people are identified" (Prompt 43: under it, in the
-  // open panel; folded, a marker on the Identification chip) ...
-  const staffWarning = page.getByTestId('staff-mode-warning');
+  // Phase 9b (DI-1): the live session is in staff mode, so the rule is on the screen (Prompt 46: once, in Readiness's Decision needed box; the
+  // card's "How people are identified" carries a marker) ...
+  const staffWarning = page.getByTestId('staff-mode-marker');
   await openSettings(page);
-  await expect(staffWarning).toHaveText("Staff mode: every person needs their own sign-in. iPads that share one sign-in must use Personal QR code, or two people's answers will be mixed.");
+  await expect(staffWarning).toBeVisible();
+  await expect(check(page, 'staff-signin')).toContainText("Staff mode: every person needs their own sign-in. iPads that share one sign-in must use Personal QR code, or two people's answers will be mixed.");
+  await expect(page.getByText('own sign-in')).toHaveCount(1);
   await expect(check(page, 'staff-signin')).toHaveAttribute('data-level', 'warning');
   await expect(page.getByRole('link', { name: 'Open display' }), 'a warning never blocks: it is live, and Share offers the wall').toBeVisible();
 

@@ -433,7 +433,8 @@ export function evaluateReadiness({ client, date, today, sections, questions, op
   }
   if (isStaffMode(target)) {
     add({ id: 'staff-signin', level: 'warning', title: 'Staff mode', detail: STAFF_MODE_WARNING,
-      fix: 'Fine when every person signs in as themselves. Otherwise switch to Personal QR code under Session settings once the session is live.' });
+      fix: 'Fine when every person signs in as themselves. Otherwise switch to Personal QR code under Session settings once the session is live.',
+      go: { label: 'Open session settings', action: 'settings' } });
   }
   const clash = sessions.filter((session) => session.date === date && session.clientId !== client.id);
   if (clash.length > 0) {

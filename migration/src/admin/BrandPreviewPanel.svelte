@@ -7,6 +7,7 @@
   import { DEVICES } from '../lib/brand/brand-devices.js';
   import { SCENES } from '../lib/brand/brand-sample.js';
   import { copyText } from '../lib/admin/admin-links.js';
+  import { nb } from '../lib/admin/text-wrap.js';
   import BrandPreview from './BrandPreview.svelte';
 
   let { look, tokens, device, scene, deviceId, sceneId, clientName, deviceUrl, deviceQr, onDevice, onScene, onShowQr, onToast }: {
@@ -41,7 +42,7 @@
   {/each}
 </div>
 <BrandPreview {look} {tokens} {device} label="{FRAME} {scene.label} screen on {device.label}, {device.width} by {device.height} pixels" />
-<p class="muted small brand__caption">{scene.label} on {device.label}: {device.width} × {device.height} px, the real screen with sample content. Read-only.</p>
+<p class="muted small brand__caption">{nb(`${scene.label} on ${device.label}: ${device.width} × ${device.height} px, the real screen with sample content. Read-only.`)}</p>
 
 <section class="card brand__device" aria-labelledby="brand-device">
   <h3 id="brand-device">Check it on a real iPad</h3>

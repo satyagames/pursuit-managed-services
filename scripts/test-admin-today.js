@@ -165,6 +165,8 @@ describe('readiness', () => {
       const row = byId(rows)['staff-signin'];
       assert.equal(row?.level, 'warning', JSON.stringify(target));
       assert.equal(row.detail, sentence);
+      // Prompt 46: the sentence is on Today once, in this box; its action opens Session settings at How people are identified.
+      assert.deepEqual(row.go, { label: 'Open session settings', action: 'settings' });
       assert.equal(blockedReason(rows), null, 'a warning never blocks Go live');
     }
     // Guest mode: the sentence is not on the screen at all.
