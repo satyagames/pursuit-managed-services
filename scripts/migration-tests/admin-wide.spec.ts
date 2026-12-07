@@ -184,13 +184,12 @@ test('Clients on a laptop: a client opens its workspace, four tab cards in one r
     const tops = await page.locator('.ws__tab').evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().top)));
     expect(new Set(tops).size, `${at}: the tab cards in one row`).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${at}: no sideways scroll`).toBe(true);
-    // (Design page 5: a tab card is white at its top and fades into the page's colour at its bottom, with no edge of its own; a hovered card
-    // shows the same, not a tint.)
+    // (Design page 5: the selected card is white at its top and fades into the page's colour at its bottom, with no edge of its own. A hovered
+    // card is the light green wash at its top and fades to transparent, so its bottom is the page itself, as the owner's reference shows.)
     const fill = (id: string) => page.locator(`#ws-tab-${id}`).evaluate((card) => getComputedStyle(card).backgroundImage);
-    const fade = /^linear-gradient\(rgb\(255, 255, 255\), rgb\(244, 244, 242\)\)$/;
-    expect(await fill('team'), `${at}: the selected card fades into the page`).toMatch(fade);
+    expect(await fill('team'), `${at}: the selected card fades into the page`).toMatch(/^linear-gradient\(rgb\(255, 255, 255\), rgb\(244, 244, 242\)\)$/);
     await page.locator('#ws-tab-activities').hover();
-    expect(await fill('activities'), `${at}: a hovered card fades into the page`).toMatch(fade);
+    expect(await fill('activities'), `${at}: a hovered card fades from the green wash to the page`).toMatch(/^linear-gradient\(rgb\(230, 241, 210\), rgba\(0, 0, 0, 0\)\)$/);
     expect(await page.locator('#ws-tab-activities').evaluate((card) => getComputedStyle(card).backgroundColor), `${at}: no tint under it`).toBe('rgba(0, 0, 0, 0)');
     await page.screenshot({ path: `${pictures}clients-${size.width}x${size.height}.png` });
     await page.getByRole('button', { name: 'Back to clients' }).click();

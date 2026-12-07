@@ -688,13 +688,13 @@
     box-shadow: -1px 0 0 var(--adm-line-soft);
   }
 
-  .ws__tab:hover,
-  .ws__tab[aria-selected='true'] {
-    background: linear-gradient(var(--adm-surface), var(--adm-bg));
+  .ws__tab:hover {
+    background: linear-gradient(var(--adm-primary-wash-2), transparent);
   }
 
   .ws__tab[aria-selected='true'] {
     border-bottom-color: var(--adm-primary);
+    background: linear-gradient(var(--adm-surface), var(--adm-bg));
   }
 
   .ws__name {
