@@ -4,7 +4,8 @@
   import * as dataService from '../lib/data/dataService.js';
   import { PER_PAGE, hashWithPage, pageOfHash, pageRows, pagerState } from '../lib/common/paging.js';
   import { focusHeading } from '../lib/common/focus.js';
-  import { heldRead, holdRead } from '../lib/admin/list-cache.js';
+  import { heldRead, holdRead, readClientsAgain, watchForBatch } from '../lib/admin/list-cache.js';
+  import { createPageWatcher } from '../lib/common/page-watch.js';
   import Pager from './ui/Pager.svelte';
   import Icon from './Icon.svelte';
   import PageHead from './ui/PageHead.svelte';
@@ -192,11 +193,17 @@
     return () => { active = false; };
   });
 
+  /** One short wait on the page's own kind of timer (a hidden tab waits until it is shown). */
+  const shortWait = () => new Promise<void>((done) => {
+    const timer = createPageWatcher({ wait: () => 600, check: async () => { timer.stop(); done(); } });
+    timer.start();
+  });
+
   /** One batch on SharePoint: the clients, who is live, and what the derived columns are made from. */
   async function refresh() {
     // (Prompt 26: drawn at once from what this page last read, while the read goes on behind; lib/admin/list-cache.js. A write this page sent means it is not held.)
     const held = heldRead('clients', dataService.writesSent() as number);
-    if (held) { adopt(held as ClientRead); loading = false; }
+    if (held && (held as ClientRead)[1].length) { adopt(held as ClientRead); loading = false; }
     // (Each client's counts come from these two grouped reads, never one read a client. The sessions are an index since Prompt 26.)
     // (Prompt 45: a role that holds some clients reads those clients, their sessions and their activities, as Content did; a global role the four.)
     const reach = access ? reachOf(access) : null;
@@ -204,10 +211,24 @@
     const parts = reach && !reach.all
       ? [readQueries(reach, 'clients'), readQueries(reach, 'sessions').map((query) => ({ ...query, columns })), readQueries(reach, 'sections')]
       : [[{ list: 'clients' }], [{ list: 'sessions', columns }], [{ list: 'sections' }]];
-    const answers = await dataService.readLists([{ list: 'appsettings' }, ...parts.flat()] as never) as unknown as unknown[][];
-    let at = 1;
-    const read = [answers[0], ...parts.map((part) => answers.slice(at, (at += part.length)).flat())] as unknown as ClientRead;
-    if (holdRead('clients', read, dataService.writesSent() as number)) adopt(read);
+    let batched: boolean | undefined;
+    const readOnce = async () => {
+      const wasBatched = watchForBatch();
+      try {
+        const answers = await dataService.readLists([{ list: 'appsettings' }, ...parts.flat()] as never) as unknown as unknown[][];
+        let at = 1;
+        return [answers[0], ...parts.map((part) => answers.slice(at, (at += part.length)).flat())] as unknown as ClientRead;
+      } finally {
+        const sent = wasBatched();
+        batched ??= sent;
+      }
+    };
+    // (Prompt 48: one empty read does not make the list empty. The warning is the evidence of it; the skeleton stays meanwhile.)
+    const read = await readClientsAgain(readOnce, reach, () => {
+      console.warn('PMS clients read: 0 clients', { reach: reach ? 'global' : 'unknown', batched, retry: 1 });
+      return shortWait();
+    });
+    if (holdRead('clients', read, dataService.writesSent() as number, read[1].length > 0)) adopt(read);
     error = '';
   }
 

@@ -57,7 +57,8 @@
       "scripts/test-guest-picture.js",
       "scripts/test-access-message.js",
       "scripts/test-admin-router.js",
-      "scripts/test-admin-workspace.js"
+      "scripts/test-admin-workspace.js",
+      "scripts/test-admin-clients-read.js"
     ],
     "results": [
       "scripts/test-results-chart-model.js",
