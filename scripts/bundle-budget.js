@@ -17,9 +17,10 @@ export const BUDGET = Object.freeze({
    * Phase 7c. PowerPoint, both report faces and the jsPDF stubs are exactly as they were, and so is the way size is measured. Raised to
    * 710,000 B by the site owner for Prompt 34 (5 Nov 2026: the Live display, the PDF and the PowerPoint in one look, dark and light), when
    * the admin page stood at 698,147 B; the way size is measured is unchanged. Raised to 720,000 B by the site owner for Prompt 38 (9 Nov 2026:
-   * the admin redesign), when the admin page stood at 714,365 B; the way size is measured is unchanged.
+   * the admin redesign), when the admin page stood at 714,365 B; the way size is measured is unchanged. Raised to 730,000 B by the site owner for
+   * Prompt 47 (7 Dec 2026: Today's Client and Session listboxes), when the admin page stood at 722,668 B; the way size is measured is unchanged.
    */
-  admin: 720_000,
+  admin: 730_000,
 });
 
 /**
@@ -646,5 +647,17 @@ export const PHASE_43 = Object.freeze({
 export const PHASE_44 = Object.freeze({
   participantBefore: 193_942, adminBefore: 719_982, participantAllowance: 0,
   participantAfter: 193_942, adminAfter: 719_913,
+  participantUtilities: PHASE_11A.participantUtilities,
+});
+
+/**
+ * Prompt 47 (Today picks a client and a session, with no date field: two listboxes, the pill, the default selection), measured from where Prompt 46
+ * left the pages (29cb8af: participant 193,942 B, admin 719,973 B). The participant page may not change at all, and its Tailwind rules stay its own.
+ * The admin page grew past its 720,000 B budget (the brief's 700,000 B was already passed before the work), and the site owner raised the budget to
+ * 730,000 B. `adminAfter` is the page when the work stopped. Prompts 45 and 46 added no record: Prompt 44's held the admin page until here.
+ */
+export const PHASE_47 = Object.freeze({
+  participantBefore: 193_942, adminBefore: 719_973, participantAllowance: 0,
+  participantAfter: 193_942, adminAfter: 722_668,
   participantUtilities: PHASE_11A.participantUtilities,
 });

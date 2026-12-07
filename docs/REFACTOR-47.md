@@ -121,20 +121,22 @@ through `startPlannedSession` (`startSession`). No schema change.
 
 | Page | Before (pms-46) | After | Budget |
 |---|---|---|---|
-| admin.html (gzip) | 719,973 B | 722,668 B | 720,000 B (Prompt 44 and later pins); **over by 2,668 B** |
+| admin.html (gzip) | 719,973 B | 722,668 B | 730,000 B (raised from 720,000 B by the owner for this prompt; 7,332 B of room) |
 | index.html (gzip) | 193,942 B | 193,942 B | unchanged |
 | setup.html (gzip) | 817,302 B | 817,302 B | unchanged |
 
 The prompt's "under 700,000 B" was already passed at the start (719,973 B). The 2.7 KB is the listbox, the selection rules and the pill; the
-two removed components gave back less. `npm run test:bundle` fails on the admin budget alone until the owner decides (raise it, or find 2.7 KB).
+two removed components gave back less. The owner chose to raise the budget to 730,000 B (`BUDGET.admin`), and `PHASE_47` in
+`scripts/bundle-budget.js` records the prompt: the participant page unchanged, the admin page 719,973 B to 722,668 B. Prompt 44's "no larger
+than it found it", which held the live page until now, is kept as that prompt's record.
 
 ## 7. Tests
 
 | Run | Result |
 |---|---|
 | `npm run check:svelte` | 531 files, 0 errors, 0 warnings |
-| `npm test` | 2,451 tests: 2,436 pass, 15 fail, every one the admin budget (`scripts/test-bundle-budget.js`: "the admin page is under its 720,000 B budget") |
-| `npm run test:bundle` | 68: 53 pass, the same 15 fail |
+| `npm test` | 2,452 of 2,452 (one earlier run had 1 failure, not captured, that did not repeat) |
+| `npm run test:bundle` | 69 of 69 (the Prompt 47 case written first and seen failing, then the budget raised) |
 | `scripts/test-today-sessions.js` | 32 of 32 |
 | `npm run docs:check` | passes (37 unused exports, as before) |
 | `npm run test:refactor` | 7 of 7 |
