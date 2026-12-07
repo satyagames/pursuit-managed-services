@@ -43,6 +43,7 @@
 22. Items **350 to 359** (Prompt 34: the wall from the back row, Dark and Light, the packs in PowerPoint with and without Open Sans, a black-and-white print, a screen reader, held names and no data, quotes never highlighted). At the end of this file.
 23. Items **360 to 365** (Prompt 34, the session page on Results: the list and one session, the four figures, Downloads with the packs, Delete at the foot, a Leadership role; and an Art of the Possible heat map in the packs). At the end of this file.
 24. Items **366 to 377** (Prompt 35: the Art of Possibility on a real iPad and a phone, a first-time guest, press and hold, whole headings, milestones, Undo, the finish, sound and the silent switch, reduce motion, a colour-blind colleague, the network panel). At the end of this file.
+30. Items **450 to 455** (Prompt 49: Edit a session on the real site: an upcoming one's date, time and title, a live one's title only, an ended one moved to another quarter, the same time refused, a Producer and an archived client, a screen reader). At the end of this file.
 29. Items **442 to 449** (Prompt 47: Today picks a client and a session, no date field, on the real site: a Producer with one session, an upcoming session going live, an old link with a date, the empty state and Add session, the remembered choice, Safari on an iPad, a screen reader). At the end of this file.
 28. Items **426 to 441** (Prompt 45: the admin page as the designer drew it, on the real site at 1360 px, a laptop at 125 percent and an iPad: the black bar, Today live and not, the client workspace and the old addresses, Activities, Brand, Guests & QR and its QR card, People, Results with and without answers, roles, the keyboard and a screen reader). At the end of this file.
 27. Items **419 to 425** (Prompt 43; Prompt 45 replaced the chips and Change / Hide with segmented controls, switches and a chevron, so 419, 420, 423 and 425 are to be seen against items 428 and 429 instead: Today's Session settings on a real laptop and an iPad: the chips, Change and Hide in one place, saving as you go and a refused write, the staff-mode marker and notice, a chip and the keyboard, motion, a screen reader). At the end of this file.
@@ -2033,3 +2034,25 @@ Go live made a client's `<slug>-<date>` session when there was none; now a sessi
      back on the field after a choice; the two fields side by side from 1100 px and stacked under it.
 449. **A screen reader.** *(Still to see.)* With NVDA or VoiceOver. **Expect** each field read as "Client, combo box" or "Session, combo box"
      with its value, each option with its chip, the group names, and the pill read as the session's status when it changes.
+
+## Prompt 49: Edit a session
+
+450. **An upcoming session.** *(Still to see.)* As an Admin, open a client, Session and team, press Edit on an upcoming row. **Expect** "Edit
+     session for <client>" with the date, start time and title filled in, the row marked Editing, the breadcrumb ending "Edit session", Save
+     changes off until something differs. Change the date and the time and save. **Expect** "Session updated: <date> at <time>", the row marked
+     Just updated, and in PMSClientSessions the same AppId with the new SessionDate, StartTime, Period and Sequence, and PlannedDate as it was.
+451. **A live session.** *(Still to see.)* Start a session on Today, then Edit it on the client's page. **Expect** "The session is running, so
+     its date and time are fixed.", the date and time as text, the title still editable and saved. Open Edit on an upcoming session, start it on
+     Today in another tab, then save a new time. **Expect** "The session started while you were editing. Its date and time are fixed now."
+452. **An ended session moved to another quarter.** *(Still to see.)* Edit an ended session that has a summary (Leadership dashboard) to a date
+     in another fiscal quarter. **Expect** the confirmation "Results for this session will count in <new> instead of <old>.", and after it the
+     PMSSessionSummary item with the new Period and SessionDate, and the dashboard counting it in the new quarter. A date in the same quarter
+     asks with no sentence about results.
+453. **The same time, and the day's order.** *(Still to see.)* Edit a session to the date and start time of another session of the same client.
+     **Expect** "The client already has a session at that date and time." Move it to a day with another session at another time. **Expect**
+     "1 of 2 today" and "2 of 2 today" by start time on that day, and the day it left renumbered.
+454. **A Producer, and an archived client.** *(Still to see.)* As a Producer, open the client. **Expect** no Session and team tab and no Edit.
+     Archive a client and open it as an Admin. **Expect** "Restore the client to edit its sessions." and no Edit.
+455. **A screen reader.** *(Still to see.)* With NVDA or VoiceOver, press Edit. **Expect** the button read as "Edit session <date and time>",
+     the form's heading read when it opens, the focus back on that row's Edit button after Save or Cancel, and the leave question when Add
+     session is pressed with changes.
