@@ -14,7 +14,8 @@ const RING = ['solid', '3px', 'rgb(134, 188, 37)'];
 const ADMIN_RING = ['solid', '2px', 'rgb(0, 89, 62)']; // (Prompt 45, D3: the design's primary, #00593E, is the ring)
 // (Prompt 45: on the black bar the ring is the bar's white, as the green would be under 3:1 against black; the contrast spec measures it.)
 const BAR_RING = ['solid', '2px', 'rgb(255, 255, 255)'];
-const ringOf = (page: Page, stop?: Stop) => (/admin.html/.test(page.url()) ? (stop?.bar ? BAR_RING : ADMIN_RING) : RING);
+// (Prompt 50: Setup carries the admin page's sheets and its bar, so its rings are the admin page's.)
+const ringOf = (page: Page, stop?: Stop) => (/(admin|setup)\.html/.test(page.url()) ? (stop?.bar ? BAR_RING : ADMIN_RING) : RING);
 
 type Stop = { uid: number; tag: string; name: string; ring: string[]; heading: boolean; marked: boolean; inside: string | null; bar: boolean };
 
@@ -309,6 +310,27 @@ test('the stop screen (Phase 10b): the heading takes focus, Try again is the one
     await expect(file === 'index.html' ? page.getByRole('button', { name: 'Click here to begin' }) : page.getByLabel('PIN')).toBeVisible();
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   }
+});
+
+test("Setup (Prompt 50): Tab reaches the rail, Enter on an area focuses its card's heading with the ring, and Tab carries on inside that card", async ({ page, browserName }) => {
+  const { fake } = await themedSite({ theme: 'kroger', live: false });
+  await serveSharePoint(page, fake);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(pageUrl('setup.html'));
+  const rail = page.getByRole('navigation', { name: 'Setup areas' });
+  await expect(page.getByTestId('overview-version')).toContainText('ready');
+  const keys = new Keys(page, browserName);
+  await keys.tabTo(/^Overview/);
+  await keys.tab();
+  await expect(rail.getByRole('button', { name: /^Set up/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await keys.tabTo(/^Lists/);
+  await page.keyboard.press('Enter');
+  const heading = page.getByRole('heading', { name: 'Lists', exact: true });
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveAttribute('data-keyboard-focus', '');
+  await keys.tab();
+  await expect(page.getByRole('button', { name: 'Show the plan', exact: true })).toBeFocused();
 });
 
 // ---- The admin ------------------------------------------------------------------------------------------------------------------------

@@ -735,7 +735,7 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
     }
     if (list === LIBRARY_KEY && path.includes('/RootFolder')) return ok({ ServerRelativeUrl: entry.stray ? `${sitePath}/${title}` : libraryFolder });
     // The library itself, asked for by its title (Setup's row for it): its id and where it is.
-    if (list === LIBRARY_KEY) return ok({ Id: idOf(title), Title: title, RootFolder: { ServerRelativeUrl: entry.stray ? `${sitePath}/${title}` : libraryFolder } });
+    if (list === LIBRARY_KEY) return ok({ Id: idOf(title), Title: title, ...(/ItemCount/.test(url.searchParams.get('$select') ?? '') ? { ItemCount: entry.stray ? 0 : [...files.keys()].filter((key) => key.startsWith(`${libraryFolder}/`)).length } : {}), RootFolder: { ServerRelativeUrl: entry.stray ? `${sitePath}/${title}` : libraryFolder } });
     // A list asked for by its address, not its title: `web/GetList('<server-relative address>')`. Whichever set it is in, it answers.
     const located = /\/web\/GetList\('((?:''|[^'])+)'\)$/.exec(path);
     if (located) {
@@ -779,7 +779,8 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
       if (entry.stray) return error(400, 'The mock does not change the settings of the other copy\'s lists.');
       return changeList(title, request, headers);
     }
-    if (!path.includes('/items')) return ok(properties(title));
+    // (Prompt 50: a list's ItemCount when a read asks for it, as SharePoint reports it: Setup's Overview reads how full each list is.)
+    if (!path.includes('/items')) return ok({ ...properties(title), ...(/ItemCount/.test(url.searchParams.get('$select') ?? '') ? { ItemCount: rows.length } : {}) });
 
     if (method === 'GET') {
       const filter = url.searchParams.get('$filter');

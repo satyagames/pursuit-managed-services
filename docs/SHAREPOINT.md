@@ -174,7 +174,15 @@ JSON) stops the page with `PMS-CFG-002`, because falling through on an error is 
 
 ## Setup (`setup.html`)
 
-Setup opens even when the others stop, and says the problem in full. Its steps, in order:
+Setup opens even when the others stop, and says the problem in full. Since Prompt 50 it has the admin page's black bar, a rail of its areas (on a
+laptop beside the cards, on a narrow window above them), each with its state in a word (Ready, Needs attention, Optional, Not checked), and one card
+for each area. On a site whose settings and lists are right it opens on the **Overview**, with the rail's Set up group folded (its cards stay on the
+page); on one that is not, Set up comes first. The Overview reads nothing more as the page opens: the version of the lists and the live session come
+from the one read of the settings item, the admins from their one read. It shows the next one or two steps, the check (once Check Lists has run), the
+picture library, the build, the admins, the live session (names after Refresh) and, after **Read sizes** (one small read of each list and of the
+library), each list's item count: Fine under 3,000, Getting full from 3,000, Near the limit from 4,500, with SharePoint's 5,000 list-view limit beside
+it. **Refresh** reads the Overview again. Its **Lock this page** card says to delete `setup.html` or limit it to site owners, with the folder's address
+to copy, until dismissed for the visit. The Set up steps, in order:
 
 1. **This copy of the app**: what the pages use and where each value came from (the file, the build, the address): site, lists, picture library,
    batching, support, label, and the build name (`pms-<commit>`). Below it, **Where the lists are** asks SharePoint for each list by title (reads only).

@@ -90,6 +90,21 @@ test('the stop screen (Phase 10b): its heading is focused when the page opens, w
   }
 });
 
+test("Setup (Prompt 50): a rail item moves focus to its card's heading, with nothing drawn after a click and the ring after Enter", async ({ page }) => {
+  await serveSharePoint(page, newFake());
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(pageUrl('setup.html'));
+  const rail = page.getByRole('navigation', { name: 'Setup areas' });
+  await rail.getByRole('button', { name: /^Set up/ }).click();
+  await rail.getByRole('link', { name: /^Lists/ }).click();
+  await expect(page.getByRole('heading', { name: 'Lists', exact: true })).toBeFocused();
+  expect(await focusedHeading(page)).toMatchObject({ ...NOTHING, text: 'Lists' });
+  await rail.getByRole('link', { name: /^Admins/ }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Admins', exact: true })).toBeFocused();
+  // (Setup carries the admin page's sheets: its ring is the admin page's, 2 px of the primary.)
+  expect(await focusedHeading(page)).toMatchObject({ outline: 'solid 2px rgb(0, 89, 62)', marked: true, text: 'Admins' });
+});
+
 test('in an activity: the question and the completion heading take the ring after Enter, and nothing after a click', async ({ page }) => {
   await krogerPage(page);
   await page.getByRole('button', { name: 'Click here to begin' }).click();

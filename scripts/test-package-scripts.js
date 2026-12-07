@@ -115,6 +115,8 @@ const ADDED_47 = ['scripts/test-today-sessions.js'];
 const ADDED_48 = ['scripts/test-admin-clients-read.js'];
 /** Prompt 49: editing a session. */
 const ADDED_49 = ['scripts/test-session-edit.js'];
+// Prompt 50, Phase A: Setup's Overview and rail rules.
+const ADDED_50 = ['scripts/test-setup-overview.js'];
 
 describe('the test manifest (scripts/tests.manifest.json)', async () => {
   const { allFiles, filesFor, readManifest } = await import('./run-tests.js');
@@ -141,8 +143,8 @@ describe('the test manifest (scripts/tests.manifest.json)', async () => {
     assert.deepEqual(named.filter((file) => !existsSync(path.join(ROOT, file))), []);
   });
 
-  it('runs, as npm test, exactly what the hand-written list ran, and the tests Prompt 44 (and 46, 47, 48, 49) added', () => {
-    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44, ...ADDED_46, ...ADDED_47, ...ADDED_48, ...ADDED_49].sort());
+  it('runs, as npm test, exactly what the hand-written list ran, and the tests Prompt 44 (and 46, 47, 48, 49, 50) added', () => {
+    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44, ...ADDED_46, ...ADDED_47, ...ADDED_48, ...ADDED_49, ...ADDED_50].sort());
   });
 
   it('gives every per-area npm script its suite, made of files the manifest knows, and package.json runs them all through scripts/run-tests.js', () => {

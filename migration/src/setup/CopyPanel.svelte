@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SetupCard from './SetupCard.svelte';
   import type { Problem } from '../lib/settings/deploy-problems.js';
 
   // "This copy of the app": the first thing on Setup, read-only (Phase 10b). The rows are lib/setup/setup-deployment.js copyRows(), made
@@ -13,8 +14,7 @@
   } = $props();
 </script>
 
-<section class="copy" aria-labelledby="copy-heading">
-  <h2 id="copy-heading">1. This copy of the app</h2>
+<SetupCard id="copy-heading" title="This copy of the app" extra="copy">
   {#if trouble}
     <div class="copy-problem" role="alert" data-problem={trouble.id}>
       <h3>{trouble.title}</h3>
@@ -41,11 +41,11 @@
       </div>
     {/each}
   </dl>
-</section>
+</SetupCard>
 
 <style>
   /* (Addresses and file names are long words: they break wherever they must, so that a phone never scrolls sideways.) */
-  .copy { overflow-wrap: anywhere; }
+  :global(.setup-card.copy) { overflow-wrap: anywhere; }
 
   .copy-problem {
     margin: 0 0 1rem;

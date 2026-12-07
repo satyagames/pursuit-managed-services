@@ -4,7 +4,8 @@
 import * as dataService from '../data/dataService.js';
 import { SAMPLE_PICTURE_DATA } from '../../setup/sample-picture-data.js';
 import { seedSampleClients as seedWithPictures } from './sample-seed.js';
-import { schemaSpecs, selfTestProbes } from './setup-checks.js';
+import { readListSizes, schemaSpecs, selfTestProbes } from './setup-checks.js';
+import { sessionLabel } from '../access/people.js';
 import { problem } from '../settings/deploy-problems.js';
 import { create, makePlan, markReady, showPlan, siteApi } from './provision.js';
 import { addAdmin, adminNames } from './setup-admins.js';
@@ -60,21 +61,42 @@ export const runParticipantSelfTest = (onStep: (step: SelfTestStep) => void) => 
  */
 export const sessionRefusals = (): string[] => dataService.sessionEvidence().map(evidenceLine as (entry: unknown) => string);
 
-/** The title of every list, by key, and of the picture library (`logoLibrary`) under some settings. Nothing is asked of the site. */
+/** The settings item's live session, as Setup's Overview shows it (Prompt 50). */
+export type LiveSettings = { activeSessionId?: string; activeClientId?: string; activatedAt?: string };
 /**
  * The version of this site's lists (Phase 10c-2b), read from the AppSettings item as every page reads it: Setup never stops on it, it says
- * it. Resolves to null when the lists are this build's version, else the problem in six parts (lib/settings/deploy-problems.js). One request.
+ * it. `problem` is null when the lists are this build's version, else the problem in six parts (lib/settings/deploy-problems.js); `settings` is the
+ * item, whose live session the Overview shows (Prompt 50: the same one request, nothing more is asked).
  */
-export async function readListsVersion(): Promise<ReturnType<typeof problem> | null> {
+export async function readSiteSettings(): Promise<{ problem: ReturnType<typeof problem> | null; settings: LiveSettings | null }> {
   try {
-    await (dataService.getAppSettings as unknown as () => Promise<unknown>)();
-    return null;
+    const settings = await (dataService.getAppSettings as unknown as () => Promise<LiveSettings | null>)();
+    return { problem: null, settings };
   } catch (cause) {
     const found = cause as { code?: string; version?: number | null; wanted?: number };
     if (!found.code?.startsWith('PMS-LST-')) throw cause;
-    return problem({ id: found.code, version: found.version, wanted: found.wanted, list: listTitles().appsettings } as never);
+    return { problem: problem({ id: found.code, version: found.version, wanted: found.wanted, list: listTitles().appsettings } as never), settings: null };
   }
 }
+
+/** (Prompt 50) Each list's item count and whether the picture library is there: one small read of each, side by side, only when asked. SharePoint only. */
+export const readSizes = () => readListSizes(dataService.probeSharePointRead as never, listTitles()) as Promise<{
+  lists: { key: string; title: string; count: number | null; message?: string }[];
+  library: { title: string; present: boolean; words: string } | null;
+}>;
+
+/** (Prompt 50) The live session's client and session by name: both reads in one request (readLists, a $batch on SharePoint). */
+export async function readLiveNames(settings: LiveSettings): Promise<{ client: string; session: string } | null> {
+  if (!settings.activeSessionId) return null;
+  const read = dataService.readLists as unknown as (queries: { list: string; where: Record<string, unknown> }[]) => Promise<Record<string, unknown>[][]>;
+  const [clients, sessions] = await read([{ list: 'clients', where: { id: settings.activeClientId ?? '' } }, { list: 'sessions', where: { id: settings.activeSessionId } }]);
+  const session = sessions[0];
+  return {
+    client: String(clients[0]?.name ?? settings.activeClientId ?? ''),
+    session: session ? (sessionLabel(session) || settings.activeSessionId) : `${settings.activeSessionId} (no longer in the list)`,
+  };
+}
+/** The title of every list, by key, and of the picture library (`logoLibrary`) under some settings. Nothing is asked of the site. */
 export const listTitles = dataService.sharePointListTitles as unknown as (settings?: Record<string, unknown>) => Record<string, string>;
 
 /** One GET of the site's REST API (the address after `/_api`), never throwing: what "Where the lists are" is read with. SharePoint only. */

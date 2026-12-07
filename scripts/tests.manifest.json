@@ -106,6 +106,7 @@
       "scripts/test-provision-prefix.js",
       "scripts/test-site-ready.js",
       "scripts/test-setup-admins.js",
+      "scripts/test-setup-overview.js",
       "scripts/test-text-limits.js",
       "scripts/test-site-access-words.js",
       "scripts/test-site-access.js",
