@@ -40,7 +40,7 @@ export const TEXT = [
   ['adm-primary', 'adm-surface', 'a link on a card'], ['adm-primary-hover', 'adm-bg', 'a link on the page'], ['adm-primary-hover', 'adm-primary-wash', 'a word in a success chip'],
   ['adm-danger', 'adm-surface', 'a danger button'], ['adm-text-2', 'adm-surface', 'secondary reading text'], ['adm-ink', 'adm-chip', 'a neutral chip, the grey notice'],
   ['adm-primary', 'adm-primary-wash', 'Active, Live, a pass row words'], ['adm-primary', 'adm-primary-wash-2', 'In progress'], ['adm-on-primary', 'adm-avatar', 'the initials disc'],
-  ['adm-bar-text', 'adm-bar', 'the active tab'], ['adm-bar-text-2', 'adm-bar', 'the other tabs'], ['adm-ink', 'adm-primary-wash-2', 'a tab card, hovered'], ['adm-danger', 'adm-danger-wash', 'a word in a danger chip'], ['adm-warn-ink', 'adm-warn-wash', 'a word in a warning chip'],
+  ['adm-bar-text', 'adm-bar', 'the active tab'], ['adm-bar-text-2', 'adm-bar', 'the other tabs'], ['adm-ink', 'adm-primary-wash-2', 'a word on a Live or primary chip'], ['adm-danger', 'adm-danger-wash', 'a word in a danger chip'], ['adm-warn-ink', 'adm-warn-wash', 'a word in a warning chip'],
   ['adm-on-primary', 'adm-dark', 'words on the dark wall, a tooltip'],
 ];
 /** Marks that carry meaning: 3:1. */
