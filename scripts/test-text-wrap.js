@@ -57,7 +57,7 @@ describe('toLines(): sentences for PageHead and Lines', () => {
 describe('Today: the description, one sentence per line', () => {
   it('live and not live', () => {
     assert.deepEqual(todayLines(true), ['The session is running.', 'Changes apply to everyone straight away.']);
-    assert.deepEqual(todayLines(false), ['Nothing is live yet.', 'Pick the client and date, check it is ready, then go live.']);
+    assert.deepEqual(todayLines(false), ['Nothing is live yet.', 'Pick the client and session, check it is ready, then go live.']);
   });
 });
 

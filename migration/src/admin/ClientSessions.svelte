@@ -1,8 +1,8 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   // The Sessions part of a client's page (Prompt 21, Phase 3; board 5): every session of the client with its date and time, title, period, label
-  // (Planned, Live, Ended) and team, the latest day first; and New session (the date, the start time, a title when the client has another session
-  // that day, and whether the client's team runs it). Rules in lib/admin/session-plan.js; the write is the data layer's planSession(), which takes
+  // (Upcoming, Live, In progress, Ended; Prompt 47) and team, upcoming first, then the newest; and New session (the date, the start time, a
+  // title when the client has another session that day, and whether the client's team runs it). Rules in lib/admin/session-plan.js; the write is the data layer's planSession(), which takes
   // the next free id (-2, -3) when SharePoint refuses one. Only a person who may create clients and sessions (clients.manage) sees the form.
   import * as dataService from '../lib/data/dataService.js';
   import { can } from '../lib/access/can.js';
@@ -10,7 +10,7 @@
   import { errorText } from '../lib/admin/session-notice.js';
   import { localDate } from '../lib/admin/admin-today.js';
   import { planProblems, planSessionFor, sessionRows } from '../lib/admin/session-plan.js';
-  import { nextFreeDate, pageStorage, prefsKeyOf, recall, remember, sessionNameFor } from '../lib/admin/admin-defaults.js';
+  import { nextFreeDate, pageStorage, prefsKeyOf, recall, remember } from '../lib/admin/admin-defaults.js';
   import StickyBar from './ui/StickyBar.svelte';
 
   let { open = $bindable(false), client, access = null, sessions, settings, users, assignments, fiscalStartMonth, onPlanned, onToast }: {
@@ -44,17 +44,15 @@
   let formError = $state('');
   const problems = $derived(planProblems({ date, startTime, title }, { sessions, clientId: client.id }));
 
-  // (Prompt 38: the form starts filled in: the next day the client has no session, the start time this person used last, and the name
-  // "{Client} · {date}", which follows the date until it is typed in. All of it can be changed.)
+  // (Prompt 38: the form starts filled in: the next day the client has no session and the start time this person used last. Prompt 47: the title
+  // starts empty, its placeholder the name Today gives a session without one, "<Client> session". All of it can be changed.)
   const prefsKey = $derived(prefsKeyOf(access?.person ?? null));
-  let titleTouched = false;
 
   function openForm() {
     open = true;
     date = nextFreeDate(sessions, client.id, localDate());
     startTime = String(recall(pageStorage(), prefsKey, 'startTime'));
-    title = sessionNameFor(client.name, date);
-    titleTouched = false;
+    title = '';
     clientTeam = true;
     submitted = false;
     formError = '';
@@ -97,7 +95,7 @@
       <h4 id="plan-heading">Add a session to {client.name}</h4>
       <div class="plan__fields">
         <div class="field"><span class="field__line"><label class="field__label" for="plan-date">Date</label><span class="field__required">Required</span></span>
-          <input id="plan-date" class="input" type="date" bind:value={date} oninput={() => { if (!titleTouched) title = sessionNameFor(client.name, date); }} disabled={busy} required aria-invalid={submitted && Boolean(problems.date)} aria-describedby={submitted && problems.date ? 'plan-date-problem' : undefined} />
+          <input id="plan-date" class="input" type="date" bind:value={date} disabled={busy} required aria-invalid={submitted && Boolean(problems.date)} aria-describedby={submitted && problems.date ? 'plan-date-problem' : undefined} />
           {#if submitted && problems.date}<span id="plan-date-problem" class="error small">{problems.date}</span>{/if}
         </div>
         <div class="field"><span class="field__line"><label class="field__label" for="plan-time">Start time</label><span class="field__required">Required</span></span>
@@ -105,8 +103,8 @@
           {#if submitted && problems.startTime}<span id="plan-time-problem" class="error small">{problems.startTime}</span>{/if}
         </div>
         <div class="field plan__title"><label class="field__label" for="plan-title">Title</label>
-          <input id="plan-title" class="input" bind:value={title} oninput={() => { titleTouched = true; }} maxlength={255} disabled={busy} placeholder="Morning workshop" aria-invalid={submitted && Boolean(problems.title)} aria-describedby="plan-title-help" />
-          <span id="plan-title-help" class="small" class:muted={!(submitted && problems.title)} class:error={submitted && Boolean(problems.title)}>{submitted && problems.title ? problems.title : 'Filled in from the client and the date; change it as you like.'}</span>
+          <input id="plan-title" class="input" bind:value={title} maxlength={255} disabled={busy} placeholder="{client.name} session" aria-invalid={submitted && Boolean(problems.title)} aria-describedby="plan-title-help" />
+          <span id="plan-title-help" class="small" class:muted={!(submitted && problems.title)} class:error={submitted && Boolean(problems.title)}>{submitted && problems.title ? problems.title : `Optional. Without a title, Today calls it ${client.name} session.`}</span>
         </div>
       </div>
       <label class="check"><input type="checkbox" bind:checked={clientTeam} disabled={busy} /> Use the client team</label>
@@ -131,7 +129,7 @@
               <td>{row.when}{#if row.session.id === fresh}<span class="sessions__new">Just added</span>{/if}{#if row.sequence}<span class="muted small sessions__order">{row.sequence}</span>{/if}</td>
               <td>{row.title || '-'}</td>
               <td class="sessions__period">{row.period || '-'}</td>
-              <td><span class="chip" class:chip--live={row.stage === 'Live'}>{row.stage}</span></td>
+              <td><span class="chip" data-kind={row.stage === 'Live' ? 'live' : row.stage === 'Upcoming' ? 'upcoming' : undefined}>{row.stage}</span></td>
               <td>{sessionTeamWords(assignments, users, row.session)}</td>
             </tr>
           {/each}

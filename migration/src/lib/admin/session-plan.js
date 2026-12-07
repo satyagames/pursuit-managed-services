@@ -1,12 +1,13 @@
 // What the client's page decides about its sessions (Prompt 21, Phase 3; wireframe board 5): the period of a date from the fiscal-year start month,
-// a planned session's id, the New session form's rules and what it plans, the day's sessions in order ("1 of 2 today"), the words Planned, Live and
-// Ended for the existing Status values, and the one-live-session limit in plain words. Plain JS with JSDoc and no DOM (scripts/test-sessions-plan.js);
+// a planned session's id, the New session form's rules and what it plans, the day's sessions in order ("1 of 2 today"), the words Upcoming, Live,
+// In progress and Ended for the existing Status values, and the one-live-session limit in plain words. Plain JS with JSDoc and no DOM (scripts/test-sessions-plan.js);
 // the Clients workspace and Today import it. Reads nothing and writes nothing: the data layer's planSession() and startSession() do.
 //
 // A session's id is opaque everywhere: it is built here, once, and nothing reads a date or a time out of it.
 
 import { effectiveSlug } from './admin-clients.js';
 import { sessionLabel, sessionTitle } from '../access/people.js';
+import { sessionStatus, statusWords } from './today-sessions.js';
 
 /** The fiscal-year start month when the setting is empty: June (ASSUMED until the manager confirms it; PMSAppSettings.FiscalYearStartMonth). */
 export const DEFAULT_FISCAL_START = 6;
@@ -66,12 +67,15 @@ export function sequenceWords(session, sessions) {
 }
 
 /**
- * Planned, Live or Ended: words for the existing Status values (not-started, in-progress, completed), labels only. Live is the session
- * PMSAppSettings names (one at a time); a session that was visited and is no longer the live one, and not ended, reads Planned (ASSUMED).
+ * Upcoming, Live, In progress or Ended (Prompt 47: the words of Today's pills, lib/admin/today-sessions.js), labels only for the existing Status
+ * values. Live is the session PMSAppSettings names (one at a time).
  * @param {{ id: string, status?: string }} session @param {{ activeSessionId?: string | null } | null} settings
- * @returns {'Planned' | 'Live' | 'Ended'}
+ * @returns {string}
  */
-export const stageOf = (session, settings) => (session.status === 'completed' ? 'Ended' : settings?.activeSessionId === session.id ? 'Live' : 'Planned');
+export const stageOf = (session, settings) => {
+  const kind = sessionStatus(session, settings?.activeSessionId);
+  return kind === 'live' ? 'Live' : statusWords(kind);
+};
 
 /** The known limit of this release, as the screens say it. */
 export const ONE_LIVE_LIMIT = 'One session can be live at a time: starting a session takes the place of the live one for participants, and ends nothing.';
@@ -115,23 +119,18 @@ export function planSessionFor(api, client, form, { sessions, fiscalStartMonth =
 }
 
 /**
- * The rows of a client's Sessions list, the latest day first and a day's sessions by start time: { session, when, sequence, title, period, stage }.
+ * The rows of a client's Sessions list (Prompt 47): the live one, then the upcoming ones soonest first, then the rest the latest day first; a day's
+ * sessions by start time. Each: { session, when, sequence, title, period, stage }.
  * @param {any[]} sessions @param {{ clientId: string, settings: any, fiscalStartMonth?: unknown }} context
  */
 export function sessionRows(sessions, { clientId, settings, fiscalStartMonth = DEFAULT_FISCAL_START }) {
   const own = sessions.filter((session) => session.clientId === clientId);
-  return [...own].sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? '')) || String(a.startTime ?? '').localeCompare(String(b.startTime ?? ''))
-    || String(a.id).localeCompare(String(b.id)))
+  const rank = (session) => ['Live', 'Upcoming'].indexOf(stageOf(session, settings)) + 1 || 3;
+  const when = (session) => `${session.date ?? ''}T${session.startTime ?? ''}`;
+  return [...own].sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? when(a).localeCompare(when(b)) : String(b.date ?? '').localeCompare(String(a.date ?? ''))
+    || String(a.startTime ?? '').localeCompare(String(b.startTime ?? ''))) || String(a.id).localeCompare(String(b.id)))
     .map((session) => ({
       session, when: sessionLabel({ date: session.date, startTime: session.startTime, id: session.id }), sequence: sequenceWords(session, own),
       title: sessionTitle(session), period: periodLabel(session, fiscalStartMonth), stage: stageOf(session, settings),
     }));
 }
-
-/**
- * A session as Today's session picker says it: its start time, its title, its place in the client's day and its label ("09:00, Morning, 2 of 3
- * today, Live"). A session made by Go live has no start time.
- * @param {any} session @param {any[]} sessions @param {{ activeSessionId?: string | null } | null} settings
- */
-export const sessionChoiceWords = (session, sessions, settings) => [text(session.startTime) || 'No start time', sessionTitle(session), sequenceWords(session, sessions),
-  stageOf(session, settings)].filter(Boolean).join(', ');

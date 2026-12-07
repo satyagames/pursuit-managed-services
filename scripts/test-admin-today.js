@@ -588,6 +588,27 @@ describe('on SharePoint (mocked)', () => {
     measured.push(['Picking another client', fake.requests.length, '']);
   });
 
+  it('Prompt 47: the load picks a session (choose) and reads its readiness in the same round: the same requests as picking by date', async () => {
+    const fake = await site();
+    const { session } = await ds.activateClient('c-kroger', DAY);
+    const before = await freshPage({ sharePoint: fake.settings });
+    fake.reset();
+    await loadToday(before, { clientId: 'c-kroger', date: DAY });
+    const byDate = fake.requests.map(shape);
+    const page = await freshPage({ sharePoint: fake.settings });
+    fake.reset();
+    let seen = null;
+    const state = await loadToday(page, { choose: (held) => { seen = held; return { clientId: 'c-kroger', sessionId: session.id }; } });
+    assert.deepEqual(fake.requests.map(shape), byDate, 'no request more, none other');
+    assert.ok(seen.clients.length > 0 && seen.sessions.some((entry) => entry.id === session.id) && seen.status.live, 'choose sees the clients, the sessions and who is live');
+    assert.equal(state.pickedClientId, 'c-kroger');
+    assert.equal(state.pickedSessionId, session.id);
+    assert.equal(state.target?.id, session.id, 'readiness is the chosen session\'s');
+    const none = await loadToday(await freshPage({ sharePoint: fake.settings }), { choose: () => ({ clientId: 'c-kroger', sessionId: '' }) });
+    assert.equal(none.target, null, 'no session chosen: no session for readiness, whatever today holds');
+    assert.equal(none.pickedSessionId, '');
+  });
+
   it('a poll is ONE request, and two when something else became live: never the whole page again', async () => {
     const fake = await site();
     await ds.activateClient('c-kroger', DAY);

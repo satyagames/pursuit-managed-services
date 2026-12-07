@@ -1,6 +1,7 @@
 import * as dataService from '../data/dataService.js';
 
-// Links the facilitator hands out, and the QR image of one. Shared by Today, Clients and Guests and QR.
+// Links the facilitator hands out, and the QR image of one, and the address of Today with a session (Prompt 47). Shared by Today, Clients and
+// Guests and QR.
 
 const localHosts = ['localhost', '127.0.0.1', '[::1]'];
 
@@ -34,3 +35,6 @@ export async function copyText(text: string, field?: HTMLInputElement | null): P
     document.execCommand('copy');
   }
 }
+
+/** Prompt 47: the address of Today with a session selected, #today?session=<id> (lib/admin/today-sessions.js), for every link the page writes. */
+export { todayHash } from './today-sessions.js';

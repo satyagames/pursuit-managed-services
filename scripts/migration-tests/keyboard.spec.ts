@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import { PIN, adminUrl, startLocal, stopLocal, useServer, type Local } from './admin-local.js';
+import { PIN, adminUrl, ds, startLocal, stopLocal, today, useServer, type Local } from './admin-local.js';
+import { plannedSession } from './today-support.js';
 import { themedSite, openParticipant, a11yPack, pageUrl, serveSharePoint, THEMES, type ThemeKey } from './a11y-support.js';
 
 // Phase 8, part C: the keyboard alone. The whole participant flow (Welcome, hub, a graded activity with a wrong try, Retry and a reveal, tiles, every
@@ -319,6 +320,7 @@ test.describe('the admin, with the keyboard alone', () => {
 
   test('PIN, the tab row, and Today -> Go live: the ring on every stop, no trap, focus on the new heading', async ({ page, browserName }) => {
     test.setTimeout(90_000);
+    await ds.planSession(plannedSession('c-kroger', 'kroger', today)); // (Prompt 47: Go live needs a session that exists; Today selects it)
     await useServer(page, local);
     await page.goto(adminUrl);
     const keys = new Keys(page, browserName);
@@ -334,7 +336,7 @@ test.describe('the admin, with the keyboard alone', () => {
     // Today reads what it shows, and its controls are off until it has. The walk below counts the Tab stops forwards and then backwards, so
     // it must start once they are on: a panel that finished loading between the two walks gave 3 stops one way and 9 the other (seen once
     // in 1,062 tests in Phase 10c-1, and never in 15 repeats; the race was in this test, not in the page).
-    await expect(page.getByLabel('Client', { exact: true })).toBeEnabled();
+    await expect(page.locator('#today-client')).toBeEnabled();
     await keys.noTrap('Today');
 
     // The tab row is one Tab stop; the arrows walk it; Enter or the arrow opens a tab; the panel it opens is reached next.
@@ -344,12 +346,19 @@ test.describe('the admin, with the keyboard alone', () => {
     expect((await stopOf(page))?.name, 'focus stays on the tab that was opened').toBe('Clients');
     await page.keyboard.press('ArrowLeft');
     await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByLabel('Client', { exact: true })).toBeEnabled(); // (Today reads what it shows: its controls are off until it has)
+    await expect(page.locator('#today-client')).toBeEnabled(); // (Today reads what it shows: its controls are off until it has)
 
-    // Pick a client by typing its name in the list, check the date field is reachable, and press Go live.
-    await keys.tabTo('Client', { max: 12 });
-    await page.keyboard.type('Kroger');
-    await expect(page.getByLabel('Client', { exact: true })).toHaveValue(/kroger/i);
+    // Pick a client by typing its name in the open list (Prompt 47: the Client field is a listbox; Kroger's session is selected with it), and
+    // press Go live.
+    await keys.tabTo('Kroger', { max: 12 });
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('listbox')).toBeVisible();
+    await page.keyboard.press('End');
+    await page.keyboard.type('Kro');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    await expect(page.locator('#today-client')).toHaveText('Kroger');
+    await expect(page.locator('#today-client')).toBeFocused();
     await expect(page.getByRole('button', { name: 'Go live', exact: true })).toBeEnabled(); // (it is off while Today checks that the client is ready)
     await keys.enter('Go live', { max: 20 });
     await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();

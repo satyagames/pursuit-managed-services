@@ -4,7 +4,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  failureText, goLiveLabel, goLiveWhy, levelCounts, otherSessionsOf, pickableClients, readinessHead, readinessSummary, sessionRowWords, settingsChips, sinceText, staffNotice, upsertSession,
+  failureText, goLiveLabel, goLiveWhy, levelCounts, otherSessionsOf, readinessHead, readinessSummary, sessionRowWords, settingsChips, sinceText, staffNotice, upsertSession,
 } from '../migration/src/lib/admin/today-view.js';
 import { STAFF_MODE_WARNING, localDate } from '../migration/src/lib/admin/admin-today.js';
 import { readFile } from 'node:fs/promises';
@@ -97,15 +97,17 @@ describe("the admin's Today screen, worked out before it draws (Phase 17)", () =
     assert.deepEqual(levelCounts([]), { blockers: 0, warnings: 0 });
   });
 
-  it('why Go live is off: nothing before loading, then client, date, checking, the first blocker, already live; nothing when it can go', () => {
-    const base = { loaded: true, client: { name: 'Kroger' }, dateValid: true, inputsBusy: false, blockers: 0, reason: null, alreadyLive: false, date: '2026-10-22' };
+  it('why Go live is off: nothing before loading, then a client, a session, checking, the first blocker; nothing when it can go', () => {
+    const base = { loaded: true, client: { name: 'Kroger' }, session: { id: 'k-1' }, hasClients: true, inputsBusy: false, blockers: 0, reason: null, alreadyLive: false };
     assert.equal(goLiveWhy({ ...base, loaded: false }), '');
-    assert.equal(goLiveWhy({ ...base, client: null }), 'Add a client first.');
-    assert.equal(goLiveWhy({ ...base, dateValid: false }), 'Choose a date.');
+    // (Prompt 47: Today picks a session, not a date: "Choose a date." and "Kroger is already live for <date>." went with the date picker.)
+    assert.equal(goLiveWhy({ ...base, client: null, session: null, hasClients: false }), 'Add a client first.');
+    assert.equal(goLiveWhy({ ...base, client: null, session: null }), 'Pick a session to go live.');
+    assert.equal(goLiveWhy({ ...base, session: null }), 'Pick a session to go live.');
     assert.equal(goLiveWhy({ ...base, inputsBusy: true }), 'Checking that everything is ready...');
     assert.equal(goLiveWhy({ ...base, blockers: 1, reason: 'Kroger has no activity switched on.' }), 'Kroger has no activity switched on.');
     assert.equal(goLiveWhy({ ...base, blockers: 1, reason: null }), '');
-    assert.equal(goLiveWhy({ ...base, alreadyLive: true }), 'Kroger is already live for 2026-10-22.');
+    assert.equal(goLiveWhy({ ...base, alreadyLive: true }), '');
     assert.equal(goLiveWhy(base), '');
   });
 
@@ -116,12 +118,8 @@ describe("the admin's Today screen, worked out before it draws (Phase 17)", () =
     assert.equal(goLiveLabel({ goingLive: false, checking: false, alreadyLive: false }), 'Go live');
   });
 
-  it('the clients offered: not archived (but the picked one is kept), by name', () => {
-    const clients = [{ id: 'b', name: 'Beta' }, { id: 'a', name: 'alpha' }, { id: 'z', name: 'Zed', status: 'archived' }, { id: 'y', name: 'Yonder', status: 'archived' }];
-    assert.deepEqual(pickableClients(clients, '').map((entry) => entry.id), ['a', 'b']);
-    assert.deepEqual(pickableClients(clients, 'z').map((entry) => entry.id), ['a', 'b', 'z']);
-    assert.equal(clients[0].id, 'b', 'the list it was given is not reordered');
-  });
+  // (Prompt 47: the clients offered are lib/admin/today-sessions.js clientGroups', tested in scripts/test-today-sessions.js: archived ones left out but
+  // the picked one, by group then by name. pickableClients went with the native select.)
 
   it('the other sessions: newest date first, then the later id; the live one left out only while it is live', () => {
     const sessions = [{ id: 's1', date: '2026-10-20' }, { id: 's3', date: '2026-10-22' }, { id: 's2', date: '2026-10-22' }, { id: 's0' }];
@@ -157,7 +155,7 @@ describe('Today, as the design draws it (Prompt 45, design pages 1 and 2)', () =
   it('a row of Previous sessions: its state in a word, and the button it offers (Reopen, Continue, Make live)', () => {
     assert.deepEqual(sessionRowWords({ status: 'completed' }), { state: 'Ended', action: 'Reopen' });
     assert.deepEqual(sessionRowWords({ status: 'in-progress' }), { state: 'In progress', action: 'Continue' });
-    assert.deepEqual(sessionRowWords({ status: 'not-started' }), { state: 'Planned', action: 'Make live' });
-    assert.deepEqual(sessionRowWords({}), { state: 'Planned', action: 'Make live' });
+    assert.deepEqual(sessionRowWords({ status: 'not-started' }), { state: 'Upcoming', action: 'Make live' });
+    assert.deepEqual(sessionRowWords({}), { state: 'Upcoming', action: 'Make live' });
   });
 });

@@ -1,10 +1,11 @@
 // What the admin's Today screen works out for itself before it draws: the words of its status ("Live since"), of its Go live button and of
-// the reason it is off, of its readiness line, which clients it offers, the order of the other sessions, and how a changed session joins the
+// the reason it is off, of its readiness line, the order of the other sessions, and how a changed session joins the
 // list. Plain JS with JSDoc and no DOM or Svelte (scripts/test-today-view.js). Phase 17 moved these out of AdminToday.svelte unchanged; the
 // rules of readiness and going live stay in admin-today.js. Reads nothing and writes nothing.
 
 import { STAFF_MODE_WARNING, isStaffMode, localDate } from './admin-today.js';
 import { errorText } from './session-notice.js';
+import { NO_SESSIONS } from './today-sessions.js';
 
 /**
  * "Live since": the time on today's date, the date and time on another, "not recorded" when there is none or it cannot be read.
@@ -25,7 +26,7 @@ export function sinceText(iso, today) {
  */
 export const todayLines = (live) => (live
   ? ['The session is running.', 'Changes apply to everyone straight away.']
-  : ['Nothing is live yet.', 'Pick the client and date, check it is ready, then go live.']);
+  : ['Nothing is live yet.', 'Pick the client and session, check it is ready, then go live.']);
 
 /** How many of the readiness rows are blockers and how many warnings. @param {{ level: string }[]} rows */
 export const levelCounts = (rows) => ({
@@ -58,31 +59,29 @@ export function readinessHead({ inputsBusy, blockers, warnings, passed }) {
   return { title: 'Ready to go live', detail: [ok, decide].filter(Boolean).join(' '), tone: warnings ? 'warning' : 'pass' };
 }
 
-/** A row of Previous sessions (Prompt 45): the session's state in a word and the button it offers. @param {{ status?: string }} session */
+/**
+ * A row of Previous sessions (Prompt 45): the session's state in a word (Prompt 47: Upcoming, as Clients and Today say it) and its button.
+ * @param {{ status?: string }} session
+ */
 export const sessionRowWords = (session) => (
   session.status === 'completed' ? { state: 'Ended', action: 'Reopen' }
-    : session.status === 'in-progress' ? { state: 'In progress', action: 'Continue' } : { state: 'Planned', action: 'Make live' }
+    : session.status === 'in-progress' ? { state: 'In progress', action: 'Continue' } : { state: 'Upcoming', action: 'Make live' }
 );
 
 /**
  * Why Go live cannot be pressed, in words ('' when it can, or before the screen has loaded). `reason` is blockedReason() of the rows. `mayRun`
- * (Prompt 21, Phase 3): whether this person may start a session (events.run, the role matrix's): an Admin plans, a Producer starts.
- * @param {{ loaded: boolean, client: { name: string } | null, dateValid: boolean, inputsBusy: boolean, blockers: number, reason: string | null, alreadyLive: boolean, date: string, mayRun?: boolean }} state
+ * (Prompt 21, Phase 3): whether this person may start the session (events.run, the role matrix's). Prompt 47: Today picks a session that exists
+ * (no date): without one, "Pick a session to go live."; the live one has no Go live, so nothing is said for it.
+ * @param {{ loaded: boolean, client: { name: string } | null, session: { id: string } | null, hasClients?: boolean, inputsBusy: boolean, blockers: number, reason: string | null, alreadyLive: boolean, mayRun?: boolean }} state
  */
-export const goLiveWhy = ({ loaded, client, dateValid, inputsBusy, blockers, reason, alreadyLive, date, mayRun = true }) => (
-  !loaded ? '' : !client ? 'Add a client first.' : !mayRun ? 'Only a Producer or a Super admin starts a session. You can plan sessions on the client\'s page under Clients.'
-    : !dateValid ? 'Choose a date.' : inputsBusy ? 'Checking that everything is ready...'
-    : blockers > 0 ? (reason ?? '') : alreadyLive ? `${client.name} is already live for ${date}.` : ''
+export const goLiveWhy = ({ loaded, client, session, hasClients = true, inputsBusy, blockers, reason, alreadyLive, mayRun = true }) => (
+  !loaded || alreadyLive ? '' : !session ? (client || hasClients ? NO_SESSIONS.why : 'Add a client first.')
+    : !mayRun ? 'Only a Producer or a Super admin starts a session. You can plan sessions on the client\'s page under Clients.'
+    : inputsBusy ? 'Checking that everything is ready...' : blockers > 0 ? (reason ?? '') : ''
 );
 
 /** The Go live button's words. @param {{ goingLive: boolean, checking: boolean, alreadyLive: boolean }} state */
 export const goLiveLabel = ({ goingLive, checking, alreadyLive }) => (goingLive ? 'Going live...' : checking ? 'Checking...' : alreadyLive ? 'Already live' : 'Go live');
-
-/**
- * The clients the picker offers: those not archived, and the picked one even if it is, by name. A new list; `clients` is not reordered.
- * @template {{ id: string, name: string, status?: string }} C @param {C[]} clients @param {string} clientId @returns {C[]}
- */
-export const pickableClients = (clients, clientId) => clients.filter((entry) => entry.status !== 'archived' || entry.id === clientId).sort((a, b) => a.name.localeCompare(b.name));
 
 /**
  * The sessions of "All sessions": every session but the live one while it is live, the newest date first, then the later id.

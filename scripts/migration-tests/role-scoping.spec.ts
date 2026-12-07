@@ -120,8 +120,11 @@ test.describe('the reads hold the places given', () => {
   test('a Producer\'s Today, Guests and Results never ask for another client', async ({ page }) => {
     const fake = await site(me('raedla', 'Aedla, Rajeshwar'), 'Producer', 'client', { ClientId: 'c-kroger' });
     await open(page, fake);
-    await expect(page.getByLabel('Client', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Client', { exact: true }).locator('option')).toHaveCount(1);
+    // (Prompt 47: the Client field is a listbox of the clients this person may run.)
+    await page.locator('#today-client').click();
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(1);
+    await expect(page.getByRole('option')).toContainText('Kroger');
+    await page.keyboard.press('Escape');
     await page.evaluate(() => { window.location.hash = '#clients/kroger/guests'; }); // (Prompt 45: Guests & QR inside the client)
     await expect(page.locator('#ws-tab-guests')).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('tab', { name: 'Results' }).click();

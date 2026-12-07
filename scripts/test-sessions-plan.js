@@ -19,7 +19,7 @@ import { writeGuard } from '../migration/src/lib/access/guard.js';
 import { sessionLabel, sessionTitle } from '../migration/src/lib/access/people.js';
 import { TEAM_ROLES, addToTeam, teamCandidates, teamProblems, teamRows } from '../migration/src/lib/access/team.js';
 import {
-  ONE_LIVE_LIMIT, daySessionsOf, oneLiveWords, periodLabel, periodOf, planProblems, planSessionFor, plannedSessionId, sequenceWords, stageOf,
+  ONE_LIVE_LIMIT, daySessionsOf, oneLiveWords, periodLabel, periodOf, planProblems, planSessionFor, plannedSessionId, sequenceWords, sessionRows, stageOf,
 } from '../migration/src/lib/admin/session-plan.js';
 import { checkDeleteRefusal } from '../migration/src/lib/admin/admin-content.js';
 import { evaluateReadiness, loadReadinessInputs, startPlannedSession } from '../migration/src/lib/admin/admin-today.js';
@@ -209,15 +209,28 @@ describe('the New session form', () => {
   });
 });
 
-describe('Planned, Live and Ended: labels of the existing Status values', () => {
+describe('Upcoming, Live, In progress and Ended: labels of the existing Status values (Prompt 47: the words of the pills on Today)', () => {
   const settings = { activeSessionId: 'b' };
-  it('Ended once ended, Live while it is the live session, Planned otherwise', () => {
-    assert.equal(stageOf({ id: 'a', status: 'not-started' }, settings), 'Planned');
+  it('Ended once ended, Live while it is the live session, In progress once visited, Upcoming otherwise', () => {
+    assert.equal(stageOf({ id: 'a', status: 'not-started' }, settings), 'Upcoming');
     assert.equal(stageOf({ id: 'b', status: 'not-started' }, settings), 'Live');
     assert.equal(stageOf({ id: 'b', status: 'in-progress' }, settings), 'Live');
     assert.equal(stageOf({ id: 'b', status: 'completed' }, settings), 'Ended');
     assert.equal(stageOf({ id: 'a', status: 'completed' }, settings), 'Ended');
-    assert.equal(stageOf({ id: 'a', status: 'in-progress' }, settings), 'Planned', 'ASSUMED: visited once, no longer live, not ended');
+    assert.equal(stageOf({ id: 'a', status: 'in-progress' }, settings), 'In progress', 'visited once, no longer live, not ended');
+  });
+
+  it('the Sessions table: the live one, then upcoming soonest first, then the rest newest first (Prompt 47)', () => {
+    const list = [
+      { id: 'old', clientId: 'c', date: '2026-09-01', status: 'completed' },
+      { id: 'soon', clientId: 'c', date: '2026-12-09', startTime: '09:00', status: 'not-started' },
+      { id: 'live', clientId: 'c', date: '2026-12-07', status: 'in-progress' },
+      { id: 'later', clientId: 'c', date: '2026-12-20', startTime: '09:00', status: 'not-started' },
+      { id: 'newer', clientId: 'c', date: '2026-11-01', status: 'completed' },
+      { id: 'other', clientId: 'x', date: '2026-12-10', status: 'not-started' },
+    ];
+    const rows = sessionRows(list, { clientId: 'c', settings: { activeSessionId: 'live' } });
+    assert.deepEqual(rows.map((row) => [row.session.id, row.stage]), [['live', 'Live'], ['soon', 'Upcoming'], ['later', 'Upcoming'], ['newer', 'Ended'], ['old', 'Ended']]);
   });
 });
 
@@ -344,18 +357,8 @@ describe('a client\'s open sessions, now that it can have several', () => {
 });
 
 describe('the words the screens draw', () => {
-  it('Today\'s session picker: the start time, the title, its place in the day and its label', async () => {
-    const { sessionChoiceWords } = await import('../migration/src/lib/admin/session-plan.js');
-    const sessions = [
-      { id: 'kroger-2026-10-29-0900', clientId: 'c-kroger', date: DAY, startTime: '09:00', title: 'Morning', status: 'not-started' },
-      { id: 'kroger-2026-10-29-1400', clientId: 'c-kroger', date: DAY, startTime: '14:00', title: '', status: 'completed' },
-      { id: `kroger-${DAY}`, clientId: 'c-kroger', date: DAY, title: `kroger-${DAY}` },
-    ];
-    const settings = { activeSessionId: 'kroger-2026-10-29-0900' };
-    assert.equal(sessionChoiceWords(sessions[0], sessions, settings), '09:00, Morning, 2 of 3 today, Live');
-    assert.equal(sessionChoiceWords(sessions[1], sessions, settings), '14:00, 3 of 3 today, Ended');
-    assert.equal(sessionChoiceWords(sessions[2], sessions, settings), 'No start time, 1 of 3 today, Planned');
-  });
+  // (Prompt 47: Today's native session select and its words, sessionChoiceWords, went with the date picker; the Session field's words are
+  // lib/admin/today-sessions.js's, in scripts/test-today-sessions.js.)
 
   it('a session\'s team in the Sessions list: the client\'s team, and who is on that session alone', async () => {
     const { sessionTeamWords } = await import('../migration/src/lib/access/team.js');
@@ -371,7 +374,7 @@ describe('the words the screens draw', () => {
 
   it('Go live says why it is off for someone who may not start a session (an Admin)', async () => {
     const { goLiveWhy } = await import('../migration/src/lib/admin/today-view.js');
-    const state = { loaded: true, client: { name: 'Kroger' }, dateValid: true, inputsBusy: false, blockers: 0, reason: null, alreadyLive: false, date: DAY };
+    const state = { loaded: true, client: { name: 'Kroger' }, session: { id: 'kroger-1' }, inputsBusy: false, blockers: 0, reason: null, alreadyLive: false };
     assert.equal(goLiveWhy({ ...state, mayRun: false }), 'Only a Producer or a Super admin starts a session. You can plan sessions on the client\'s page under Clients.');
     assert.equal(goLiveWhy(state), '', 'and nothing to say for one who may');
   });

@@ -3,28 +3,32 @@
   import * as dataService from '../lib/data/dataService.js';
   import Icon from './Icon.svelte';
   import {
-    POLL_MS, blockedReason, evaluateReadiness, goLive, isCalendarDate, liveStatus, loadReadinessInputs, heldSchemaOf, holdSchema, loadToday, localDate, makeSessionLive,
-    needsSwitchConfirmation, pollToday, startPlannedSession, switchDialog,
+    POLL_MS, blockedReason, evaluateReadiness, goLive, liveStatus, loadReadinessInputs, heldSchemaOf, holdSchema, loadToday, localDate, makeSessionLive,
+    needsSwitchConfirmation, notLiveText, pollToday, startPlannedSession, switchDialog,
   } from '../lib/admin/admin-today.js';
-  import { daySessionPick, daySessionsOf, oneLiveWords, sessionChoiceWords } from '../lib/admin/session-plan.js';
+  import { oneLiveWords } from '../lib/admin/session-plan.js';
+  import {
+    NO_SESSIONS, clientGroups, clientSessionDefault, linkPick, recallPick, rememberPick, sessionOptionLabel, sessionOptions, sessionStatus, statusWords, todayParams,
+  } from '../lib/admin/today-sessions.js';
+  import { pageStorage, prefsKeyOf } from '../lib/admin/admin-defaults.js';
+  import { clientKey } from '../lib/admin/workspace.js';
   import { can } from '../lib/access/can.js';
   import { participantPageUrl, qrImage } from '../lib/admin/admin-links.js';
   import {
-    failureText as failed, goLiveLabel, goLiveWhy, levelCounts, otherSessionsOf, pickableClients, readinessHead, sinceText, todayLines, upsertSession as upsert,
+    failureText as failed, goLiveLabel, goLiveWhy, levelCounts, otherSessionsOf, readinessHead, sinceText, todayLines, upsertSession as upsert,
   } from '../lib/admin/today-view.js';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import TodayControls from './TodayControls.svelte';
   import Lines from './ui/Lines.svelte';
-  import TodayGoLive from './TodayGoLive.svelte';
+  import TodayPicker from './TodayPicker.svelte';
   import TodayReadiness from './TodayReadiness.svelte';
   import TodaySessions from './TodaySessions.svelte';
   import TodayShare from './TodayShare.svelte';
-  import TodayStatus from './TodayStatus.svelte';
   import { stickyIfFits } from '../lib/admin/sticky-fit.js';
   import { writeSummary } from '../lib/admin/session-summaries.js';
 
   type Client = { id: string; name: string; status?: string; logoUrl?: string | null; theme?: { assets?: { logo?: string | null; hero?: string | null } } | null };
-  type Session = { id: string; clientId: string; date?: string; status?: string; participationMode?: string; activityFlow?: string; confidenceCheck?: boolean | null };
+  type Session = { id: string; clientId: string; date?: string; startTime?: string; title?: string; status?: string; participationMode?: string; activityFlow?: string; confidenceCheck?: boolean | null };
   type Section = { id: string; title: string; enabled?: boolean; clientId?: string | null; questionIds?: string[] };
   type Settings = { id?: string; activeSessionId?: string | null; activeClientId?: string | null; activatedAt?: string | null };
   type Status = ReturnType<typeof liveStatus>;
@@ -57,17 +61,16 @@
   let status = $state<Status>({ live: false, reason: 'no-session', client: null, session: null, since: null });
   let participants = $state(0);
   let questions = $state<unknown[]>([]);
-  let options = $state<unknown[]>([]);
+  let answerOptions = $state<unknown[]>([]);
   let roster = $state<{ id: string; enabled?: boolean }[] | null>(null);
 
-  // The picker.
+  // The pickers (Prompt 47): a client and one of its sessions that exist; Today never makes a session.
   let clientId = $state('');
-  let date = $state(today);
-  /** The session picked among the client's sessions that day (Prompt 21, Phase 3: several may be planned); null for the day's first open one. */
-  let pickedSessionId = $state<string | null>(null);
-  /** The date the last pick was made for (not state: nothing draws it). */
-  let pickedDate = today;
+  let sessionId = $state('');
+  /** What an address asked for that could not be given (lib/admin/today-sessions.js linkPick), or ''. */
+  let linkNotice = $state('');
   let inputsBusy = $state(false);
+  const prefsKey = $derived(prefsKeyOf(access?.person ?? null));
 
   // Actions.
   let checking = $state(false);
@@ -92,34 +95,34 @@
   let epoch = 0;
 
   const client = $derived(clients.find((entry) => entry.id === clientId) ?? null);
-  const dateValid = $derived(isCalendarDate(date));
-  // (Prompt 21, Phase 3: an Admin plans sessions on the client's page and a Producer starts one here. With nothing planned for the client that day, a
-  // person who may plan as well as run (the PIN's legacy admin, a Super admin) goes live as before: Go live makes the day's session, <slug>-<date>.)
-  const legacyId = $derived(client && dateValid ? dataService.sessionIdFor(client, date) as string : '');
-  const daySessions = $derived(client && dateValid ? daySessionsOf(sessions, client.id, date) : []);
-  const target = $derived(client && dateValid ? daySessionPick(sessions, client.id, date, pickedSessionId) : null);
-  const targetId = $derived(target?.id ?? legacyId);
-  /** The day has a session planned on the client's page (not only the one Go live made): Today offers the choice. */
-  const planned = $derived(daySessions.some((session) => session.id !== legacyId));
-  const sessionChoices = $derived(planned ? daySessions.map((session) => ({ id: session.id, label: sessionChoiceWords(session, daySessions, settings) })) : []);
-  const mayRun = $derived(!access || can(access, 'events.run', { clientId: client?.id }));
+  /** The selected session (Prompt 47: one that exists, chosen in the Session field); readiness, Go live and the pill are its. */
+  const target = $derived(sessions.find((session) => session.id === sessionId && session.clientId === clientId) ?? null);
+  const targetId = $derived(target?.id ?? '');
+  const date = $derived(target?.date ?? today);
+  /** Whether the person may run a client or a session (can(), the role matrix's events.run): the lists hold only those. */
+  const mayRunTarget = (place: object) => !access || can(access, 'events.run', place);
+  const liveId = $derived(status.live ? status.session?.id ?? null : null);
+  const pickInput = $derived({ clients, sessions, liveId, today, mayRun: mayRunTarget });
+  const groups = $derived(clientGroups({ ...pickInput, keepClientId: clientId }));
+  const options = $derived(client ? sessionOptions({ ...pickInput, clientId, participants, selectedId: sessionId }) : []);
+  const pillKind = $derived(sessionStatus(target, liveId));
+  const mayRun = $derived(!target || mayRunTarget({ clientId: target.clientId, sessionId: target.id, date: target.date }));
   const mayPlan = $derived(!access || can(access, 'clients.manage', { clientId: client?.id }));
   const controlSession = $derived(sessions.find((session) => session.id === settings?.activeSessionId) ?? null);
   /** The live session's client, for the Animations switch. */
   const controlClient = $derived(controlSession ? clients.find((entry) => entry.id === controlSession.clientId) ?? null : null);
   const rows = $derived(evaluateReadiness({
-    client, date: dateValid ? date : today, today, sections, questions, options, sessions, clients, target, roster, schema, mayPlan,
+    client, date, today, sections, questions, options: answerOptions, sessions, clients, target, roster, schema, mayPlan,
   } as never));
   const counts = $derived(levelCounts(rows));
   const blockers = $derived(counts.blockers);
   const warnings = $derived(counts.warnings);
   const alreadyLive = $derived(status.live && status.session?.id === targetId);
   const busy = $derived(checking || goingLive || controlsBusy);
-  const why = $derived(goLiveWhy({ loaded, client, dateValid, inputsBusy, blockers, reason: blockers > 0 ? blockedReason(rows) : null, alreadyLive, date, mayRun }));
-  const canGo = $derived(loaded && Boolean(client) && dateValid && !inputsBusy && blockers === 0 && !alreadyLive && !busy && mayRun);
+  const why = $derived(goLiveWhy({ loaded, client, session: target, hasClients: groups.length > 0, inputsBusy, blockers, reason: blockers > 0 ? blockedReason(rows) : null, alreadyLive, mayRun }));
+  const canGo = $derived(loaded && Boolean(target) && !inputsBusy && blockers === 0 && !alreadyLive && !busy && mayRun);
   /** The known limit, said plainly when going live would take the place of another live session. */
   const oneLive = $derived(targetId ? oneLiveWords(status, { id: targetId }) : '');
-  const pickable = $derived(pickableClients(clients, clientId));
   const otherSessions = $derived(otherSessionsOf(sessions, settings?.activeSessionId, status.live));
 
   const nameOf = (id: string) => clients.find((entry) => entry.id === id)?.name ?? id;
@@ -129,10 +132,9 @@
 
   /** Prompt 45 (design pages 1 and 2): the readiness card's title and line, from the rows. */
   const head = $derived(readinessHead({ inputsBusy, blockers, warnings, passed: rows.filter((row: { level: string }) => row.level === 'pass').length }));
-  /** The chip beside the session picker: Live (the session picked), another client's live session, or not live yet. */
-  const liveChip = $derived(alreadyLive ? 'Live' : status.live ? `${status.client?.name ?? 'Another session'} is live` : 'Not live yet');
   /** The live session that End session ends (it sits in the readiness card's head while something is live). */
-  const endable = $derived(status.live && controlSession && controlSession.status !== 'completed' ? controlSession : null);
+  // (Prompt 47, design pages 1 and 2: the ready card offers End session only while the selected session is the live one; else Go live.)
+  const endable = $derived(alreadyLive && controlSession && controlSession.status !== 'completed' ? controlSession : null);
 
   onMount(() => {
     void reload();
@@ -161,8 +163,9 @@
   });
 
   async function reload({ keepPicker = false } = {}) {
+    const picked = pickVersion;
     try {
-      const data = await loadToday(dataService, { heldSchema: heldSchemaOf(dataService), clientId: keepPicker ? clientId : null, date: dateValid ? date : today, keepClient: keepPicker, sessionId: keepPicker ? pickedSessionId : null, access });
+      const data = await loadToday(dataService, { heldSchema: heldSchemaOf(dataService), access, choose: (held) => choosePick(held, keepPicker) });
       holdSchema(dataService, data.schema);
       if (!alive) return;
       clients = data.clients as Client[];
@@ -172,10 +175,13 @@
       schema = data.schema as typeof schema;
       status = data.status;
       participants = data.participants;
-      questions = data.questions;
-      options = data.options;
-      roster = data.roster as typeof roster;
-      clientId = data.pickedClientId ?? '';
+      if (picked === pickVersion) { // (a choice made while this load was reading wins over what the load chose, and its own check reads its inputs)
+        questions = data.questions;
+        answerOptions = data.options;
+        roster = data.roster as typeof roster;
+        clientId = data.pickedClientId ?? '';
+        sessionId = data.pickedSessionId ?? '';
+      }
       loadError = '';
     } catch (cause) {
       if (alive) loadError = failed(cause, 'Could not load Today.');
@@ -184,7 +190,21 @@
     }
   }
 
-  /** Reads what readiness needs for the picked client and date (the questions and answers of its live activities). */
+  /**
+   * The selection a load lands on (Prompt 47): on a re-check the one held, while its session still exists (else its client's default); on opening,
+   * what the address asks for (#today?session=, or the old ?client= and ?date=), else the live session, the next upcoming, the remembered choice.
+   */
+  function choosePick(held: { clients: Client[]; sessions: Session[]; status: Status }, keep: boolean) {
+    const input = { clients: held.clients, sessions: held.sessions, liveId: held.status.live ? held.status.session?.id ?? null : null, today, mayRun: mayRunTarget };
+    if (keep && clientId) {
+      return { clientId, sessionId: held.sessions.some((session) => session.id === sessionId) ? sessionId : clientSessionDefault({ ...input, clientId }) };
+    }
+    const result = linkPick({ ...input, remembered: recallPick(pageStorage(), prefsKey), params: todayParams(window.location.hash) });
+    linkNotice = result.notice;
+    return result.pick;
+  }
+
+  /** Reads what readiness needs for the selected client and session (the questions and answers of its live activities). */
   async function recheckInputs({ everything = false } = {}) {
     if (!client) return;
     const version = ++inputsVersion;
@@ -194,10 +214,10 @@
         await reload({ keepPicker: true });
         return;
       }
-      const inputs = await loadReadinessInputs(dataService, { client, date: dateValid ? date : today, sections, sessions, sessionId: target?.id ?? null, access });
+      const inputs = await loadReadinessInputs(dataService, { client, date: target?.date ?? '', sections, sessions, sessionId: target?.id ?? null, access });
       if (!alive || version !== inputsVersion) return;
       questions = inputs.questions;
-      options = inputs.options;
+      answerOptions = inputs.options;
       roster = inputs.roster as typeof roster;
     } catch (cause) {
       if (alive && version === inputsVersion) problem = failed(cause, 'Could not check readiness.');
@@ -206,35 +226,28 @@
     }
   }
 
-  async function pickClient(event: Event) {
-    clientId = (event.currentTarget as HTMLSelectElement).value;
-    pickedSessionId = null;
+  /** Keeps a selection, per signed-in person (lib/admin/today-sessions.js rememberPick), and checks it again. */
+  async function select(nextClient: string, nextSession: string) {
+    pickVersion += 1;
+    clientId = nextClient;
+    sessionId = nextSession;
+    linkNotice = '';
     verified = '';
     problem = '';
+    rememberPick(pageStorage(), prefsKey, { clientId, sessionId });
     await recheckInputs();
   }
 
-  /** A session picked among the client's sessions that day: its roster may differ. */
-  async function pickSession(event: Event) {
-    pickedSessionId = (event.currentTarget as HTMLSelectElement).value || null;
-    verified = '';
-    problem = '';
-    await recheckInputs();
-  }
+  /** A client chosen: its own default session (its live one, else its soonest upcoming). */
+  const pickClient = (id: string) => void select(id, clientSessionDefault({ ...pickInput, clientId: id }));
 
-  async function pickDate() {
-    // (Safari sends a date field's change again when it loses the focus, as when Go live is pressed: the same date is not a new pick, and must not
-    // re-check readiness under the press, which would land on a button that is off for that moment.)
-    if (date === pickedDate) return;
-    pickedDate = date;
-    pickedSessionId = null;
-    verified = '';
-    problem = '';
-    if (!dateValid) return;
-    if (planned) { await recheckInputs(); return; }
-    // The date decides which session the client would go live with, and so which roster counts.
-    if (target?.participationMode === 'client-visit' || roster !== null) await recheckInputs();
+  /** A session chosen; the empty list's one row opens the client's Session and team tab, where sessions are added. */
+  function pickSession(id: string) {
+    if (id === ADD) onNavigate(`clients/${encodeURIComponent(client ? clientKey(client) : '')}`);
+    else void select(clientId, id);
   }
+  const ADD = '+add';
+  let pickVersion = 0;
 
   async function poll() {
     if (polling || busy || !loaded || !alive || confirmation) return;
@@ -262,15 +275,16 @@
 
   // ---- Going live ---------------------------------------------------------------------------------
 
+  /**
+   * Go live starts exactly the selected session (Prompt 47), with the writes it always had: a session whose id is <slug>-<date> through goLive
+   * (activateClient finds it, so nothing is made), a planned one through the Producer's Start.
+   */
   function goLiveWanted(): Wanted | null {
-    if (!client || !targetId) return null;
+    if (!client || !target) return null;
     const chosen = client;
-    // A planned session: the Producer's Start. The day's session Go live made (or will make), as before.
-    if (target && target.id !== legacyId) {
-      const id = target.id;
-      return { sessionId: id, client: chosen, date, run: () => startPlannedSession(dataService, id) as ReturnType<Wanted['run']> };
-    }
-    return { sessionId: targetId, client: chosen, date, run: () => goLive(dataService, { clientId: chosen.id, date }) as ReturnType<Wanted['run']> };
+    const { id, date: day = '' } = target;
+    if (id !== dataService.sessionIdFor(chosen, day)) return { sessionId: id, client: chosen, date: day, run: () => startPlannedSession(dataService, id) as ReturnType<Wanted['run']> };
+    return { sessionId: id, client: chosen, date: day, run: () => goLive(dataService, { clientId: chosen.id, date: day }) as ReturnType<Wanted['run']> };
   }
 
   async function attempt(wanted: Wanted | null) {
@@ -480,19 +494,32 @@
     <div class="today__title">
       <h2>Today</h2>
       <p class="muted page-desc" data-testid="today-line"><Lines lines={todayLines(status.live)} /></p>
-      {#if loaded && !loadError}<TodayStatus {status} {participants} since={sinceText(status.since, today)} {pollError} />{/if}
+      {#if loaded && !loadError && !status.live && status.reason !== 'no-session'}<p class="muted small">{notLiveText(status)}</p>{/if}
+      {#if pollError}<p class="muted small" role="status">Could not refresh just now ({pollError}). Trying again in a few seconds.</p>{/if}
     </div>
     {#if loaded && !loadError}
-      <section class="today__session">
+      <section class="today__session" aria-labelledby="golive-heading">
         <div class="session__top">
           <h3 id="golive-heading" class="adm-label">Session</h3>
-          <span class="chip" class:chip--live={alreadyLive} class:chip--amber={!alreadyLive} data-testid="live-chip">{liveChip}</span>
+          <!-- Prompt 47: the selected session's status (Upcoming, Live | N participants, In progress, Ended); none without a selection. -->
+          {#if pillKind}<span class="chip pill" data-kind={pillKind} role="status" data-testid="session-pill" title={pillKind === 'live' ? `Live since ${sinceText(status.since, today)}` : undefined}><span class="sr-only">Session status:</span> {statusWords(pillKind, participants)}</span>{/if}
         </div>
-        <TodayGoLive
-          {pickable} {clientId} bind:date {busy} {why} {verified} {problem}
-          onPickClient={pickClient} onPickDate={() => void pickDate()} {onNavigate}
-          {sessionChoices} sessionId={target?.id ?? ''} onPickSession={(event) => void pickSession(event)} {oneLive}
-        />
+        {#if groups.length === 0}
+          <p class="muted">There are no active clients yet. <button class="link" type="button" onclick={() => onNavigate('clients')}>Add one on Clients</button>.</p>
+        {:else}
+          <div class="pickers">
+            <TodayPicker id="today-client" label="Client" value={clientId} text={client?.name ?? ''} placeholder="Choose a client" disabled={busy}
+              groups={groups.map((group) => ({ label: group.label, options: group.clients.map((entry) => ({ id: entry.id, label: entry.name, chip: entry.chip, kind: entry.chip === 'Live' ? 'live' : entry.chip ? 'upcoming' : '' })) }))}
+              onChoose={pickClient} />
+            <TodayPicker id="today-session" label="Session" value={sessionId} text={target && client ? sessionOptionLabel(target, client.name) : ''} placeholder={NO_SESSIONS.placeholder} disabled={busy || !client}
+              groups={[{ options: options.length ? options : [{ id: ADD, label: NO_SESSIONS.add }] }]} onChoose={pickSession} />
+          </div>
+          {#if why}<p class="why" id="go-live-why" role="status" data-testid="go-live-why">{why}</p>{/if}
+          {#if oneLive}<p class="why" data-testid="one-live">{oneLive}</p>{/if}
+          {#if linkNotice}<p class="why" role="status" data-testid="link-notice">{linkNotice}</p>{/if}
+          {#if verified}<p class="verified" role="status">{verified}</p>{/if}
+          {#if problem}<p class="error" role="alert">{problem}</p>{/if}
+        {/if}
       </section>
     {/if}
   </header>
@@ -540,7 +567,8 @@
             </summary>
             <TodaySessions
               sessions={otherSessions} all={allSessions} {busy} {nameOf} canMakeLive={(session) => sessionWanted(session as Session) !== null}
-              onReopen={(session) => void reopenIt(session as Session)} onMakeLive={(session) => void attempt(sessionWanted(session as Session))} onShowAll={() => { allSessions = true; }}
+              onReopen={(session) => void reopenIt(session as Session).then(() => select(session.clientId, session.id))}
+              onMakeLive={(session) => { void select(session.clientId, session.id); void attempt(sessionWanted(session as Session)); }} onShowAll={() => { allSessions = true; }}
             />
           </details>
         {/if}
@@ -628,8 +656,51 @@
     text-transform: uppercase;
   }
 
-  .session__top .chip:not(.chip--live) {
-    text-transform: none;
+  .pill {
+    min-height: 32px;
+    font-size: 1rem;
+  }
+
+  .pickers {
+    display: grid;
+    gap: var(--adm-s4);
+  }
+
+  @media (min-width: 1100px) {
+    .pickers {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .why {
+    margin: 0;
+    color: var(--adm-muted);
+  }
+
+  .verified,
+  .error {
+    margin: 0;
+    padding: 0.6rem 0.9rem;
+    border-radius: 0.6rem;
+    color: var(--adm-ok-ink);
+    background: var(--adm-ok-bg);
+    font-weight: var(--fw-semibold);
+  }
+
+  .error {
+    color: var(--adm-bad-ink);
+    background: var(--adm-bad-bg);
+    font-weight: inherit;
+  }
+
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--adm-link);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
 
   .today__grid {
@@ -653,14 +724,20 @@
       grid-template-columns: repeat(12, minmax(0, 1fr));
     }
 
-    .today__title,
     .today__main {
       grid-column: span 7;
     }
 
-    .today__session,
     .today__side {
       grid-column: span 5;
+    }
+
+    .today__title {
+      grid-column: span 5;
+    }
+
+    .today__session {
+      grid-column: span 7;
     }
 
     /* The side column stays under the bar as the page scrolls, only while all of it fits the window (lib/admin/sticky-fit.js). */

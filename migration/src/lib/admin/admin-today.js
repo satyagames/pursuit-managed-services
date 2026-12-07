@@ -158,10 +158,12 @@ export function holdSchema(api, schema, now = Date.now()) {
 /**
  * Everything Today shows on first paint.
  * @param {any} api
- * @param {{ clientId?: string | null, date?: string, keepClient?: boolean, sessionId?: string | null, access?: any, heldSchema?: any }} [options]
+ * @param {{ clientId?: string | null, date?: string, keepClient?: boolean, sessionId?: string | null, access?: any, heldSchema?: any, choose?: ((held: { clients: any[], sessions: any[], status: any }) => { clientId: string, sessionId: string }) | null }} [options]
  *   `heldSchema`: a good report the page holds (Prompt 26): the check of every list's columns is not made again on every reload of the screen.
+ *   `choose` (Prompt 47): Today picks a client and a session that exists, from what the first round read (lib/admin/today-sessions.js); readiness
+ *   is read for that session, in the same round as before. Without it the client and date pick as they did.
  */
-export async function loadToday(api, { clientId = null, date = localDate(), keepClient = false, sessionId = null, access = null, heldSchema = null } = {}) {
+export async function loadToday(api, { clientId = null, date = localDate(), keepClient = false, sessionId = null, access = null, heldSchema = null, choose = null } = {}) {
   const read = readerOf(api, access);
   const scoped = Boolean(access && !reachOf(access).all);
   // The schema check is only meaningful on SharePoint, and only a read: a failure to run it is
@@ -176,14 +178,17 @@ export async function loadToday(api, { clientId = null, date = localDate(), keep
   const settings = settingsOf(settingRows);
   const active = settings?.activeSessionId ? sessions.find((session) => session.id === settings.activeSessionId) ?? null : null;
   const status = liveStatus({ settings, session: active, clients, elsewhere: scoped });
-  const picked = startingClientId(clients, clientId, status.live ? status.client.id : null, { keepWanted: keepClient });
+  const chosen = choose ? choose({ clients, sessions, status }) : null;
+  const picked = chosen ? chosen.clientId || null : startingClientId(clients, clientId, status.live ? status.client.id : null, { keepWanted: keepClient });
+  const pickedSessionId = chosen ? chosen.sessionId : sessionId;
+  const day = chosen ? sessions.find((session) => session.id === chosen.sessionId)?.date ?? '' : date;
   const client = clients.find((entry) => entry.id === picked) ?? null;
   const inputs = client
-    ? await loadReadinessInputs(api, { client, date, sections, sessions, sessionId, access }, active ? [{ list: 'tracks', where: { sessionId: active.id } }] : [])
+    ? await loadReadinessInputs(api, { client, date: day, sections, sessions, sessionId: pickedSessionId, access }, active ? [{ list: 'tracks', where: { sessionId: active.id } }] : [])
     : { questions: [], options: [], roster: null, target: null, extraAnswers: [] };
   const { extraAnswers, ...held } = inputs;
   const tracks = extraAnswers[0] ?? (active && !client ? (await read([{ list: 'tracks', where: { sessionId: active.id } }]))[0] : []);
-  return { settings, clients, sessions, sections, schema: schemaResult, status, participants: tracks.length, pickedClientId: picked, ...held };
+  return { settings, clients, sessions, sections, schema: schemaResult, status, participants: tracks.length, pickedClientId: picked, pickedSessionId, ...held };
 }
 
 /**

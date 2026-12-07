@@ -8,6 +8,7 @@ import { axeCheck, describeFindings, type Finding } from './a11y-support.js';
 import { chooseTab } from './admin-local.js';
 import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, type Fake } from './sharepoint.js';
 import { TITLE } from '../sharepoint-fake.js';
+import { pickTodayClient, todayPill } from './today-support.js';
 
 // Phase 9b, in the BUILT pages, in a browser, against the mocked SharePoint REST (scripts/sharepoint-fake.js; nothing here ran on the real
 // tenant or a real iPad). The rules are unit-tested (scripts/test-review-9b.js, test-participant-storage.js, test-live-display.js and the
@@ -370,7 +371,7 @@ test('a site seeded before Phase 9b: Kroger shows its name in type, not the draw
 
   await openAdmin(page, fake, '');
   // Today: readiness warns that there is no logo.
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Kroger' });
+  await pickTodayClient(page, 'Kroger');
   await expect(page.locator('[data-check="logo"]')).toHaveAttribute('data-level', 'warning');
   await expect(page.locator('[data-check="logo"]')).toContainText('has no logo or hero image');
   // Clients: no picture in the row; the sample notice is there although this site has no marker (the seeds' id and date say so).
@@ -455,8 +456,10 @@ test('axe finds nothing on the new states: the notices, the Remove buttons, the 
   await expect(admin.getByTestId('sample-notice')).toBeVisible();
   await look(admin, 'Content with the sample notice');
   // Today with the warning beside "How people are identified" (a live staff-mode session).
+  // (Prompt 47: Today selects the live session, Kroger's, which the site went live with in staff mode; it was a Go live on Domino's, which made a
+  // session, and Today makes none.)
   await admin.getByRole('tab', { name: 'Today', exact: true }).click();
-  await admin.getByRole('button', { name: 'Go live' }).click();
+  await expect(todayPill(admin)).toContainText('Live | ');
   // (Prompt 43: the notice is in the open panel, under Identification; Prompt 45: the panel starts open.)
   if (await admin.getByTestId('settings-toggle').getAttribute('aria-expanded') !== 'true') await admin.getByTestId('settings-toggle').click();
   // (Prompt 46: the sentence is in Readiness's Decision needed box only; the controls carry a marker.)

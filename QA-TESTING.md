@@ -43,6 +43,7 @@
 22. Items **350 to 359** (Prompt 34: the wall from the back row, Dark and Light, the packs in PowerPoint with and without Open Sans, a black-and-white print, a screen reader, held names and no data, quotes never highlighted). At the end of this file.
 23. Items **360 to 365** (Prompt 34, the session page on Results: the list and one session, the four figures, Downloads with the packs, Delete at the foot, a Leadership role; and an Art of the Possible heat map in the packs). At the end of this file.
 24. Items **366 to 377** (Prompt 35: the Art of Possibility on a real iPad and a phone, a first-time guest, press and hold, whole headings, milestones, Undo, the finish, sound and the silent switch, reduce motion, a colour-blind colleague, the network panel). At the end of this file.
+29. Items **442 to 449** (Prompt 47: Today picks a client and a session, no date field, on the real site: a Producer with one session, an upcoming session going live, an old link with a date, the empty state and Add session, the remembered choice, Safari on an iPad, a screen reader). At the end of this file.
 28. Items **426 to 441** (Prompt 45: the admin page as the designer drew it, on the real site at 1360 px, a laptop at 125 percent and an iPad: the black bar, Today live and not, the client workspace and the old addresses, Activities, Brand, Guests & QR and its QR card, People, Results with and without answers, roles, the keyboard and a screen reader). At the end of this file.
 27. Items **419 to 425** (Prompt 43; Prompt 45 replaced the chips and Change / Hide with segmented controls, switches and a chevron, so 419, 420, 423 and 425 are to be seen against items 428 and 429 instead: Today's Session settings on a real laptop and an iPad: the chips, Change and Hide in one place, saving as you go and a refused write, the staff-mode marker and notice, a chip and the keyboard, motion, a screen reader). At the end of this file.
 26. Items **410 to 418** (Prompt 42: the Art of Possibility on a real iPad: one tap for the choices, the menu at the edges, a long press, Safari's keyboard and VoiceOver, the headings, the legend, Clear all without Undo, the hub). At the end of this file.
@@ -2006,3 +2007,29 @@ On the real SharePoint site, at 1360 px wide (the design's width), on a laptop a
 441. **A phone.** *(Still to see.)* Open the admin page on a phone held upright (under 600 px wide). **Expect** the bar on two lines, the
      Deloitte wordmark and Lock, then Menu and the signed-in name, with nothing drawn over the name; a client card's View details and "···" under
      its words; no sideways scroll.
+
+### Prompt 47: Today picks a client and a session (no date picker)
+
+On the real SharePoint site with the design's pages 1 and 2 open beside it (docs/design/PMS-Admin-Updated-designs.pdf). Before this package
+Go live made a client's `<slug>-<date>` session when there was none; now a session must be planned first, under Clients.
+
+442. **A Producer with one session.** *(Still to see.)* As a Producer of one client that has one session planned for today. **Expect** Today to
+     open on that client and session, the pill "Upcoming", the Client list holding only that client (chip "Next: <day>"), and Go live to start
+     it: the participant page shows the client; Previous sessions and Clients → Sessions say Live.
+443. **An upcoming session goes live.** *(Still to see.)* Plan a session for a later day under Clients (no title), then pick it on Today.
+     **Expect** "<Client> session | <date>, <time>" in the field (one line, an ellipsis if long), the readiness warning that the date is not
+     today, and Go live to start exactly that session (AppSettings names its id; no other session is made).
+444. **An old link with a date.** *(Still to see.)* Open `admin.html#today?client=<client id>&date=<a day with a session>`. **Expect** that
+     session selected; a day without one says "<Client> has no session on <day>." under the fields. Then `#today?session=<id>`.
+445. **The empty state and Add session.** *(Still to see.)* Pick a client with nothing planned. **Expect** "No upcoming sessions", one row
+     "Add a session in Clients" that opens the client's page, Go live off with "Pick a session to go live."; add a session there (the date is
+     the next free day, the title optional) and find it on Today.
+446. **Another session live.** *(Still to see.)* With one client live, pick another client's upcoming session. **Expect** the one-live notice
+     under the fields, the ready card's Check again and Go live (no End session), the confirmation when people are in the live session.
+447. **The remembered choice.** *(Still to see.)* With nothing live and nothing upcoming, pick a client's in-progress session from Previous
+     sessions, reload. **Expect** the same selection after the reload, for this person only (another person's browser starts empty).
+448. **Safari on an iPad, and the keyboard on a laptop.** *(Still to see.)* Open each list with a tap, then with the keyboard (Down, type
+     the first letters, Enter, Esc). **Expect** the list under the field, rows at least 44 px, groups Live now, Upcoming, Other clients, focus
+     back on the field after a choice; the two fields side by side from 1100 px and stacked under it.
+449. **A screen reader.** *(Still to see.)* With NVDA or VoiceOver. **Expect** each field read as "Client, combo box" or "Session, combo box"
+     with its value, each option with its chip, the group names, and the pill read as the session's status when it changes.

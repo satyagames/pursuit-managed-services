@@ -14,7 +14,7 @@
   import Fold from './ui/Fold.svelte';
   import MoreMenu from './MoreMenu.svelte';
   import { loadGuestState, refreshGuestState, type GuestState, type GuestToken, type GuestVisitor } from '../lib/admin/adminData.js';
-  import { copyText, participantPageUrl, qrImage } from '../lib/admin/admin-links.js';
+  import { copyText, participantPageUrl, qrImage, todayHash } from '../lib/admin/admin-links.js';
   import { isAccessDenied } from '../lib/access/access-denied.js';
   import { reachOf, readQueries } from '../lib/access/scope.js';
   import {
@@ -335,7 +335,7 @@
   {:else if elsewhere}<p class="notice" role="status" data-testid="guests-elsewhere">A session you have not been given is live. Guests & QR works on the live session of the clients and sessions you hold.</p>
   {:else if error && !session}<p class="error" role="alert">{error}</p>
   {:else if !session || (clientId && session.clientId !== clientId)}
-    <div class="adm-empty"><Icon name="broadcast" /><p>{session ? 'Another client is live. Guests and their QR codes belong to the live session: go live with this client on Today first.' : 'Nothing is live, so there is no session to add guests to. Go live on Today first.'}</p><button class="btn btn--primary btn--with-icon" type="button" onclick={() => onNavigate('today')}><Icon name="calendar-check" />Open Today</button></div>
+    <div class="adm-empty"><Icon name="broadcast" /><p>{session ? 'Another client is live. Guests and their QR codes belong to the live session: go live with this client on Today first.' : 'Nothing is live, so there is no session to add guests to. Go live on Today first.'}</p><button class="btn btn--primary btn--with-icon" type="button" onclick={() => onNavigate(clientId ? `today?client=${encodeURIComponent(clientId)}` : 'today')}><Icon name="calendar-check" />Open Today</button></div>
   {:else}
     <p class="adm-message" data-testid="guests-live"><span>Live session: <strong>{client?.name ?? session.clientId}</strong>, {session.date ?? 'undated'}{ended ? ' (ended)' : ''}. Only this session is offered on participant devices; codes are single-use, and how guests are identified is chosen on Today.</span></p>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -457,7 +457,7 @@
       </div>
     {:else}
       <p class="hint">Staff sign-in is on: participants are greeted by their signed-in SharePoint display name and need no code. To use personal QR codes for guests, choose "Personal QR code" in Session settings on Today.</p>
-      <button class="btn" type="button" onclick={() => onNavigate('today')}>Open Today</button>
+      <button class="btn" type="button" onclick={() => onNavigate(todayHash(session.id).slice(1))}>Open Today</button>
     {/if}
     <Fold title="Recent app entries" icon="clock" summary={recentSummary} testid="visits-fold">
       {#if recent.length === 0}<p class="muted">Entries appear here as guests scan their codes; none yet.</p>

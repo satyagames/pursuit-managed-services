@@ -2,6 +2,9 @@ import { test, expect, type Page } from '@playwright/test';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { open, settled, site } from './explain-support.js';
+import { onSite } from './sharepoint.js';
+import { localDate } from '../../migration/src/lib/admin/admin-today.js';
+import { pickTodayClient, plannedSession } from './today-support.js';
 
 // Prompt 45: the design's pages beside the page as built, at the design's 1,360 px. Each page of the designer's PDF (rendered first with
 // `node scripts/render-pdf-pages.js docs/design/PMS-Admin-Updated-designs.pdf test-results/design-compare/pdf --scale 1`) is copied to
@@ -13,26 +16,34 @@ const out = fileURLToPath(new URL('../../test-results/design-compare/', import.m
 const pdf = fileURLToPath(new URL('../../test-results/design-compare/pdf/', import.meta.url));
 const SIZE = { width: 1360, height: 900 } as const;
 
-async function pair(page: Page, number: number, { full = true } = {}) {
+async function pair(page: Page, number: number, { full = true, suffix = '' } = {}) {
   const name = String(number).padStart(2, '0');
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: `${out}p${name}-page.png`, fullPage: full });
+  await page.screenshot({ path: `${out}p${name}-page${suffix}.png`, fullPage: full });
   await copyFile(`${pdf}PMS-Admin-Updated-designs-p${name}.png`, `${out}p${name}-design.png`).catch(() => {});
 }
 
 test.beforeAll(async () => { await mkdir(out, { recursive: true }); });
 test.beforeEach(async ({ page }) => { await page.setViewportSize(SIZE); });
 
-test('Today (pages 1 and 2)', async ({ page }) => {
-  const built = await site();
-  await open(page, built, 'today');
-  await settled(page);
-  await expect(page.getByTestId('readiness-summary')).toBeVisible();
-  await pair(page, 2);
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: "Domino's" });
-  await expect(page.getByTestId('readiness-summary')).toContainText(/go live/i);
-  await pair(page, 1);
-});
+// (Prompt 47: pages 1 and 2 again, at 1,360 px and at 1,440 px (p01-page-1440.png, p02-page-1440.png): Domino's has a session planned today, so it
+// is the client picked for page 1.)
+for (const width of [SIZE.width, 1440]) {
+  test(`Today (pages 1 and 2) at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: SIZE.height });
+    const built = await site();
+    await onSite(built.fake, (ds) => ds.planSession({ ...plannedSession('c-dominos', 'dominos', localDate()), startTime: '11:00' }));
+    await open(page, built, 'today');
+    await settled(page);
+    await expect(page.getByTestId('readiness-summary')).toBeVisible();
+    await expect(page.locator('#today-date'), 'no date field').toHaveCount(0);
+    const suffix = width === SIZE.width ? '' : `-${width}`;
+    await pair(page, 2, { suffix });
+    await pickTodayClient(page, "Domino's");
+    await expect(page.getByTestId('readiness-summary')).toContainText(/go live/i);
+    await pair(page, 1, { suffix });
+  });
+}
 
 test('Clients and a client\'s workspace (pages 4 to 6)', async ({ page }) => {
   await open(page, await site(), 'clients');

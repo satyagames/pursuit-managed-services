@@ -343,9 +343,9 @@ in `migration/src/`, not by editing them, so that what the tests measure stays w
   surfaces and status tints, every text pair held to 4.5:1 by `scripts/test-admin-today.js`) over
   `migration/src/styles/legacy/admin.css`, which was the legacy admin's sheet and is left as it is; `styles/admin/index.css` overrides it. The bar is navy because the
   Deloitte wordmark is white. Targets are 44px, focus is the green ring with a navy halo, no page scrolls sideways at 390 wide.
-- **Today** (`admin/AdminToday.svelte`, which holds its state and draws its cards through `TodayStatus`, `TodayGoLive`, `TodayReadiness`, `TodayControls`,
-  `TodayShare` and `TodaySessions` since Phase 17; logic in `lib/admin/admin-today.js` and `lib/admin/today-view.js`, no DOM, unit-tested): the status panel, the
-  picker (active clients; the date starts as today in the browser's local time), Go live, readiness, controls on the live session
+- **Today** (`admin/AdminToday.svelte`, which holds its state and draws its cards through `TodayPicker` (Prompt 47), `TodayReadiness`, `TodayControls`,
+  `TodayShare` and `TodaySessions`; logic in `lib/admin/admin-today.js`, `lib/admin/today-view.js` and `lib/admin/today-sessions.js`, no DOM, unit-tested): the
+  pill, the Client and Session fields (no date: "Rules from Prompt 47"), Go live, readiness, controls on the live session
   (identification mode, activity flow, End session, Reopen), the participant link and its QR, and "All sessions" (any session
   whose id is not `<slug>-<date>`, made live through `activateSession`). Rules that must keep holding:
   - **Request budgets on SharePoint**: the load is 4 requests (the write token, then one `$batch` of AppSettings, Clients,
@@ -2193,7 +2193,7 @@ The designer's "PMS Admin - Updated designs" decides layout, look, order and wor
   `lib/admin/workspace.js` lists the four tab cards, builds and reads their addresses, redirects the old ones, and says which a role draws. A
   role's reach is unchanged (`workspaceTabsFor` over `tabAllowed` and `contentModes`); a tab it cannot reach is not drawn.
 - **No old address is built** outside `workspace.js` (`#content`, `#sections`, `#guests`, `#people`): a link to a moved screen uses `tabAddress`.
-- **Today** (pages 1 and 2): the title and one line (D1's words), the Session group (client, date, a Live chip), then the readiness card
+- **Today** (pages 1 and 2): the title and one line (D1's words), the Session group (client and session since Prompt 47, and the pill), then the readiness card
   (its head says Ready or Not ready, with Check again, Go live or End session), each open check in its own decision box with a word and an
   icon, and Passed checks; then Previous sessions. Session settings are segmented radios and switches, saved as they change; Share and the
   status beside them. `readinessHead` and `sessionRowWords` (`lib/admin/today-view.js`) hold the words.
@@ -2221,6 +2221,38 @@ The record is [REFACTOR-46.md](REFACTOR-46.md).
   where the words are drawn, never on words that are stored, exported or compared; never type a non-breaking space by hand in markup. A test
   that compares visible text reads U+00A0 as a space.
 - `scripts/migration-tests/line-endings.spec.ts` holds these on every screen of the walk-through at 1024, 1280, 1440 and 1920 px.
+
+## Rules from Prompt 47 (Today picks a client and a session, with no date; keep them holding)
+
+The record is [REFACTOR-47.md](REFACTOR-47.md); the design is pages 1 and 2 of [PMS-Admin-Updated-designs.pdf](design/PMS-Admin-Updated-designs.pdf).
+
+- **Today chooses among sessions that exist and never makes one.** Go live starts exactly the selected session: an id equal to
+  `sessionIdFor(client, date)` through `goLive` (`activateClient` finds it, so nothing is created), any other through `startPlannedSession`. The
+  writes, the access check and the requests are those of each path as it was. With no session selected Go live is off and says
+  "Pick a session to go live." (`NO_SESSIONS.why`, `goLiveWhy`). Sessions are added on the client's page (Clients, Session and team).
+- **Two listboxes** (`admin/TodayPicker.svelte`): a combobox button with `aria-haspopup="listbox"`, the list's options in groups; arrows, Home,
+  End, type-ahead (each opening starts its own), Enter or Space, Esc; the focus stays on the field, which takes it when the list opens (Safari
+  does not focus a clicked button); rows at least 44 px. The keys' rules are `listboxMove` and `typeAheadIndex`.
+- **Client**: only clients the person may run (`can('events.run', …)` over the session's client, id and date), in three groups: Live now,
+  Upcoming (soonest first), Other clients (by name); chips "Live" and "Next: 12 Dec". Choosing a client selects its own session (live, else the
+  soonest upcoming). Sessions of an archived client are never offered.
+- **Session**: the client's live and upcoming sessions (upcoming: not started, not live, dated today or later), live first, each
+  "Session name | Date & Time" (`sessionOptionLabel`; no title is "<Client> session") with a chip, Upcoming (amber outline) or
+  "Live | N participants" (green). A session chosen elsewhere (Previous sessions) is listed too while it is selected. Empty: the placeholder
+  "No upcoming sessions" and one row, "Add a session in Clients", which opens `#clients/<client>`.
+- **The pill** (`statusWords`, `role="status"`): Upcoming, "Live | N participants", In progress or Ended for the selected session; none without
+  one. "Live since" is its tooltip. There is no meta row (client, date, session, participants, live since) and no session id on Today.
+- **The default selection** (`defaultPick`): the live session; else the next upcoming; else the person's remembered choice (`rememberPick`,
+  localStorage `todayPick` per person, memory when storage is refused); else nothing. Never a session the person may not run. A choice made
+  while a load is reading wins over what that load chose.
+- **Addresses**: links the app writes use `#today?session=<id>` (`todayHash`); the old `#today?client=&date=` still selects that day's session,
+  and a link to a session the person cannot open says so (`linkPick`).
+- **The ready card** offers Check again and End session while the selected session is the live one, else Check again and Go live; Check again
+  stays on while live. The one-live notice shows under the fields only when another session is live.
+- **Clients → Sessions**: Title optional (placeholder "<Client> session"), the date the next free day; status words Upcoming, Live, In progress,
+  Ended (`sessionStatus`, also Previous sessions' word for a session not started); upcoming first, then the newest.
+- `scripts/test-today-sessions.js` holds the rules; `scripts/migration-tests/today-pickers.spec.ts` the fields at 1280, 1440 and 1920 px, the
+  empty state, the round trip through Clients, the links and the pill's contrast; `a11y.spec.ts` runs axe with each list open.
 
 ## Architecture (Prompt 44; keep it holding)
 

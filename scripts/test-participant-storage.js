@@ -1873,6 +1873,8 @@ describe('the boundaries this phase relies on', () => {
     // roles as they are (`pms.welcome.` and a hash of who they are, holding a hash of the roles): never a client, a session, an answer or a name.
     // Prompt 38: the admin page's smart defaults (lib/admin/admin-defaults.js) keep, in this browser, a person's last choices on forms (a session's start
     // time, the QR sheet's paper and cards to a page) under `pms.prefs.` and a hash of who they are: never a client, a session, an answer or a name.
+    // Prompt 47: through the same smart defaults, Today keeps the ids of the client and session the person last chose (`todayPick`), so the
+    // fields open on them: two ids, as the address #today?session=<id> holds one; never a client's or a session's data, an answer or a name.
     assert.deepEqual(users.sort(), ['migration/src/App.svelte', 'migration/src/admin/WelcomeStrip.svelte', 'migration/src/lib/admin/admin-defaults.js', 'migration/src/lib/effects/effects.ts', 'migration/src/lib/motion/motion.ts', 'migration/src/lib/participant/answer-store.js', 'migration/src/lib/participant/participantData.ts', 'migration/src/lib/participant/session.svelte.ts']);
     // Phase 20: lib/participant/participantData.ts keeps, for this tab only, the card picked on a confidence check screen and not yet confirmed
     // (`cec-check-pick:`), so a reload shows it picked: an answer not given yet, like the answers not saved yet, never a client or a session.

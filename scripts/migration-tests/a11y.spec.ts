@@ -6,6 +6,7 @@ import { PIN, activityRow, adminUrl, chooseTab, ds, openAdmin, startLocal, stopL
 import { a11yPack, axeCheck, describeFindings, notLivePage, openParticipant, themedSite, THEMES, THEME_KEYS, walkParticipant, type Finding } from './a11y-support.js';
 import { newFake, pageUrl, serveSharePoint } from './sharepoint.js';
 import { sharePointFolderPath } from '../deployment-config.js';
+import { pickTodayClient, plannedSession } from './today-support.js';
 
 // Phase 8, part C: axe-core at WCAG 2.1 A and AA (wcag2a, wcag2aa, wcag21a, wcag21aa) on every participant screen and state, in four looks
 // (the default one, Kroger's and Domino's sample themes, and one with a LIGHT primary colour), on the unsupported-browser page, and on every
@@ -136,6 +137,7 @@ test.describe('admin', () => {
   test('the PIN gate, then every tab, its dialogs and views, at a laptop width and on a phone', async ({ page }) => {
     test.setTimeout(240_000);
     await seedPack(ds, a11yPack());
+    await ds.planSession(plannedSession('c-kroger', 'kroger', today)); // (Prompt 47: Today goes live on a session that exists)
     const findings: Finding[] = [];
     await useServer(page, local);
     for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
@@ -154,7 +156,17 @@ test.describe('admin', () => {
 
       // Today: nothing live, a client picked, then live.
       findings.push(...await check(page, `admin ${at}: Today, nothing live`));
-      await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Kroger' });
+      await pickTodayClient(page, 'Kroger');
+      // (Prompt 47: each field's list, open, with its groups and chips, and the pill.)
+      await page.locator('#today-client').click();
+      await expect(page.getByRole('listbox')).toBeVisible();
+      findings.push(...await check(page, `admin ${at}: Today, the Client list open`));
+      await page.keyboard.press('Escape');
+      await page.locator('#today-session').click();
+      await expect(page.getByRole('listbox')).toBeVisible();
+      findings.push(...await check(page, `admin ${at}: Today, the Session list open`));
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('listbox')).toHaveCount(0);
       // (Prompt 32: on a laptop the ready checks fold into one line; Prompt 38: "N checks passed", at every width. It is opened, so that axe reads
       // the fold's control and every ready row too.)
       await expect(page.locator('[data-check="lists"]')).toBeAttached();

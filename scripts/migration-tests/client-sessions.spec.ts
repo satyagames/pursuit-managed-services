@@ -3,6 +3,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
+import { localDate } from '../../migration/src/lib/admin/admin-today.js';
+import { chooseToday, pickTodayClient } from './today-support.js';
 
 // Prompt 21, Phase 3: a client's page (boards 5 and 6) and Today's new flow in the BUILT admin page, signed in as a person of the new lists (no PIN),
 // against the mocked SharePoint REST. An Admin plans two sessions on one day (the second needs a title) and picks the team (whole client, or selected
@@ -28,8 +30,8 @@ async function site(who: ReturnType<typeof me>) {
   return fake;
 }
 /** A session planned ahead, as the client's page writes it. */
-const planned = (fake: Fake, id: string, startTime: string, title: string, sequence: number) => fake.add('sessions', {
-  Title: title, AppId: id, ClientId: 'c-kroger', SessionDate: `${DAY}T00:00:00Z`, SectionIds: '[]', Status: 'not-started', ParticipationMode: 'staff',
+const planned = (fake: Fake, id: string, startTime: string, title: string, sequence: number, day = DAY) => fake.add('sessions', {
+  Title: title, AppId: id, ClientId: 'c-kroger', SessionDate: `${day}T00:00:00Z`, SectionIds: '[]', Status: 'not-started', ParticipationMode: 'staff',
   ActivityFlow: 'sequential', ConfidenceCheck: false, StartTime: startTime, Sequence: sequence, Period: 'FY27-Q2', PlannedDate: '2026-10-29T09:00:00Z',
 });
 
@@ -65,8 +67,9 @@ test.describe('a client\'s page: sessions and team', () => {
     await page.locator('.part__head').getByRole('button', { name: 'Add session' }).click();
     await page.getByLabel('Date', { exact: true }).fill(DAY);
     await page.getByLabel('Start time').fill('14:00');
-    await expect(page.getByLabel('Title'), 'a new session starts with a title').not.toHaveValue('');
-    await page.getByLabel('Title').fill(''); // (to see the rule for a second session that day)
+    // (Prompt 47: the title is optional; the field starts empty and its placeholder is the name Today gives a session without one.)
+    await expect(page.getByLabel('Title')).toHaveValue('');
+    await expect(page.getByLabel('Title')).toHaveAttribute('placeholder', 'Kroger session');
     await page.getByTestId('create-session').click();
     await expect(page.getByRole('alert')).toHaveText('Give this session a title: the client has another session that day.');
     await page.getByLabel('Title').fill('Afternoon');
@@ -78,7 +81,7 @@ test.describe('a client\'s page: sessions and team', () => {
     await expect(rows.nth(1)).toContainText('2 of 2 today');
     await expect(rows.nth(1)).toContainText('Afternoon');
     await expect(rows.nth(1)).toContainText('FY27-Q2');
-    await expect(rows.nth(1)).toContainText('Planned');
+    await expect(rows.nth(1)).toContainText('Upcoming'); // (Prompt 47: Upcoming, Live, In progress or Ended)
     expect(fake.lists.get('sessions')!.filter((row) => row.ClientId === 'c-kroger' && String(row.AppId).startsWith(`kroger-${DAY}-`)).map((row) => row.AppId).sort())
       .toEqual([`kroger-${DAY}-0900`, `kroger-${DAY}-1400`]);
     // A session with a team of its own: once planned, the team form opens on it and the Client team heading takes the focus.
@@ -134,33 +137,39 @@ test.describe('Today: the Admin plans, the Producer starts', () => {
     await expect(page.getByRole('button', { name: 'Go live' })).toHaveCount(0);
   });
 
-  test('a Producer picks one of the day\'s two sessions and starts it; the next is told plainly that one session is live at a time; with nothing planned, ask an Admin', async ({ page }) => {
+  // (Prompt 47: Today lists the client's live and upcoming sessions in its Session field, so the day is a week ahead; there is no date field.)
+  test('a Producer picks one of the day\'s two sessions and starts it; the next is told plainly that one session is live at a time', async ({ page }) => {
+    const day = localDate(new Date(Date.now() + 7 * 86_400_000));
     const fake = await site(me('raedla', 'Aedla, Rajeshwar'));
-    planned(fake, `kroger-${DAY}-0900`, '09:00', 'Morning', 1);
-    planned(fake, `kroger-${DAY}-1400`, '14:00', 'Afternoon', 2);
+    planned(fake, `kroger-${day}-0900`, '09:00', 'Morning', 1, day);
+    planned(fake, `kroger-${day}-1400`, '14:00', 'Afternoon', 2, day);
     const served = await open(page, fake);
     await page.getByRole('tab', { name: 'Today' }).click();
-    await page.getByLabel('Client').selectOption({ label: 'Kroger' });
-    await page.getByLabel('Date', { exact: true }).fill(DAY);
-    await page.getByLabel('Date', { exact: true }).dispatchEvent('change');
-    const session = page.getByLabel('Session', { exact: true });
-    await expect(session.locator('option')).toHaveText(['09:00, Morning, 1 of 2 today, Planned', '14:00, Afternoon, 2 of 2 today, Planned']);
-    await axe(page, 'Today with the day\'s sessions');
-    const ready = page.getByTestId('readiness-summary').filter({ hasText: /^Ready to go live/ }); // (readiness is checked again after each pick: Go live waits for it; the bar says it too)
+    await expect(page.locator('#today-date')).toHaveCount(0);
+    await pickTodayClient(page, 'Kroger');
+    await expect(page.locator('#today-session')).toContainText('Morning | ');
+    await page.locator('#today-session').click();
+    const options = page.getByRole('listbox').getByRole('option');
+    await expect(options).toHaveCount(2);
+    await expect(options.nth(0)).toContainText('Morning | ');
+    await expect(options.nth(0)).toContainText('9:00\u00a0AM');
+    await expect(options.nth(0)).toContainText('Upcoming');
+    await expect(options.nth(1)).toContainText('Afternoon | ');
+    await expect(options.nth(1)).toContainText('2:00\u00a0PM');
+    await axe(page, 'Today with the session list open');
+    await page.keyboard.press('Escape');
+    const ready = page.getByTestId('readiness-summary').filter({ hasText: /^Ready to go live/ }); // (readiness is checked again after each pick: Go live waits for it)
     await expect(ready).toBeVisible();
     await page.getByRole('button', { name: 'Go live' }).click();
     await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();
-    expect(fake.item('appsettings', 'default').ActiveSessionId).toBe(`kroger-${DAY}-0900`);
-    await session.selectOption(`kroger-${DAY}-1400`);
-    await expect(page.getByTestId('one-live')).toHaveText('One session can be live at a time. Going live with this one takes the place of Kroger, 4 Nov 2026, 09:00, Morning for participants; that session is not ended.');
+    expect(fake.item('appsettings', 'default').ActiveSessionId).toBe(`kroger-${day}-0900`);
+    await chooseToday(page, 'session', 'Afternoon');
+    await expect(page.getByTestId('one-live')).toContainText('One session can be live at a time. Going live with this one takes the place of Kroger, ');
+    await expect(page.getByTestId('one-live')).toContainText('Morning for participants; that session is not ended.');
     await expect(ready).toBeVisible();
     await page.getByRole('button', { name: 'Go live' }).click();
     await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();
-    expect(fake.item('appsettings', 'default').ActiveSessionId).toBe(`kroger-${DAY}-1400`);
-    await page.getByLabel('Date', { exact: true }).fill('2026-11-05');
-    await page.getByLabel('Date', { exact: true }).dispatchEvent('change');
-    await expect(page.getByText('No session is planned for Kroger on 2026-11-05.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Go live' })).toBeDisabled();
+    expect(fake.item('appsettings', 'default').ActiveSessionId).toBe(`kroger-${day}-1400`);
     expect(served.unexpected).toEqual([]);
   });
 });

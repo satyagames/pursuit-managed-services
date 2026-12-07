@@ -181,6 +181,8 @@ body.admin a:not(.btn) {
 .chip--outline { background: var(--adm-surface); box-shadow: inset 0 0 0 1px var(--adm-ink); }
 .chip--amber { background: var(--adm-warn-wash); box-shadow: inset 0 0 0 1px var(--adm-warn); color: var(--adm-warn-ink); }
 .chip--live { background: var(--adm-primary-wash-2); color: var(--adm-primary); text-transform: uppercase; }
+.chip[data-kind='upcoming'] { background: var(--adm-surface); box-shadow: inset 0 0 0 1px var(--adm-warn); color: var(--adm-warn-ink); }
+.chip[data-kind='live'] { background: var(--adm-primary-wash-2); box-shadow: inset 0 0 0 1px var(--adm-primary); color: var(--adm-primary); }
 
 /* In a row (a question's type), a chip is as tall as its words. */
 .row__main .chip {

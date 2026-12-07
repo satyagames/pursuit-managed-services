@@ -39,7 +39,7 @@ test('an idle screen (Clients) checks its sign-in once after ten quiet minutes, 
 
 test('a busy screen (Today refreshes every 10 seconds) adds no request in ten minutes', async ({ page }) => {
   const fake = await open(page, '#today');
-  await expect(page.getByTestId('participants')).toHaveText('0');
+  await expect(page.getByTestId('session-pill')).toContainText('Live | 0 participants'); // (Prompt 47: the pill)
   await quiet(page);
   fake.reset();
   for (let minute = 0; minute < 11; minute += 1) {

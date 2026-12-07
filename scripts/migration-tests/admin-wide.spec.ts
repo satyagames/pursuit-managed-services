@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chooseTab, ds, openAdmin, startLocal, stopLocal, today, type Local } from './admin-local.js';
+import { pickTodayClient, plannedSession, todayPill } from './today-support.js';
 
 // Prompt 32, step 1 (Prompt 45 redrew it: one centred container up to 1,440 px, a 64 px bar, a client's workspace): the admin page uses the whole laptop screen. No container is capped (the 1,120 px of admin.css and the 1,000 px of the legacy
 // sheet are gone): the content runs edge to edge with clamp(16px, 2vw, 32px) at the sides. At 1,100 px and wider the brand, the section tabs and the
@@ -18,6 +19,8 @@ const TABS = ['Today', 'Clients', 'Results'];
 
 let local: Local | undefined;
 test.beforeEach(async () => { local = await startLocal(); });
+// (Prompt 47: Today goes live on a session that exists, so a test that picks Domino's plans its session today first.)
+const planDominos = () => ds.planSession(plannedSession('c-dominos', 'dominos', today));
 test.afterEach(async () => { await stopLocal(local); local = undefined; });
 
 /** Where the bar's parts and the tab's first heading are, in the window's pixels. */
@@ -126,10 +129,11 @@ const inView = (page: Page, name: string) => page.getByRole('button', { name, ex
 // the open checks come first, each in its own box, then the passed checks, listed. On Domino's, ready with one warning.
 test('Today on a laptop: two columns; the readiness head first, with Go live in it and in view; the passed checks listed', async ({ page }) => {
   await mkdir(pictures, { recursive: true });
+  await planDominos();
   for (const size of LAPTOPS) {
     await page.setViewportSize(size);
     await openAdmin(page, local!);
-    await page.getByLabel('Client', { exact: true }).selectOption({ label: "Domino's" });
+    await pickTodayClient(page, "Domino's");
     await expect(page.getByTestId('readiness-summary')).toContainText('Ready to go live');
     const at = `Today at ${size.width} x ${size.height}`;
     const zones = await columnsOf(page);
@@ -148,10 +152,11 @@ test('Today on a laptop: two columns; the readiness head first, with Go live in 
 // End session is in the readiness card's head, and Session settings are open by default.)
 test('Today live at 1366 x 650: the settings column scrolls with the page when it does not fit; End session is in the readiness head; the radios set the session', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 650 });
+  await planDominos();
   await openAdmin(page, local!);
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: "Domino's" });
+  await pickTodayClient(page, "Domino's");
   await page.getByRole('button', { name: 'Go live', exact: true }).click();
-  await expect(page.getByTestId('live-chip')).toHaveText('Live');
+  await expect(todayPill(page)).toContainText('Live | 0 participants');
   const side = page.locator('.today__side');
   const fits = await side.evaluate((element) => element.scrollHeight + 88 <= window.innerHeight);
   await expect(side).toHaveAttribute('data-sticky', String(fits));

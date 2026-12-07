@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { sha256Hex } from '../../migration/src/lib/admin/sha256.js';
-import { newFake, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
+import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
+import { localDate } from '../../migration/src/lib/admin/admin-today.js';
+import { pickTodayClient, plannedSession } from './today-support.js';
 import { LIBRARY, LISTS, VERSION } from '../../migration/src/lib/schema/pms-schema.js';
 import { makePlan } from '../../migration/src/lib/setup/provision.js';
 
@@ -254,11 +256,13 @@ test('a new site from nothing: plan, Create (which marks it ready), an admin, th
   await samples.getByRole('button', { name: 'Seed sample clients' }).click();
   await expect(samples.getByRole('status')).toContainText('Complete: 76 created, 0 completed, 0 already present.', { timeout: 30_000 });
 
+  // (Prompt 47: Today goes live on a session that exists; the producer plans Kroger's under Clients, here through the data layer.)
+  await onSite(fake, (ds) => ds.planSession(plannedSession('c-kroger', 'kroger', localDate())));
   await page.goto(pageUrl('admin.html'));
   await page.getByRole('textbox', { name: 'PIN' }).fill('482916');
   await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(page.getByRole('tab', { name: 'Today' })).toBeVisible();
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Kroger' });
+  await pickTodayClient(page, 'Kroger');
   const goLive = page.getByRole('button', { name: /^(Go live|Going live\.\.\.|Checking\.\.\.)$/ });
   await expect(goLive).toBeEnabled({ timeout: 15_000 });
   await goLive.click();

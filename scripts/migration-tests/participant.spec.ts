@@ -359,7 +359,8 @@ test('Admin session end/reopen failures stay retryable and stale polls cannot un
   await stale;
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   await expect(reopen).toBeVisible();
-  await expect(page.getByTestId('live-chip')).toHaveText('Not live yet'); // (Prompt 45: the head's chip)
+  await expect(page.getByTestId('today-line')).toContainText('Nothing is live yet.'); // (Prompt 47: the head's line; the pill says the session ended)
+  await expect(page.getByTestId('session-pill')).toContainText('Ended');
   fixture.failNextSessionUpdate = true;
   await reopen.click();
   await expect(page.locator('.toast')).toContainText('Synthetic session update failure');
@@ -570,8 +571,10 @@ test('Admin Today and Guests and QR: live session, visit mode, roster, QR codes,
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
   // The session that is live, and the identification switch, are on Today.
-  await expect(page.getByTestId('participants')).toHaveText('1');
-  await expect(page.getByText('session-a', { exact: true })).toBeVisible();
+  // (Prompt 47: the pill says it, and the session is the Session field's choice; its id is no longer written on Today.)
+  await expect(page.getByTestId('session-pill')).toContainText('Live | 1 participant');
+  await expect(page.locator('#today-session')).not.toHaveText('');
+  await expect(page.getByText('session-a', { exact: true })).toHaveCount(0);
   await page.getByRole('radio', { name: 'Personal QR code' }).check();
   await expect(page.locator('.toast')).toContainText('Guests now scan a personal QR code');
   expect(fixture.records.sessions[0].participationMode).toBe('client-visit');

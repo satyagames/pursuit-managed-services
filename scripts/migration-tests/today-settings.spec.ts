@@ -2,7 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { newFake, pageUrl, seedAndGoLive, serveSharePoint, type Fake } from './sharepoint.js';
+import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, type Fake } from './sharepoint.js';
+import { pickTodayClient, plannedSession, todayPill } from './today-support.js';
 import { STAFF_MODE_WARNING, localDate } from '../../migration/src/lib/admin/admin-today.js';
 
 // Prompt 45 (design pages 1 and 2; it was Prompt 43's chips and Change / Hide): Today's Session settings. Its head says "Changes are saved as you
@@ -33,7 +34,7 @@ async function site(who: ReturnType<typeof me>, role: string, { live = 'c-kroger
 async function open(page: Page, fake: Fake, query = '') {
   await serveSharePoint(page, fake);
   await page.goto(`${pageUrl('admin.html')}${query}`);
-  await expect(page.getByTestId('live-chip')).toHaveText(/^(Live|.+ is live)$/);
+  await expect(todayPill(page)).toContainText('Live | '); // (Prompt 47: the pill of the selected session, the live one)
   await expect(card(page).getByRole('heading', { name: 'Session settings' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -235,12 +236,13 @@ test('motion off: the card folds and opens with no animation', async ({ page }) 
 test('Go live on another client: the card stays open and speaks of the new live session', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const fake = await site(SUPER, 'Super admin');
+  await onSite(fake, (ds) => ds.planSession(plannedSession('c-dominos', 'dominos', today))); // (Prompt 47: Today goes live on a session that exists)
   await open(page, fake);
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: "Domino's" });
+  await pickTodayClient(page, "Domino's");
   await page.getByTestId('go-live').click();
   const dialog = page.getByRole('dialog');
   if (await dialog.isVisible().catch(() => false)) await dialog.getByRole('button').last().click();
-  await expect(page.getByTestId('live-chip')).toHaveText('Live');
+  await expect(todayPill(page)).toContainText('Live | 0 participants');
   await expect(card(page)).toContainText("For Domino's");
   await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true');
 });

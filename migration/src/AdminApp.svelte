@@ -278,7 +278,8 @@
     liveDisplay = null;
     wallPage = false;
     if (next === 'clients') clientsHash = address;
-    try { window.history.replaceState(window.history.state, '', next === 'clients' ? address : hashOfTab(next)); } catch { /* the tab still switches */ }
+    // (Prompt 47: Today's address keeps the session it is asked to select, #today?session=<id>, and the old ?client= and ?date=.)
+    try { window.history.replaceState(window.history.state, '', next === 'clients' || next === 'today' ? address : hashOfTab(next)); } catch { /* the tab still switches */ }
     await tick();
     document.getElementById(`admin-tab-${next}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     return true;
