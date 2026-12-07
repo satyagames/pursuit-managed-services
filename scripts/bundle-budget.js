@@ -661,3 +661,15 @@ export const PHASE_47 = Object.freeze({
   participantAfter: 193_942, adminAfter: 722_668,
   participantUtilities: PHASE_11A.participantUtilities,
 });
+
+/**
+ * Prompt 49 (Edit a session: a session's date, start time and title changed on the client's page), measured from where Prompt 48 left the pages
+ * (b027d9c: participant 193,942 B, as Prompt 47 left it). Every page carries the whole data layer, so its one new call, updateSessionPlan
+ * (lib/data/planning.js), is on the participant page too: the owner allowed it 262 B (7 Dec 2026). Its Tailwind rules stay its own. The admin page is
+ * held to its 730,000 B budget. `participantAfter` and `adminAfter` are the pages when the work stopped.
+ */
+export const PHASE_49 = Object.freeze({
+  participantBefore: 193_942, adminBefore: 722_891, participantAllowance: 262,
+  participantAfter: 194_196, adminAfter: 725_350,
+  participantUtilities: PHASE_11A.participantUtilities,
+});

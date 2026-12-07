@@ -16,7 +16,7 @@
 
   type Client = { id: string; name: string; slug?: string; status?: string; logoUrl?: string | null; industry?: string | null; region?: string | null };
 
-  let { client, clients = [], access = null, onEdit, editor, onToast, onTags }: {
+  let { client, clients = [], access = null, onEdit, editor, onToast, onTags, onEditingSession, onReveal }: {
     client: Client;
     /** Every client Clients read: the suggestions for Industry and Region. */
     clients?: Client[];
@@ -28,6 +28,9 @@
     onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
     /** (Prompt 45) Its Industry and Region as just saved, for the clients list it goes back to. */
     onTags?: (tags: { industry: string; region: string }) => void;
+    /** (Prompt 49) Edit session opened or closed, for the breadcrumb; and this tab brought into sight before the form asks something. */
+    onEditingSession?: (editing: boolean) => void;
+    onReveal?: () => void;
   } = $props();
 
   let settings = $state<any>(null);
@@ -88,7 +91,8 @@
     <ClientAbout client={shown} {clients} {access} onSaved={(saved) => { tags = saved; onTags?.(saved); }} {onToast} {onEdit} />
     {@render editor?.()}
     <p class="adm-message" data-testid="one-live-limit">{ONE_LIVE_LIMIT}</p>
-    <ClientSessions {client} {access} {sessions} {settings} {users} {assignments} {fiscalStartMonth} bind:open={planning} onPlanned={(words, id, ownTeam) => void planned(words, id, ownTeam)} {onToast} />
+    <ClientSessions {client} {access} {sessions} {settings} {users} {assignments} {fiscalStartMonth} bind:open={planning} onPlanned={(words, id, ownTeam) => void planned(words, id, ownTeam)}
+      onSaved={changed} onStale={load} onEditing={onEditingSession} {onReveal} {onToast} />
     <ClientTeam {client} {access} {sessions} {users} {assignments} preset={teamFor} bind:open={teaming} onChanged={(words) => void changed(words)} {onToast} />
   {/if}
 </section>

@@ -127,7 +127,8 @@ export const LIST_WRITES = Object.freeze({
   library: ops(['brand.edit', 'content.edit', 'guests.manage'], ['brand.edit', 'content.edit', 'guests.manage'], ['brand.edit', 'content.edit', 'guests.manage', 'results.delete']),
   // (Prompt 21, Phase 5: a session's summary is written by whoever ends the session or rebuilds it, a Producer's or a Super admin's run of it, and deleted
   // with the session's data.)
-  sessionsummary: ops(['events.run'], ['events.run'], ['results.delete']),
+  // (Prompt 49: an Admin who moves an ended session moves its summary's period and day with it; saveSessionSummary tries a create first.)
+  sessionsummary: ops(['events.run', 'clients.manage'], ['events.run', 'clients.manage'], ['results.delete']),
   // (Prompt 27, Part 4: who is in PMS access managers, PMS staff and PMS leadership, and ensureuser before an add, a Super admin's alone; the guard also
   // refuses any group but those three, whose ids lib/access/site-access.js learned. A group's settings and its making stay Setup's.)
   sitegroup: ops(['roles.global'], [], ['roles.global']),

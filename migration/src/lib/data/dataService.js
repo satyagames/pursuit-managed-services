@@ -115,7 +115,7 @@ export {
   searchDirectory, updateAccessRecord, removeAccessRecord,
 } from './access-people.js';
 export {
-  planSession, startSession,
+  planSession, startSession, updateSessionPlan,
 } from './planning.js';
 export {
   saveSessionSummary, readSessionSummaries,

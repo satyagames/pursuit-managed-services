@@ -92,7 +92,7 @@ test.describe('a client\'s page: sessions and team', () => {
     await page.getByTestId('create-session').click();
     await expect(page.getByRole('heading', { name: 'Team', exact: true })).toBeFocused();
     await expect(page.getByLabel('Selected sessions')).toBeChecked();
-    await expect(page.getByLabel('5 Nov 2026, 10:30')).toBeChecked();
+    await expect(page.getByLabel('5 Nov 2026, 10:30', { exact: true })).toBeChecked(); // (Prompt 49: the row's Edit button names the session too)
     expect(served.unexpected).toEqual([]);
   });
 
@@ -171,5 +171,139 @@ test.describe('Today: the Admin plans, the Producer starts', () => {
     await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();
     expect(fake.item('appsettings', 'default').ActiveSessionId).toBe(`kroger-${day}-1400`);
     expect(served.unexpected).toEqual([]);
+  });
+});
+
+// Prompt 49: Edit a session.
+test.describe('a client\'s page: editing a session', () => {
+  const admin = () => site(me('pulmathur', 'Mathur, Pulkit'));
+  const row = (page: Page, id: string) => page.getByTestId('client-sessions').locator(`tr[data-session-id="${id}"]`);
+  const stored = (fake: Fake, id: string) => fake.lists.get('sessions')!.find((each) => each.AppId === id)!;
+  const later = (days: number) => localDate(new Date(Date.now() + days * 86_400_000));
+
+  test('Edit opens the form filled in; Save waits for a change; the row updates, keeps the id, and the focus comes back to its Edit button', async ({ page }) => {
+    const day = later(7);
+    const fake = await admin();
+    planned(fake, 'kroger-a', '09:00', 'Morning', 1, day);
+    planned(fake, 'kroger-b', '14:00', 'Afternoon', 2, day);
+    const served = await open(page, fake);
+    await openKroger(page);
+    await expect(page.getByTestId('client-sessions').getByRole('columnheader', { name: 'Actions' })).toBeAttached();
+    const button = row(page, 'kroger-a').getByRole('button', { name: /^Edit session / });
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await button.click();
+    const heading = page.getByRole('heading', { name: 'Edit session for Kroger' });
+    await expect(heading).toBeFocused();
+    await expect(page.getByTestId('breadcrumb')).toContainText('Edit session');
+    await expect(page.getByLabel('Date', { exact: true })).toHaveValue(day);
+    await expect(page.getByLabel('Start time')).toHaveValue('09:00');
+    await expect(page.getByLabel('Title')).toHaveValue('Morning');
+    await expect(row(page, 'kroger-a')).toContainText('Editing');
+    await expect(page.getByTestId('save-session')).toBeDisabled();
+    await axe(page, 'Edit a session');
+    await page.getByRole('button', { name: 'Change team below' }).click();
+    await expect(page.getByRole('heading', { name: 'Team', exact: true })).toBeFocused();
+    await page.getByLabel('Start time').fill('14:00');
+    await page.getByTestId('save-session').click();
+    await expect(page.getByRole('alert')).toHaveText('The client already has a session at that date and time.');
+    await page.getByLabel('Start time').fill('16:00');
+    await page.getByLabel('Title').fill('Evening');
+    await page.getByTestId('save-session').click();
+    await expect(page.getByText(`Session updated: ${day} at 16:00`)).toBeVisible();
+    await expect(row(page, 'kroger-a')).toContainText('Just updated');
+    await expect(row(page, 'kroger-a')).toContainText('Evening');
+    await expect(row(page, 'kroger-a')).toContainText('2 of 2 today');
+    await expect(button).toBeFocused();
+    expect([stored(fake, 'kroger-a').StartTime, stored(fake, 'kroger-a').Title, stored(fake, 'kroger-a').Sequence, stored(fake, 'kroger-b').Sequence]).toEqual(['16:00', 'Evening', 2, 1]);
+    expect(served.unexpected).toEqual([]);
+  });
+
+  test('Cancel goes back to the Edit button; a form with changes asks before the other one opens', async ({ page }) => {
+    const fake = await admin();
+    planned(fake, 'kroger-a', '09:00', 'Morning', 1, later(7));
+    await open(page, fake);
+    await openKroger(page);
+    const button = row(page, 'kroger-a').getByRole('button', { name: /^Edit session / });
+    await button.click();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(button).toBeFocused();
+    await button.click();
+    await page.getByLabel('Title').fill('Changed');
+    await page.locator('.part__head').getByRole('button', { name: 'Add session' }).click();
+    await expect(page.getByRole('dialog')).toContainText('You have changes that are not saved.');
+    await axe(page, 'Leave without saving');
+    await page.getByRole('dialog').getByRole('button', { name: 'Keep editing' }).click();
+    await expect(page.getByLabel('Title')).toHaveValue('Changed');
+    await page.locator('.part__head').getByRole('button', { name: 'Add session' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Leave without saving' }).click();
+    await expect(page.getByRole('heading', { name: 'Add a session to Kroger' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Edit session for Kroger' })).toHaveCount(0);
+    expect(stored(fake, 'kroger-a').Title).toBe('Morning');
+  });
+
+  test('a live session changes its title only; one that went live while being edited keeps its date and time', async ({ page }) => {
+    const day = later(7);
+    const fake = await admin();
+    planned(fake, 'kroger-a', '09:00', 'Morning', 1, day);
+    await open(page, fake);
+    await openKroger(page);
+    await row(page, 'kroger-a').getByRole('button', { name: /^Edit session / }).click();
+    await page.getByLabel('Start time').fill('10:00');
+    fake.item('appsettings', 'default').ActiveSessionId = 'kroger-a';
+    await page.getByTestId('save-session').click();
+    await expect(page.getByRole('alert').filter({ hasText: 'started' }).first()).toContainText('The session started while you were editing. Its date and time are fixed now.');
+    await expect(page.getByText('The session is running, so its date and time are fixed.')).toBeVisible();
+    await expect(page.getByLabel('Start time')).toHaveCount(0);
+    await expect(page.getByTestId('fixed-time')).toHaveText('09:00');
+    await axe(page, 'Edit a live session');
+    await page.getByLabel('Title').fill('Renamed');
+    await page.getByTestId('save-session').click();
+    await expect(row(page, 'kroger-a')).toContainText('Renamed');
+    expect(stored(fake, 'kroger-a').StartTime).toBe('09:00');
+  });
+
+  test('an ended session\'s new date asks first, and says the period it will count in', async ({ page }) => {
+    const fake = await admin();
+    planned(fake, 'kroger-a', '09:00', 'Morning', 1, '2026-10-29');
+    stored(fake, 'kroger-a').Status = 'completed';
+    await open(page, fake);
+    await openKroger(page);
+    await row(page, 'kroger-a').getByRole('button', { name: /^Edit session / }).click();
+    await page.getByLabel('Date', { exact: true }).fill('2027-01-15');
+    await page.getByTestId('save-session').click();
+    await expect(page.getByRole('dialog')).toContainText('Results for this session will count in FY27-Q3 instead of FY27-Q2.');
+    await axe(page, 'Change an ended session');
+    await page.getByRole('dialog').getByRole('button', { name: 'Keep editing' }).click();
+    expect(String(stored(fake, 'kroger-a').SessionDate).slice(0, 10)).toBe('2026-10-29');
+    await page.getByTestId('save-session').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Save changes' }).click();
+    await expect(row(page, 'kroger-a')).toContainText('FY27-Q3');
+    expect(String(stored(fake, 'kroger-a').SessionDate).slice(0, 10)).toBe('2027-01-15');
+  });
+
+  test('a Producer opens the client without the Session and team tab, so no Edit (the data layer refuses the write anyway: scripts/test-session-edit.js)', async ({ page }) => {
+    const fake = await site(me('raedla', 'Aedla, Rajeshwar'));
+    planned(fake, 'kroger-a', '09:00', 'Morning', 1, later(7));
+    await open(page, fake);
+    await page.getByRole('tab', { name: 'Clients' }).click();
+    const view = page.getByRole('button', { name: 'View details: Kroger' });
+    const heading = page.getByRole('heading', { name: 'Kroger', level: 2 });
+    await expect(view.or(heading).first()).toBeVisible();
+    if (await view.isVisible()) await view.click();
+    await expect(heading).toBeVisible();
+    await expect(page.getByRole('tab', { name: /^Session and team/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Edit session / })).toHaveCount(0);
+  });
+
+  test('an archived client says to restore it', async ({ page }) => {
+    const fake = await admin();
+    planned(fake, 'kroger-a', '09:00', 'Morning', 1, later(7));
+    fake.item('clients', 'c-kroger').Status = 'archived';
+    await open(page, fake);
+    await page.getByRole('tab', { name: 'Clients' }).click();
+    await page.getByText(/archived/i).first().click();
+    await expect(page.getByRole('heading', { name: 'Kroger', level: 2 })).toBeVisible();
+    await expect(page.getByText('Restore the client to edit its sessions.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Edit session / })).toHaveCount(0);
   });
 });

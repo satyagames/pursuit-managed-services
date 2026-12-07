@@ -91,6 +91,8 @@
   let qrWarning = $state('');
   let qrSessionDate = $state('');
   let qrCodes = $state<Token[]>([]);
+  /** (Prompt 49) Whether the workspace's Edit session form is open. */
+  let editingSession = $state(false);
   /** The client whose workspace is open (Prompt 45, design pages 5 to 17): a page of its own in the list's place, with four tab cards. */
   let workspace = $state<Client | null>(null);
   /** Its tab showing, and the tabs made so far: a tab is made the first time it is opened and kept, out of sight, while another shows. */
@@ -468,7 +470,7 @@
   <section class="panel ws" aria-labelledby="workspace-heading">
     <div class="ws__top">
       <button class="link ws__back" type="button" onclick={() => write('#clients')}><Icon name="arrow-left" size={16} />Back to clients</button>
-      <Breadcrumb parts={[{ label: 'Clients', onclick: () => write('#clients') }, { label: client.name }]} />
+      <Breadcrumb parts={[{ label: 'Clients', onclick: () => write('#clients') }, { label: client.name }, ...(editingSession && view === 'team' ? [{ label: 'Edit session' }] : [])]} />
     </div>
     <PageHead id="workspace-heading" headClass="ws__head" title={client.name} focusable bind:heading={workspaceHeading}
       description="Plan this client's sessions and choose who runs them; a Producer starts a session on Today.">
@@ -487,7 +489,7 @@
     {#key client.id}
       {#if opened.includes('team')}
         <div id="ws-panel-team" role="tabpanel" aria-labelledby="ws-tab-team" hidden={view !== 'team'}>
-          <ClientWorkspace {client} {clients} {access} {onToast} onTags={(saved) => { clients = clients.map((one) => one.id === client.id ? { ...one, ...saved } : one); }} onEdit={() => openEditor(client)} editor={editorOpen && inWorkspace ? clientEditor : undefined} />
+          <ClientWorkspace {client} {clients} {access} {onToast} onEditingSession={(on) => { editingSession = on; }} onReveal={() => { view = 'team'; }} onTags={(saved) => { clients = clients.map((one) => one.id === client.id ? { ...one, ...saved } : one); }} onEdit={() => openEditor(client)} editor={editorOpen && inWorkspace ? clientEditor : undefined} />
         </div>
       {/if}
       {#if opened.includes('activities') || opened.includes('brand')}

@@ -118,6 +118,61 @@ export function planSessionFor(api, client, form, { sessions, fiscalStartMonth =
   };
 }
 
+// (Prompt 49: editing a session. Its id never changes: every list of the session's data points at it.)
+
+/** Why another date and time is refused when the client already has a session then. */
+export const SAME_TIME = 'The client already has a session at that date and time.';
+
+/** The fields a stage lets a person change: a session that is running keeps its date and time. @param {string} stage stageOf() */
+export const editableFields = (stage) => (stage === 'Live' || stage === 'In progress' ? ['title'] : ['date', 'startTime', 'title']);
+
+/** Whether the form's date or time differ from the session's. @param {any} session @param {{ date: string, startTime: string }} form */
+const moved = (session, form) => form.date !== (session.date ?? '') || form.startTime !== (session.startTime ?? '');
+
+/** An ended session's new date or time is confirmed first. @param {string} stage @param {any} session @param {{ date: string, startTime: string }} form */
+export const needsConfirm = (stage, session, form) => stage === 'Ended' && moved(session, form);
+
+/**
+ * What is wrong with the Edit session form: New session's rules with the session itself left out, and no other session of the client at a new date
+ * and time. A date and time left as they are raise nothing (a session made before there were start times has none).
+ * @param {{ date: string, startTime: string, title: string }} form @param {{ sessions: any[], session: any, clientId: string }} context
+ * @returns {{ date?: string, startTime?: string, title?: string }}
+ */
+export function editProblems(form, { sessions, session, clientId }) {
+  const others = sessions.filter((each) => each.id !== session.id);
+  const problems = planProblems(form, { sessions: others, clientId });
+  if (!moved(session, form)) {
+    delete problems.date;
+    delete problems.startTime;
+  } else if (!problems.date && !problems.startTime && daySessionsOf(others, clientId, form.date).some((each) => each.startTime === form.startTime)) {
+    problems.startTime = SAME_TIME;
+  }
+  return problems;
+}
+
+/**
+ * The Sequence numbers a new date or time changes: the day left and the day joined, each numbered by start time; only those that differ.
+ * @param {any[]} sessions the client's, as they were @param {{ id: string, date: string, startTime: string }} edited
+ * @returns {{ id: string, sequence: number }[]}
+ */
+export function replanSessions(sessions, edited) {
+  const before = sessions.find((each) => each.id === edited.id);
+  if (!before || !moved(before, edited)) return [];
+  const after = sessions.map((each) => (each.id === edited.id ? { ...each, ...edited } : each));
+  return [...new Set([before.date, edited.date])].flatMap((date) => daySessionsOf(after, before.clientId, date)
+    .flatMap((each, at) => (each.sequence === at + 1 ? [] : [{ id: each.id, sequence: at + 1 }])));
+}
+
+/**
+ * The sentence of a move into another fiscal period; '' when the period is the same. `stored` is the period the session counts in now, when it has one.
+ * @param {string} oldDate @param {string} newDate @param {unknown} [fiscalStartMonth] @param {string} [stored]
+ */
+export function periodChange(oldDate, newDate, fiscalStartMonth = DEFAULT_FISCAL_START, stored = '') {
+  const from = text(stored) || periodOf(oldDate, fiscalStartMonth);
+  const to = periodOf(newDate, fiscalStartMonth);
+  return oldDate !== newDate && to && to !== from ? `Results for this session will count in ${to} instead of ${from || 'no period'}.` : '';
+}
+
 /**
  * The rows of a client's Sessions list (Prompt 47): the live one, then the upcoming ones soonest first, then the rest the latest day first; a day's
  * sessions by start time. Each: { session, when, sequence, title, period, stage }.

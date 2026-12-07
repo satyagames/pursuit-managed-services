@@ -138,6 +138,9 @@ export function writeGuard(access, titles, { now = () => new Date() } = {}) {
   guard.record = ({ key, op, row, changes, users, assignments }) => {
     if (!row) return;
     const options = { now: now() };
+    // (Prompt 49: a session's plan is changed by those who plan it. Asked here, by updateSessionPlan: the list's rule lets a Producer write a
+    // session to run it, and such a write sends every column of the item, so it cannot be told apart by its columns.)
+    if (key === 'sessions' && !can(access, 'clients.manage', { clientId: row.clientId, sessionId: row.id }, options)) throw new AccessDenied('clients.manage');
     let words = null;
     if (key === 'roleassignments') words = revokeProblem(access, row, assignments, options);
     else if (key === 'users' && op === 'update' && changes?.status === 'Disabled') words = disableProblem(access, row.id, assignments, users, options);
