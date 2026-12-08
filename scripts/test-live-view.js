@@ -5,7 +5,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  liveBrand, pagerStep, presentScaleFor, sectionTitleOf, sessionLabel, shownIndex, stepFrom, unreadableText,
+  LIVE_WORDS, crumbLabelOf, csvClientName, exportFailedText, liveBrand, metaLineOf, pagerStep, pickerMessage, presentScaleFor, sectionTitleOf, sessionLabel,
+  shownIndex, stepFrom, unreadableText,
 } from '../migration/src/lib/admin/live-view.js';
 import { unreadableNotice, wallUnreadableNotice } from '../migration/src/lib/results/unreadable.js';
 import { masterColours } from '../migration/src/lib/brand/legacy-colours.js';
@@ -90,5 +91,44 @@ describe('the Live display, worked out before it draws (Phase 17)', () => {
     const clients = [{ id: 'c-kroger', name: 'Kroger' }];
     assert.equal(sessionLabel({ id: 's1', clientId: 'c-kroger', date: '2026-10-22', status: 'in-progress' }, clients), 'Kroger · 2026-10-22 · in-progress');
     assert.equal(sessionLabel({ id: 's2', clientId: 'c-gone' }, clients), 'c-gone ·  · ');
+  });
+});
+
+// Prompt 51, Phase D: the words LiveDisplay.svelte wrote inline until its state moved to lib/admin/live-state.svelte.ts. Each is what it said.
+describe('the Live display, its words (Prompt 51, Phase D)', () => {
+  it('the picker says whether there is anything to choose', () => {
+    assert.equal(pickerMessage(2), 'Nothing is live. Choose a session.');
+    assert.equal(pickerMessage(0), 'There are no sessions yet.');
+  });
+
+  it('a session gone, a first read that failed, and a lost connection while it shows', () => {
+    assert.equal(LIVE_WORDS.loading, 'Loading results...');
+    assert.equal(LIVE_WORDS.missing, 'That session no longer exists.');
+    assert.equal(LIVE_WORDS.failed, 'Could not load results. Check your connection and retry.');
+    assert.equal(LIVE_WORDS.lost, 'Connection lost. Retrying...');
+  });
+
+  it('the line under the heading: the answers and the time once results are read, else what the page is doing', () => {
+    assert.equal(metaLineOf(true, { answers: 48, visits: 6 }, '11:59:18', ''), '48 answers from 6 iPads · updated 11:59:18');
+    assert.equal(metaLineOf(false, { answers: 0, visits: 0 }, '', 'Loading results...'), 'Loading results...');
+  });
+
+  it('the breadcrumb: the client and the date, else Session', () => {
+    assert.equal(crumbLabelOf(true, 'Kroger', '2026-09-18'), 'Kroger · 2026-09-18');
+    assert.equal(crumbLabelOf(true, 'Kroger', undefined), 'Kroger');
+    assert.equal(crumbLabelOf(true, '', ''), '');
+    assert.equal(crumbLabelOf(false, 'Kroger', '2026-09-18'), 'Session');
+  });
+
+  it('the summary CSV is named by the client name the display holds, trimmed, and by nothing when it holds none', () => {
+    assert.equal(csvClientName({ name: '  Kroger ' }), 'Kroger');
+    assert.equal(csvClientName({ name: 42 }), '');
+    assert.equal(csvClientName(null), '');
+    assert.equal(csvClientName(undefined), '');
+  });
+
+  it('an export that failed says why, or that the cause is unknown', () => {
+    assert.equal(exportFailedText(new Error('That session no longer exists.')), 'Export failed: That session no longer exists.');
+    assert.equal(exportFailedText('nope'), 'Export failed: Unknown error.');
   });
 });

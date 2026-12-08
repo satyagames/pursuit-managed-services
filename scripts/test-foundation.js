@@ -76,7 +76,8 @@ test('the shared export code still defaults to the old product name, and the Liv
   assert.match(source, /pptx\.company = producer;/);
   // (Prompt 34: the Live display and Results' Downloads make the pack through lib/exports/pack-download.js, which passes the name.)
   assert.match(await read('migration/src/lib/exports/pack-download.js'), /appName: APP_NAME/);
-  assert.match(await read('migration/src/admin/LiveDisplay.svelte'), /downloadPack\(kind, current, fileLook\)/);
+  // (Prompt 51, Phase D: the Live display's exports are in its state, lib/admin/live-state.svelte.ts.)
+  assert.match(await read('migration/src/lib/admin/live-state.svelte.ts'), /downloadPack\(kind, current, fileLook\)/);
 });
 
 test('the HTML shells no longer block zoom', async () => {

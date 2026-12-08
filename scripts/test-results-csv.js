@@ -117,7 +117,8 @@ describe('Summary by activity (CSV)', () => {
 
   it('is the Live display\'s Export CSV, and "All answers (CSV)" keeps the participant file\'s columns', async () => {
     assert.deepEqual([...CSV_COLUMNS], ['Client', 'Date', 'Participant', 'Activity', 'Question', 'First answer', 'Final answer', 'Correct', 'Correct on first try', 'Attempts', 'Answered at']);
-    const live = await readFile(new URL('../migration/src/admin/LiveDisplay.svelte', import.meta.url), 'utf8');
+    // (Prompt 51, Phase D: the Live display's exports are in its state, lib/admin/live-state.svelte.ts.)
+    const live = await readFile(new URL('../migration/src/lib/admin/live-state.svelte.ts', import.meta.url), 'utf8');
     assert.match(live, /downloadCsv\(current, \{ name: /, 'the Live display hands the client\'s name to the summary CSV');
     const buttons = await readFile(new URL('../migration/src/admin/ReportExports.svelte', import.meta.url), 'utf8');
     const labels = [...buttons.matchAll(/'(Leader report \(PDF\)|Summary by activity \(CSV\)|All answers \(CSV\))'/g)].map((match) => match[1]);

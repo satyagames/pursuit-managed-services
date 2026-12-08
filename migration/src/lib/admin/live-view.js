@@ -1,11 +1,12 @@
 // What the Live display works out for itself before it draws: the client's look, which question full screen shows and where Previous and Next take it, the type
 // size a window asks for, which keys move it, the heading over the question, the notice of answers that could not be read, and the words of a
-// session in the picker. Plain JS with JSDoc and no DOM or Svelte (scripts/test-live-view.js). Phase 17 moved these out of LiveDisplay.svelte
-// unchanged; reading, full screen and the exports stay there. Reads nothing and writes nothing.
+// session in the picker, and (Prompt 51, Phase D) the display's other words. Plain JS with JSDoc and no DOM or Svelte (scripts/test-live-view.js). Phase 17
+// moved these out of LiveDisplay.svelte unchanged; reading, full screen and the exports are lib/admin/live-state.svelte.ts. Reads nothing and writes nothing.
 
 import { embeddedAssetUrl } from '../brand/assets.js';
 import { masterColours } from '../brand/legacy-colours.js';
 import { withoutRetiredLogo } from '../brand/retired-logos.js';
+import { answersFrom } from '../results/chart-answers.js';
 import { namesByVisit, unreadableNotice, wallUnreadableNotice } from '../results/unreadable.js';
 
 /**
@@ -81,3 +82,32 @@ export function checkProgress(check) {
     after: { count: check.answeredAfter, percent: share(check.answeredAfter) },
   };
 }
+
+/** What the display says while it reads, when the session has gone, when its first read failed, and when a later read failed while it shows. */
+export const LIVE_WORDS = {
+  loading: 'Loading results...',
+  missing: 'That session no longer exists.',
+  failed: 'Could not load results. Check your connection and retry.',
+  lost: 'Connection lost. Retrying...',
+};
+
+/** The picker, when nothing is live: whether there is a session to choose. @param {number} count */
+export const pickerMessage = (count) => (count ? 'Nothing is live. Choose a session.' : 'There are no sessions yet.');
+
+/**
+ * "48 answers from 6 iPads · updated 11:59:18" once results are read, else what the page is doing.
+ * @param {boolean} read @param {{ answers: number, visits: number }} answered @param {string} updated @param {string} message
+ */
+export const metaLineOf = (read, answered, updated, message) => (read ? `${answersFrom(answered)} · updated ${updated}` : message);
+
+/**
+ * The breadcrumb's session (Prompt 34: "Results › Kroger · 2026-09-18 › Live"): its client and its date, else Session before it is read.
+ * @param {boolean} held @param {string} name @param {string | undefined} date
+ */
+export const crumbLabelOf = (held, name, date) => (held ? [name, date].filter(Boolean).join(' · ') : 'Session');
+
+/** The client's name the summary CSV is named by (Phase 13): the one the display holds, trimmed; '' when it holds none. @param {any} client (its stored row) */
+export const csvClientName = (client) => (typeof client?.name === 'string' ? client.name.trim() : '');
+
+/** What an export that failed says. @param {unknown} cause */
+export const exportFailedText = (cause) => `Export failed: ${cause instanceof Error ? cause.message : 'Unknown error.'}`;

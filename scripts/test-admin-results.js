@@ -129,7 +129,7 @@ describe('Results order stays on Results (Phase 16)', () => {
     const files = [
       'migration/src/lib/exports/leader-report.js', 'migration/src/lib/exports/leader-report-data.js', 'migration/src/lib/exports/resultsExport.js',
       'migration/src/lib/results/export-summary.js', 'migration/src/lib/results/results-chart-model.js', 'migration/src/lib/results/results-tally.js',
-      'migration/src/admin/LiveDisplay.svelte', 'scripts/oracle-results.js',
+      'migration/src/admin/LiveDisplay.svelte', 'migration/src/lib/admin/live-state.svelte.ts', 'scripts/oracle-results.js',
     ];
     for (const file of files) {
       const source = await readFile(path.join(ROOT, file), 'utf8');
@@ -185,10 +185,11 @@ describe('Results: the session page (Prompt 34)', () => {
   });
 
   it('Downloads holds every file in three groups, and the packs are made by the one maker the Live display uses', async () => {
-    const [exportsBox, live] = await Promise.all(['ReportExports.svelte', 'LiveDisplay.svelte'].map((file) => readFile(path.join(ROOT, 'migration/src/admin', file), 'utf8')));
+    // (Prompt 51, Phase D: the Live display's exports are in its state, lib/admin/live-state.svelte.ts.)
+    const [exportsBox, live] = await Promise.all(['admin/ReportExports.svelte', 'lib/admin/live-state.svelte.ts'].map((file) => readFile(path.join(ROOT, 'migration/src', file), 'utf8')));
     for (const words of ['For leaders', 'For the room', 'Data', 'Leader report (PDF)', 'Download PDF pack', 'Download PowerPoint pack', 'Summary by activity (CSV)', 'All answers (CSV)']) assert.ok(exportsBox.includes(words), words);
     assert.match(exportsBox, /<LookChoice /, 'the packs\' Light or Dark');
-    for (const source of [exportsBox, live]) assert.match(source, /from '\.\.\/lib\/exports\/pack-download\.js'/, 'one maker of the packs');
+    for (const source of [exportsBox, live]) assert.match(source, /from '\.\.\/(?:lib\/)?exports\/pack-download\.js'/, 'one maker of the packs');
   });
 });
 
