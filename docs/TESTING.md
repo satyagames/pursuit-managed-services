@@ -82,7 +82,7 @@ seven sizes.
 - `npm run validate:data` — runs [scripts/validate-data.js](../scripts/validate-data.js):
   checks `server/data/*.json` for duplicate IDs, dangling references, bidirectional
   section/question links, and valid enum values. Run after hand-editing any seed JSON.
-- `npm run test:storage` — runs `scripts/test-participant-storage.js` and `scripts/test-seeds.js`
+- `npm run test:storage` — runs `scripts/test-participant-storage.js` (its parts are in `scripts/participant-storage/`) and `scripts/test-seeds.js`
   (both also part of `npm test`): request budgets, races, resume, both response shapes, adapter
   parity, activation, the schema check and self-test, and the sample-client seeds, against the mocked
   SharePoint REST in [scripts/sharepoint-fake.js](../scripts/sharepoint-fake.js) and the real local
@@ -91,7 +91,7 @@ seven sizes.
 - `npm run go-live -- <clientId> [YYYY-MM-DD]` — makes a client today's client on the running local
   server (`activateClient`); with no argument it lists the clients. A local shortcut: the admin's
   **Today** screen does the same for a facilitator (Phase 5), on SharePoint too.
-- `npm run test:admin` — runs [scripts/test-admin-today.js](../scripts/test-admin-today.js) (also part of `npm test`):
+- `npm run test:admin` — runs [scripts/test-admin-today.js](../scripts/test-admin-today.js) (also part of `npm test`; its parts are in `scripts/admin-today/`):
   the Today and Clients rules (readiness, what is live, the switch confirmation, slugs, the stored theme,
   contrast of the admin colours) and the request counts of Today's load, poll and Go live against the
   mocked SharePoint REST and the local server. Run it after touching `migration/src/lib/admin-*.js`,

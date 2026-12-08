@@ -2292,7 +2292,10 @@ A refactor of structure only: the pages were compared with `pms-43`'s, picture b
 - **Tests and exports**: `npm test` runs `scripts/tests.manifest.json`'s groups; every `scripts/test-*.js` is in one group, or excluded with why
   (`scripts/test-package-scripts.js`, which also fails on a script key written twice). An exported name of `lib/` nothing else uses is listed,
   with why, in `scripts/unused-exports.baseline.json` (`npm run docs:check`). A `const` keeps its export even if only its own module reads it:
-  the bundler treats an exported const otherwise, and taking the export away made the pages bigger.
+  the bundler treats an exported const otherwise, and taking the export away made the pages bigger. A long suite that records requests is
+  split into parts in a folder of its own (`scripts/admin-today/`, `scripts/participant-storage/`: a `fixtures.js` and one file a theme, not
+  named `test-*`), which the old file imports in their old order and runs in one process, so its request baseline and its closing check that
+  no request reached another list still see every test (Prompt 51, Phase F).
 - **The refactor's pictures**: `npm run test:refactor` (build first) compares 31 screens with `test-results/refactor-before/`; record them
   again only on purpose (`-- --update-snapshots`), on a branch whose pages are the ones to keep.
 
