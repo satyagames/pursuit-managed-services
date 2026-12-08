@@ -201,4 +201,16 @@ describe('the loader core', () => {
     await core.refresh();
     assert.equal(seen.reads, 1);
   });
+
+  it('load() again (the dashboard reloads): the loading face again, a fresh read, and an old error cleared on success', async () => {
+    const { core, seen } = harness([new Error('Offline.'), ['a']]);
+    await core.load();
+    assert.equal(core.state, 'error');
+    const again = core.load();
+    assert.equal(core.state, 'loading');
+    await again;
+    assert.equal(core.state, 'ready');
+    assert.equal(core.error, '');
+    assert.deepEqual(seen.adopted, [['a']]);
+  });
 });

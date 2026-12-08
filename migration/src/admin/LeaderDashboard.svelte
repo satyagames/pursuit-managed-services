@@ -10,6 +10,8 @@
   import { focusHeading } from '../lib/common/focus.js';
   import { PER_PAGE, pageRows, pagerState } from '../lib/common/paging.js';
   import Pager from './ui/Pager.svelte';
+  import AsyncPanel from './ui/AsyncPanel.svelte';
+  import { createLoader } from '../lib/admin/loader.svelte.js';
   import { can, canView } from '../lib/access/can.js';
   import { readDashboard, rebuildSummaries } from '../lib/admin/session-summaries.js';
   import { BASELINES } from '../lib/results/index-math.js';
@@ -44,8 +46,6 @@
   let clients = $state<any[]>([]);
   let startMonth = $state(6);
   let minSample = $state<number | null>(null);
-  let loading = $state(true);
-  let error = $state('');
   let filters = $state<Filters>(defaultFilters());
   let open = $state<string[]>([]);
   let rebuilding = $state('');
@@ -85,26 +85,6 @@
     return savedView ? { ...defaultFilters({ startMonth }), ...savedView } as Filters : null;
   }
 
-  async function load() {
-    loading = true;
-    error = '';
-    if (emptyStateOf({ reach, summaries: [] })?.kind === 'no-scope') { loading = false; return; }
-    try {
-      const settings = await dataService.getAppSettings().catch(() => null) as { fiscalYearStartMonth?: number | null; minSample?: number | null } | null;
-      const month = Number(settings?.fiscalYearStartMonth);
-      startMonth = Number.isInteger(month) && month >= 1 && month <= 12 ? month : 6; // (ASSUMED June until the manager confirms it)
-      minSample = Number(settings?.minSample) > 0 ? Number(settings?.minSample) : null;
-      const read = await readDashboard(access, { startMonth });
-      summaries = read.summaries;
-      clients = read.clients;
-      if (mayRebuild) missing = await sessionsWithout(read.summaries);
-    } catch (cause) {
-      error = errorText(cause, 'Could not load the dashboard.');
-    } finally {
-      loading = false;
-    }
-  }
-
   /** The ended sessions the person may run that have no summary yet: what Rebuild would write. */
   async function sessionsWithout(have: any[]) {
     const reach = access ? reachOf(access) : null;
@@ -127,7 +107,7 @@
     } finally {
       rebuilding = '';
     }
-    await load();
+    await loader.load();
   }
 
   function saveView() {
@@ -168,16 +148,36 @@
     void tick().then(() => document.getElementById('dash-settings')?.focus());
   }
 
+  // (A reload, after Rebuild or a change of the reporting settings, shows the loading face again: load(), not refresh().)
+  const loader = createLoader({
+    read: async () => {
+      if (emptyStateOf({ reach, summaries: [] })?.kind === 'no-scope') return null;
+      const settings = await dataService.getAppSettings().catch(() => null) as { fiscalYearStartMonth?: number | null; minSample?: number | null } | null;
+      const month = Number(settings?.fiscalYearStartMonth);
+      startMonth = Number.isInteger(month) && month >= 1 && month <= 12 ? month : 6; // (ASSUMED June until the manager confirms it)
+      minSample = Number(settings?.minSample) > 0 ? Number(settings?.minSample) : null;
+      const read = await readDashboard(access, { startMonth });
+      return { read, missing: mayRebuild ? await sessionsWithout(read.summaries) : null };
+    },
+    adopt: (data) => {
+      if (!data) return;
+      summaries = data.read.summaries;
+      clients = data.read.clients;
+      if (data.missing) missing = data.missing;
+    },
+    isEmpty: (data) => data !== null && data.read.summaries.length === 0,
+    words: 'Could not load the dashboard.',
+    done: () => { const saved = restore(); filters = saved ?? defaultFilters({ startMonth }); if (saved) onHideNames(Boolean(saved.hideNames)); },
+  });
   onMount(() => {
-    void load().then(() => { const saved = restore(); filters = saved ?? defaultFilters({ startMonth }); if (saved) onHideNames(Boolean(saved.hideNames)); });
     void tick().then(() => focusHeading(heading));
   });
 </script>
 
 {#if settingsOpen}
-  <ReportingSettings {access} onBack={closeSettings} onSaved={() => void load()} {onToast} />
+  <ReportingSettings {access} onBack={closeSettings} onSaved={() => void loader.load()} {onToast} />
 {:else}
-<section class="panel dash" aria-busy={loading || Boolean(rebuilding)} aria-labelledby="dash-title">
+<section class="panel dash" aria-busy={loader.loading || Boolean(rebuilding)} aria-labelledby="dash-title">
   <PageHead id="dash-title" title="Leadership dashboard" focusable bind:heading
     description="Each figure comes from the sessions' summaries, written when a session ends. Press i beside a figure to see how it is worked out.">
     {#snippet actions()}
@@ -191,9 +191,9 @@
     {/snippet}
   </PageHead>
 
-  {#if loading}<p role="status">Loading the dashboard...</p>
-  {:else if error}<p class="error" role="alert">{error}</p>
-  {:else}
+  <AsyncPanel {loader}>
+  {#snippet skeleton()}<p role="status">Loading the dashboard...</p>{/snippet}
+  {#snippet content()}
     {#if mayRebuild && missing.length}
       <p class="notice dash__rebuild" role="status">
         {missing.length} ended {missing.length === 1 ? 'session has' : 'sessions have'} no summary yet, so {missing.length === 1 ? 'it is' : 'they are'} not in these figures.
@@ -469,7 +469,8 @@
       </section>
     {/if}
     {/if}
-  {/if}
+  {/snippet}
+  </AsyncPanel>
 </section>
 {/if}
 

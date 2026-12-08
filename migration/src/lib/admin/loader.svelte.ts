@@ -27,7 +27,7 @@ type Options<T> = {
   isEmpty?: (data: T) => boolean;
   /** The pause before that one more read; shortWait() unless given. */
   pause?: () => Promise<void>;
-  /** After the first read, right or wrong (a screen focuses its heading). */
+  /** After the first read of the visit, right or wrong (a screen focuses its heading); not after a later load(). */
   done?: () => void;
   /** False: the screen starts the first read itself (load()). */
   auto?: boolean;
@@ -40,7 +40,9 @@ export function createLoader<T>({ done, auto = true, pause = () => shortWait(), 
     pause,
     onChange: (now) => { view.state = now.state; view.error = now.error; },
   });
-  const load = () => core.load().then(() => { view.settled = core.settled; done?.(); });
+  let first = true;
+  /** The first read; called again, a read that shows the loading face again (the dashboard's reload). */
+  const load = () => core.load().then(() => { view.settled = core.settled; if (first) { first = false; done?.(); } });
   onMount(() => {
     if (auto) void load();
     return () => core.stop();
