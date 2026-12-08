@@ -116,6 +116,8 @@ const ADDED_48 = ['scripts/test-admin-clients-read.js'];
 /** Prompt 49: editing a session. */
 const ADDED_49 = ['scripts/test-session-edit.js'];
 // Prompt 50, Phase A: Setup's Overview and rail rules.
+// Prompt 51, Phase C: the admin's one loader, and the scan that every reading screen uses it.
+const ADDED_51 = ['scripts/test-loader-core.js', 'scripts/test-loader-use.js'];
 const ADDED_50 = ['scripts/test-setup-overview.js', 'scripts/test-setup-destructive.js', 'scripts/test-setup-sessions.js', 'scripts/test-setup-clients.js', 'scripts/test-setup-orphans.js', 'scripts/test-setup-pins.js', 'scripts/test-setup-backup.js', 'scripts/test-setup-activity.js'];
 
 describe('the test manifest (scripts/tests.manifest.json)', async () => {
@@ -144,7 +146,7 @@ describe('the test manifest (scripts/tests.manifest.json)', async () => {
   });
 
   it('runs, as npm test, exactly what the hand-written list ran, and the tests Prompt 44 (and 46, 47, 48, 49, 50) added', () => {
-    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44, ...ADDED_46, ...ADDED_47, ...ADDED_48, ...ADDED_49, ...ADDED_50].sort());
+    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44, ...ADDED_46, ...ADDED_47, ...ADDED_48, ...ADDED_49, ...ADDED_50, ...ADDED_51].sort());
   });
 
   it('gives every per-area npm script its suite, made of files the manifest knows, and package.json runs them all through scripts/run-tests.js', () => {

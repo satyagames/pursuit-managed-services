@@ -59,7 +59,9 @@
       "scripts/test-access-message.js",
       "scripts/test-admin-router.js",
       "scripts/test-admin-workspace.js",
-      "scripts/test-admin-clients-read.js"
+      "scripts/test-admin-clients-read.js",
+      "scripts/test-loader-core.js",
+      "scripts/test-loader-use.js"
     ],
     "results": [
       "scripts/test-results-chart-model.js",
