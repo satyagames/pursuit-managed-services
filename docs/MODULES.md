@@ -69,7 +69,7 @@ flowchart LR
 | `migration/src/components/` | The participant page's building blocks (Svelte): the shell, pills, buttons, the hero plate, tiles, the progress bar, the sound switch. | 17 |
 | `migration/src/dev/` | The styleguide, `#/styleguide` on the dev server only (absent from builds). | 2 |
 | `migration/src/lib/access/` | Roles and access (Prompt 21): the role matrix (board 10), the one check can(), AccessDenied, the data layer's write guard, who is signed in, grants and their guards, the audit writer, the copy of the old admins list. | 20 |
-| `migration/src/lib/admin/` | The admin page's rules and data: Today, Clients, Content, Guests and QR, Results, the Live display's session, the PIN check. | 43 |
+| `migration/src/lib/admin/` | The admin page's rules and data: Today, Clients, Content, Guests and QR, Results, the Live display's session, the PIN check. | 44 |
 | `migration/src/lib/brand/` | A client's look: deriving a readable theme from a colour, the stored theme, Brand Studio's rules, picture slots, cropping, compressing and naming. | 18 |
 | `migration/src/lib/common/` | Shared by the pages: the product name, the heading focus rule, kiosk lock-down, the polling schedule and its one timer, the admin page's address. | 10 |
 | `migration/src/lib/data/` | The data layer: dataService.js, the door every page imports, over its parts (core.js holds the state and alone talks to SharePoint REST or, on the local server, its JSON API), and grouping of long id lists into short reads. Every page carries it. | 25 |
@@ -137,8 +137,9 @@ The admin page's rules and data: Today, Clients, Content, Guests and QR, Results
 |---|---|---|
 | `admin-clients.js` | What the admin's Clients screen decides: the add/edit form's rules, the stored theme a form makes, the list's derived columns, who may be archived, and (Prompt 51, Phase D) the screen's words and small rules. | 23 exports |
 | `admin-content-views.js` | A client's Activities and Brand (Phase 18): the two views AdminContent.svelte draws inside a client's workspace. | `lookWord`, `CONTENT_VIEWS`, `DEFAULT_VIEW`, `viewById` |
-| `admin-content.js` | What the admin's Content and Guests screens decide: which activities belong where, in what order, what a pasted list of names means, what each guest's status is, what the CSV and the print sheet hold. | 41 exports |
+| `admin-content.js` | What the admin's Content screen decides: which activities belong where, in what order, the layouts and pictures of a question, and the words of a copy. | 41 exports |
 | `admin-defaults.js` | The admin's smart defaults (Prompt 38): what a form starts with, always editable, and what a person chose last, remembered in this browser. | `DEFAULTS`, `sessionNameFor`, `nextFreeDate`, `pageSizeFor`, `prefsKeyOf`, `recall`, `remember`, `pageStorage` |
+| `admin-guests.js` | What the admin's Guests & QR screen decides (Prompt 51, Phase E: moved unchanged out of lib/admin/admin-content.js, which passes it on, since only that screen, AdminGuests.svelte, and its print sheet, PrintSheet.svelte, use it): what a pasted list of names and groups means, each guest's status, the CSV of the guests and the print sheet's cards and pages. | 19 exports |
 | `admin-links.ts` | Links the facilitator hands out, and the QR image of one, and the address of Today with a session (Prompt 47). | `participantPageUrl`, `qrImage`, `copyText`, `todayHash` |
 | `admin-pin.js` | The admin page's PIN check (AdminApp.svelte). | `hashPin`, `login` |
 | `admin-results.js` | What Admin → Results works out for each iPad of a session: the name it shows, and where it has got to. | 26 exports |
