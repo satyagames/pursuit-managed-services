@@ -1,6 +1,6 @@
 // What the admin's Clients screen decides: the add/edit form's rules, the stored theme a form makes,
-// the list's derived columns, and who may be archived. Plain JS with JSDoc and no DOM, so
-// `node --test` runs it (scripts/test-admin-today.js). AdminClients.svelte only renders it.
+// the list's derived columns, who may be archived, and (Prompt 51, Phase D) the screen's words and small rules. Plain JS with JSDoc and no
+// DOM, so `node --test` runs it (scripts/test-admin-today.js). Its state is lib/admin/clients-state.svelte.ts; AdminClients.svelte renders it.
 //
 // Colours, logos, hero art and backgrounds are Brand Studio's (Phase 6). Here a client's look is whatever
 // its ThemeJson already holds; a new client gets the default Deloitte-blue palette from deriveTheme, and
@@ -229,3 +229,52 @@ export async function setClientStatus(api, client, status) {
   }
   return api.updateClient(client.id, { status });
 }
+
+/**
+ * What still refers to a client that was asked to be deleted, in the words of the toast; [] when nothing does.
+ * @param {{ sessions: number, tracks: number, tokens: number, live: boolean, activities: number, answers: number }} usage
+ * @returns {string[]}
+ */
+export function clientUsedBy({ sessions, tracks, tokens, live, activities, answers }) {
+  return /** @type {string[]} */ ([
+    sessions > 0 && 'a session',
+    tracks > 0 && 'a client track',
+    tokens > 0 && 'a QR token',
+    live && "today's live session",
+    activities > 0 && `${activities} activit${activities === 1 ? 'y' : 'ies'}`,
+    answers > 0 && `${answers} recorded answer${answers === 1 ? '' : 's'}`,
+  ].filter(Boolean));
+}
+
+/** The toast when a client in use is not deleted. @param {string} name @param {string[]} usedBy */
+export const usedByText = (name, usedBy) => `Can't delete ${name}: it's used by ${usedBy.join(', ')}.`;
+
+/** What Archive asks first. @param {string} name */
+export const archiveConfirm = (name) => `Archive ${name}? It stops appearing on Today and cannot go live until you restore it. Nothing is deleted.`;
+
+/** What Archive and Restore say once done. @param {string} name @param {'active' | 'archived'} status */
+export const statusToast = (name, status) => (status === 'archived' ? `${name} archived` : `${name} restored`);
+
+/** Why a check-in code could not be made. @param {unknown} cause @param {string} name the client's */
+export function qrFailureText(cause, name) {
+  const code = /** @type {{ code?: string } | null} */ (cause)?.code;
+  if (['session-not-active', 'session-missing', 'client-session-mismatch'].includes(code ?? '')) return `${name} is not live. Go live with it on Today first; a check-in code joins the live session.`;
+  if (code === 'visitor-required') return 'The live session is set to guests with personal codes. Make their codes under Guests & QR, inside the client.';
+  return cause instanceof Error ? cause.message : 'Could not create a check-in code.';
+}
+
+/** The hosts the iPads cannot open. */
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+/**
+ * The address a check-in code is made for: whether it is a full http(s) address (no code is drawn otherwise), and what to say about it.
+ * @param {string} address @returns {{ ok: boolean, warning: string }}
+ */
+export function qrAddress(address) {
+  const base = (() => { try { const value = new URL(address); return /^https?:$/.test(value.protocol) ? value : null; } catch { return null; } })();
+  if (!base) return { ok: false, warning: 'Enter a full address, like https://your-site/path/index.html.' };
+  return { ok: true, warning: LOCAL_HOSTS.includes(base.hostname) ? `Participant devices cannot open ${base.hostname}. Enter the address they use.` : '' };
+}
+
+/** The heading a tab card's press puts the focus on: Brand's and Activities' (as Content's strip did), none for the others. @param {string} id */
+export const tabHeadingId = (id) => (id === 'brand' ? 'brand-title' : id === 'activities' ? 'activities-heading' : '');

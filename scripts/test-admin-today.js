@@ -20,8 +20,8 @@ import {
   needsSwitchConfirmation, notLiveText, pollToday, startingClientId, switchDialog,
 } from '../migration/src/lib/admin/admin-today.js';
 import {
-  SLUG_PATTERN, clientProblems, clientRows, clientUsage, createClientRecord, defaultEventTitle, effectiveSlug, formOf, isClientLive, recentCodes,
-  setClientStatus, slugProblem, themeForSave, updateClientRecord,
+  SLUG_PATTERN, archiveConfirm, clientProblems, clientRows, clientUsage, clientUsedBy, createClientRecord, defaultEventTitle, effectiveSlug, formOf, isClientLive,
+  qrAddress, qrFailureText, recentCodes, setClientStatus, slugProblem, statusToast, tabHeadingId, themeForSave, updateClientRecord, usedByText,
 } from '../migration/src/lib/admin/admin-clients.js';
 import { resolveClientTheme } from '../migration/src/lib/brand/client-theme.js';
 import { schemaSpecs } from '../migration/src/lib/setup/setup-checks.js';
@@ -1066,4 +1066,48 @@ describe('on the local server', () => {
 it('no request of this suite reached a list that is not its own', () => {
   assert.deepEqual(STRAYS.map((entry) => `${entry.method} ${entry.title}`), []);
   assert.deepEqual(UNINDEXED.map((entry) => `${entry.list}.${entry.unindexed}`), [], 'and none filtered on a column the schema does not index');
+});
+
+// Prompt 51, Phase D: the words and small rules AdminClients.svelte wrote inline until its state moved to lib/admin/clients-state.svelte.ts.
+describe('Clients, its words and small rules (Prompt 51, Phase D)', () => {
+  it('a client still in use is not deleted, and the toast says by what', () => {
+    assert.deepEqual(clientUsedBy({ sessions: 0, tracks: 0, tokens: 0, live: false, activities: 0, answers: 0 }), []);
+    assert.deepEqual(clientUsedBy({ sessions: 2, tracks: 1, tokens: 3, live: true, activities: 1, answers: 1 }),
+      ['a session', 'a client track', 'a QR token', "today's live session", '1 activity', '1 recorded answer']);
+    assert.deepEqual(clientUsedBy({ sessions: 0, tracks: 0, tokens: 0, live: false, activities: 4, answers: 12 }), ['4 activities', '12 recorded answers']);
+    assert.equal(usedByText('Kroger', ['a session', '4 activities']), "Can't delete Kroger: it's used by a session, 4 activities.");
+  });
+
+  it('archive asks first; archive and restore say what happened', () => {
+    assert.equal(archiveConfirm('Kroger'), 'Archive Kroger? It stops appearing on Today and cannot go live until you restore it. Nothing is deleted.');
+    assert.equal(statusToast('Kroger', 'archived'), 'Kroger archived');
+    assert.equal(statusToast('Kroger', 'active'), 'Kroger restored');
+  });
+
+  it('a check-in code that could not be made says why', () => {
+    for (const code of ['session-not-active', 'session-missing', 'client-session-mismatch']) {
+      assert.equal(qrFailureText({ code }, 'Kroger'), 'Kroger is not live. Go live with it on Today first; a check-in code joins the live session.', code);
+    }
+    assert.equal(qrFailureText({ code: 'visitor-required' }, 'Kroger'), 'The live session is set to guests with personal codes. Make their codes under Guests & QR, inside the client.');
+    assert.equal(qrFailureText(new Error('Throttled'), 'Kroger'), 'Throttled');
+    assert.equal(qrFailureText(null, 'Kroger'), 'Could not create a check-in code.');
+    assert.equal(qrFailureText('nope', 'Kroger'), 'Could not create a check-in code.');
+  });
+
+  it('the address a check-in code is made for: a full http(s) address, and one the iPads can open', () => {
+    assert.deepEqual(qrAddress('https://site.example/sites/pms/index.html'), { ok: true, warning: '' });
+    assert.deepEqual(qrAddress('http://localhost:5173/'), { ok: true, warning: 'Participant devices cannot open localhost. Enter the address they use.' });
+    assert.deepEqual(qrAddress('http://127.0.0.1/'), { ok: true, warning: 'Participant devices cannot open 127.0.0.1. Enter the address they use.' });
+    assert.deepEqual(qrAddress('http://[::1]:8080/'), { ok: true, warning: 'Participant devices cannot open [::1]. Enter the address they use.' });
+    for (const bad of ['', 'site.example/index.html', 'ftp://site.example/', 'not a url']) {
+      assert.deepEqual(qrAddress(bad), { ok: false, warning: 'Enter a full address, like https://your-site/path/index.html.' }, bad);
+    }
+  });
+
+  it('a tab card pressed puts the focus on Activities\u2019 or Brand\u2019s heading, and on nothing for the others', () => {
+    assert.equal(tabHeadingId('brand'), 'brand-title');
+    assert.equal(tabHeadingId('activities'), 'activities-heading');
+    assert.equal(tabHeadingId('team'), '');
+    assert.equal(tabHeadingId('guests'), '');
+  });
 });
