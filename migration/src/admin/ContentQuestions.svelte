@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { errorText } from '../lib/admin/session-notice.js';
-  import { onMount, tick, untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { answersToQuestions, orphanNote } from '../lib/admin/adminData.js';
   import { layoutApplies, orderedContent } from '../lib/admin/admin-content.js';
   import { revealer, setLeaveGuard } from '../lib/admin/unsaved.js';
   import { questionLayout } from '../lib/participant/pager-logic.js';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
+  import AsyncPanel from './ui/AsyncPanel.svelte';
+  import { createLoader } from '../lib/admin/loader.svelte.js';
   import Icon, { type IconName } from './Icon.svelte';
   import { TYPE_ICON } from './icons.js';
   import QuestionEditor, { QUESTION_SPECS, type Draft, type Option, type Question, type QuestionType } from './QuestionEditor.svelte';
@@ -28,15 +29,12 @@
   // another activity once the facilitator clicks elsewhere, even while a save of this one is still on its way: every
   // write and every callback below uses the id it was opened with, never what `section` says by then.
   const sectionId = untrack(() => section.id);
-  let alive = true;
 
   const specs = QUESTION_SPECS;
 
   let questions = $state<Question[]>([]);
   let optionsByQuestion = $state<Record<string, Option[]>>({});
-  let loading = $state(true);
   let busy = $state(false);
-  let error = $state('');
 
   // ---- The editor, in place (Phase 16) ------------------------------------------------------------------------------------------
   // Edit opens the question's editor inside its own row, under its text, and Add question in a new row at the end of the list, where the
@@ -63,11 +61,23 @@
   /** Brings this screen into sight before it asks to leave (Content's Activities view may be out of sight then: Phase 18). */
   const reveal = revealer();
 
-  onMount(() => {
-    void refresh().catch((cause) => { if (alive) error = errorText(cause, 'Could not load the questions.'); })
-      .finally(() => { if (alive) loading = false; });
-    return () => { alive = false; };
+  /** One read for the activity's questions and options (one $batch on SharePoint), of the activity as it was when the read began. */
+  const loader = createLoader({
+    read: async () => {
+      const held = section;
+      return { held, content: await dataService.readActivityContent([held]) as { questions: Question[]; options: Option[] } };
+    },
+    adopt: ({ held, content }) => {
+      const ordered = orderedContent(held, content.questions, content.options) as (Question & { options: Option[] })[];
+      questions = ordered.map(({ options: _options, ...question }) => question);
+      optionsByQuestion = Object.fromEntries(ordered.map((question) => [question.id, question.options]));
+      // The question being edited was deleted elsewhere: say so, and keep what was typed.
+      if (editingId && editingId !== NEW && !questions.some((question) => question.id === editingId)) questionGone(typed);
+    },
+    isEmpty: ({ content }) => content.questions.length === 0,
+    words: 'Could not load the questions.',
   });
+  const refresh = () => loader.refresh();
 
   // Unsaved changes, as Brand Studio: the shell asks before it switches tab or locks, and the browser before the page is closed.
   $effect(() => {
@@ -77,20 +87,6 @@
     window.addEventListener('beforeunload', warn);
     return () => { remove(); window.removeEventListener('beforeunload', warn); };
   });
-
-  /** One read for the activity's questions and options (one $batch on SharePoint). */
-  async function refresh() {
-    if (!alive) return;
-    error = '';
-    const held = section;
-    const content = await dataService.readActivityContent([held]) as { questions: Question[]; options: Option[] };
-    if (!alive) return;
-    const ordered = orderedContent(held, content.questions, content.options) as (Question & { options: Option[] })[];
-    questions = ordered.map(({ options: _options, ...question }) => question);
-    optionsByQuestion = Object.fromEntries(ordered.map((question) => [question.id, question.options]));
-    // The question being edited was deleted elsewhere: say so, and keep what was typed.
-    if (editingId && editingId !== NEW && !questions.some((question) => question.id === editingId)) questionGone(typed);
-  }
 
   function questionKind(question: Question): string {
     const questionOptions = optionsByQuestion[question.id] ?? [];
@@ -181,13 +177,13 @@
     {onToast} {onChanged} onSaved={saved} onCancel={cancelled} onDirty={(now, draft) => { dirty = now; typed = draft; }} onGone={questionGone} />
 {/snippet}
 
-<div class="questions" aria-busy={loading || busy || editorBusy}>
+<div class="questions" aria-busy={loader.loading || busy || editorBusy}>
   <div class="panel__head questions__head">
     <div>
       <h3 id="questions-heading" data-testid="questions-title">{place ? `${place} · ` : ''}{section.title}</h3>
       <p class="muted small">Its questions. Changes to a live activity are live for participants.</p>
     </div>
-    <button class="btn btn--with-icon" type="button" data-add-question aria-expanded={editingId === NEW} aria-controls={editingId === NEW ? editorId(NEW) : undefined} onclick={() => request(NEW)} disabled={busy || loading || editorBusy}><Icon name="plus" />Add question</button>
+    <button class="btn btn--with-icon" type="button" data-add-question aria-expanded={editingId === NEW} aria-controls={editingId === NEW ? editorId(NEW) : undefined} onclick={() => request(NEW)} disabled={busy || loader.loading || editorBusy}><Icon name="plus" />Add question</button>
   </div>
 
   {#if gone}
@@ -197,10 +193,10 @@
     </div>
   {/if}
 
-  {#if loading}<p role="status">Loading content...</p>
-  {:else if error}<p class="error" role="alert">{error}</p>
-  {:else if questions.length === 0 && editingId !== NEW}<p class="muted">This activity has no questions yet.</p>
-  {:else}
+  <AsyncPanel {loader} none={questions.length === 0 && editingId !== NEW}>
+  {#snippet skeleton()}<p role="status">Loading content...</p>{/snippet}
+  {#snippet empty()}<p class="muted">This activity has no questions yet.</p>{/snippet}
+  {#snippet content()}
     <ul class="rows" aria-labelledby="questions-heading">
       {#each questions as question (question.id)}
         {@const questionOptions = optionsByQuestion[question.id] ?? []}
@@ -216,7 +212,8 @@
         <li class="row row--open row--new" data-question="new">{@render editorFor(null)}</li>
       {/if}
     </ul>
-  {/if}
+  {/snippet}
+  </AsyncPanel>
 </div>
 
 {#if asking}

@@ -193,4 +193,12 @@ describe('the loader core', () => {
     await core.load();
     assert.equal(core.error, '403 on the list', 'its own words, not the permission sentence of errorText');
   });
+
+  it('a refresh after stop() reads nothing', async () => {
+    const { core, seen } = harness([['a'], ['b']]);
+    await core.load();
+    core.stop();
+    await core.refresh();
+    assert.equal(seen.reads, 1);
+  });
 });

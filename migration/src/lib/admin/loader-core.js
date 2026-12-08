@@ -8,8 +8,8 @@
 // `settled` is whether a read of this visit (not a held one) has come back, right or wrong. The rule of Prompt 48, for every screen that says what an
 // empty answer is (`isEmpty`): an empty answer is not believed from one read; after `pause()` it is read once more and that answer stands, and an
 // empty answer is never held. A refresh that fails rejects and leaves the screen as it was (the screen says why, as it did); fail() shows the error
-// face. A screen may word its errors itself (`words` a function). Two refreshes at once are one read, unless a write was sent after that read began. After stop() nothing is drawn: the read is told to stop
-// (its AbortSignal) and a late answer is dropped.
+// face. A screen may word its errors itself (`words` a function). Two refreshes at once are one read, unless a write was sent after that read began. After stop() nothing is drawn and nothing more is read: the
+// read on its way is told to stop (its AbortSignal) and a late answer is dropped.
 
 import { heldRead, holdRead } from './list-cache.js';
 import { errorText } from './session-notice.js';
@@ -75,6 +75,7 @@ export function createLoaderCore({ read, adopt, words, key, writes = () => 0, is
     },
     /** Read again (after a write, or asked): rejects when it fails, and the screen stays as it was. */
     async refresh() {
+      if (stopped()) return;
       if (running && runningWrites === writes()) return running;
       if (running) await running.catch(() => {});
       if (running) return running;
