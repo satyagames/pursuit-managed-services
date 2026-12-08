@@ -61,7 +61,7 @@ On the Windows checkout the system Node is 20: run Node 22 from `.local/node22/n
 4. **Behaviour the tests pin stays pinned.** Write the failing test first and show it failing; never loosen or delete a test that guards live
    behaviour; never re-record a request baseline to make it pass (`--amend` only, see [docs/TESTING.md](docs/TESTING.md)).
 5. **SharePoint:** every item read names its columns (`selectOf`); a duplicate is 409 for 400, 409 or 500; no column named like a list-item property
-   (`DisplayName`); a list title only through `spTitle()` / `sharePointListTitles()`; schema version 8; the settings file is `pms-config.txt`.
+   (`DisplayName`); a list title only through `spTitle()` / `sharePointListTitles()`; schema version 9; the settings file is `pms-config.txt`.
    **Access** (Prompt 21): one check, `can()` in `lib/access/can.js`, over the reviewed role matrix (`lib/access/access-matrix.js`); the data layer
    asks the page's write guard before every write and throws `AccessDenied`; screens never decide access alone.
 6. **Only the data layer fetches** (`lib/data/core.js`; everything else imports `lib/data/dataService.js`), and `lib/settings/settings-file.js`, the settings file. Sounds and confetti only through
@@ -91,6 +91,8 @@ On the Windows checkout the system Node is 20: run Node 22 from `.local/node22/n
   `npm run test:devices`.
 - **An admin screen:** a component in `migration/src/admin/`, its rules as plain JS with tests in `lib/admin/`, its reads inside the screen's request
   budget (`scripts/test-admin-today.js` and the `*-sharepoint.spec.ts` specs count them), a timer only through `lib/common/page-watch.ts`.
+- **An admin screen that reads:** `createLoader` (`lib/admin/loader.svelte.ts`) and `AsyncPanel` (`admin/ui/AsyncPanel.svelte`), never a
+  `let loading = $state` of its own (`scripts/test-loader-use.js`); its state and rules in `lib/admin/<screen>-state.svelte.ts` and plain JS.
 - **An export:** build on the chart model and `lib/results/export-summary.js`; draw with primitives (no `doc.html()`, no html2canvas); load the
   library with `import()` in the admin page only; add read-back tests and mutations; look at the pages (`npm run look:exports`).
 - **A data call:** a function in the part of `lib/data/` it belongs to (state only in `core.js`, no part over 600 lines), passed on by `dataService.js`;

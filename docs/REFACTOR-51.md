@@ -35,7 +35,7 @@ alter behaviour is not made; it is listed under "Found, not changed".
 | `ALLOWED` in `scripts/test-boundaries.js` | 11 (see below) |
 | Admin screens on the loader | 0 of 11 |
 | Participant page `index.html` | 495,253 B; 194,011 B gzip -9; sha-256 `984d769f0d3caae8335ac031226e1eadd932d2bfcfa7defae5ee34dfff6f1248` |
-| Admin page `admin.html` | 2,083,341 B; 721,143 B gzip -9 (budget 730,000 B: 8,857 B left); sha-256 `df995361a2cd91f78d585b3267d023f400d0f3acc209ee655acabe00bda353ca` |
+| Admin page `admin.html` | 2,083,341 B; 721,143 B gzip -9 by the system's gzip; 725,349 B by node's zlib, the budget test's measure (budget 730,000 B: 4,651 B left; see Phase G); sha-256 `df995361a2cd91f78d585b3267d023f400d0f3acc209ee655acabe00bda353ca` |
 | Setup page `setup.html` | 1,378,751 B; 854,367 B gzip -9 (no budget); sha-256 `88aa7a9930f02fb7906ad9c0de23ac578a85a6fff26b346747854b08a39ac42a` |
 | Pictures | 31, recorded on `pms-50`, stable over two more runs |
 | Long suites | `test:report` 168 of 168; `test:report:mutations` 70 of 71 caught, the same one surviving as on `pms-43` ("The leader report's rules wear the client's colour again"); the oracle over 500 seeds, 0 differences, 7.1 s |
@@ -89,7 +89,7 @@ Not run here: WebKit and the long browser suite (both at the end of the work). P
 - [x] **D** Thin screens: `AdminToday`, `AdminResults`, `LiveDisplay`, `AdminClients`, each script now about 20 lines over a state module and tested rules.
 - [x] **E** The long JS modules: `admin-content.js` (Guests & QR rules out) and `leader-report-layout.js` (frame and four sections) split; four left, with why.
 - [x] **F** The two long node suites split by theme into parts their old files run in one process; `MatrixRating`'s sheet measured and its move dropped (it changed the page).
-- [ ] **G** The documents and the rules that keep it.
+- [x] **G** The documents and the rules that keep it: the decisions, the budget's own measure, before and after, and the next prompt's list.
 
 ## Notes from Phase A
 
@@ -159,7 +159,7 @@ Possible move grows the page, so it stays out either way.
   clock. It failed once in `npm test` while the machine was busy, then passed three times out of three alone and in the next full run (Prompt 50
   noted the same flake). It is left as it is: it guards live behaviour.
 
-723,874 B
+## Phase C: one loader for the admin's reads
 
 Three new pieces, and the eleven screens moved onto them one at a time, smallest first, a commit each (`51C-1` to `51C-11`):
 
@@ -208,7 +208,7 @@ After Phase C:
 |---|---|---|
 | Admin screens on the loader | 0 of 11 | 11 of 11 |
 | Participant `index.html` | sha-256 `984d769f...` | the same bytes |
-| Admin page (gzip -9) | 721,143 B | 724,149 B (+3,006 B; budget 730,000 B: 5,851 B left) |
+| Admin page (gzip -9) | 721,143 B | 724,149 B (+3,006 B, the system's gzip; the budget test measures higher, see Phase G) |
 | Setup page | 854,367 B | the same bytes |
 | `npm test` | 2,563 tests | 2,587 tests, all passing |
 | `check:svelte` | 565 files | 570 files, 0 errors, 0 warnings |
@@ -283,7 +283,7 @@ After Phase D:
 | Measure | Phase A | After C | After D |
 |---|---|---|---|
 | Participant `index.html` | sha-256 `984d769f...` | the same bytes | the same bytes |
-| Admin page (gzip -9) | 721,143 B | 724,149 B | 726,465 B (budget 730,000 B: 3,535 B left) |
+| Admin page (gzip -9) | 721,143 B | 724,149 B | 726,465 B (the system's gzip; the budget test measures higher, see Phase G) |
 | Setup page | 854,367 B | the same bytes | the same bytes |
 | `npm test` | 2,563 tests | 2,587 tests | 2,609 tests, all passing (about 20 s) |
 | `check:svelte` | 565 files | 570 files | 574 files, 0 errors, 0 warnings |
@@ -332,7 +332,7 @@ the part that holds its line, with the same text and the same tests. `test-bundl
 participant page may not carry.
 
 **Why the admin page grew by 1,436 B, and why it was kept.** Inside one closure the minifier shortened the helpers' names; across files they
-travel as properties of the frame, whose names it keeps. The owner chose to keep the split (2,412 B of the budget left).
+travel as properties of the frame, whose names it keeps. The owner chose to keep the split (929 B of the budget left by the budget test's measure; 2,412 B by the system's gzip, the figure given when the owner chose).
 
 **Left, with why.**
 - `lib/data/core.js` (590, cap 600): the batch reader sends requests and reads core's own state (`batchOff`, the digest, the request count, the
@@ -348,7 +348,7 @@ After Phase E:
 | Measure | Phase A | After D | After E |
 |---|---|---|---|
 | Participant `index.html` | sha-256 `984d769f...` | the same bytes | the same bytes |
-| Admin page (gzip -9) | 721,143 B | 726,465 B | 727,588 B (budget 730,000 B: 2,412 B left) |
+| Admin page (gzip -9) | 721,143 B | 726,465 B | 727,588 B (the system's gzip; 729,071 B by the budget test's measure: 929 B left, see Phase G) |
 | Setup page | 854,367 B | the same bytes | the same bytes |
 | `npm test` | 2,563 tests | 2,609 tests | 2,609 tests, all passing (19 s; one run took 34 s while the machine was busy) |
 | `check:svelte` | 565 files | 574 files | 580 files, 0 errors, 0 warnings |
@@ -404,7 +404,7 @@ After Phase F:
 | Measure | Phase A | After E | After F |
 |---|---|---|---|
 | Participant `index.html` | sha-256 `984d769f...` | the same bytes | the same bytes (the sheet's move was dropped) |
-| Admin page (gzip -9) | 721,143 B | 727,588 B | 727,588 B (budget 730,000 B: 2,412 B left) |
+| Admin page (gzip -9) | 721,143 B | 727,588 B | 727,588 B (the system's gzip; 729,071 B by the budget test's measure: 929 B left, see Phase G) |
 | Setup page | 854,367 B | the same bytes | the same bytes |
 | `npm test` | 2,563 tests | 2,609 tests | 2,609 tests, all passing (20 s) |
 | `check:svelte` | 565 files | 580 files | 580 files, 0 errors, 0 warnings |
@@ -415,3 +415,115 @@ After Phase F:
 **Found, not changed (Phase F).** `art-of-the-possible.spec.ts:277` fails in WebKit on pms-51 too: the admin's Results card shows no guest's
 picture. Playwright's WebKit on Windows cannot open a chosen picture (`docs/TESTING.md`, Prompt 23's suites). The other 103 tests of the four
 Art of the Possible specs pass (4 skipped).
+
+## Phase G: the documents, and the budget's own measure
+
+- `docs/DECISIONS.md`, "The codebase": three rows. The loader, enforced by `scripts/test-loader-use.js`, `test-loader-core.js` and
+  `test-admin-clients-read.js`. A screen's state and rules in `lib/admin/` (Phase D kept to it for its four screens). A moved name's old path
+  passing it on. The schema version is 9 there (it said 8, also in Prompt 50's decision 4), and in `CLAUDE.md` rule 5.
+- `CLAUDE.md`, "How to make a common change": "An admin screen that reads" (`createLoader` and `AsyncPanel`).
+- `docs/DATA-FLOW.md`, "What a long list reads": the admin's list reads run through the loader; the polled screens keep their timer.
+- `docs/MODULES.md` and `docs/project-map.json` regenerated; `npm run docs:check` passes.
+- The Phase C section of this record had lost its heading when it was written (51C); it is back.
+
+**The admin page was measured with another gzip than the budget's.** Every admin figure above is the system's `gzip -9`. The budget test
+(`npm run test:bundle`, `scripts/analyze-bundle.js`) measures with node's zlib at level 9, which reads higher on this page, and only its figure
+is held to the 730,000 B budget. By that measure the admin page was 725,349 B at Phase A (4,651 B of room, not 8,857) and is 729,071 B now:
+**929 B of room**, not 2,412. The test passes at every phase; the room left was smaller than this record said. The participant and Setup
+pages are the same bytes either way, so their figures stand. The tables above now say which measure each figure is.
+
+## Before and after
+
+| Measure | Before (`pms-50`, `cd3159c`) | After (`pms-51`) |
+|---|---|---|
+| Lines in `migration/src` (`.svelte`, `.js`, `.ts`; with the `.css`) | 53,617; 57,965 | 54,320; 58,668 (the loader, the four state modules, the parts' headers) |
+| Tracked files | 913 | 942 |
+| `scripts/test-*.js`; Playwright specs | 138; 98 | 140 (`test-loader-core.js`, `test-loader-use.js`); 98, and the suites' parts in `scripts/admin-today/` and `scripts/participant-storage/` |
+| `.svelte` over 450 lines | 13 | 10: `MatrixRating` 1,497; `LeaderDashboard` 782; `ActivityPager` 567; `Styleguide` 509; `BrandStudio` 494; `AdminGuests` 486; `App` 475; `AdminResults` 469; `QuestionEditor` 464; `ContentActivities` 453. `AdminToday` (370), `AdminClients` (353) and `LiveDisplay` (203) came under |
+| `.js` / `.ts` over 500 lines | 3: `leader-report-layout.js` 612; `core.js` 590; `admin-today.js` 504 | 3: `core.js` 590 (cap 600); `lib/admin/today-state.svelte.ts` 518 (Today's script, moved whole); `admin-today.js` 504. `leader-report-layout.js` is 89 |
+| `ALLOWED` in `scripts/test-boundaries.js` | 11 | 7 (Phase B: the fiscal period and the CSV cell moved down; three moves left, below) |
+| Admin screens on the loader | 0 of 11 | 11 of 11; no screen keeps a `let loading = $state` of its own |
+| The four screens' scripts (lines) | Today 488, Results 467, Live display 443, Clients 430 | 26, 24, 18, 23 |
+| Participant page `index.html` | 495,253 B; 194,011 B gzip -9; sha-256 `984d769f...` | the same bytes, the same sha-256 |
+| Admin page `admin.html` | 2,083,341 B; 721,143 B by the system's gzip; 725,349 B by the budget test | 2,096,095 B; 727,588 B by the system's gzip; 729,071 B by the budget test (budget 730,000 B: 929 B left) |
+| Setup page `setup.html` | 1,378,751 B; sha-256 `88aa7a99...` | the same bytes |
+| `npm test` | 2,563 tests in 517 suites, 19.3 s | 2,609 tests in 523 suites, all passing, 19.2 s |
+| `check:svelte` | 565 files, 0 errors, 0 warnings | 580 files, 0 errors, 0 warnings |
+| `test:bundle`; `test:baseline`; `docs:check` | 70 of 70; 38 of 38; passes (37 unused exports) | 70 of 70; 38 of 38; passes (37 unused exports) |
+| Request baselines | 20 files | the same 20 files, byte for byte (each sha-256 as listed under "Before"); none re-recorded or amended |
+| Pictures | 31 | 31 of 31, no difference, after every phase |
+| Long suites | `test:report` 168; mutations 70 of 71; the oracle 0 differences over 500 seeds, 7.1 s | `test:report` 168 of 168; mutations 70 of 71, the same survivor ("The leader report's rules wear the client's colour again"); the oracle 0 differences over 500 seeds, 7.1 s; `test:charts` 71 of 71 |
+| The long browser suite (Chromium and WebKit) | not run at Phase A | 1,442 passed, 86 failed, 22 skipped, 72 minutes. The failed tests run again on the Phase A pages: 64 fail the same way, and the other 22 are the picture spec run outside its own config (below). None is this work's. Firefox does not start on this machine |
+
+## What was done
+
+- **B**: the fiscal period to `lib/results/fiscal-period.js`, the CSV cell to `lib/results/csv-cell.js`; each old path passes them on.
+- **C**: one loader for the admin's reads (`loader-core.js`, `loader.svelte.ts`, `AsyncPanel.svelte`), and all eleven screens on it. Prompt 48's
+  one more read of an empty first answer is the loader's, for every list.
+- **D**: Today, Results, the Live display and Clients thin: each script about 20 lines over a factory in `lib/admin/<screen>-state.svelte.ts`,
+  and their words and small decisions in tested plain JS.
+- **E**: the Guests & QR rules out of `admin-content.js` into `admin-guests.js`; the leader report's layout into its frame and four sections.
+- **F**: the two long node suites into parts by theme, run by their old files in one process.
+- **G**: the documents and the decisions that keep it.
+
+## Found, not changed
+
+- **The admin page's room**: 929 B by the budget test's measure (above). The next change to the admin page has almost nothing to spend.
+- **Splitting costs the admin page bytes.** The minifier shortens a module's local names but not property names, so state handed to markup
+  through an object (Phase D, about 500 to 700 B a screen) and helpers handed between files (Phase E's layout, 1,436 B) cost bytes that the
+  same code in one closure did not.
+- `lib/admin/admin-content.js` has its own `csvCell` for the guest list, which guards a number as text (`-2` becomes `'-2`) where the report's
+  does not. Merging them would change one file's cells.
+- The build and `svelte-check` do not catch an undefined name in plain JS (Phases B and D each met one; a suite caught it).
+- `scripts/test-participant-storage.js`, "recording never waits for the network", asserts six recordings under 50 ms by the clock, and failed once
+  while the machine was busy (as Prompt 50 noted).
+- Browser specs that fail the same way on the Phase A pages: `admin-calm.spec.ts:64`, `clients-empty-read.spec.ts` (three tests),
+  `keyboard.spec.ts:343`, `brand-smoke.spec.ts:41` and `art-of-the-possible.spec.ts:277` in WebKit; `results-charts-greyscale.spec.ts:62` in
+  Chromium; `content-edit-in-place.spec.ts:91` in both; `sharepoint.spec.ts:41` and `:83`.
+- **The long browser suite** (`npm run test:migration`, Chromium and WebKit) adds, each failing the same way on the Phase A pages:
+  `effects-audio.spec.ts` (45 tests: WebKit here has no `OfflineAudioContext`), `admin-related.spec.ts` (3: focus after a jump),
+  `reflow.spec.ts` (2: every tab at 200% text at 820 px, and at 320 px wide, as Prompt 50 noted), `admin-palette.spec.ts`, `finale.spec.ts` (the shower not gone
+  by 11 s) and `flow.spec.ts` (the header), all in WebKit.
+- **`refactor-baseline.spec.ts` runs in the long suite too**, where its reference pictures (kept in `test-results/refactor-before/` for its own
+  config) are not found: its 11 tests fail in each browser, and Playwright writes the pictures it took into a folder beside the spec
+  (untracked; deleted after this run). Run again on the Phase A pages, every picture but Setup matched those of `pms-51`, in both browsers;
+  Setup shows the build's name, and the two builds had different names (under one name its bytes are the same). Leaving the spec out of the
+  long suite's config would stop both the failures and the stray folder.
+
+## Chosen not to do
+
+- **Three moves of Phase B**: the confidence check's records and the picture names (each makes the participant page smaller, so not
+  byte-identical) and the Art of the Possible stored format (it grows the page). Held in `test-results/refactor51-held/`. `ALLOWED` ends at 7,
+  not 2.
+- **`MatrixRating`'s sheet in a file**: 808 B smaller, but a global sheet loses its scoping and draws the matrix and the sound switch otherwise
+  (Phase F).
+- **`lib/data/core.js`, `lib/admin/admin-today.js`, `lib/setup/list-permissions.js`** not split: no part of each is one screen's alone, and
+  the batch reader keeps core's state (Phase E).
+- **`App.svelte`, `ActivityPager.svelte`, `QuestionEditor.svelte`** not thinned, as the brief says (the first two are byte-pinned participant
+  code; the third shares a sheet with the pager's editor).
+- **Timers**: Today and Guests & QR keep their own timers rather than the page watcher, which would change when they read.
+- **The test manifest**: unchanged, since the split suites still run as one process each (Phase F).
+- **A smaller admin page**: the brief hoped it would end smaller; it ends 3,722 B larger by the budget's measure (6,445 B by the system's
+  gzip), for the loader (about 880 B) and the property names above.
+
+## The owner's decisions, as built
+
+1. No component is split into children: logic moved to `lib/admin/*.svelte.ts` and plain JS, as Setup did.
+2. Code moves down to the layer that needs it and the old path passes it on, so nothing that imports it or reads it by path changed.
+3. The participant page is byte-identical after every phase. In F its one candidate change was dropped, because it changed the page.
+4. The loader's one extra read of an empty first result, from Prompt 48, applies to every admin list (except where a screen's `again()` says
+   not: a role that reaches only some clients, as Prompt 48 had it).
+
+## For the next prompt
+
+1. **The admin budget**: 929 B left by the test's measure. Decide the next budget, or a pass that only takes bytes away.
+2. **A participant page that may change if it gets smaller**: with that allowed, the check's records and the picture names can go in as held
+   (`ALLOWED` to 3; the page about 200 B smaller).
+3. **`lib/admin/today-state.svelte.ts`** (518) is over the 500-line target: Today's readiness and its schema check are the seams, if bytes allow.
+4. **`App.svelte`** (script 417), **`ActivityPager.svelte`** (400), **`QuestionEditor.svelte`** (367): participant code needs the page to change.
+5. **A check for undefined names in `lib/`'s plain JS**, with what the repository already has (`tsc` with `checkJs`), so the build's gap closes.
+6. **The surviving mutation**: a test that catches the leader report's rules wearing the client's colour.
+7. **The browser failures listed above**, and the long suite's below, to be triaged one by one; none is this work's.
+8. **`lib/data/core.js`** is at 590 of its 600 lines.
+9. **`refactor-baseline.spec.ts` out of the long suite's config** (`migration/playwright.config.ts`), so `npm run test:migration` neither fails
+   its 22 tests nor writes pictures beside the spec.
