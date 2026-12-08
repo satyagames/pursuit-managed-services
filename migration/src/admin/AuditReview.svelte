@@ -1,21 +1,19 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import PageHead from './ui/PageHead.svelte';
+  import AsyncPanel from './ui/AsyncPanel.svelte';
   import { nb } from '../lib/admin/text-wrap.js';
   // History of changes (Prompt 21, Phase 7): a Super admin's read-only review of the audit list (decision J), opened from People. It reads PMSAuditLog once
   // (as a person's history does) and filters it here (lib/access/audit-review.js: what was done, a person, from and to, 50 lines a page). Nothing on it
   // writes: a line is never changed or removed from the page, and the list's own permissions hold the same (lib/setup/list-permissions.js).
-  import { onMount } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { focusHeading } from '../lib/common/focus.js';
   import { AUDIT_FILTERS, AUDIT_PAGE, auditView } from '../lib/access/audit-review.js';
-  import { errorText } from '../lib/admin/session-notice.js';
+  import { createLoader } from '../lib/admin/loader.svelte.js';
 
   let { users, onBack }: { users: any[]; onBack: () => void } = $props();
 
   let lines = $state<any[]>([]);
-  let loading = $state(true);
-  let error = $state('');
   let heading = $state<HTMLElement>();
   let action = $state('');
   let person = $state('');
@@ -30,22 +28,23 @@
   let filtersOpen = $state(false);
   const clear = () => { action = ''; person = ''; from = ''; to = ''; page = 1; };
 
-  onMount(() => {
-    void (dataService.listAccessRecords('auditlog') as Promise<any[]>)
-      .then((read) => { lines = read; })
-      .catch((cause) => { error = errorText(cause, 'Could not read the history of changes.'); })
-      .finally(() => { loading = false; focusHeading(heading); });
+  const loader = createLoader({
+    read: () => dataService.listAccessRecords('auditlog') as Promise<any[]>,
+    adopt: (read) => { lines = read; },
+    isEmpty: (read) => read.length === 0,
+    words: 'Could not read the history of changes.',
+    done: () => focusHeading(heading),
   });
 </script>
 
-<section class="panel" aria-labelledby="audit-heading" aria-busy={loading}>
+<section class="panel" aria-labelledby="audit-heading" aria-busy={loader.loading}>
   <button class="btn btn--back" type="button" onclick={onBack}><Icon name="arrow-left" /> Back to people</button>
   <PageHead id="audit-heading" title="History of changes" focusable bind:heading
     description="Every time access was given, removed, turned off or on, and every person added, newest first. Nothing here can be changed." />
 
-  {#if loading}<p class="muted" role="status">Reading the history of changes...</p>
-  {:else if error}<p class="error" role="alert">{error}</p>
-  {:else}
+  <AsyncPanel {loader}>
+    {#snippet skeleton()}<p class="muted" role="status">Reading the history of changes...</p>{/snippet}
+    {#snippet content()}
     <!-- (Prompt 38: newest first, grouped by day; the filters folded, with a line of what they are now.) -->
     <details class="adm-fold" bind:open={filtersOpen}>
       <summary><Icon name="sliders" />Filters <span class="adm-fold__summary">{filtering ? 'Some changes are hidden' : 'Showing every change'}</span></summary>
@@ -88,7 +87,8 @@
         </nav>
       {/if}
     {/if}
-  {/if}
+    {/snippet}
+  </AsyncPanel>
 </section>
 
 <style>
