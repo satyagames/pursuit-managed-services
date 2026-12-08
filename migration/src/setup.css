@@ -196,6 +196,8 @@
 .setup-selected { margin: 0; align-self: center; font-weight: 600; }
 .setup-danger { margin-top: var(--adm-s4); }
 .setup-shell .setup-danger .fold { border-inline-start: 4px solid var(--adm-danger); }
+/* (Phase C) The folded header is a button of its own: the danger wash gives it an edge a person can see (scripts/migration-tests/setup-look.spec.ts). */
+.setup-shell .setup-danger .fold__button { background: var(--adm-danger-wash); }
 .setup-danger__line { margin-top: 0; color: var(--adm-danger-ink); font-weight: 600; }
 .setup-preview { font-weight: 600; text-wrap: pretty; }
 .setup-backup { padding: var(--adm-s2) var(--adm-s3); border-inline-start: 4px solid var(--adm-warn-line); background: var(--adm-warn-wash); }
@@ -261,3 +263,6 @@
 .setup-form label { font-weight: 600; margin-top: 8px; }
 .setup-form input { min-height: 44px; padding: 0 10px; font: inherit; max-width: 100%; }
 .setup-form button { justify-self: start; margin-top: 12px; }
+/* (Phase C) Clients and Cleanup share the Sessions table's look; their first column is a name, not a tick box. */
+.setup-shell .setup-clients th:first-child { width: auto; }
+.setup-cleanup__ids { overflow-wrap: anywhere; }

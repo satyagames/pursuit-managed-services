@@ -42,7 +42,7 @@ describe('the rail: each area in a word', () => {
   it('a ready site: Overview, This copy and Lists ready, Admins ready, the optional ones optional', () => {
     const states = areaStatuses(READY);
     assert.deepEqual(Object.fromEntries(Object.entries(states).map(([id, state]) => [id, state.word])), {
-      overview: 'Ready', copy: 'Ready', lists: 'Ready', admins: 'Ready', samples: 'Optional', selftest: 'Optional', move: 'Optional', sessions: 'Not checked',
+      overview: 'Ready', copy: 'Ready', lists: 'Ready', admins: 'Ready', samples: 'Optional', selftest: 'Optional', move: 'Optional', sessions: 'Not checked', clients: 'Not checked', cleanup: 'Not checked',
     });
     assert.deepEqual(Object.values(STATUS_WORDS), ['Ready', 'Needs attention', 'Optional', 'Not checked']);
   });
@@ -74,7 +74,11 @@ describe('the rail: each area in a word', () => {
   });
 
   it('(Phase B) the Manage group: Sessions, not checked until read, ready once read, optional for anyone who does not own the site', () => {
-    assert.deepEqual(AREAS.filter((area) => area.group === 'manage').map((area) => [area.title, area.target]), [['Sessions', 'sessions-heading']]);
+    assert.deepEqual(AREAS.filter((area) => area.group === 'manage').map((area) => [area.title, area.target]), [['Sessions', 'sessions-heading'], ['Clients', 'manage-clients-heading'], ['Cleanup', 'cleanup-heading']]);
+    assert.equal(areaStatuses({ ...READY, manage: { allowed: true, read: false, clients: true } }).clients.word, 'Ready', 'Clients read');
+    assert.equal(areaStatuses({ ...READY, manage: { allowed: true, read: false, orphans: 3 } }).cleanup.word, 'Needs attention', 'a scan that found orphans');
+    assert.equal(areaStatuses({ ...READY, manage: { allowed: true, read: false, orphans: 0 } }).cleanup.word, 'Ready', 'a scan that found none');
+    assert.equal(areaStatuses({ ...READY, manage: { allowed: false, read: false } }).cleanup.word, 'Optional');
     assert.equal(areaStatuses({ ...READY, manage: { allowed: true, read: true } }).sessions.word, 'Ready');
     assert.equal(areaStatuses({ ...READY, manage: { allowed: false, read: false } }).sessions.word, 'Optional');
     assert.equal(nextSteps({ ...READY, check: { lists: 16, problems: 0, listsWithProblems: 0 }, sizes: [{ key: 'responses', title: 'A', count: 4_700 }] })[0].target, 'sessions-heading',

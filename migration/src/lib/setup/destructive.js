@@ -43,7 +43,7 @@ export const phraseMatches = (typed, phrase) => phrase === null || typed === phr
  */
 export function backupRule({ kind, count }) {
   if (kind === 'expire' || kind === 'clear-live') return 'none';
-  if (kind === 'client' || count > 1) return 'required';
+  if (kind === 'client' || (kind === 'sessions' && count > 1)) return 'required';
   return 'nudge';
 }
 

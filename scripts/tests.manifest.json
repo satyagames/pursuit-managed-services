@@ -109,6 +109,8 @@
       "scripts/test-setup-overview.js",
       "scripts/test-setup-destructive.js",
       "scripts/test-setup-sessions.js",
+      "scripts/test-setup-clients.js",
+      "scripts/test-setup-orphans.js",
       "scripts/test-text-limits.js",
       "scripts/test-site-access-words.js",
       "scripts/test-site-access.js",

@@ -52,6 +52,7 @@ flowchart LR
   setup --> access
   setup --> admin
   setup --> brand
+  setup --> common
   setup --> data
   setup --> participant
   setup --> schema
@@ -81,15 +82,15 @@ flowchart LR
 | `migration/src/lib/results/` | Results counted and shown: the tally, the chart model (every number a chart shows), the palette, the figure on paper, names, the takeaways, where a tooltip goes. | 19 |
 | `migration/src/lib/schema/` | The lists and columns: `pms-schema.js`, the names every page carries, and `pms-schema-meta.js`, everything else about them (Setup, the tests and the generators only). | 3 |
 | `migration/src/lib/settings/` | How a page starts: the browser check, where its settings come from (`pms-config.txt`, the build, its address), which site and lists are its own, and the stop screen. | 8 |
-| `migration/src/lib/setup/` | The Setup page's own modules: the plan and Create, Mark the site as ready, the admins, the seed-file import, the sample clients and their pictures, the self-test's probes. | 16 |
+| `migration/src/lib/setup/` | The Setup page's own modules: the plan and Create, Mark the site as ready, the admins, the seed-file import, the sample clients and their pictures, the self-test's probes. | 19 |
 | `migration/src/pager/` | The pager: one question per screen, its answers, and an activity's completion screen. | 5 |
 | `migration/src/preview/` | The one door through which the admin page shows the participant's own screens and pieces (Brand Studio's preview, the activity preview, a guest's avatar): `index.ts`, re-exports only (Prompt 44). | 1 |
 | `migration/src/routes/` | The participant page's screens: Welcome, the Activities hub, the quiz route, the finale, "not live", the preview, and the old addresses that redirect. | 10 |
-| `migration/src/setup/` | Setup's pieces (Svelte): the copy panel, where the lists are, the plan view, and the sample pictures as data. | 16 |
+| `migration/src/setup/` | Setup's pieces (Svelte): the copy panel, where the lists are, the plan view, and the sample pictures as data. | 22 |
 | `migration/src/unsupported/` | The "needs a recent browser" notice: a page and an ES5 check, put into each HTML shell at build time. | 1 |
-| `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 184 |
+| `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 186 |
 | `scripts/local-site/` | The local PCOE stand-in (`npm run local:site`), its scenarios and VJR's dummy dataset, the screenshot harness and the measurements. | 11 |
-| `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 109 |
+| `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 110 |
 | `scripts/rehearsal-tests/` | The rehearsal of RUNBOOK.md on the mock with a package's own pages (`npm run test:rehearsal`). | 1 |
 | `scripts/schema-baseline/` | The schema as it was before Phase 10c-2b, and the scripts that translated the request baselines (each baseline names the one that touched it). | 12 |
 | `scripts/styleguide-tests/` | The styleguide's audit (`npm run test:styleguide`). | 1 |
@@ -132,7 +133,7 @@ The admin page's rules and data: Today, Clients, Content, Guests and QR, Results
 
 - **Imports from:** `lib/access`, `lib/brand`, `lib/common`, `lib/data`, `lib/exports`, `lib/participant`, `lib/results`, `lib/schema`
 - **Imported by:** `lib/exports`, `lib/results`, `lib/setup`, `src`, `src/admin`, `src/admin/ui`
-- **Node suites that import it:** `test-admin-clients-read.js`, `test-admin-content-views.js`, `test-admin-content.js`, `test-admin-defaults.js`, `test-admin-look.js`, `test-admin-results.js`, `test-admin-router.js`, `test-admin-today.js`, `test-admin-workspace.js`, `test-aop-editor.js`, `test-brand-studio-view.js`, `test-column-names.js`, `test-confidence-check.js`, `test-duplicates.js`, `test-fewer-calls.js`, `test-guest-group.js`, `test-guest-picture.js`, `test-hide-names.js`, `test-leader-dashboard.js`, `test-live-display.js`, `test-live-view.js`, `test-local-site.js`, `test-motion-switch.js`, `test-named-reads.js`, `test-paging.js`, `test-participant-names.js`, `test-reporting-settings.js`, `test-results-chart-model.js`, `test-results-wall.js`, `test-review-9a.js`, `test-review-9b.js`, `test-sample-pictures.js`, `test-schema-upgrade.js`, `test-scope.js`, `test-session-delete.js`, `test-session-edit.js`, `test-session.js`, `test-sessions-plan.js`, `test-setup-admins.js`, `test-sharepoint.js`, `test-text-limits.js`, `test-text-wrap.js`, `test-today-sessions.js`, `test-today-view.js`, `test-ux-12.js`
+- **Node suites that import it:** `test-admin-clients-read.js`, `test-admin-content-views.js`, `test-admin-content.js`, `test-admin-defaults.js`, `test-admin-look.js`, `test-admin-results.js`, `test-admin-router.js`, `test-admin-today.js`, `test-admin-workspace.js`, `test-aop-editor.js`, `test-brand-studio-view.js`, `test-column-names.js`, `test-confidence-check.js`, `test-duplicates.js`, `test-fewer-calls.js`, `test-guest-group.js`, `test-guest-picture.js`, `test-hide-names.js`, `test-leader-dashboard.js`, `test-live-display.js`, `test-live-view.js`, `test-local-site.js`, `test-motion-switch.js`, `test-named-reads.js`, `test-paging.js`, `test-participant-names.js`, `test-reporting-settings.js`, `test-results-chart-model.js`, `test-results-wall.js`, `test-review-9a.js`, `test-review-9b.js`, `test-sample-pictures.js`, `test-schema-upgrade.js`, `test-scope.js`, `test-session-delete.js`, `test-session-edit.js`, `test-session.js`, `test-sessions-plan.js`, `test-setup-admins.js`, `test-setup-sessions.js`, `test-sharepoint.js`, `test-text-limits.js`, `test-text-wrap.js`, `test-today-sessions.js`, `test-today-view.js`, `test-ux-12.js`
 
 | Module | What it is (its header) | Exports |
 |---|---|---|
@@ -208,7 +209,7 @@ A client's look: deriving a readable theme from a colour, the stored theme, Bran
 Shared by the pages: the product name, the heading focus rule, kiosk lock-down, the polling schedule and its one timer, the admin page's address.
 
 - **Imports from:** `lib/data`, `lib/settings`
-- **Imported by:** `lib/access`, `lib/admin`, `lib/brand`, `lib/exports`, `lib/participant`, `lib/settings`, `src`, `src/admin`, `src/admin/ui`, `src/dev`, `src/pager`, `src/routes`, `src/setup`
+- **Imported by:** `lib/access`, `lib/admin`, `lib/brand`, `lib/exports`, `lib/participant`, `lib/settings`, `lib/setup`, `src`, `src/admin`, `src/admin/ui`, `src/dev`, `src/pager`, `src/routes`, `src/setup`
 - **Node suites that import it:** `test-paging.js`, `test-participant-storage.js`, `test-polling.js`, `test-results-wall.js`, `test-review-9a.js`, `test-sign-in-again.js`
 
 | Module | What it is (its header) | Exports |
@@ -230,7 +231,7 @@ The data layer: dataService.js, the door every page imports, over its parts (cor
 
 - **Imports from:** `lib/brand`, `lib/participant`, `lib/schema`
 - **Imported by:** `lib/admin`, `lib/brand`, `lib/common`, `lib/exports`, `lib/participant`, `lib/results`, `lib/settings`, `lib/setup`, `src`, `src/admin`, `src/pager`, `src/routes`, `src/setup`
-- **Node suites that import it:** `test-admin-content.js`, `test-admin-today.js`, `test-brand-storage.js`, `test-column-names.js`, `test-confidence-check.js`, `test-data-surface.js`, `test-deploy-settings.js`, `test-duplicates.js`, `test-fewer-calls.js`, `test-leader-dashboard.js`, `test-leader-report-pdf.js`, `test-live-display.js`, `test-local-site.js`, `test-motion-switch.js`, `test-named-reads.js`, `test-paging.js`, `test-participant-names.js`, `test-participant-storage.js`, `test-participant-waits.js`, `test-reply-format.js`, `test-review-9a.js`, `test-schema-upgrade.js`, `test-seeds.js`, `test-session-delete.js`, `test-session.js`, `test-sessions.js`, `test-setup-admins.js`, `test-sharepoint.js`, `test-sign-in-again.js`
+- **Node suites that import it:** `test-admin-content.js`, `test-admin-today.js`, `test-brand-storage.js`, `test-column-names.js`, `test-confidence-check.js`, `test-data-surface.js`, `test-deploy-settings.js`, `test-duplicates.js`, `test-fewer-calls.js`, `test-leader-dashboard.js`, `test-leader-report-pdf.js`, `test-live-display.js`, `test-local-site.js`, `test-motion-switch.js`, `test-named-reads.js`, `test-paging.js`, `test-participant-names.js`, `test-participant-storage.js`, `test-participant-waits.js`, `test-reply-format.js`, `test-review-9a.js`, `test-schema-upgrade.js`, `test-seeds.js`, `test-session-delete.js`, `test-session.js`, `test-sessions.js`, `test-setup-admins.js`, `test-setup-sessions.js`, `test-sharepoint.js`, `test-sign-in-again.js`
 
 | Module | What it is (its header) | Exports |
 |---|---|---|
@@ -415,12 +416,13 @@ How a page starts: the browser check, where its settings come from (`pms-config.
 
 The Setup page's own modules: the plan and Create, Mark the site as ready, the admins, the seed-file import, the sample clients and their pictures, the self-test's probes.
 
-- **Imports from:** `lib/access`, `lib/admin`, `lib/brand`, `lib/data`, `lib/participant`, `lib/schema`, `lib/settings`, `src/setup`
+- **Imports from:** `lib/access`, `lib/admin`, `lib/brand`, `lib/common`, `lib/data`, `lib/participant`, `lib/schema`, `lib/settings`, `src/setup`
 - **Imported by:** `src`, `src/dev`, `src/setup`
-- **Node suites that import it:** `test-admin-content.js`, `test-admin-today.js`, `test-brand-storage.js`, `test-brand.js`, `test-bundle-budget.js`, `test-column-names.js`, `test-confidence-check.js`, `test-duplicates.js`, `test-fewer-calls.js`, `test-hardening.js`, `test-list-namespace.js`, `test-live-display.js`, `test-named-reads.js`, `test-participant-storage.js`, `test-participant-waits.js`, `test-provision-prefix.js`, `test-provision.js`, `test-review-9b.js`, `test-sample-pictures.js`, `test-schema-upgrade.js`, `test-schema.js`, `test-seeds.js`, `test-session-delete.js`, `test-session-edit.js`, `test-sessions-plan.js`, `test-setup-admins.js`, `test-setup-deployment.js`, `test-setup-overview.js`, `test-sharepoint.js`, `test-sign-in-again.js`, `test-site-access.js`, `test-site-ready.js`, `test-site-sync.js`, `test-text-limits.js`
+- **Node suites that import it:** `test-admin-content.js`, `test-admin-today.js`, `test-brand-storage.js`, `test-brand.js`, `test-bundle-budget.js`, `test-column-names.js`, `test-confidence-check.js`, `test-duplicates.js`, `test-fewer-calls.js`, `test-hardening.js`, `test-list-namespace.js`, `test-live-display.js`, `test-named-reads.js`, `test-participant-storage.js`, `test-participant-waits.js`, `test-provision-prefix.js`, `test-provision.js`, `test-review-9b.js`, `test-sample-pictures.js`, `test-schema-upgrade.js`, `test-schema.js`, `test-seeds.js`, `test-session-delete.js`, `test-session-edit.js`, `test-sessions-plan.js`, `test-setup-admins.js`, `test-setup-deployment.js`, `test-setup-destructive.js`, `test-setup-overview.js`, `test-setup-sessions.js`, `test-sharepoint.js`, `test-sign-in-again.js`, `test-site-access.js`, `test-site-ready.js`, `test-site-sync.js`, `test-text-limits.js`
 
 | Module | What it is (its header) | Exports |
 |---|---|---|
+| `destructive.js` | The one safety pattern every delete on Setup goes through (Prompt 50, Phase B), as plain rules: a preview that only reads; the backup a delete needs (required for a client or for more than one session, a nudge for one session: decision 3); the exact phrase the person types; the recheck just before writing (a run that finds other numbers stops and shows them); a paced run that can be stopped and run again, deleting only what is left; and the report. setup/DestructiveAction.svelte draws it; the tools hand it a preview and a run. | `DANGER`, `CLEAR_LIVE_PHRASE`, `sessionsPhrase`, `deleteLabel`, `previewWords`, `progressWords`, `phraseMatches`, `backupRule`, `gate`, `initial`, `next`, `manageGate` |
 | `list-permissions-check.js` | The lists' permissions, the check half (Prompt 21, Phase 7): the lists that hold access and answers, what a site owner is asked to set on each, what the site says each holds now, and Setup's probe of it. | `PERMISSION_LISTS`, `ACCESS_GROUP`, `ADD_ONLY_LEVEL`, `PROBE_PERMISSIONS`, `results`, `levelsOf`, `holds`, `nameOf`, `permissionSteps`, `permissionFindings`, `address`, `permissionProbe` |
 | `list-permissions.js` | The access lists' own permissions (Prompt 21, Phase 7): what moves the access check from a guardrail in the page towards a boundary on the site. | 20 exports |
 | `overview.js` | Setup's Overview and its rail (Prompt 50, Phase A), as plain rules: the areas the rail names and the card each points at; each area's state in a word (Ready, Needs attention, Optional, Not checked: the dot beside it is never the only sign); how full a list is (SharePoint shows at most 5,000 items in a list view); the one or two next steps, in order; whether the page opens on Overview or on Set up; and the live session in words. | `STATUS_WORDS`, `AREAS`, `SIZE_LIMIT_LINE`, `LOCK_LINE`, `sizeState`, `sizeRows`, `areaStatuses`, `opensOnSetup`, `nextSteps`, `checkSummary`, `checkCounts`, `liveLine` |
@@ -431,6 +433,8 @@ The Setup page's own modules: the plan and Create, Mark the site as ready, the a
 | `sample-pictures.js` | GENERATED by scripts/build-sample-pictures.js (npm run build:sample-pictures): do not edit by hand. | `SAMPLE_PICTURES`, `SAMPLE_PICTURE_NAMES` |
 | `sample-seed.js` | "Seed sample clients", with the clients' pictures (Phase 10f). | `LOCAL_PICTURES`, `UPLOADED`, `ALREADY_THERE`, `pictureAddresses`, `localSamplePack`, `seedSampleClients` |
 | `seed.js` | Seeding: puts a pack of clients and their activities into the backend through the data service, so the same code seeds the local server and SharePoint. | `FILLABLE`, `seedPack` |
+| `session-tools.js` | Setup's Sessions tools (Prompt 50, Phase B): their reads and writes, composed from the data service's own calls (every page carries lib/data, so a new name there would add to the participant page: none is added). | `readSessionsIndex`, `readSessionCounts`, `previewSessionDelete`, `runSessionDelete`, `clearLiveSession`, `previewExpiry`, `expireCodes` |
+| `sessions-browser.js` | Setup's Sessions browser (Prompt 50, Phase B), as plain rules: each session's stage in a word, every session of every client as rows (newest first), search, a client, a stage and the order, the counts of the rows on a page (from grouped reads: lib/setup/session-tools.js), and the quick filters that preselect sessions to clean up. | `STAGES`, `stageOf`, `sessionRows`, `filterRows`, `countsFrom`, `QUICK`, `cutoffOf`, `quickMatch`, `quickCandidates` |
 | `setup-admins.js` | Setup's "Add an admin" (Phase 10c-3): the first facilitator of a new site, and any after. | `ADMIN_PIN`, `newAdminProblem`, `adminNames`, `addAdmin` |
 | `setup-checks.js` | What the Setup page adds to its list check and its self-test: what it expects of every column, in full (Phase 10c-2b), two read-only probes of the tenant (Phase 9b, G), a third (Phase 10h: which columns it leaves out of a read that names none) and a fourth (Phase 10i: which columns it will not return by name). | `PROBE_SITE_ACCESS`, `typeLabel`, `schemaSpecs`, `PROBE_YESNO`, `PROBE_LENGTH`, `PROBE_LENGTHS`, `PROBE_LEFT_OUT`, `PROBE_SIZES`, `SIZE_WARNINGS`, `sizeWarning`, `readListSizes`, `PROBE_REFUSED`, `selfTestProbes` |
 | `setup-deployment.js` | What Setup says about this copy of the app (Phase 10b). | `folderOf`, `copyRows`, `waysToFix`, `listRows`, `readListAddresses`, `sameListByAddress` |

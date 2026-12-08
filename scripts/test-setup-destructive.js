@@ -55,6 +55,7 @@ describe('the backup a delete needs (Prompt 50, decision 3)', () => {
     assert.equal(backupRule({ kind: 'sessions', count: 1 }), 'nudge');
     assert.equal(backupRule({ kind: 'expire', count: 300 }), 'none');
     assert.equal(backupRule({ kind: 'clear-live', count: 1 }), 'none');
+    assert.equal(backupRule({ kind: 'orphans', count: 40 }), 'nudge', 'orphans point to nothing that is there: a backup is offered, not required (owner decision 3 names clients and sessions)');
   });
 });
 

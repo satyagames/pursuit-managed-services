@@ -195,6 +195,19 @@ the session item last) with Stop, and a report. A 403 names the list. **Clear th
 `ActiveSessionId` and `ActiveClientId` in the settings item, which stays; **Expire unused guest codes** marks the codes nobody scanned of ended
 sessions used and expired, one write each, and deletes nothing.
 
+**Clients** (Phase C) reads nothing until **Read clients**: then the clients, the sessions' and the activities' client columns, the answer options'
+questions and pictures, the iPads' clients and the settings item in one `$batch`, and the answer items' keys in one read. **Delete client...** on a
+row deletes the client for good, children first: each of its sessions as above, then its answer options, questions and activities, then the picture
+files in the library that are its own (named for it by Brand Studio and used by no other client; to the site's recycle bin), then the client item.
+It asks for the client's exact name and always needs a backup taken in this visit; the live client is refused. Items of a session deleted earlier
+by hand are not found by the client's id (`ClientId` is not indexed on those lists): Cleanup finds them. **Remove sample clients** deletes the
+sample Kroger and Domino's the same way, only while nobody has confirmed them (`REMOVE SAMPLE CLIENTS`). **Cleanup** reads only on **Scan for
+orphans**: each list a rule names (its id and the column it points by) in one `$batch`, then the answer items of the sessions that are gone, by
+session. An orphan points to a session, client, activity or question that is not there (an activity with no client is shared, never one; the live
+session's items never are). **Delete orphans...** scans again, refuses a scan that differs, and deletes list by list, children first, after the
+site's list prefix is typed (`DELETE ORPHANS` where the lists have none); a guest's picture goes before the guest's row. The rules are
+`migration/src/lib/setup/orphans.js`; the access lists, the audit list and the settings item are never scanned.
+
 The Set up steps, in order:
 
 1. **This copy of the app**: what the pages use and where each value came from (the file, the build, the address): site, lists, picture library,
