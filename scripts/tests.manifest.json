@@ -113,6 +113,7 @@
       "scripts/test-setup-orphans.js",
       "scripts/test-setup-pins.js",
       "scripts/test-setup-backup.js",
+      "scripts/test-setup-activity.js",
       "scripts/test-text-limits.js",
       "scripts/test-site-access-words.js",
       "scripts/test-site-access.js",

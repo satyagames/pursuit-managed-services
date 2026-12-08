@@ -85,7 +85,7 @@ test('lists of an older version: the page opens on Set up, the rail says so in w
   await expect(page.getByTestId('lists-version')).toContainText('need an update');
   const cards = await order(page);
   expect(cards.indexOf('overview-heading'), 'the Overview comes after Set up').toBe(cards.indexOf('import-heading') + 1);
-  expect(cards.slice(-5), 'then Manage (Phases B to D)').toEqual(['sessions-heading', 'manage-clients-heading', 'cleanup-heading', 'backup-heading', 'manage-admins-heading']);
+  expect(cards.slice(-6), 'then Manage (Phases B to E)').toEqual(['sessions-heading', 'manage-clients-heading', 'cleanup-heading', 'backup-heading', 'manage-admins-heading', 'activity-heading']);
   expect((await order(page))[0]).toBe('copy-heading');
   await expect(rail(page).getByRole('button', { name: /^Set up/ })).toHaveAttribute('aria-expanded', 'true');
   await expect(rail(page).getByRole('link', { name: /^Lists/ })).toContainText('Needs attention');

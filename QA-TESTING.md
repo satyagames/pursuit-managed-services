@@ -43,6 +43,7 @@
 22. Items **350 to 359** (Prompt 34: the wall from the back row, Dark and Light, the packs in PowerPoint with and without Open Sans, a black-and-white print, a screen reader, held names and no data, quotes never highlighted). At the end of this file.
 23. Items **360 to 365** (Prompt 34, the session page on Results: the list and one session, the four figures, Downloads with the packs, Delete at the foot, a Leadership role; and an Art of the Possible heat map in the packs). At the end of this file.
 24. Items **366 to 377** (Prompt 35: the Art of Possibility on a real iPad and a phone, a first-time guest, press and hold, whole headings, milestones, Undo, the finish, sound and the silent switch, reduce motion, a colour-blind colleague, the network panel). At the end of this file.
+31. Items **456 to 465** (Prompt 50: Setup's Overview and Manage on a real site: a site owner and someone who is not, the 403 words, the sizes, Read sessions on a big site, a session and a client deleted for good, Cleanup, Backup into Moving content, the PIN list, Activity, a screen reader). At the end of this file.
 30. Items **450 to 455** (Prompt 49: Edit a session on the real site: an upcoming one's date, time and title, a live one's title only, an ended one moved to another quarter, the same time refused, a Producer and an archived client, a screen reader). At the end of this file.
 29. Items **442 to 449** (Prompt 47: Today picks a client and a session, no date field, on the real site: a Producer with one session, an upcoming session going live, an old link with a date, the empty state and Add session, the remembered choice, Safari on an iPad, a screen reader). At the end of this file.
 28. Items **426 to 441** (Prompt 45: the admin page as the designer drew it, on the real site at 1360 px, a laptop at 125 percent and an iPad: the black bar, Today live and not, the client workspace and the old addresses, Activities, Brand, Guests & QR and its QR card, People, Results with and without answers, roles, the keyboard and a screen reader). At the end of this file.
@@ -2056,3 +2057,37 @@ Go live made a client's `<slug>-<date>` session when there was none; now a sessi
 455. **A screen reader.** *(Still to see.)* With NVDA or VoiceOver, press Edit. **Expect** the button read as "Edit session <date and time>",
      the form's heading read when it opens, the focus back on that row's Edit button after Save or Cancel, and the leave question when Add
      session is pressed with changes.
+
+## Prompt 50: Setup, the developer's control room
+
+Run these on a test copy of the site (the PCOE PMS-TEST copy), never on the production lists: every Manage tool deletes for good.
+
+456. **The Overview and the rail.** *(Still to see.)* Open `setup.html` on a site that is ready. **Expect** the Overview first, the Set up
+     group folded on the rail, the version, the live session, the admins and the next steps with no read beyond the settings item's and the admins'
+     (Network panel). Press Read sizes. **Expect** each list's item count as the site's own list settings show it, and Fine, Getting full or Near the
+     limit beside it.
+457. **A site owner, and someone who is not.** *(Still to see.)* As a site collection administrator, then as someone in the site's owners
+     group only, then as a Super admin who owns nothing. **Expect** Manage on for the first two, and for the third "Ask a site owner. These tools
+     delete data." with every Manage button off, and Set up as before for all three.
+458. **The delete rights, and the 403 words.** *(Still to see.)* As a site owner, delete one ended scratch session. Then, on a list whose
+     permissions a site owner has narrowed so that this account may not delete (or as an account with Edit but not Delete), try again. **Expect**
+     the refusal in words that name the list, the run stopped with what was deleted before it, and nothing else changed.
+459. **Read sessions on a big site.** *(Still to see.)* On a copy whose answer list holds more than 5,000 items. **Expect** Read sessions to
+     finish (the reads go by indexed columns), 20 sessions a page, and each row's iPads, guest codes and answer items as the lists show them.
+460. **A client deleted for good.** *(Still to see.)* Download a backup, then delete a scratch client with two sessions and its own pictures.
+     **Expect** the preview's counts to match the lists, the client's name to be asked for, everything of it gone from every list, its own
+     picture files in the site's recycle bin and the other clients' pictures untouched. Try the live client. **Expect** it refused.
+461. **Cleanup.** *(Still to see.)* Delete one session's item by hand in SharePoint, then Scan for orphans. **Expect** its iPads, guest codes
+     and answer items found, and deleted only after the list prefix is typed. Scan again. **Expect** nothing.
+462. **Backup into Moving content.** *(Still to see.)* Download a backup with Include answers, open it in a text editor, then import it on an
+     empty test copy with Moving content made on another copy. **Expect** the counts Backup gave, the clients, activities, questions, options and
+     sessions on the new copy, no admin and no PIN in the file, and a backup of a big site that finishes (note how long it took).
+463. **The PIN list.** *(Still to see.)* Change an admin's PIN, then unlock the admin page with the old PIN and the new. **Expect** the old one
+     refused and the new one let in. Remove an admin by typing the exact name, and try to remove the last one. **Expect** the last refused in words,
+     and Admin → People unchanged throughout.
+464. **Activity.** *(Still to see.)* Run a backup, a delete and a Change PIN, then Download as text. **Expect** each action newest first with
+     its time, counts and Done, Stopped or Refused, the file named for the site and the minute, nothing new in any list, and an empty record after a
+     reload.
+465. **A screen reader.** *(Still to see.)* With NVDA or VoiceOver. **Expect** the rail read as "Setup areas, navigation" with its two groups,
+     each card's heading read when its rail item is chosen, a delete's progress read every few seconds and not every item, and each Delete button
+     read with its preview.

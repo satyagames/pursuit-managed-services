@@ -5,6 +5,7 @@
 // site (decision 2: read with the access lists as the page opens, or with the first Manage read), whether a backup was downloaded in this visit
 // (decision 3), and the Activity record of what this page did (decision 4). In memory only: a reload starts again. Only the Setup page imports it.
 
+import { addEntry, type Entry } from './activity.js';
 import {
   checkSharePointSchema, listAdminRows, markSiteReady, readLiveNames, readOwner, readSiteSettings, readSizes, type LiveSettings, type ReadyResult,
   type SchemaList,
@@ -35,13 +36,13 @@ export const page = $state({
   owner: null as boolean | null,
   /** When a backup was downloaded in this visit (Backup), or null. */
   backupAt: null as string | null,
-  /** What this page did in this visit, newest first. */
-  activity: [] as { at: string; what: string; words: string; state: string }[],
+  /** What this page did in this visit, newest first (lib/setup/activity.js). */
+  activity: [] as Entry[],
 });
 
-/** Adds an entry to the Activity record (in this page only: nothing is written to the site). */
+/** Adds an entry to the Activity record (in this page only: nothing is written to the site; decision 4). */
 export function record(what: string, words: string, state: string) {
-  page.activity = [{ at: new Date().toISOString(), what, words, state }, ...page.activity];
+  page.activity = addEntry(page.activity, { what, words, state });
 }
 
 /**
@@ -115,9 +116,11 @@ export async function markReadyNow() {
   try {
     page.readied = await markSiteReady();
     takeReport(page.readied.report);
+    record('Mark the site as ready', page.readied.words, page.readied.ready ? 'ok' : 'stopped');
     await readVersion();
   } catch (cause) {
     page.status = `Could not mark the site as ready: ${message(cause)}`;
+    record('Mark the site as ready', page.status, 'failed');
   }
 }
 

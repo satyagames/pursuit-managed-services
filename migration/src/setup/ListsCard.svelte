@@ -4,7 +4,7 @@
   import SetupCard from './SetupCard.svelte';
   import { createFromPlan, planSite, replan, type CreateResult, type SiteRead, type SitePlan } from '../lib/setup/setupData.js';
   import { BUSY_LISTS } from '../lib/setup/provision.js';
-  import { checkLists, markReadyNow, message, page } from '../lib/setup/setup-state.svelte.js';
+  import { checkLists, markReadyNow, message, page, record } from '../lib/setup/setup-state.svelte.js';
   import PlanView from './PlanView.svelte';
   import SetupStatus from './SetupStatus.svelte';
 
@@ -62,7 +62,9 @@
     created = null;
     page.readied = null;
     try {
+      const planned = plan.summary;
       created = await createFromPlan(plan, (line) => { progress = line; });
+      record('Create', created.ok ? `Created ${planned}. ${progress}` : progress, created.ok ? 'ok' : 'stopped');
       await readPlan(created.ok ? 'The site was read again after Create.' : 'The site was read again after Create stopped.');
       // A clean Create marks the site as ready by itself; the check decides, as it does for the button.
       if (created.ok) await markReadyNow();

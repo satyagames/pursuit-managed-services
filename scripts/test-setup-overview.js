@@ -42,7 +42,7 @@ describe('the rail: each area in a word', () => {
   it('a ready site: Overview, This copy and Lists ready, Admins ready, the optional ones optional', () => {
     const states = areaStatuses(READY);
     assert.deepEqual(Object.fromEntries(Object.entries(states).map(([id, state]) => [id, state.word])), {
-      overview: 'Ready', copy: 'Ready', lists: 'Ready', admins: 'Ready', samples: 'Optional', selftest: 'Optional', move: 'Optional', sessions: 'Not checked', clients: 'Not checked', cleanup: 'Not checked', backup: 'Optional', pins: 'Ready',
+      overview: 'Ready', copy: 'Ready', lists: 'Ready', admins: 'Ready', samples: 'Optional', selftest: 'Optional', move: 'Optional', sessions: 'Not checked', clients: 'Not checked', cleanup: 'Not checked', backup: 'Optional', pins: 'Ready', activity: 'Optional',
     });
     assert.deepEqual(Object.values(STATUS_WORDS), ['Ready', 'Needs attention', 'Optional', 'Not checked']);
   });
@@ -74,7 +74,8 @@ describe('the rail: each area in a word', () => {
   });
 
   it('(Phase B) the Manage group: Sessions, not checked until read, ready once read, optional for anyone who does not own the site', () => {
-    assert.deepEqual(AREAS.filter((area) => area.group === 'manage').map((area) => [area.title, area.target]), [['Sessions', 'sessions-heading'], ['Clients', 'manage-clients-heading'], ['Cleanup', 'cleanup-heading'], ['Backup', 'backup-heading'], ['PIN list', 'manage-admins-heading']]);
+    assert.deepEqual(AREAS.filter((area) => area.group === 'manage').map((area) => [area.title, area.target]), [['Sessions', 'sessions-heading'], ['Clients', 'manage-clients-heading'], ['Cleanup', 'cleanup-heading'], ['Backup', 'backup-heading'], ['PIN list', 'manage-admins-heading'], ['Activity', 'activity-heading']]);
+    assert.equal(areaStatuses({ ...READY, manage: { allowed: true, read: false, activity: 2 } }).activity.word, 'Ready', 'something was done in this visit');
     assert.equal(areaStatuses({ ...READY, manage: { allowed: true, read: false, backup: true } }).backup.word, 'Ready', 'a backup taken in this visit');
     assert.equal(areaStatuses({ ...READY, admins: 0 }).pins.word, 'Needs attention', 'no admin: nobody can open the admin page by PIN');
     assert.equal(areaStatuses({ ...READY, manage: { allowed: true, read: false, clients: true } }).clients.word, 'Ready', 'Clients read');

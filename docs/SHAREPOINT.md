@@ -218,6 +218,15 @@ remembers it until it is closed) is what a client delete, and a delete of more t
 the admin's exact name and refuses the last admin. Neither touches the access lists. **This copy of the app** has **Copy as pms-config.txt**: the
 settings the file or the build gave, in the file's own format, shown and copied; the file is never written from the page.
 
+**Activity** (Phase E) lists what this page did in this visit, newest first: each action's time, what it was, how it ended in a word (Done,
+Stopped, Refused, Not run: the numbers changed, Failed) and its counts in words. Every action that writes adds an entry: Create, Mark the site as
+ready, Add an admin, Seed sample clients, the import, the permissions' Apply, Remove the site's groups and the switch, the self-test, every delete,
+Clear the live session, Expire unused guest codes, Backup and Change PIN. It is kept in the page only, the newest 200: nothing of it is written to
+SharePoint, no list holds it, and closing or reloading the page clears it. **Download as text** saves it as
+`pms-setup-activity-<site>-<yyyy-mm-dd-hhmm>.txt`. The rail is a `nav` with a labelled group for Set up and Manage; choosing an item moves focus
+to its card's heading, and at the foot of the page the last card on screen is the one marked. Each card is a `section` named by its heading, a
+running delete's progress is announced at most every four seconds, and each delete button is described by its preview.
+
 The Set up steps, in order:
 
 1. **This copy of the app**: what the pages use and where each value came from (the file, the build, the address): site, lists, picture library,

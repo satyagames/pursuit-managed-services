@@ -58,6 +58,10 @@
 .setup-shell select { min-height: 44px; max-width: 100%; padding: 0 8px; font: inherit; }
 .setup-shell p { overflow-wrap: anywhere; }
 .setup-lead { max-width: 72ch; color: var(--adm-text-2); text-wrap: pretty; }
+/* (Phase E) Soft line endings, as the admin page's since Prompt 46 (styles/admin/text.css): reading text never ends on one short word, and headings and
+   the lead lines break into even lines. Browsers that do not know text-wrap wrap as before. */
+.setup-shell :is(p, li, dd, caption, td) { text-wrap: pretty; }
+.setup-shell :is(h2, h3, h4, legend, .setup-lead) { text-wrap: balance; }
 .setup-shell a { color: var(--adm-link); text-underline-offset: 0.2em; }
 
 /* Each area is a card: a heading, one line of what it is for, then its controls. */
@@ -268,3 +272,12 @@
 .setup-cleanup__ids { overflow-wrap: anywhere; }
 /* (Phase D) The PIN list's two buttons sit side by side, and stack where the card is narrow. */
 .setup-pins__actions { display: flex; flex-wrap: wrap; gap: var(--adm-s2); justify-content: flex-end; }
+/* (Phase E) The Activity record: one entry a row, the time, what ran and how it ended on the first line, its counts in words below. How it ended is a
+   word; an entry that did not end well also has a red edge, never colour alone. */
+.setup-log { margin: var(--adm-s3) 0; padding: 0; list-style: none; display: grid; gap: var(--adm-s2); }
+.setup-log__entry { display: grid; gap: var(--adm-s1); padding: var(--adm-s2) var(--adm-s3); border-inline-start: 4px solid var(--adm-line-strong); overflow-wrap: anywhere; }
+.setup-log__entry:not([data-state='ok']) { border-inline-start-color: var(--adm-danger); }
+.setup-log__head { display: flex; flex-wrap: wrap; gap: var(--adm-s1) var(--adm-s3); align-items: baseline; }
+.setup-log__head time { font-variant-numeric: tabular-nums; color: var(--adm-text-2); }
+.setup-log__outcome { font-weight: 600; }
+.setup-log__words { color: var(--adm-text-2); }

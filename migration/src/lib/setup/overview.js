@@ -26,6 +26,7 @@ export const AREAS = Object.freeze([
   { id: 'cleanup', title: 'Cleanup', group: 'manage', target: 'cleanup-heading' },
   { id: 'backup', title: 'Backup', group: 'manage', target: 'backup-heading' },
   { id: 'pins', title: 'PIN list', group: 'manage', target: 'manage-admins-heading' },
+  { id: 'activity', title: 'Activity', group: 'manage', target: 'activity-heading' },
 ]);
 
 export const SIZE_LIMIT_LINE = 'SharePoint shows at most 5,000 items in a list view, and refuses some reads above that.';
@@ -60,7 +61,7 @@ export function sizeRows(sizes) {
  * @typedef {{ local: boolean, blocked: boolean, version: 'reading' | 'ok' | 'problem' | 'error',
  *   check: { lists: number, problems: number, listsWithProblems: number } | null, admins: number | null,
  *   sizes: { key: string, title: string, count: number | null }[] | null, selfTest: 'passed' | 'failed' | null,
- *   manage?: { allowed: boolean, read: boolean, clients?: boolean, orphans?: number | null, backup?: boolean } }} Facts
+ *   manage?: { allowed: boolean, read: boolean, clients?: boolean, orphans?: number | null, backup?: boolean, activity?: number } }} Facts
  */
 
 const word = (state) => ({ state, word: STATUS_WORDS[state] });
@@ -92,6 +93,7 @@ export function areaStatuses(facts) {
     cleanup: word(facts.manage?.allowed === false ? 'optional' : facts.manage?.orphans == null ? 'unchecked' : facts.manage.orphans > 0 ? 'attention' : 'ready'),
     backup: word(facts.manage?.backup ? 'ready' : 'optional'),
     pins: word(facts.admins === null ? 'unchecked' : facts.admins === 0 ? 'attention' : 'ready'),
+    activity: word(facts.manage?.activity ? 'ready' : 'optional'),
   };
 }
 

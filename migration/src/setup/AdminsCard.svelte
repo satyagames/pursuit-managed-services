@@ -3,7 +3,7 @@
   // People and access and, on SharePoint, the site groups and permissions. The PIN is never kept beyond the form, sent, logged or shown.
   import SetupCard from './SetupCard.svelte';
   import { addAnAdmin } from '../lib/setup/setupData.js';
-  import { loadAdmins, message, page } from '../lib/setup/setup-state.svelte.js';
+  import { loadAdmins, message, page, record } from '../lib/setup/setup-state.svelte.js';
   import AccessPanel from './AccessPanel.svelte';
   import PermissionsPanel from './PermissionsPanel.svelte';
   import SetupStatus from './SetupStatus.svelte';
@@ -26,9 +26,11 @@
       const added = await addAnAdmin(input);
       adminName = '';
       page.adminStatus = `Added ${added.name}. They can unlock the admin page with their PIN.`;
+      record('Add an admin', `Added ${added.name}.`, 'ok');
       await loadAdmins();
     } catch (cause) {
       page.adminStatus = `Not added: ${message(cause)}`;
+      record('Add an admin', page.adminStatus, 'failed');
     } finally {
       page.busy = false;
     }

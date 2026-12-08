@@ -3,7 +3,7 @@
   // made, changed, read back and deleted, and four read-only questions of the site; then the sign-in refusals this page saw (Prompt 19).
   import SetupCard from './SetupCard.svelte';
   import { runParticipantSelfTest, sessionRefusals, type SelfTestStep } from '../lib/setup/setupData.js';
-  import { message, page } from '../lib/setup/setup-state.svelte.js';
+  import { message, page, record } from '../lib/setup/setup-state.svelte.js';
   import SetupStatus from './SetupStatus.svelte';
 
   let { blocked, named }: { blocked: boolean; named: Record<string, string> } = $props();
@@ -28,9 +28,11 @@
       selfTestStatus = failed.length === 0
         ? `Passed: ${results.length} of ${results.length} steps, ${requests} requests.`
         : `Self-test failed: ${failed.map((step) => step.name).join('; ')}.`;
+      record('Self-test', selfTestStatus, failed.length === 0 ? 'ok' : 'failed');
     } catch (cause) {
       page.selfTest = 'failed';
       selfTestStatus = `Self-test could not run: ${message(cause)}`;
+      record('Self-test', selfTestStatus, 'failed');
     } finally {
       page.busy = false;
       refusals = sessionRefusals();

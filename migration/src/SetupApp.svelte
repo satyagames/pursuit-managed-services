@@ -26,6 +26,7 @@
   import CleanupCard from './setup/CleanupCard.svelte';
   import BackupCard from './setup/BackupCard.svelte';
   import PinListCard from './setup/PinListCard.svelte';
+  import ActivityCard from './setup/ActivityCard.svelte';
   import { manageGate } from './lib/setup/destructive.js';
   import SessionBanner from './admin/SessionBanner.svelte';
 
@@ -72,7 +73,7 @@
   const facts = $derived({
     local, blocked, version: page.version.state, check: checkFacts(), admins: page.admins ? page.admins.length : null,
     sizes: page.sizes?.lists ?? null, selfTest: page.selfTest,
-    manage: { allowed: !blocked && manageGate({ local, owner: page.owner }).allowed, read: sessionsRead, clients: clientsRead, orphans, backup: page.backupAt !== null },
+    manage: { allowed: !blocked && manageGate({ local, owner: page.owner }).allowed, read: sessionsRead, clients: clientsRead, orphans, backup: page.backupAt !== null, activity: page.activity.length },
   });
   const statuses = $derived(areaStatuses(facts));
   const steps = $derived(nextSteps(facts));
@@ -149,6 +150,7 @@
         <CleanupCard {local} {blocked} prefix={typeof found.known?.listPrefix === 'string' ? found.known.listPrefix : ''} onScanned={(count) => { orphans = count; }} />
         <BackupCard {local} {blocked} siteUrl={found.settings?.siteUrl ? String(found.settings.siteUrl) : null} />
         <PinListCard {local} {blocked} />
+        <ActivityCard siteUrl={found.settings?.siteUrl ? String(found.settings.siteUrl) : null} />
       </div>
     </main>
   </div>

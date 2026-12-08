@@ -3,7 +3,7 @@
   // (npm run export:sharepoint) puts what is missing on this site. A file's admins are left out. Switched on by a clean Check Lists.
   import SetupCard from './SetupCard.svelte';
   import { adminsInSeed, importSharePointSeed, type SetupImportResult } from '../lib/setup/setupData.js';
-  import { page } from '../lib/setup/setup-state.svelte.js';
+  import { page, record } from '../lib/setup/setup-state.svelte.js';
   import SetupStatus from './SetupStatus.svelte';
 
   let { blocked }: { blocked: boolean } = $props();
@@ -33,8 +33,10 @@
       const imported = results.filter((result) => result.status === 'Imported').length;
       const admins = adminsInSeed(seed);
       importStatus = `Complete: ${imported} imported, ${results.length - imported} already present.${admins ? ` The file's ${admins === 1 ? 'admin was' : `${admins} admins were`} left out: admins are added with Add an admin.` : ''}`;
+      record('Import a seed file', importStatus, 'ok');
     } catch (cause) {
       importStatus = `Import stopped: ${cause instanceof Error ? cause.message : 'Unknown error.'} Earlier successful records remain; a retry skips them.`;
+      record('Import a seed file', importStatus, 'stopped');
     } finally {
       page.busy = false;
     }

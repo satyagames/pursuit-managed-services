@@ -23,19 +23,22 @@ const countWords = (counts) => Object.entries(counts).map(([list, count]) => cou
 const two = (/** @type {number} */ value) => String(value).padStart(2, '0');
 
 /**
- * The file's name: pms-backup-<site>-<yyyy-mm-dd-hhmm>.json, the site the last part of its address (or its host), `local` on the local server, and the
- * time this computer's.
+ * The part of a file's name that says which site and when: <site>-<yyyy-mm-dd-hhmm>, the site the last part of its address (or its host), `local` on
+ * the local server, and the time this computer's. Backup's and the Activity record's files share it.
  * @param {string | null | undefined} siteUrl @param {Date} [at]
  */
-export function backupFileName(siteUrl, at = new Date()) {
+export function fileStamp(siteUrl, at = new Date()) {
   let site = 'local';
   if (siteUrl) {
     const url = new URL(siteUrl);
     const parts = url.pathname.split('/').filter(Boolean);
     site = slugify(parts.at(-1) ?? url.hostname.split('.').slice(0, 2).join('-')) || 'site';
   }
-  return `pms-backup-${site}-${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}.json`;
+  return `${site}-${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}`;
 }
+
+/** The backup's file name: pms-backup-<site>-<yyyy-mm-dd-hhmm>.json. @param {string | null | undefined} siteUrl @param {Date} [at] */
+export const backupFileName = (siteUrl, at = new Date()) => `pms-backup-${fileStamp(siteUrl, at)}.json`;
 
 /** The file's text. @param {{ version: 1, data: Record<string, unknown[]> }} backup */
 export const backupText = (backup) => `${JSON.stringify(backup, null, 2)}\n`;

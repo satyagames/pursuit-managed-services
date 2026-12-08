@@ -3,7 +3,7 @@
   // pictures, only what is missing. Switched on by a clean Check Lists.
   import SetupCard from './SetupCard.svelte';
   import { seedSampleClients, type SetupImportResult } from '../lib/setup/setupData.js';
-  import { message, page } from '../lib/setup/setup-state.svelte.js';
+  import { message, page, record } from '../lib/setup/setup-state.svelte.js';
   import SetupStatus from './SetupStatus.svelte';
 
   let { siteUrl }: { siteUrl: string | null } = $props();
@@ -24,8 +24,10 @@
       const pictures = count('Uploaded') + count('Already in the library');
       seedStatus = `Complete: ${count('Created')} created, ${count('Completed')} completed, ${count('Skipped existing')} already present.`
         + (pictures ? ` Pictures: ${count('Uploaded')} uploaded, ${count('Already in the library')} already in the library.` : '');
+      record('Seed sample clients', seedStatus, 'ok');
     } catch (cause) {
       seedStatus = `Seeding stopped: ${message(cause)} What was created remains; running it again continues from there.`;
+      record('Seed sample clients', seedStatus, 'stopped');
     } finally {
       page.busy = false;
     }

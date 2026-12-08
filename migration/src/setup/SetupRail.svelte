@@ -44,9 +44,13 @@
     if (picked && picked.top < window.innerHeight && picked.bottom > line) return;
     chosen = null;
     let found = AREAS[0].id;
+    // (Phase E) At the foot of the page the last cards cannot reach the line: there, the lowest card that starts on screen is the one in view.
+    const atFoot = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+    let lowest = -Infinity;
     for (const area of AREAS) {
-      const card = document.getElementById(area.target)?.closest('section');
-      if (card && card.getBoundingClientRect().top <= line) found = area.id;
+      const top = document.getElementById(area.target)?.closest('section')?.getBoundingClientRect().top;
+      if (top === undefined) continue;
+      if (atFoot ? top < window.innerHeight && top > lowest : top <= line) { found = area.id; if (atFoot) lowest = top; }
     }
     current = found;
   }

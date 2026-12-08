@@ -3,6 +3,7 @@
   // presses: Apply, which only adds, and later Remove the site's groups. The rules are lib/setup/list-permissions.js. The self-test never presses either.
   import { matrixTable } from '../lib/setup/list-permissions.js';
   import { groupsOfRow } from '../lib/access/site-access.js';
+  import { record } from '../lib/setup/setup-state.svelte.js';
   import { applySitePermissions, listTitles, readSitePermissions, removeSiteGroupsNow, setSiteGroupsSyncNow, siteGroupsRemoval, type PermissionPlan } from '../lib/setup/setupData.js';
 
   let { blocked, folder }: { blocked: boolean; folder: string } = $props();
@@ -40,8 +41,9 @@
       const result = await applySitePermissions(plan, folder, (line) => { status = line; });
       failed = !result.ok;
       undo = result.undo;
+      record('Apply permissions', result.words, result.ok ? 'ok' : 'stopped');
       await reread(result.words);
-    } catch (cause) { failed = true; status = message(cause); } finally { busy = false; }
+    } catch (cause) { failed = true; status = message(cause); record('Apply permissions', status, 'failed'); } finally { busy = false; }
   }
   async function remove() {
     if (!plan || busy) return;
@@ -51,8 +53,9 @@
     try {
       const result = await removeSiteGroupsNow(plan, (line) => { status = line; });
       failed = !result.ok;
+      record("Remove the site's groups", result.words, result.ok ? 'ok' : 'stopped');
       await reread(result.words);
-    } catch (cause) { failed = true; status = message(cause); } finally { busy = false; }
+    } catch (cause) { failed = true; status = message(cause); record("Remove the site's groups", status, 'failed'); } finally { busy = false; }
   }
   async function switchSync(event: Event) {
     const box = event.currentTarget as HTMLInputElement;
@@ -62,8 +65,9 @@
     try {
       const result = await setSiteGroupsSyncNow(on);
       failed = !result.ok;
+      record(on ? 'Let Super admins manage the groups' : 'Stop Super admins managing the groups', result.words, result.ok ? 'ok' : 'stopped');
       await reread(result.words);
-    } catch (cause) { failed = true; status = message(cause); } finally { busy = false; }
+    } catch (cause) { failed = true; status = message(cause); record('Change who manages the groups', status, 'failed'); } finally { busy = false; }
   }
 </script>
 

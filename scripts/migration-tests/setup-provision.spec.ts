@@ -231,7 +231,7 @@ test('the Setup page reads as the steps of a new site: settings, lists, admins, 
   // Phase B's Manage group follows them, with Phase C's Clients and Cleanup and Phase D's Backup and PIN list.)
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'Overview', 'This copy of the app', 'Lists', 'Admins', 'Sample clients (optional)', 'SharePoint self-test (optional)', 'Where the lists are', 'Moving content made on another copy',
-    'Sessions', 'Clients', 'Cleanup', 'Backup', 'PIN list',
+    'Sessions', 'Clients', 'Cleanup', 'Backup', 'PIN list', 'Activity',
   ]);
   await expect(lists(page).getByRole('heading', { level: 3 })).toHaveText(['Show the plan', 'Create', 'Check Lists', 'Mark the site as ready']);
 });
