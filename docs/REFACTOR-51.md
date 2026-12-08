@@ -87,7 +87,7 @@ Not run here: WebKit and the long browser suite (both at the end of the work). P
 - [x] **B** Code moved down to the layer that needs it, the old path passing it on: two of the five moves kept, three measured and left (below).
 - [x] **C** One loader for the admin's reads: a state machine in plain JS, its reactive wrapper, and one panel that draws its faces. All eleven screens moved.
 - [x] **D** Thin screens: `AdminToday`, `AdminResults`, `LiveDisplay`, `AdminClients`, each script now about 20 lines over a state module and tested rules.
-- [ ] **E** The long JS modules, where the seam is clear.
+- [x] **E** The long JS modules: `admin-content.js` (Guests & QR rules out) and `leader-report-layout.js` (frame and four sections) split; four left, with why.
 - [ ] **F** The giant test files split by theme; `MatrixRating`'s sheet measured.
 - [ ] **G** The documents and the rules that keep it.
 
@@ -301,3 +301,60 @@ After Phase D:
 One spec followed the code it tests: `results-charts-wall-mutation.spec.ts` takes the wall's rule out of the Live display's `withNames` and
 checks that the wall then shows names. It now takes the rule out where the rule lives, `lib/admin/live-state.svelte.ts`: the same rule, the same
 mutation, and the same result (224 names found).
+
+## Phase E: the long JS modules
+
+Each module was split only where its own seams were clear, by moving whole declarations unchanged into a part and passing every name on from the
+old path (`export { ... } from`), so no import changed. Two were split, four left, each with why.
+
+| Module | Commit | Before | After | Admin gzip -9 after |
+|---|---|---|---|---|
+| `lib/admin/admin-content.js` | 51E-1 | 453 | 238, and `lib/admin/admin-guests.js` 229 | 726,152 B (-313) |
+| `lib/exports/leader-report-layout.js` | 51E-2 | 612 | 89, and `leader-report-frame.js` 190, `-glance.js` 178, `-activities.js` 119, `-people.js` 104, `-counting.js` 43 | 727,588 B (+1,436) |
+
+**`admin-content.js`: the Guests & QR rules moved out (51E-1).** What a pasted list of names and groups means, each guest's status, the guests'
+CSV and the print sheet's cards and pages (`guestKey` to `paginate`, 18 names, with `MAX_GUEST_NAME` and `CARDS_PER_PAGE`) are used only by
+`AdminGuests.svelte` and `PrintSheet.svelte`; they are now `lib/admin/admin-guests.js`. `collapse`, which tidies a name or a title, went with them,
+and `admin-content.js` imports it back for Content's titles. The page got smaller.
+
+**`leader-report-layout.js`: the frame and four sections (51E-2).** The layout was one `compose` closure over the page being filled. Its frame,
+`createFrame(report, measure, palette)` in `leader-report-frame.js`, holds that page, its fonts, its colours and the helpers that put text and
+blocks on it (`wrap`, `fit`, `paragraph`, `block`, `newPage`, `startSection` and the rest), moved unchanged; it hands them to the four sections as
+one object: the at-a-glance page (`layoutGlance`, with `HOW_TO_READ`, `SESSION_ENDED`, `SESSION_NOT_ENDED`, `WORDMARK_RATIO`), the activity pages
+(`layoutActivities`), the written answers and participants (`layoutPeople`) and the counting rules (`layoutCounting`). `leader-report-layout.js`
+calls them in order, then sets the running head and foot, and passes `PAGE`, `CONFIDENTIAL` and the glance page's words on.
+
+The report is the same: for five sessions (sixty people and fifteen questions among them), the layout's boxes as JSON, the text read back from the
+PDF with pdf.js with each line's position, and the PDF's size match before and after; `look:exports` drew the same 226 pictures and the same CSVs
+(the PDF and PowerPoint files differ only in their creation date and `/ID`); `test:report` passes 168 of 168; the mutations still catch 70 of
+71, the survivor the same ("The leader report's rules wear the client's colour again", Prompt 44). Each of the eight layout mutations now edits
+the part that holds its line, with the same text and the same tests. `test-bundle-budget.js` reads the five parts too, for calls the
+participant page may not carry.
+
+**Why the admin page grew by 1,436 B, and why it was kept.** Inside one closure the minifier shortened the helpers' names; across files they
+travel as properties of the frame, whose names it keeps. The owner chose to keep the split (2,412 B of the budget left).
+
+**Left, with why.**
+- `lib/data/core.js` (590, cap 600): the batch reader sends requests and reads core's own state (`batchOff`, the digest, the request count, the
+  session), and `scripts/test-data-modules.js` keeps state and fetching in `core.js` alone; the sign-in ladder's rules are already
+  `lib/data/session.js`. Nothing in this phase needed a line in it, and nothing was added.
+- `lib/admin/admin-today.js` (504): it is Today's, but `localDate` is shared with `ClientSessions.svelte` and `liveStatus` with the Clients
+  screen, so no part of it is one screen's alone beyond the module itself.
+- `lib/setup/list-permissions.js` (460): only Setup uses it, all of it; a split would cut one screen's rules in two.
+- `lib/admin/admin-content.js` after 51E-1 (238): Content's alone.
+
+After Phase E:
+
+| Measure | Phase A | After D | After E |
+|---|---|---|---|
+| Participant `index.html` | sha-256 `984d769f...` | the same bytes | the same bytes |
+| Admin page (gzip -9) | 721,143 B | 726,465 B | 727,588 B (budget 730,000 B: 2,412 B left) |
+| Setup page | 854,367 B | the same bytes | the same bytes |
+| `npm test` | 2,563 tests | 2,609 tests | 2,609 tests, all passing (19 s; one run took 34 s while the machine was busy) |
+| `check:svelte` | 565 files | 574 files | 580 files, 0 errors, 0 warnings |
+| Request baselines; `test:baseline`; `test:bundle` | 20 files | unchanged; 38 of 38; 70 of 70 | unchanged; 38 of 38; 70 of 70 |
+| Pictures | 31 | 31 of 31 | 31 of 31, no difference |
+| Browser specs (Chromium and WebKit) | | | Guests & QR and Content 63 passed (51E-1); `leader-report.spec.ts` 21 passed, 3 skipped (51E-2); `a11y.spec.ts` 15 passed, axe finding nothing |
+
+**Found, not changed (Phase E).** `content-edit-in-place.spec.ts:91` fails in Chromium and in WebKit: after Save the page has moved 5 px and
+45 px, where 2 are allowed. It fails the same way on the Phase A pages, and Content's editor was not touched.
