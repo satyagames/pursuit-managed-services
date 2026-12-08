@@ -176,10 +176,11 @@ describe('DI-9: a visit with no answers can be removed from Results, and a page 
   });
 
   it('Results offers it only through canRemoveVisit, and removes through removeEmptyVisit alone (never deleteClientTrack, which also unlinks the QR code)', async () => {
-    const [results, data] = await Promise.all([source('migration/src/admin/AdminResults.svelte'), source('migration/src/lib/admin/adminData.ts')]);
+    // (Prompt 51, Phase D: the screen's markup offers it; its state, lib/admin/results-state.svelte.ts, removes it.)
+    const [results, state, data] = await Promise.all([source('migration/src/admin/AdminResults.svelte'), source('migration/src/lib/admin/results-state.svelte.ts'), source('migration/src/lib/admin/adminData.ts')]);
     assert.match(results, /\{#if canRemoveVisit\(row, session\)\}/);
-    assert.match(results, /removeEmptyVisit\(row\.track\.id\)/);
-    assert.doesNotMatch(results, /deleteClientTrack/);
+    assert.match(state, /removeEmptyVisit\(row\.track\.id\)/);
+    for (const text of [results, state]) assert.doesNotMatch(text, /deleteClientTrack/);
     assert.match(data, /dataService\.removeEmptyVisit/);
   });
 });

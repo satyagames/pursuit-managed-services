@@ -161,8 +161,9 @@ describe('the oracle’s own tools', () => {
     const source = await readFile(new URL('../migration/src/lib/admin/adminData.ts', import.meta.url), 'utf8');
     assert.match(source, /export const getSessionResults = readSessionResults as unknown as \(sessionId: string\) => Promise<SessionResults \| null>;/);
     assert.match(source, /import \{ readSessionResults \} from '\.\.\/results\/session-results\.js';/);
-    const callers = await Promise.all(['admin/AdminResults.svelte', 'admin/LiveDisplay.svelte'].map((file) => readFile(new URL(`../migration/src/${file}`, import.meta.url), 'utf8')));
-    for (const text of callers) assert.match(text, /import \{[^}]*\bgetSessionResults\b[^}]*\} from '\.\.\/lib\/admin\/adminData\.js'/);
+    // (Prompt 51, Phase D: Results reads through its state, lib/admin/results-state.svelte.ts, beside adminData.ts.)
+    const callers = await Promise.all(['lib/admin/results-state.svelte.ts', 'admin/LiveDisplay.svelte'].map((file) => readFile(new URL(`../migration/src/${file}`, import.meta.url), 'utf8')));
+    for (const text of callers) assert.match(text, /import \{[^}]*\bgetSessionResults\b[^}]*\} from '(?:\.\.\/lib\/admin|\.)\/adminData\.js'/);
   });
 
   it('the same seed makes the same session, and the stored rows are raw', () => {

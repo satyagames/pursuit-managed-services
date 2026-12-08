@@ -138,7 +138,8 @@ describe('Results order stays on Results (Phase 16)', () => {
   });
 
   it('the screen applies the order where it builds its cards and its rows', async () => {
-    const screen = await readFile(path.join(ROOT, 'migration/src/admin/AdminResults.svelte'), 'utf8');
+    // (Prompt 51, Phase D: the screen's cards and rows are built in its state, lib/admin/results-state.svelte.ts.)
+    const screen = await readFile(path.join(ROOT, 'migration/src/lib/admin/results-state.svelte.ts'), 'utf8');
     assert.match(screen, /newestFirst\(/);
     assert.match(screen, /keepShownOrder\(/);
     assert.match(screen, /rowsInOrder\(/);
@@ -171,7 +172,7 @@ describe('Results: the session page (Prompt 34)', () => {
   it('the screen lists the sessions on the left and shows the one chosen, its figures first, then Downloads, the charts open, the people, and Delete last', async () => {
     const screen = await readFile(path.join(ROOT, 'migration/src/admin/AdminResults.svelte'), 'utf8');
     assert.match(screen, /<nav class="session-list"/, 'one list of the sessions');
-    assert.match(screen, /aria-current=\{row\.id === shownId/, 'the chosen session is marked in the list');
+    assert.match(screen, /aria-current=\{row\.id === t\.shownId/, 'the chosen session is marked in the list');
     assert.doesNotMatch(screen, /data-shut/, 'no shut cards with their own buttons');
     const opened = screen.indexOf('<article class="card" data-session={session.id}');
     const card = screen.slice(opened, screen.indexOf('</article>', opened));
@@ -213,5 +214,43 @@ describe('Results: Charts or Downloads first (Prompt 45, decision D6; design pag
     assert.equal(downloadsFirst({ answers: 1, devices: 1 }), false, 'an answer: the charts first');
     assert.equal(downloadsFirst({ answers: 12, devices: 3 }), false);
     assert.equal(downloadsFirst(null), true, 'nothing read yet: Downloads first');
+  });
+});
+
+// Prompt 51, Phase D: the words and small rules AdminResults.svelte wrote inline until its state moved to lib/admin/results-state.svelte.ts.
+describe('Results: its words, out of the screen (Prompt 51)', () => {
+  const { answersWords, codeCounts, codeStates, guestGroups, rowStatusClass, rowStatusText, sessionWord } = adminResults;
+  it('a session\u2019s status in a word; an unknown one as it is, none as "Status unknown"', () => {
+    assert.deepEqual(['in-progress', 'not-started', 'completed', 'planned', 'scheduled'].map(sessionWord), ['In progress', 'Not started', 'Ended', 'Planned', 'Planned']);
+    assert.equal(sessionWord('paused'), 'paused');
+    assert.equal(sessionWord(null), 'Status unknown');
+    assert.equal(sessionWord(''), 'Status unknown');
+  });
+
+  it('a row\u2019s status in a word, and its pill', () => {
+    assert.deepEqual(['in-progress', 'completed', 'used', 'expired', 'unused', 'unreadable', 'not-started', 'other'].map(rowStatusText),
+      ['In progress', 'Completed', 'Scanned', 'Expired', 'Unused', 'Answers unreadable', 'Not started', 'Not started']);
+    assert.equal(rowStatusClass('used'), 'pill pill--used');
+  });
+
+  it('"60 answers" for a session read; one answer in the singular', () => {
+    const answered = (count) => ({ results: { sections: [{ questions: [{ id: 'q1', type: 'single', responses: Array.from({ length: count }, (_, at) => ({ id: `r${at}`, trackId: `t${at}`, answer: 'a' })) }] }] } });
+    assert.equal(answersWords(answered(1)), '1 answer');
+    assert.equal(answersWords(answered(3)), '3 answers');
+    assert.equal(answersWords({ results: { sections: [] } }), '0 answers');
+  });
+
+  it('the QR codes of a session, as states, and their count in words', () => {
+    const tokens = [{ id: 'a', sessionId: 's1', used: true }, { id: 'b', sessionId: 's1', expiredAt: '2026-10-01' }, { id: 'c', sessionId: 's1' }, { id: 'd', sessionId: 's2', used: true }];
+    assert.deepEqual(codeStates(tokens, 's1'), ['used', 'expired', 'unused']);
+    assert.equal(codeCounts(codeStates(tokens, 's1')), '1 unused · 1 scanned · 1 expired');
+    assert.equal(codeCounts([]), '0 unused · 0 scanned · 0 expired');
+  });
+
+  it('each visit\u2019s guest group from the roster, or none when the roster names no group', () => {
+    const result = { tracks: [{ id: 't1', visitorId: 'v1' }, { id: 't2', visitorId: null }, { id: 3, visitorId: 9 }] };
+    assert.equal(guestGroups(result, undefined), null);
+    assert.equal(guestGroups(result, { visits: [], roster: [{ id: 'v1', guestGroup: '' }] }), null);
+    assert.deepEqual([...guestGroups(result, { visits: [], roster: [{ id: 'v1', guestGroup: 'Leaders' }, { id: 9, guestGroup: 'Ops' }] })], [['t1', 'Leaders'], ['t2', ''], ['3', 'Ops']]);
   });
 });
