@@ -24,10 +24,12 @@ const NAMES = path.join(LIB, 'results', 'participant-names.js');
 const TESTS = path.join(ROOT, 'scripts', 'test-leader-report.js');
 /** Prompt 44: the parts leader-report.js passes on. */
 const REPORT_PARTS = ['leader-report-text.js', 'leader-report-csv.js'].map((file) => path.join(LIB, 'exports', file));
+// Prompt 51: the CSV cell's rule moved from leader-report-csv.js to lib/results/csv-cell.js, which it passes on: its mutations are made there.
+REPORT_PARTS.push(path.join(LIB, 'results', 'csv-cell.js'));
 /** Prompt 44: the files that pass on parts which were their own lines, and those parts. */
 const PASSED_ON = {
   'migration/src/lib/exports/resultsExport.js': ['migration/src/lib/exports/summary-pack.js', 'migration/src/lib/exports/summary-csv.js'],
-  'migration/src/lib/exports/leader-report.js': ['migration/src/lib/exports/leader-report-text.js', 'migration/src/lib/exports/leader-report-csv.js'],
+  'migration/src/lib/exports/leader-report.js': ['migration/src/lib/exports/leader-report-text.js', 'migration/src/lib/exports/leader-report-csv.js', 'migration/src/lib/results/csv-cell.js'],
   'migration/src/lib/results/results-chart-model.js': ['migration/src/lib/results/chart-answers.js', 'migration/src/lib/results/chart-words.js'],
 };
 

@@ -42,9 +42,7 @@ flowchart LR
   participant --> common
   participant --> data
   participant --> motion
-  results --> admin
   results --> data
-  results --> exports
   results --> participant
   results --> schema
   settings --> common
@@ -79,7 +77,7 @@ flowchart LR
 | `migration/src/lib/exports/` | The files a leader gets: the leader report (data, counting, layout, PDF writer, fonts) and the Live display's summary pack (PDF, PowerPoint) and summary CSV. | 13 |
 | `migration/src/lib/motion/` | The participant screens' motion, behind one door (`motion.ts`): the plan by kind of question and part of a screen, the tokens and shapes (CSS), the level and the governor. | 4 |
 | `migration/src/lib/participant/` | The participant page: the boot sequence, the visit, the activities held for the page's life, the pager's rules, saving answers, screen moves. | 21 |
-| `migration/src/lib/results/` | Results counted and shown: the tally, the chart model (every number a chart shows), the palette, the figure on paper, names, the takeaways, where a tooltip goes. | 19 |
+| `migration/src/lib/results/` | Results counted and shown: the tally, the chart model (every number a chart shows), the palette, the figure on paper, names, the takeaways, where a tooltip goes. | 21 |
 | `migration/src/lib/schema/` | The lists and columns: `pms-schema.js`, the names every page carries, and `pms-schema-meta.js`, everything else about them (Setup, the tests and the generators only). | 3 |
 | `migration/src/lib/settings/` | How a page starts: the browser check, where its settings come from (`pms-config.txt`, the build, its address), which site and lists are its own, and the stop screen. | 8 |
 | `migration/src/lib/setup/` | The Setup page's own modules: the plan and Create, Mark the site as ready, the admins, the seed-file import, the sample clients and their pictures, the self-test's probes. | 26 |
@@ -132,7 +130,7 @@ Roles and access (Prompt 21): the role matrix (board 10), the one check can(), A
 The admin page's rules and data: Today, Clients, Content, Guests and QR, Results, the Live display's session, the PIN check.
 
 - **Imports from:** `lib/access`, `lib/brand`, `lib/common`, `lib/data`, `lib/exports`, `lib/participant`, `lib/results`, `lib/schema`
-- **Imported by:** `lib/exports`, `lib/results`, `lib/setup`, `src`, `src/admin`, `src/admin/ui`
+- **Imported by:** `lib/exports`, `lib/setup`, `src`, `src/admin`, `src/admin/ui`
 - **Node suites that import it:** `test-admin-clients-read.js`, `test-admin-content-views.js`, `test-admin-content.js`, `test-admin-defaults.js`, `test-admin-look.js`, `test-admin-results.js`, `test-admin-router.js`, `test-admin-today.js`, `test-admin-workspace.js`, `test-aop-editor.js`, `test-brand-studio-view.js`, `test-column-names.js`, `test-confidence-check.js`, `test-duplicates.js`, `test-fewer-calls.js`, `test-guest-group.js`, `test-guest-picture.js`, `test-hide-names.js`, `test-leader-dashboard.js`, `test-live-display.js`, `test-live-view.js`, `test-local-site.js`, `test-motion-switch.js`, `test-named-reads.js`, `test-paging.js`, `test-participant-names.js`, `test-reporting-settings.js`, `test-results-chart-model.js`, `test-results-wall.js`, `test-review-9a.js`, `test-review-9b.js`, `test-sample-pictures.js`, `test-schema-upgrade.js`, `test-scope.js`, `test-session-delete.js`, `test-session-edit.js`, `test-session.js`, `test-sessions-plan.js`, `test-setup-admins.js`, `test-setup-clients.js`, `test-setup-orphans.js`, `test-setup-pins.js`, `test-setup-sessions.js`, `test-sharepoint.js`, `test-text-limits.js`, `test-text-wrap.js`, `test-today-sessions.js`, `test-today-view.js`, `test-ux-12.js`
 
 | Module | What it is (its header) | Exports |
@@ -163,7 +161,7 @@ The admin page's rules and data: Today, Clients, Content, Guests and QR, Results
 | `session-delete.js` | "Delete session..." on Admin → Results (Phase 16): what deleting a session's data removes, in which order, what it refuses, and the words the screen, the tests and the documents use. | `SESSION_OWNED`, `KEPT`, `DELETE_SESSION`, `countsText`, `deleteSessionWarning`, `changedText`, `progressText`, `stoppedText`, `refusedText`, `deletedText`, `cardCounts`, `planSessionDelete`, `deleteSessionData` |
 | `session-edit.js` | Saving the Edit session form (Prompt 49): what changed goes to the data layer's updateSessionPlan(); the other sessions of the old and the new day take their new numbers; and an ended session's summary (PMSSessionSummary, the Leadership dashboard's one read) takes the new period, day, time and title, so that the dashboard counts it where the confirmation said. | `sessionChanges`, `saveSessionEdit` |
 | `session-notice.js` | What the admin page and Setup say about a refused SharePoint request (Prompt 19). | `permissionText`, `errorText`, `sessionBanner` |
-| `session-plan.js` | What the client's page decides about its sessions (Prompt 21, Phase 3; wireframe board 5): the period of a date from the fiscal-year start month, a planned session's id, the New session form's rules and what it plans, the day's sessions in order ("1 of 2 today"), the words Upcoming, Live, In progress and Ended for the existing Status values, and the one-live-session limit in plain words. | 19 exports |
+| `session-plan.js` | What the client's page decides about its sessions (Prompt 21, Phase 3; wireframe board 5): the fiscal period of a date (lib/results/fiscal-period.js's, passed on), a planned session's id, the New session form's rules and what it plans, the day's sessions in order ("1 of 2 today"), the words Upcoming, Live, In progress and Ended for the existing Status values, and the one-live-session limit in plain words. | 19 exports |
 | `session-summaries.js` | The sessions' summaries on the admin page (Prompt 21, Phase 5): which a person may read (placesOf: every one for a role on every client, else those of the clients, sessions and fiscal quarters they hold), the Leadership dashboard's read (the summaries and the clients' names and tags, side by side: never an answer), and a summary written (when a session ends, and by the dashboard's Rebuild for older sessions). | `placesOf`, `readSummaries`, `readDashboard`, `writeSummary`, `rebuildSummaries` |
 | `sha256.js` | SHA-256 for the mock PIN check. crypto.subtle only exists in secure contexts (HTTPS or localhost), and the admin iPad reaches this dev server over plain http://<lan-ip>:3000, so a small pure-JS fallback is needed there. | `sha256Hex` |
 | `sticky-bar.ts` | The admin's sticky bottom bar and an iPad's keyboard (Prompt 38). | `followKeyboard` |
@@ -283,13 +281,13 @@ Sounds and confetti, behind one door (`effects.ts`): which moment makes which ef
 The files a leader gets: the leader report (data, counting, layout, PDF writer, fonts) and the Live display's summary pack (PDF, PowerPoint) and summary CSV.
 
 - **Imports from:** `lib/admin`, `lib/brand`, `lib/common`, `lib/data`, `lib/participant`, `lib/results`, `src/assets/report-fonts`
-- **Imported by:** `lib/admin`, `lib/results`, `src/admin`
+- **Imported by:** `lib/admin`, `src/admin`
 - **Node suites that import it:** `test-admin-today.js`, `test-aop-results.js`, `test-column-names.js`, `test-confidence-check.js`, `test-export-summary.js`, `test-hide-names.js`, `test-leader-report-charts.js`, `test-leader-report-glance.js`, `test-leader-report-pdf.js`, `test-live-display.js`, `test-participant-names.js`, `test-results-csv.js`, `test-results-export.js`, `test-results-pack.js`, `test-review-9a.js`, `test-review-9b.js`, `test-session-summary.js`, `test-sessions.js`
 
 | Module | What it is (its header) | Exports |
 |---|---|---|
 | `export-stubs-unavailable.js` | What the admin build puts in place of html2canvas, canvg and dompurify (migration/vite.admin.config.ts). jsPDF loads those three only for features this app does not use: doc.html() (a page rendered to PDF), doc.addSvgAsImage() and the HTML sanitising that goes with them. | `sanitize`, `default` |
-| `leader-report-csv.js` | The leader report's spreadsheets (Phase 7b, Prompt 23): | `CSV_COLUMNS`, `CHECK_CSV_COLUMNS`, `csvColumns`, `csvCell`, `participantAnswersRows`, `participantAnswersCsv`, `MATRIX_CSV_COLUMNS`, `hasMatrix`, `matrixLongCsv`, `reportFileName` |
+| `leader-report-csv.js` | The leader report's spreadsheets (Phase 7b, Prompt 23): | `CSV_COLUMNS`, `CHECK_CSV_COLUMNS`, `csvColumns`, `participantAnswersRows`, `participantAnswersCsv`, `MATRIX_CSV_COLUMNS`, `hasMatrix`, `matrixLongCsv`, `reportFileName`, `csvCell` |
 | `leader-report-data.js` | What the leader report and the participant CSV read for one session, with the calls the admin screens already use (nothing was added to dataService.js): the session; then, side by side in ONE $batch on SharePoint, its activities, its client, its tracks, its visit log (where a staff sign-in name is kept) and its guest roster; then the activities' questions and options (one more batch) beside every answer, through readSessionResponses(), the one reader that sees both ways answers are stored. | `readLeaderReportRecords` |
 | `leader-report-layout.js` | The leader report, placed on A4 pages. | `PAGE`, `CONFIDENTIAL`, `SESSION_ENDED`, `SESSION_NOT_ENDED`, `WORDMARK_RATIO`, `HOW_TO_READ`, `layoutLeaderReport` |
 | `leader-report-pdf.js` | Draws the leader report's pages (lib/exports/leader-report-layout.js) with jsPDF: rectangles, lines, single lines of text in the embedded Open Sans, the client's logo as a picture, and two shapes that are paths (the tick and cross beside an answer, and the Deloitte wordmark). | `svgPath`, `writeLeaderReportPdf` |
@@ -353,7 +351,7 @@ The participant page: the boot sequence, the visit, the activities held for the 
 
 Results counted and shown: the tally, the chart model (every number a chart shows), the palette, the figure on paper, names, the takeaways, where a tooltip goes.
 
-- **Imports from:** `lib/admin`, `lib/data`, `lib/exports`, `lib/participant`, `lib/schema`
+- **Imports from:** `lib/data`, `lib/participant`, `lib/schema`
 - **Imported by:** `lib/admin`, `lib/exports`, `src/admin`, `src/admin/charts`
 - **Node suites that import it:** `test-admin-results.js`, `test-aop-math.js`, `test-aop-results.js`, `test-column-names.js`, `test-confidence-check.js`, `test-export-summary.js`, `test-hide-names.js`, `test-index-math.js`, `test-leader-dashboard.js`, `test-leader-report-charts.js`, `test-live-display.js`, `test-live-view.js`, `test-local-site.js`, `test-named-reads.js`, `test-participant-names.js`, `test-participant-storage.js`, `test-polling.js`, `test-present-fit.js`, `test-results-chart-fit.js`, `test-results-chart-model.js`, `test-results-csv.js`, `test-results-export.js`, `test-results-pack.js`, `test-results-wall.js`, `test-review-9b.js`, `test-schema-upgrade.js`, `test-session-summary.js`, `test-sessions.js`, `test-ux-12.js`
 
@@ -363,8 +361,10 @@ Results counted and shown: the tally, the chart model (every number a chart show
 | `chart-answers.js` | Who answered a Results chart's question and how the shares are shown (Phase 11a): the names and pictures of who picked what, answer counts and whole percentages that add up to 100 by the largest-remainder rule. | 15 exports |
 | `chart-words.js` | The words of written answers on a Results chart (Phase 11a): which words came up most (counted by comment, common words and short ones left out), and where a word sits in a comment. | `TOP_WORDS`, `FIRST_COMMENTS`, `STOP_WORDS`, `wordsIn`, `foldPlural`, `topWords`, `segmentsOf` |
 | `confidence-shift.js` | The confidence check's arithmetic (Phase 20): the one place its numbers are worked out. | 16 exports |
+| `csv-cell.js` | One CSV cell (Phase 7b; the guard widened in Phase 9a): the one rule that no cell of a file the app writes starts a formula in a spreadsheet. | `csvCell` |
 | `dashboard-model.js` | The Leadership dashboard's figures (Prompt 21, Phase 5; wireframe board 9): from the summaries a person may read and the clients, under the filters, the headline sentence, the six tiles, the index by client against 100 with each client's sessions, the trend by quarter, the priority index, the confidence steps Before and After, the Survey feedback themes and comments, and the report's CSV. | `SPANS`, `KIND_WORDS`, `defaultFilters`, `shiftWords`, `dashboardOf`, `filterOptions`, `reportCsv`, `emptyStateOf`, `rebuildQuestion`, `dashboardFileName` |
 | `export-summary.js` | What every Results export opens with (Phase 13): for each activity one sentence, its takeaway, and the numbers behind it; for a session the answers and questions in all. | `summarizeActivity`, `summarizeSession` |
+| `fiscal-period.js` | The fiscal period of a session (Prompt 21, Phase 3): the period of a date from the fiscal-year start month (PMSAppSettings.FiscalYearStartMonth), and a session's period as the screens show it. | `DEFAULT_FISCAL_START`, `text`, `safeDay`, `periodOf`, `periodLabel` |
 | `index-math.js` | The Leadership dashboard's arithmetic (Prompt 21, Phase 5; wireframe boards 9 and 12): the one place an index, a baseline, a change or a pooled shift is worked out. | 19 exports |
 | `metric-words.js` | The words of every figure on the Leadership dashboard (Prompt 21, Phase 5; wireframe boards 9 and 12): its name, the formula, what it means and an example, written once here and shown by the dashboard's i button on each figure (hover or focus) and by board 12's glossary. | `HIDE_NAMES_BY_DEFAULT`, `METRICS`, `metricWords` |
 | `participant-names.js` | The one rule that names a participant. | `ownerOf`, `nameParticipants`, `withNamesHidden` |

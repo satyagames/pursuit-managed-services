@@ -14,7 +14,7 @@
 // Baselines: the average of all clients in reach for the same periods (the default), the quarter before, the same quarter a year before, one chosen client.
 
 import { MIN_SAMPLE as CHECK_MIN_SAMPLE } from './confidence-shift.js';
-import { periodOf } from '../admin/session-plan.js';
+import { periodOf } from './fiscal-period.js';
 
 /** The fewest answers a figure is shown for without a "low sample" mark when PMSAppSettings.MinSample is empty (ASSUMED 10, open item 3). */
 export const MIN_SAMPLE = CHECK_MIN_SAMPLE;
@@ -192,7 +192,7 @@ export function sameQuarterLastYear(period) {
 }
 
 /**
- * The first and last day of a fiscal year (FY27) or quarter (FY27-Q2), from the start month (lib/admin/session-plan.js periodOf names a year by the year it
+ * The first and last day of a fiscal year (FY27) or quarter (FY27-Q2), from the start month (lib/results/fiscal-period.js periodOf names a year by the year it
  * ends in, ASSUMED). FY years are read as 20xx. Null for anything else.
  * @param {string} period @param {number} startMonth 1 to 12
  * @returns {{ from: string, to: string } | null}

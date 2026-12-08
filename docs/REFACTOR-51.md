@@ -84,7 +84,7 @@ Not run here: WebKit and the long browser suite (both at the end of the work). P
 ## The plan and where it stands
 
 - [x] **A** Baselines: the pages' bytes, the tests, the request baselines, the pictures, what was red. No code changed.
-- [ ] **B** Code moved down to the layer that needs it, the old path passing it on.
+- [x] **B** Code moved down to the layer that needs it, the old path passing it on: two of the five moves kept, three measured and left (below).
 - [ ] **C** One loader for the admin's reads: a state machine in plain JS, its reactive wrapper, and one panel that draws its faces.
 - [ ] **D** Thin screens: `AdminToday`, `AdminResults`, `LiveDisplay`, `AdminClients`.
 - [ ] **E** The long JS modules, where the seam is clear.
@@ -103,3 +103,58 @@ Not run here: WebKit and the long browser suite (both at the end of the work). P
   specs and request counts. If a picture is added for one, it is recorded against the Phase A pages kept in
   `test-results/refactor51-pages-before/`, not against changed code.
 - The README.md change in the working tree is not this work's. It is left uncommitted, as Prompt 50 left it.
+
+## Phase B: code moved down to the layer that needs it
+
+Each move is whole declarations cut and pasted unchanged into a module of the lower layer. The old module imports them back and passes them on,
+so no importer, no test that reads source by path, and no request baseline changed. Each move was built under one name and compared on its
+own with the Phase A pages; the participant page decided which moves were kept.
+
+| Move | Pages (gzip -9, against Phase A) | Kept? |
+|---|---|---|
+| The fiscal period (`DEFAULT_FISCAL_START`, `periodOf`, `periodLabel` and their helpers) from `lib/admin/session-plan.js` to `lib/results/fiscal-period.js` | participant and Setup the same bytes; admin +6 B | kept: 3 edges fewer |
+| The CSV cell (`csvCell` and its two patterns) from `lib/exports/leader-report-csv.js` to `lib/results/csv-cell.js` | participant and Setup the same bytes; admin within the +6 B above | kept: 1 edge fewer |
+| The confidence check's records (`CHECK_KIND`, `ACTIVITY_KIND`, `beforeId`, `afterId`, `parseCheckId`, `isCheckRecord`, `kindOf`, `isCheckActivity`) from `lib/participant/confidence-check.js` to a new module in `lib/schema/` | participant 194,011 -> 193,975 B (495,253 -> 495,249 B raw: an unused `Object.freeze([...])` of the check's five labels is no longer emitted; every name the same); admin 721,171 B; Setup 854,354 B | left: the participant page changes |
+| The Art of the Possible stored format (`MATRIX_TYPE`, `MAX_MATRIX_ANSWER`, `LEVELS`, `encodeAnswer`, `decodeAnswer`, `Grid`, `Shape`) from `lib/participant/aop-answer.js` to a new module in `lib/schema/` | participant +342 B; with only `MAX_MATRIX_ANSWER` moved (all the data layer reads), participant +37 B | left: the participant page grows |
+| The picture names (all of `lib/brand/asset-names.js`, with `extensionOf` of `lib/brand/asset-specs.js`) to a new module in `lib/schema/` (the owner asked for this fifth move) | participant -173 B, admin -73 B against Phase A, Setup -388 B: every page smaller | left: the participant page changes |
+
+After Phase B (the two kept moves):
+
+| Measure | Phase A | After B |
+|---|---|---|
+| `ALLOWED` | 11 | 7: the data layer's four (the picture names; the check's records from `planning.js`, `responses.js`, `today.js`; the Art of the Possible answer from `responses.js`), Setup's sample pictures, the styleguide |
+| Participant `index.html` | sha-256 `984d769f...` | the same bytes (`984d769f0d3caae8335ac031226e1eadd932d2bfcfa7defae5ee34dfff6f1248`) |
+| Admin page (gzip -9) | 721,143 B | 721,149 B (+6 B; budget 730,000 B). The code is the same; the minifier's short names shift when a module is added, and that costs a few bytes of gzip |
+| Setup page | 854,367 B | the same bytes |
+| Lines | `session-plan.js` 191, `leader-report-csv.js` 79 | `session-plan.js` 167, `leader-report-csv.js` 64, `fiscal-period.js` 33, `csv-cell.js` 24 (headers included) |
+| `npm test` | 2,563 tests, 19.3 s | 2,563 tests, all passing, 18.8 s (one earlier run failed the storage suite's 50 ms timing check while the machine was busy: see below) |
+| `check:svelte` | 565 files | 567 files, 0 errors, 0 warnings |
+| Request baselines; `test:baseline`; `test:bundle` | 20 files | unchanged; 38 of 38; 70 of 70 |
+| Pictures | 31 | 31 of 31, no difference |
+| `test:report`; mutations; the oracle; `test:charts` | 168; 70 of 71; 0 differences | 168 of 168; 70 of 71, the same one surviving; 0 differences over 500 seeds; 71 of 71 |
+| Browser specs (Chromium and WebKit) | | `client-sessions`, `leader-dashboard`, `leader-report`, `reporting-settings`, `role-scoping`, `admin-guests`: 109 passed, 4 skipped by the config's WebKit lists |
+
+Tests changed to keep their reach (none loosened): `scripts/mutate-leader-report.js` looks for a mutation's text in `lib/results/csv-cell.js`
+too (`REPORT_PARTS`, `PASSED_ON`), so the three CSV-guard mutations are still made and still caught. `scripts/test-bundle-budget.js` also reads
+`csv-cell.js` when it checks that report code uses nothing the admin build stubs. `scripts/test-boundaries.js` lost the four rows whose imports
+are gone, and its comment says why the remaining data-layer rows stay. `docs/MODULES.md` was regenerated.
+
+**Chosen otherwise than the brief.** Step 4 names `COUNTING_RULES`, but `lib/results/dashboard-model.js` never imports it. Its one import from the
+leader report is `csvCell`, so `csvCell` is what moved. `COUNTING_RULES` stays in `lib/exports/leader-report.js`, where `CLAUDE.md` rule 8 names it.
+The fiscal period went to `lib/results`, the lowest layer that reads it (`lib/data` does not). Two of its helpers, `text` and `safeDay`, are now
+exported from `fiscal-period.js`, because `session-plan.js` uses them too.
+
+**Held for the owner.** The three moves left out are kept, not committed, in `test-results/refactor51-held/`: the picture-names move as a patch,
+and the check-records module. If the owner allows a participant page that is smaller but not byte-identical, the check's records and the picture
+names can go in as they are: together they take `ALLOWED` to 3, the Art of the Possible answer's edge and the two non-data rows. The Art of the
+Possible move grows the page, so it stays out either way.
+
+**Found, not changed (Phase B).**
+- `lib/admin/admin-content.js` has its own `csvCell` for the guest list's CSV. It works like the report's, except that a number becomes text and
+  gets the guard (`-2` becomes `'-2`). Merging the two would change one file's cells, so both are left.
+- The build does not catch an undefined name in plain JS. A first cut of the fiscal-period move left `periodLabel` unimported in
+  `session-plan.js`. The page built, `svelte-check` passed (the `.js` files are not type-checked), and only `scripts/test-sessions-plan.js` failed.
+  It was fixed before any of the checks above. A check for unresolved names in `lib/` would close this gap; it is not added here.
+- `scripts/test-participant-storage.js`, "recording never waits for the network ...", asserts that six recordings take under 50 ms by the
+  clock. It failed once in `npm test` while the machine was busy, then passed three times out of three alone and in the next full run (Prompt 50
+  noted the same flake). It is left as it is: it guards live behaviour.

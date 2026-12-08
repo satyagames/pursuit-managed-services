@@ -10,8 +10,8 @@
 // the sessions of the most common scale. Facilitator is who wrote the summary; an activity type keeps the sessions that asked one; a guest group keeps the
 // sessions a guest of that group joined.
 
-import { csvCell } from '../exports/leader-report.js';
-import { periodOf } from '../admin/session-plan.js';
+import { csvCell } from './csv-cell.js';
+import { periodOf } from './fiscal-period.js';
 import {
   BASELINES, MIN_SAMPLE, baselineOf, change, clientIndex, firstChoiceShares, lowSample, meanAfterOf, movedOf, pairedMeansByScale, periodRange, periodsBetween,
   priorQuarter, priorityIndex, sessionIndex, shiftOf,

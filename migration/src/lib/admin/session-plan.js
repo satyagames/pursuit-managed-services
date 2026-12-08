@@ -1,4 +1,4 @@
-// What the client's page decides about its sessions (Prompt 21, Phase 3; wireframe board 5): the period of a date from the fiscal-year start month,
+// What the client's page decides about its sessions (Prompt 21, Phase 3; wireframe board 5): the fiscal period of a date (lib/results/fiscal-period.js's, passed on),
 // a planned session's id, the New session form's rules and what it plans, the day's sessions in order ("1 of 2 today"), the words Upcoming, Live,
 // In progress and Ended for the existing Status values, and the one-live-session limit in plain words. Plain JS with JSDoc and no DOM (scripts/test-sessions-plan.js);
 // the Clients workspace and Today import it. Reads nothing and writes nothing: the data layer's planSession() and startSession() do.
@@ -8,36 +8,12 @@
 import { effectiveSlug } from './admin-clients.js';
 import { sessionLabel, sessionTitle } from '../access/people.js';
 import { sessionStatus, statusWords } from './today-sessions.js';
+import { DEFAULT_FISCAL_START, periodLabel, periodOf, safeDay, text } from '../results/fiscal-period.js';
 
-/** The fiscal-year start month when the setting is empty: June (ASSUMED until the manager confirms it; PMSAppSettings.FiscalYearStartMonth). */
-export const DEFAULT_FISCAL_START = 6;
+// The fiscal period moved to lib/results/fiscal-period.js (Prompt 51, Phase B), the lowest layer that needs it; it is passed on from here.
+export { DEFAULT_FISCAL_START, periodOf, periodLabel } from '../results/fiscal-period.js';
 
-const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
-const text = (value) => (typeof value === 'string' ? value.trim() : '');
-/** A real calendar date written YYYY-MM-DD. */
-const isDay = (value) => DAY_PATTERN.test(value ?? '') && new Date(`${value}T00:00:00Z`).toISOString?.().slice(0, 10) === value;
-const safeDay = (value) => { try { return isDay(value); } catch { return false; } };
-/** The fiscal-year start month a setting gives: 1 to 12, else June. @param {unknown} month */
-const startOf = (month) => (Number.isInteger(Number(month)) && Number(month) >= 1 && Number(month) <= 12 ? Number(month) : DEFAULT_FISCAL_START);
-
-/**
- * The fiscal period of a day, like FY27-Q2: the year is the one the fiscal year ends in (a year that starts in January is the calendar year), and a
- * quarter is three months from the start month. '' for no date. ASSUMED: the firm names a fiscal year by the year it ends in (FY27 is June 2026 to
- * May 2027 with June as the start).
- * @param {string} date YYYY-MM-DD @param {unknown} [startMonth] PMSAppSettings.FiscalYearStartMonth
- */
-export function periodOf(date, startMonth = DEFAULT_FISCAL_START) {
-  if (!safeDay(String(date ?? '').slice(0, 10))) return '';
-  const start = startOf(startMonth);
-  const [year, month] = String(date).slice(0, 10).split('-').map(Number);
-  const fiscalYear = start === 1 ? year : month >= start ? year + 1 : year;
-  const quarter = Math.floor(((month - start + 12) % 12) / 3) + 1;
-  return `FY${String(fiscalYear % 100).padStart(2, '0')}-Q${quarter}`;
-}
-
-/** A session's period as the screens show it: the one stored when it was planned, else its date's (a session made before version 6). */
-export const periodLabel = (session, startMonth = DEFAULT_FISCAL_START) => text(session?.period) || periodOf(session?.date ?? '', startMonth);
 
 /**
  * A planned session's id: the client's slug (or the name its session ids use), the date and the start time, `<slug>-<yyyy-mm-dd>-<hhmm>`. When
