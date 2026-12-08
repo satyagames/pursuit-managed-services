@@ -88,7 +88,7 @@ Not run here: WebKit and the long browser suite (both at the end of the work). P
 - [x] **C** One loader for the admin's reads: a state machine in plain JS, its reactive wrapper, and one panel that draws its faces. All eleven screens moved.
 - [x] **D** Thin screens: `AdminToday`, `AdminResults`, `LiveDisplay`, `AdminClients`, each script now about 20 lines over a state module and tested rules.
 - [x] **E** The long JS modules: `admin-content.js` (Guests & QR rules out) and `leader-report-layout.js` (frame and four sections) split; four left, with why.
-- [ ] **F** The giant test files split by theme; `MatrixRating`'s sheet measured.
+- [x] **F** The two long node suites split by theme into parts their old files run in one process; `MatrixRating`'s sheet measured and its move dropped (it changed the page).
 - [ ] **G** The documents and the rules that keep it.
 
 ## Notes from Phase A
@@ -358,3 +358,60 @@ After Phase E:
 
 **Found, not changed (Phase E).** `content-edit-in-place.spec.ts:91` fails in Chromium and in WebKit: after Save the page has moved 5 px and
 45 px, where 2 are allowed. It fails the same way on the Phase A pages, and Content's editor was not touched.
+
+## Phase F: the long test files, and MatrixRating's sheet measured
+
+**The two long node suites, split by theme (51F-1).** Each is now a short entry that imports its parts, in the order the tests had, from a folder
+of its own; the tests moved unchanged, and only the paths that resolve from a file's own folder (`ROOT`, the dynamic imports of the data
+service and of two modules) gained a `../`.
+
+| Suite | Before | After |
+|---|---|---|
+| `scripts/test-participant-storage.js` | 2,421 lines | 20, and `scripts/participant-storage/`: `fixtures.js` 130, `budgets.js` 493, `races.js` 432, `adapters.js` 399, `site-checks.js` 486, `phase-9a.js` 245, `phase-9b-10c.js` 303 |
+| `scripts/test-admin-today.js` | 1,113 lines | 17, and `scripts/admin-today/`: `fixtures.js` 71, `rules.js` 469, `sharepoint.js` 458, `local-server.js` 147 |
+
+The test names and their order are identical, compared line by line from a reporter that prints each test's suites and name (116 and 67, all
+passing; the lists are in `test-results/refactor51-f/`).
+
+**Chosen otherwise than the brief: one process each, so the manifest did not change.** The brief expected new suites in
+`scripts/tests.manifest.json`. Three things hold each suite to one process:
+- its request baseline is recorded by running the file (`scripts/request-baseline.js`, `recordSuite`), and may not be re-recorded;
+- each ends with a check over every request the whole suite sent (that none reached another list);
+- `scripts/test-package-scripts.js` requires `npm test` to run both files by name.
+
+So each old file runs its parts in one process, as before. The parts are not named `test-*`, so nothing runs them twice, and the manifest
+and `test-package-scripts.js` stand. `scripts/build-modules-map.js` gained the two folders' purposes, and credits what a part imports to its
+suite (`SUITE_PARTS`), so `docs/MODULES.md` names the same suites as before. `docs/RULES.md` ("Tests and exports") and `docs/TESTING.md`
+say where the parts are.
+
+**MatrixRating's sheet: measured, and dropped.** On a scratch branch (`pms-51-f-matrix`, `34c9aff`, not merged), its 846 lines of style went
+to a new sheet under `migration/src/styles/` (a file named for the matrix, on that branch only), imported by the component itself.
+
+| Measure | Result |
+|---|---|
+| Participant page | 495,253 -> 490,499 B raw, 194,011 -> 193,203 B gzip -9 (smaller) |
+| Admin page | unchanged |
+| The 31 pictures | the same (the refactor pictures show no matrix) |
+| Art of the Possible specs | `art-of-the-possible.spec.ts:122` failed in WebKit: axe finds `color-contrast` on the first view button (`.matrix-view:nth-child(1)`), and it passes without the move |
+| Its pictures (`test-results/art-of-the-possible/`) | the guest's grid on an iPad differs in 275,349 pixels, one at a time in 217,359. The cells and rows change size, and so does the sound switch outside the matrix (`test-results/refactor51-f/matrix-grid-before-after.png`) |
+
+A component's sheet is scoped: each selector carries the component's class, one class stronger, and the bundle places the sheet after the
+others. Imported as a file, the sheet is global and weaker, and sits elsewhere in the cascade, so rules of other sheets win where they did
+not. Smaller, but not the same page: dropped, as the brief says. `MatrixRating.svelte` is unchanged.
+
+After Phase F:
+
+| Measure | Phase A | After E | After F |
+|---|---|---|---|
+| Participant `index.html` | sha-256 `984d769f...` | the same bytes | the same bytes (the sheet's move was dropped) |
+| Admin page (gzip -9) | 721,143 B | 727,588 B | 727,588 B (budget 730,000 B: 2,412 B left) |
+| Setup page | 854,367 B | the same bytes | the same bytes |
+| `npm test` | 2,563 tests | 2,609 tests | 2,609 tests, all passing (20 s) |
+| `check:svelte` | 565 files | 580 files | 580 files, 0 errors, 0 warnings |
+| Request baselines; `test:baseline`; `test:bundle` | 20 files | unchanged; 38 of 38; 70 of 70 | unchanged, not re-recorded; 38 of 38; 70 of 70 |
+| Pictures | 31 | 31 of 31 | 31 of 31, no difference |
+| Browser specs (Chromium and WebKit) | | | no page changed; the matrix measurement ran the Art of the Possible specs (below) |
+
+**Found, not changed (Phase F).** `art-of-the-possible.spec.ts:277` fails in WebKit on pms-51 too: the admin's Results card shows no guest's
+picture. Playwright's WebKit on Windows cannot open a chosen picture (`docs/TESTING.md`, Prompt 23's suites). The other 103 tests of the four
+Art of the Possible specs pass (4 skipped).
