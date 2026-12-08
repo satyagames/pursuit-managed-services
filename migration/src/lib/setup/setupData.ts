@@ -96,6 +96,12 @@ export async function readLiveNames(settings: LiveSettings): Promise<{ client: s
     session: session ? (sessionLabel(session) || settings.activeSessionId) : `${settings.activeSessionId} (no longer in the list)`,
   };
 }
+/** (Prompt 50, Phase B) Whether the signed-in account owns the site (a site collection administrator or in the owners group); null on the local server. */
+export async function readOwner(): Promise<boolean | null> {
+  const person = await (dataService.readSignedInPerson as unknown as () => Promise<{ owner: boolean } | null>)();
+  return person ? person.owner === true : null;
+}
+
 /** The title of every list, by key, and of the picture library (`logoLibrary`) under some settings. Nothing is asked of the site. */
 export const listTitles = dataService.sharePointListTitles as unknown as (settings?: Record<string, unknown>) => Record<string, string>;
 

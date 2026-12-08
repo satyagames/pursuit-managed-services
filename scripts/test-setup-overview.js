@@ -42,7 +42,7 @@ describe('the rail: each area in a word', () => {
   it('a ready site: Overview, This copy and Lists ready, Admins ready, the optional ones optional', () => {
     const states = areaStatuses(READY);
     assert.deepEqual(Object.fromEntries(Object.entries(states).map(([id, state]) => [id, state.word])), {
-      overview: 'Ready', copy: 'Ready', lists: 'Ready', admins: 'Ready', samples: 'Optional', selftest: 'Optional', move: 'Optional',
+      overview: 'Ready', copy: 'Ready', lists: 'Ready', admins: 'Ready', samples: 'Optional', selftest: 'Optional', move: 'Optional', sessions: 'Not checked',
     });
     assert.deepEqual(Object.values(STATUS_WORDS), ['Ready', 'Needs attention', 'Optional', 'Not checked']);
   });
@@ -71,6 +71,14 @@ describe('the rail: each area in a word', () => {
       ['This copy', 'Lists', 'Admins', 'Sample clients', 'Self-test', 'Move content']);
     assert.equal(AREAS[0].id, 'overview');
     for (const area of AREAS) assert.match(area.target, /^[a-z-]+-heading$/, `${area.id} points at its card's heading`);
+  });
+
+  it('(Phase B) the Manage group: Sessions, not checked until read, ready once read, optional for anyone who does not own the site', () => {
+    assert.deepEqual(AREAS.filter((area) => area.group === 'manage').map((area) => [area.title, area.target]), [['Sessions', 'sessions-heading']]);
+    assert.equal(areaStatuses({ ...READY, manage: { allowed: true, read: true } }).sessions.word, 'Ready');
+    assert.equal(areaStatuses({ ...READY, manage: { allowed: false, read: false } }).sessions.word, 'Optional');
+    assert.equal(nextSteps({ ...READY, check: { lists: 16, problems: 0, listsWithProblems: 0 }, sizes: [{ key: 'responses', title: 'A', count: 4_700 }] })[0].target, 'sessions-heading',
+      'a list near its limit leads to Sessions, where old sessions are cleaned up');
   });
 });
 

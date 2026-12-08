@@ -3,7 +3,7 @@
 // Each list's page size is one constant here.
 
 /** How many rows a page of each list shows. */
-export const PER_PAGE = Object.freeze({ people: 5, clients: 5, sessions: 5, dashboardClients: 5, guests: 20, history: 10 });
+export const PER_PAGE = Object.freeze({ people: 5, clients: 5, sessions: 5, dashboardClients: 5, guests: 20, history: 10, setupSessions: 20 });
 
 /** How many rows an index read asks for in one request: the most SharePoint returns in one page of a list read. A list longer than this costs one request more for each such page. */
 export const INDEX_TOP = 5000;

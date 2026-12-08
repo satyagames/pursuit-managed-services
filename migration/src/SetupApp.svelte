@@ -21,10 +21,12 @@
   import SampleClientsCard from './setup/SampleClientsCard.svelte';
   import SelfTestCard from './setup/SelfTestCard.svelte';
   import MoveContentCard from './setup/MoveContentCard.svelte';
+  import SessionsCard from './setup/SessionsCard.svelte';
+  import { manageGate } from './lib/setup/destructive.js';
   import SessionBanner from './admin/SessionBanner.svelte';
 
-  // (Prompt 50) Setup has two jobs and says which it is in: Set up (the first day of a site: today's steps, kept as they were) and, from Phase B,
-  // Manage. A rail of the areas, each with its state in a word, and one card for each; the Overview first on a ready site, Set up first on a site
+  // (Prompt 50) Setup has two jobs and says which it is in: Set up (the first day of a site: today's steps, kept as they were) and Manage (every day
+  // after: find and remove data safely; a site owner's only). A rail of the areas, each with its state in a word, and one card for each; the Overview first on a ready site, Set up first on a site
   // that is not. The cards are setup/*.svelte; what they share is lib/setup/setup-state.svelte.ts; the rules lib/setup/overview.js.
 
   // What this page worked out about itself as it started (lib/settings/start.ts): which site and lists are its own, or why it cannot tell.
@@ -59,9 +61,12 @@
   let whereProbe = $state('');
   let reading = $state(false);
 
+  /** Whether Sessions has been read in this visit (the rail's word for it). */
+  let sessionsRead = $state(false);
   const facts = $derived({
     local, blocked, version: page.version.state, check: checkFacts(), admins: page.admins ? page.admins.length : null,
     sizes: page.sizes?.lists ?? null, selfTest: page.selfTest,
+    manage: { allowed: !blocked && manageGate({ local, owner: page.owner }).allowed, read: sessionsRead },
   });
   const statuses = $derived(areaStatuses(facts));
   const steps = $derived(nextSteps(facts));
@@ -104,7 +109,8 @@
       <h1>{APP_NAME} SharePoint Setup</h1>
       <SessionBanner />
       <p class="setup-lead">
-        Set up prepares a site for this copy of the app: This copy, Lists and Admins are needed on a new site; the rest is optional.
+        Set up prepares a site for this copy of the app: This copy, Lists and Admins are needed on a new site; the rest is optional. Manage finds and
+        removes data safely, for a site owner.
       </p>
       {#if !setupFirst}{@render overview()}{/if}
 
@@ -128,6 +134,12 @@
       </div>
 
       {#if setupFirst}{@render overview()}{/if}
+
+      <!-- (Phase B) Manage: after Set up, so that today's cards keep their places; the rail leads to it. -->
+      <div class="setup-group" role="group" aria-labelledby="group-manage">
+        <p id="group-manage" class="setup-group__label">Manage</p>
+        <SessionsCard {local} {blocked} onRead={() => { sessionsRead = true; }} />
+      </div>
     </main>
   </div>
 </div>

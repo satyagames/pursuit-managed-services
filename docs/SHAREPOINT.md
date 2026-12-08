@@ -182,7 +182,20 @@ from the one read of the settings item, the admins from their one read. It shows
 picture library, the build, the admins, the live session (names after Refresh) and, after **Read sizes** (one small read of each list and of the
 library), each list's item count: Fine under 3,000, Getting full from 3,000, Near the limit from 4,500, with SharePoint's 5,000 list-view limit beside
 it. **Refresh** reads the Overview again. Its **Lock this page** card says to delete `setup.html` or limit it to site owners, with the folder's address
-to copy, until dismissed for the visit. The Set up steps, in order:
+to copy, until dismissed for the visit.
+
+**Manage** (Prompt 50, Phase B on) is a site owner's: the signed-in account is a site collection administrator or in the site's owners group, as
+the access read on load already says (or, where the access lists are not read, one more read with the first Manage action). Anyone else sees "Ask a
+site owner. These tools delete data." and every Manage button off; on the local server the developer may use them. **Sessions** reads nothing until
+**Read sessions**: then every session's index columns, the clients' names and the settings item in one `$batch`, and, for the rows on the page (20),
+their iPads and guest codes in one `$batch` and their answer items in one read, for up to 20 sessions at a time. Every delete goes through one
+safety pattern: a preview that only reads (Results' own Delete session plan of each session), a backup (required for more than one session, a nudge
+for one), the exact phrase typed (`DELETE 3 SESSIONS`), the numbers read again just before each session is written, a paced run (children first,
+the session item last) with Stop, and a report. A 403 names the list. **Clear the live session** (typed `CLEAR LIVE SESSION`) empties
+`ActiveSessionId` and `ActiveClientId` in the settings item, which stays; **Expire unused guest codes** marks the codes nobody scanned of ended
+sessions used and expired, one write each, and deletes nothing.
+
+The Set up steps, in order:
 
 1. **This copy of the app**: what the pages use and where each value came from (the file, the build, the address): site, lists, picture library,
    batching, support, label, and the build name (`pms-<commit>`). Below it, **Where the lists are** asks SharePoint for each list by title (reads only).

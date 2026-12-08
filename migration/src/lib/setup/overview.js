@@ -11,7 +11,7 @@ export const STATUS_WORDS = Object.freeze({ ready: 'Ready', attention: 'Needs at
 
 /**
  * The areas of the page, in the rail's order: `target` is the id of the card's heading (kept from the page before the rail, which tests name).
- * The Manage group joins in Phase B.
+ * The Manage group (Phase B on) holds the tools that find and remove data, for a site owner (lib/setup/destructive.js manageGate).
  */
 export const AREAS = Object.freeze([
   { id: 'overview', title: 'Overview', group: 'overview', target: 'overview-heading' },
@@ -21,6 +21,7 @@ export const AREAS = Object.freeze([
   { id: 'samples', title: 'Sample clients', group: 'setup', target: 'clients-heading' },
   { id: 'selftest', title: 'Self-test', group: 'setup', target: 'selftest-heading' },
   { id: 'move', title: 'Move content', group: 'setup', target: 'import-heading' },
+  { id: 'sessions', title: 'Sessions', group: 'manage', target: 'sessions-heading' },
 ]);
 
 export const SIZE_LIMIT_LINE = 'SharePoint shows at most 5,000 items in a list view, and refuses some reads above that.';
@@ -54,7 +55,8 @@ export function sizeRows(sizes) {
  * What the page knows, as the rules read it.
  * @typedef {{ local: boolean, blocked: boolean, version: 'reading' | 'ok' | 'problem' | 'error',
  *   check: { lists: number, problems: number, listsWithProblems: number } | null, admins: number | null,
- *   sizes: { key: string, title: string, count: number | null }[] | null, selfTest: 'passed' | 'failed' | null }} Facts
+ *   sizes: { key: string, title: string, count: number | null }[] | null, selfTest: 'passed' | 'failed' | null,
+ *   manage?: { allowed: boolean, read: boolean } }} Facts
  */
 
 const word = (state) => ({ state, word: STATUS_WORDS[state] });
@@ -81,6 +83,7 @@ export function areaStatuses(facts) {
     samples: word('optional'),
     selftest: word(facts.selfTest === 'passed' ? 'ready' : facts.selfTest === 'failed' ? 'attention' : 'optional'),
     move: word('optional'),
+    sessions: word(facts.manage?.allowed === false ? 'optional' : facts.manage?.read ? 'ready' : 'unchecked'),
   };
 }
 
@@ -99,7 +102,7 @@ export function nextSteps(facts) {
   if (facts.check?.problems) steps.push({ text: 'Fix what Check Lists found.', target: 'lists-heading' });
   if (facts.admins === 0) steps.push({ text: 'Add an admin.', target: 'admins-heading' });
   if (!facts.check && (facts.version === 'ok' || facts.local)) steps.push({ text: 'Run Check Lists.', target: 'lists-heading' });
-  for (const size of worst(facts.sizes, 'limit')) steps.push({ text: `${size.title} is near its limit: clean up old sessions.`, target: 'overview-heading' });
+  for (const size of worst(facts.sizes, 'limit')) steps.push({ text: `${size.title} is near its limit: clean up old sessions.`, target: 'sessions-heading' });
   for (const size of worst(facts.sizes, 'full')) steps.push({ text: `${size.title} is getting full.`, target: 'overview-heading' });
   return steps.slice(0, 2);
 }

@@ -1,11 +1,15 @@
 // What Setup's cards share (Prompt 50, Phase A: SetupApp.svelte was split into one component per area): one action at a time (`busy`), the version of
 // the lists and the settings item's live session (read once as the page opens), Check Lists and Mark the site as ready (whose clean check switches on
 // seeding and the import), the admins' names, the self-test's outcome, and what the Overview read when asked. The actions that more than one card starts
-// are here, unchanged from the page before the split; each card keeps its own. In memory only: a reload starts again. Only the Setup page imports it.
+// are here, unchanged from the page before the split; each card keeps its own. Phase B adds what the Manage tools share: whether the person owns the
+// site (decision 2: read with the access lists as the page opens, or with the first Manage read), whether a backup was downloaded in this visit
+// (decision 3), and the Activity record of what this page did (decision 4). In memory only: a reload starts again. Only the Setup page imports it.
 
 import {
-  checkSharePointSchema, listAdminNames, markSiteReady, readLiveNames, readSiteSettings, readSizes, type LiveSettings, type ReadyResult, type SchemaList,
+  checkSharePointSchema, listAdminNames, markSiteReady, readLiveNames, readOwner, readSiteSettings, readSizes, type LiveSettings, type ReadyResult,
+  type SchemaList,
 } from './setupData.js';
+import { manageGate } from './destructive.js';
 import { checkCounts } from './overview.js';
 
 type Version = { state: 'reading' | 'ok' | 'problem' | 'error'; words: string };
@@ -26,7 +30,27 @@ export const page = $state({
   selfTest: null as 'passed' | 'failed' | null,
   sizes: null as Sizes | null,
   overviewStatus: '',
+  /** Whether the signed-in person owns the site: null until known. */
+  owner: null as boolean | null,
+  /** When a backup was downloaded in this visit (Backup), or null. */
+  backupAt: null as string | null,
+  /** What this page did in this visit, newest first. */
+  activity: [] as { at: string; what: string; words: string; state: string }[],
 });
+
+/** Adds an entry to the Activity record (in this page only: nothing is written to the site). */
+export function record(what: string, words: string, state: string) {
+  page.activity = [{ at: new Date().toISOString(), what, words, state }, ...page.activity];
+}
+
+/**
+ * Whether the Manage tools may run, asked of the site first when not known yet (one request: lib/data's readSignedInPerson, a $batch of the signed-in
+ * account and the owners group). False, with the gate's words shown, for anyone who does not own the site.
+ */
+export async function ensureOwner(local: boolean) {
+  if (!manageGate({ local, owner: page.owner }).known) page.owner = await readOwner();
+  return manageGate({ local, owner: page.owner }).allowed;
+}
 
 /** The event that asks a card (setup/SetupCard.svelte) to come into view and take focus on its heading. */
 export const GO_EVENT = 'pms-setup-go';

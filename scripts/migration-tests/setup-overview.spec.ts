@@ -83,7 +83,9 @@ test('Read sizes: one small read of each list, its count, and a list that is get
 test('lists of an older version: the page opens on Set up, the rail says so in words, and the next step is to make the lists', async ({ page }) => {
   await openSetup(page, newFake({ schemaVersion: VERSION - 1 }));
   await expect(page.getByTestId('lists-version')).toContainText('need an update');
-  expect((await order(page)).at(-1), 'the Overview comes after Set up').toBe('overview-heading');
+  const cards = await order(page);
+  expect(cards.indexOf('overview-heading'), 'the Overview comes after Set up').toBe(cards.indexOf('import-heading') + 1);
+  expect(cards.at(-1), 'then Manage (Phase B)').toBe('sessions-heading');
   expect((await order(page))[0]).toBe('copy-heading');
   await expect(rail(page).getByRole('button', { name: /^Set up/ })).toHaveAttribute('aria-expanded', 'true');
   await expect(rail(page).getByRole('link', { name: /^Lists/ })).toContainText('Needs attention');
