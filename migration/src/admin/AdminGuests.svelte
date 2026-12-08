@@ -1,6 +1,8 @@
 <script lang="ts">
   import { errorText } from '../lib/admin/session-notice.js';
   import { onMount, tick } from 'svelte';
+  import { createLoader } from '../lib/admin/loader.svelte.js';
+  import AsyncPanel from './ui/AsyncPanel.svelte';
   import { GuestAvatar } from '../preview/index.js';
   import GuestPicture from './GuestPicture.svelte';
   import { clearGuestPicture, picturesLine, setGuestPicture } from '../lib/admin/guest-picture.js';
@@ -49,7 +51,6 @@
   let pasteGroup = $state('');
   let groupFilter = $state('');
   let qrDisplay = $state<QrDisplay | null>(null);
-  let loading = $state(true);
   let busy = $state(false);
   let progress = $state<Progress | null>(null);
   let report = $state<{ level: 'success' | 'warning' | 'error'; text: string } | null>(null);
@@ -88,33 +89,35 @@
   const recent = $derived((guestState?.visits ?? []).slice(-12).reverse());
   const recentSummary = $derived(recent.length === 0 ? 'none yet' : `${recent.length}, latest ${recent[0].visitedAt ? new Date(recent[0].visitedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'time unavailable'}`);
 
+  // (A role that holds some places first reads their sessions, so that the data layer knows whose each is; the live session is then read only if it is theirs.)
+  const loader = createLoader({
+    read: async () => {
+      const reach = access ? reachOf(access) : null;
+      try {
+        if (reach && !reach.all) await dataService.readLists(readQueries(reach, 'sessions'));
+        return await loadGuestState();
+      } catch (cause) {
+        if (!isAccessDenied(cause)) throw cause;
+        elsewhere = true;
+        return null;
+      }
+    },
+    adopt: (state) => { if (state) guestState = state; },
+    words: 'Could not load Guests & QR.',
+  });
+
   onMount(() => {
-    let active = true;
     let polling = false;
-    void load().catch((cause) => { if (active) error = errorText(cause, 'Could not load Guests & QR.'); })
-      .finally(() => { if (active) loading = false; });
 
     // Who has joined, and who has finished, while the tab is on show: the roster, the codes and the
     // tracks in one request every 15 s, the answers too once a guest has joined; nothing while hidden or busy.
     const timer = window.setInterval(() => {
-      if (document.hidden || polling || busy || loading || !guestState) return;
+      if (document.hidden || polling || busy || loader.loading || !guestState) return;
       polling = true;
       void refresh().catch(() => {}).finally(() => { polling = false; });
     }, 15_000);
-    return () => { active = false; window.clearInterval(timer); controller?.abort(); };
+    return () => { window.clearInterval(timer); controller?.abort(); };
   });
-
-  async function load() {
-    // (A role that holds some places first reads their sessions, so that the data layer knows whose each is; the live session is then read only if it is theirs.)
-    const reach = access ? reachOf(access) : null;
-    try {
-      if (reach && !reach.all) await dataService.readLists(readQueries(reach, 'sessions'));
-      guestState = await loadGuestState();
-    } catch (cause) {
-      if (!isAccessDenied(cause)) throw cause;
-      elsewhere = true;
-    }
-  }
 
   async function refresh() {
     if (!guestState) return;
@@ -327,12 +330,13 @@
   };
 </script>
 
-<section class="panel guests-panel" aria-busy={loading || busy}>
+<section class="panel guests-panel" aria-busy={loader.loading || busy}>
   {#snippet refreshAction()}{#if session && guestMode}<div class="panel__actions"><button class="btn" type="button" onclick={() => void refresh()} disabled={busy}>Refresh</button></div>{/if}{/snippet}
   {#if !embedded}<PageHead icon="qr" title="Guests and QR codes" description="Add the people you expect, make a QR code for each, then print or share them." actions={refreshAction} />
   {/if}
-  {#if loading}<div class="adm-card adm-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p class="sr-only" role="status">Loading Guests & QR...</p>
-  {:else if elsewhere}<p class="notice" role="status" data-testid="guests-elsewhere">A session you have not been given is live. Guests & QR works on the live session of the clients and sessions you hold.</p>
+  <AsyncPanel {loader} label="Loading Guests & QR...">
+  {#snippet content()}
+  {#if elsewhere}<p class="notice" role="status" data-testid="guests-elsewhere">A session you have not been given is live. Guests & QR works on the live session of the clients and sessions you hold.</p>
   {:else if error && !session}<p class="error" role="alert">{error}</p>
   {:else if !session || (clientId && session.clientId !== clientId)}
     <div class="adm-empty"><Icon name="broadcast" /><p>{session ? 'Another client is live. Guests and their QR codes belong to the live session: go live with this client on Today first.' : 'Nothing is live, so there is no session to add guests to. Go live on Today first.'}</p><button class="btn btn--primary btn--with-icon" type="button" onclick={() => onNavigate(clientId ? `today?client=${encodeURIComponent(clientId)}` : 'today')}><Icon name="calendar-check" />Open Today</button></div>
@@ -466,6 +470,8 @@
       {/each}</ul>{/if}
     </Fold>
   {/if}
+  {/snippet}
+  </AsyncPanel>
 </section>
 
 {#if picturing}
