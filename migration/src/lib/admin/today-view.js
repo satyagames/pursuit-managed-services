@@ -130,3 +130,51 @@ export function settingsChips(session) {
     { group: 'check', icon: 'gauge', text: `Confidence ${check ? 'on' : 'off'}`, changed: check !== SETTINGS_DEFAULTS.confidenceCheck, warning: '' },
   ];
 }
+
+// ---- (Prompt 51, Phase D) The rules AdminToday.svelte wrote inline, out of it unchanged; its state is lib/admin/today-state.svelte.ts. ----
+
+/** Whether Go live may be pressed: loaded, a session chosen and checked, nothing to fix, not live yet, nothing running, and the role may run it. */
+export const canGoLive = ({ loaded, target, inputsBusy, blockers, alreadyLive, busy, mayRun }) =>
+  loaded && Boolean(target) && !inputsBusy && blockers === 0 && !alreadyLive && !busy && mayRun;
+
+/**
+ * A re-check's selection: the client held, and its session while it still exists, else `fallback()` (the client's default).
+ * @param {{ clientId: string, sessionId: string, sessions: { id: string }[] }} held @param {() => string} fallback
+ */
+export const keptPick = ({ clientId, sessionId, sessions }, fallback) =>
+  ({ clientId, sessionId: sessions.some((session) => session.id === sessionId) ? sessionId : fallback() });
+
+/** @param {string} name */
+export const verifiedText = (name) => `Verified: participants now see ${name}`;
+
+/** Go live wrote, but the settings item names another client now. @param {{ list: string, now: string, name: string }} words */
+export const notVerifiedText = ({ list, now, name }) =>
+  `Not verified: ${list} now names ${now}, not ${name}. Another admin may have switched it. Check the status above.`;
+
+/**
+ * What a readiness row's button does: open Session settings, reopen the session chosen (only with one), or go to a tab; null for nothing.
+ * @param {{ go?: { tab?: string, action?: string } }} row @param {boolean} hasTarget
+ * @returns {{ action: 'settings' | 'reopen' } | { tab: string } | null}
+ */
+export function rowGoal(row, hasTarget) {
+  if (row.go?.action === 'settings') return { action: 'settings' };
+  if (row.go?.action === 'reopen' && hasTarget) return { action: 'reopen' };
+  return row.go?.tab ? { tab: row.go.tab } : null;
+}
+
+/**
+ * Whether the live session's setting is already as asked (nothing is written then). Unset reads as SETTINGS_DEFAULTS; the check is on only when true.
+ * @param {Record<string, unknown>} session @param {'participationMode' | 'activityFlow' | 'confidenceCheck'} key @param {unknown} value
+ */
+export const settingUnchanged = (session, key, value) =>
+  (key === 'confidenceCheck' ? session.confidenceCheck === true : session[key] ?? SETTINGS_DEFAULTS[key]) === value;
+
+/** The wall's address (Results' Live display as the wall) while something is live, else ''. @param {string} pathname @param {{ live: boolean, session?: { id: string } | null }} status */
+export const wallAddress = (pathname, status) => (status.live && status.session ? `${pathname}#live-display/${status.session.id}/wall` : '');
+
+/** The question before guests' codes stop working. */
+export const STAFF_SWITCH_CONFIRM = 'Switch to staff sign-in? Guest QR codes that nobody has scanned yet will stop working.';
+/** The question before End session. @param {string} owner */
+export const END_SESSION_CONFIRM = (owner) => `End the ${owner} session? iPads can't join or resume afterwards, and QR codes nobody has scanned stop working.`;
+/** @param {string} mode */
+export const modeToast = (mode) => (mode === 'client-visit' ? 'Guests now scan a personal QR code' : 'Staff now sign in');

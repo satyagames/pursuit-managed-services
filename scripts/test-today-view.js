@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   failureText, goLiveLabel, goLiveWhy, levelCounts, otherSessionsOf, readinessHead, readinessSummary, sessionRowWords, settingsChips, sinceText, staffNotice, upsertSession,
+  END_SESSION_CONFIRM, STAFF_SWITCH_CONFIRM, canGoLive, keptPick, modeToast, notVerifiedText, rowGoal, settingUnchanged, verifiedText, wallAddress,
 } from '../migration/src/lib/admin/today-view.js';
 import { STAFF_MODE_WARNING, localDate } from '../migration/src/lib/admin/admin-today.js';
 import { readFile } from 'node:fs/promises';
@@ -68,8 +69,10 @@ describe("the admin's Today screen, worked out before it draws (Phase 17)", () =
 
   it('Prompt 45 (was Prompt 43): without events.run for the session shown, the settings are plain chips, with no controls and no fold; with it, the open card', async () => {
     const read = (file) => readFile(path.join(ROOT, 'migration/src/admin', file), 'utf8');
-    const [controls, today] = await Promise.all([read('TodayControls.svelte'), read('AdminToday.svelte')]);
-    assert.match(today, /mayChange=\{!access \|\| can\(access, 'events\.run', \{ clientId: controlSession\?\.clientId \}\)\}/, 'AdminToday asks can() for the session shown');
+    const [controls, today, state] = await Promise.all([read('TodayControls.svelte'), read('AdminToday.svelte'), readFile(path.join(ROOT, 'migration/src/lib/admin/today-state.svelte.ts'), 'utf8')]);
+    // (Prompt 51, Phase D: Today's state moved to lib/admin/today-state.svelte.ts; the same can() is asked there, and the screen passes it on.)
+    assert.match(state, /mayChange = \$derived\(!access\(\) \|\| can\(access\(\), 'events\.run', \{ clientId: controlSession\?\.clientId \}\)\)/, 'Today asks can() for the session shown');
+    assert.match(today, /<TodayControls[^]*?mayChange=\{t\.mayChange\}/, 'and AdminToday hands it to the card');
     const markup = controls.slice(controls.indexOf('</script>'), controls.indexOf('<style>'));
     assert.match(markup, /\{#if controlSession && mayChange\}\s*<button[^>]*data-testid="settings-toggle"/, 'the fold only for a person who may change them');
     const plainAt = markup.indexOf('{#if !mayChange}');
@@ -157,5 +160,61 @@ describe('Today, as the design draws it (Prompt 45, design pages 1 and 2)', () =
     assert.deepEqual(sessionRowWords({ status: 'in-progress' }), { state: 'In progress', action: 'Continue' });
     assert.deepEqual(sessionRowWords({ status: 'not-started' }), { state: 'Upcoming', action: 'Make live' });
     assert.deepEqual(sessionRowWords({}), { state: 'Upcoming', action: 'Make live' });
+  });
+});
+
+// Prompt 51, Phase D: the rules AdminToday.svelte wrote inline until its state moved to lib/admin/today-state.svelte.ts; each case is what the
+// screen did.
+describe("the admin's Today screen, its rules out of the component (Prompt 51)", () => {
+  const ready = { loaded: true, target: { id: 's-1' }, inputsBusy: false, blockers: 0, alreadyLive: false, busy: false, mayRun: true };
+  it('Go live is possible only when loaded, with a session, checked, nothing to fix, not live yet, nothing running, and the role may run it', () => {
+    assert.equal(canGoLive(ready), true);
+    for (const [key, value] of [['loaded', false], ['target', null], ['inputsBusy', true], ['blockers', 1], ['alreadyLive', true], ['busy', true], ['mayRun', false]]) {
+      assert.equal(canGoLive({ ...ready, [key]: value }), false, key);
+    }
+  });
+
+  it('a re-check keeps the session chosen while it still exists, else its client’s default', () => {
+    const sessions = [{ id: 's-1' }, { id: 's-2' }];
+    let asked = 0;
+    const fallback = () => { asked += 1; return 's-2'; };
+    assert.deepEqual(keptPick({ clientId: 'c-1', sessionId: 's-1', sessions }, fallback), { clientId: 'c-1', sessionId: 's-1' });
+    assert.equal(asked, 0, 'the default is not worked out when not needed');
+    assert.deepEqual(keptPick({ clientId: 'c-1', sessionId: 's-9', sessions }, fallback), { clientId: 'c-1', sessionId: 's-2' });
+  });
+
+  it('the words of going live, verified or not', () => {
+    assert.equal(verifiedText('Kroger'), 'Verified: participants now see Kroger');
+    assert.equal(notVerifiedText({ list: 'PMS_AppSettings', now: 'Dominos', name: 'Kroger' }),
+      'Not verified: PMS_AppSettings now names Dominos, not Kroger. Another admin may have switched it. Check the status above.');
+  });
+
+  it('a readiness row’s action: Session settings, Reopen (only with a session chosen), or a tab', () => {
+    assert.deepEqual(rowGoal({ go: { action: 'settings', tab: 'clients' } }, true), { action: 'settings' });
+    assert.deepEqual(rowGoal({ go: { action: 'reopen' } }, true), { action: 'reopen' });
+    assert.equal(rowGoal({ go: { action: 'reopen' } }, false), null);
+    assert.deepEqual(rowGoal({ go: { action: 'reopen', tab: 'clients' } }, false), { tab: 'clients' });
+    assert.deepEqual(rowGoal({ go: { tab: 'content' } }, false), { tab: 'content' });
+    assert.equal(rowGoal({}, true), null);
+  });
+
+  it('a setting already as asked is not written again; unset is staff sign-in, sequential, the check off', () => {
+    assert.equal(settingUnchanged({}, 'participationMode', 'staff'), true);
+    assert.equal(settingUnchanged({ participationMode: 'client-visit' }, 'participationMode', 'staff'), false);
+    assert.equal(settingUnchanged({}, 'activityFlow', 'sequential'), true);
+    assert.equal(settingUnchanged({ activityFlow: 'open' }, 'activityFlow', 'open'), true);
+    assert.equal(settingUnchanged({}, 'confidenceCheck', false), true);
+    assert.equal(settingUnchanged({ confidenceCheck: null }, 'confidenceCheck', true), false);
+    assert.equal(settingUnchanged({ confidenceCheck: true }, 'confidenceCheck', true), true);
+  });
+
+  it('the wall’s address while something is live; the confirmations and the toast in their words', () => {
+    assert.equal(wallAddress('/sites/x/admin.html', { live: true, session: { id: 's-1' } }), '/sites/x/admin.html#live-display/s-1/wall');
+    assert.equal(wallAddress('/admin.html', { live: false, session: { id: 's-1' } }), '');
+    assert.equal(wallAddress('/admin.html', { live: true, session: null }), '');
+    assert.equal(STAFF_SWITCH_CONFIRM, 'Switch to staff sign-in? Guest QR codes that nobody has scanned yet will stop working.');
+    assert.equal(END_SESSION_CONFIRM('Kroger'), "End the Kroger session? iPads can't join or resume afterwards, and QR codes nobody has scanned stop working.");
+    assert.equal(modeToast('client-visit'), 'Guests now scan a personal QR code');
+    assert.equal(modeToast('staff'), 'Staff now sign in');
   });
 });
