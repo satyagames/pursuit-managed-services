@@ -5,16 +5,17 @@
   // opens one person (UserDetail.svelte) or Add user (UserAdd.svelte). A change reads the lists again. A Super admin also opens History of changes
   // (AuditReview.svelte, Prompt 21, Phase 7: the audit list, read only). Prompt 32: on a laptop the person opens beside the list, in place; below
   // 1,100 px they replace it, as before. From 1,600 px a Super admin who has checked site access sees who is waiting in a third column.
-  import { onMount, tick } from 'svelte';
+  import { tick } from 'svelte';
   import { showInColumn } from '../lib/admin/sticky-fit.js';
   import * as dataService from '../lib/data/dataService.js';
   import { focusHeading } from '../lib/common/focus.js';
   import { can } from '../lib/access/can.js';
   import { PAGE_SIZE, ROLE_CHIPS, filterPeople, pageOf, peopleRows, sessionsOfClient } from '../lib/access/people.js';
-  import { errorText } from '../lib/admin/session-notice.js';
+  import { createLoader } from '../lib/admin/loader.svelte.js';
   import { PEOPLE_INDEX } from '../lib/admin/list-index.js';
   import { hashWithPage, pageOfHash, pagerState } from '../lib/common/paging.js';
   import Pager from './ui/Pager.svelte';
+  import AsyncPanel from './ui/AsyncPanel.svelte';
   import { nb } from '../lib/admin/text-wrap.js';
   import UserAdd from './UserAdd.svelte';
   import UserDetail from './UserDetail.svelte';
@@ -30,8 +31,6 @@
   let assignments = $state<any[]>([]);
   let clients = $state<any[]>([]);
   let sessions = $state<any[]>([]);
-  let loading = $state(true);
-  let error = $state('');
   let heading = $state<HTMLElement>();
   let chip = $state('all');
   let search = $state('');
@@ -76,20 +75,21 @@
   const waitingRows = $derived(waitingKeys ? everyone.filter((row) => waitingKeys!.includes(row.key)) : null);
   const filtering = $derived(chip !== 'all' || Boolean(search.trim()) || Boolean(clientId) || status !== 'all');
 
-  async function load() {
-    const [people, rows, clientRows, sessionRows] = await dataService.readLists(PEOPLE_INDEX as never) as unknown as any[][];
-    users = [...people].sort((a, b) => String(a.fullName || a.email || a.id).localeCompare(String(b.fullName || b.email || b.id)));
-    assignments = rows;
-    clients = clientRows;
-    sessions = sessionRows;
-  }
-
-  onMount(() => {
-    void load().catch((cause) => { error = errorText(cause, 'Could not load the people.'); }).finally(() => { loading = false; focusHeading(heading); });
+  const loader = createLoader({
+    read: () => dataService.readLists(PEOPLE_INDEX as never) as unknown as Promise<any[][]>,
+    adopt: ([people, rows, clientRows, sessionRows]) => {
+      users = [...people].sort((a, b) => String(a.fullName || a.email || a.id).localeCompare(String(b.fullName || b.email || b.id)));
+      assignments = rows;
+      clients = clientRows;
+      sessions = sessionRows;
+    },
+    isEmpty: ([people]) => people.length === 0,
+    words: 'Could not load the people.',
+    done: () => focusHeading(heading),
   });
 
   const changed = (words: string) => {
-    void load().then(() => onToast(words, 'success')).catch((cause) => { error = errorText(cause, 'Could not read the people again.'); });
+    void loader.refresh().then(() => onToast(words, 'success')).catch((cause) => loader.fail(cause, 'Could not read the people again.'));
   };
   const choose = (next: string) => { chip = next; page = 1; };
   const clear = () => { chip = 'all'; search = ''; clientId = ''; sessionId = ''; status = 'all'; page = 1; };
@@ -107,16 +107,15 @@
         <p class="muted page-desc">Who can use the admin page, and what each person may do for all clients, one client or one session.</p>
       </div>
       <div class="panel__actions">
-        {#if can(access, 'roles.global', {}) && !loading && !error}<button class="btn" type="button" onclick={() => void drift?.check()} disabled={driftBusy}>{driftBusy ? 'Checking...' : 'Check site access'}</button>{/if}
+        {#if can(access, 'roles.global', {}) && !loader.loading && !loader.error}<button class="btn" type="button" onclick={() => void drift?.check()} disabled={driftBusy}>{driftBusy ? 'Checking...' : 'Check site access'}</button>{/if}
         {#if mayReview}<button class="btn" type="button" onclick={() => { reviewing = true; }}>History of changes</button>{/if}
         {#if mayAdd}<button class="btn" type="button" onclick={() => { adding = true; giveNext = false; }}>Add user</button>
           <button class="btn btn--primary" type="button" onclick={() => { adding = true; giveNext = true; }}>Give access</button>{/if}
       </div>
     </header>
-  <section class="panel people__list" class:adm-sticky-col={open !== null} bind:this={listBox} aria-labelledby="users-heading" aria-busy={loading}>
-    {#if loading}<div class="adm-card adm-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p class="sr-only" role="status">Loading people...</p>
-    {:else if error}<p class="error" role="alert">{error}</p>
-    {:else}
+  <section class="panel people__list" class:adm-sticky-col={open !== null} bind:this={listBox} aria-labelledby="users-heading" aria-busy={loader.loading}>
+    <AsyncPanel {loader} label="Loading people...">
+    {#snippet content()}
       {#if can(access, 'roles.global', {})}<SiteAccessDrift bind:this={drift} bind:busy={driftBusy} button={false} {users} {assignments} onRead={(keys) => { waitingKeys = keys; }} />{/if}
       <div class="users__bar">
         <div class="field"><label class="field__label" for="users-search">Search people</label>
@@ -169,7 +168,8 @@
         </ul>
         <Pager state={where} label="Pages of people" {heading} onPage={goTo} />
       {/if}
-    {/if}
+    {/snippet}
+    </AsyncPanel>
   </section>
   {#if open}
     <div class="people__detail">
@@ -195,7 +195,7 @@
 
 {#if adding}
   <UserAdd {access} giving={giveNext} onCancel={() => { adding = false; }}
-    onDone={(key, already) => { adding = false; givingKey = giveNext ? key : null; void load().then(() => { openKey = key; onToast(already ? 'That person is in the list already.' : 'Added. Now give them access.', 'success'); }); }} />
+    onDone={(key, already) => { adding = false; givingKey = giveNext ? key : null; void loader.refresh().then(() => { openKey = key; onToast(already ? 'That person is in the list already.' : 'Added. Now give them access.', 'success'); }); }} />
 {/if}
 
 <style>
