@@ -86,7 +86,7 @@ Not run here: WebKit and the long browser suite (both at the end of the work). P
 - [x] **A** Baselines: the pages' bytes, the tests, the request baselines, the pictures, what was red. No code changed.
 - [x] **B** Code moved down to the layer that needs it, the old path passing it on: two of the five moves kept, three measured and left (below).
 - [x] **C** One loader for the admin's reads: a state machine in plain JS, its reactive wrapper, and one panel that draws its faces. All eleven screens moved.
-- [ ] **D** Thin screens: `AdminToday`, `AdminResults`, `LiveDisplay`, `AdminClients`.
+- [x] **D** Thin screens: `AdminToday`, `AdminResults`, `LiveDisplay`, `AdminClients`, each script now about 20 lines over a state module and tested rules.
 - [ ] **E** The long JS modules, where the seam is clear.
 - [ ] **F** The giant test files split by theme; `MatrixRating`'s sheet measured.
 - [ ] **G** The documents and the rules that keep it.
@@ -235,3 +235,69 @@ into `build-svelte/release/` and run again):
   wants 1.5:1.
 - `sharepoint.spec.ts:41` and `:83` (the participant's first visit and first QR scan, counted) in Chromium, and `:41` in WebKit: the requests
   after the screen is up are not seen. The participant page is the same bytes as in Phase A, so this is the machine or the spec, not this work.
+
+## Phase D: thin screens
+
+Four admin screens did what Prompt 50 did for Setup: each component keeps its markup, its bindings, its snippets and its own sheet, unchanged; its
+script moved, unchanged, into `lib/admin/<screen>-state.svelte.ts`, over plain JS rules in `lib/admin/` that are tested without Svelte. The
+markup reads the state through `t.` and calls its actions there; the screens call `dataService` only through their state module. Every
+`data-testid`, id, heading, aria attribute and word is where it was; each timer and each write goes the way it went.
+
+First, and tests first, each screen's inline words and small decisions went into its rules module; then the reactive state into the factory.
+
+| Screen | Commit | Rules moved out (tested) | Script lines | File lines | State module | Admin gzip -9 after |
+|---|---|---|---|---|---|---|
+| Today | 51D-1 | `lib/admin/today-view.js`: `canGoLive`, `keptPick`, `verifiedText`, `notVerifiedText`, `rowGoal`, `settingUnchanged`, `wallAddress`, `STAFF_SWITCH_CONFIRM`, `END_SESSION_CONFIRM`, `modeToast` | 488 -> 26 | 832 -> 370 | `today-state.svelte.ts`, 518 | 724,723 B (+574) |
+| Results | 51D-2 | `lib/admin/admin-results.js`: `sessionWord`, `rowStatusText`, `rowStatusClass`, `answersWords`, `codeStates`, `codeCounts`, `guestGroups` | 479 -> 24 | 924 -> 469 | `results-state.svelte.ts`, 475 | 725,274 B (+551) |
+| Live display | 51D-3 | `lib/admin/live-view.js`: `LIVE_WORDS`, `pickerMessage`, `metaLineOf`, `crumbLabelOf`, `csvClientName`, `exportFailedText` | 443 -> 18 | 628 -> 203 | `live-state.svelte.ts`, 468 | 725,776 B (+502) |
+| Clients | 51D-4 | `lib/admin/admin-clients.js`: `clientUsedBy`, `usedByText`, `archiveConfirm`, `statusToast`, `qrFailureText`, `qrAddress`, `tabHeadingId` | 421 -> 23 | 751 -> 353 | `clients-state.svelte.ts`, 438 | 726,465 B (+689) |
+
+(Script lines run from `<script>` to `</script>`, measured at the end of Phase C (`4b6bf05`) and now; the brief counted 487, 466, 442 and 429.) No `.svelte` file grew, and no sheet was touched.
+
+**How the state is shaped: a factory, not a class.** `createToday(props)` and the three after it keep their state in local `$state` and
+`$derived` runes and hand the markup one object of getters (and setters for what the markup binds or sets) and plain functions. A class with
+`$state` fields was tried first for Today and cost 1,026 B of gzip; the factory cost 574 B, because the minifier shortens local names but not
+property names. The component passes its `$props()` object itself, and each prop is a `$derived` of it in the factory, so the moved code reads
+the props by the same names, reactively.
+
+**Why the admin page grew.** About 500 to 700 B a screen: the getters' names, which the minifier keeps (Clients most, its markup reads about 60 names). The page ends 2,316 B over Phase C
+(and 5,322 B over Phase A), within the budget. Phase D was not expected to make it smaller once each screen's state had to be reachable
+from its markup through an object.
+
+**Tests that read source.** Where a test read a screen's file for code that moved, it now reads the state module, as strictly: the Results
+order and its removal of a visit, `getSessionResults` imported beside `adminData.ts`, the Live display's exports and its pack maker, Today's
+`mayChange`. `test-foundation`'s focused-heading check reads a screen's state module with it when the screen imports one, so its count (24)
+is unchanged. The Phase 16 rule that the Live display keeps its own order now also reads `live-state.svelte.ts`.
+
+**Chosen otherwise than the brief.**
+- Today keeps its own `setInterval` and `visibilitychange` timer, as it had; it is not moved to the page watcher, since that would change when it
+  reads (as Guests & QR in Phase C).
+- The Live display's `Look` type comes from the pack maker's own signature (`Parameters<typeof downloadPack>[2]`), because `lib/admin/` may not
+  import `LookChoice.svelte`, where the type is written.
+
+**Next (not touched in Phase D, as the brief says):** `App.svelte` (script 416 lines), `pager/ActivityPager.svelte` (399),
+`admin/QuestionEditor.svelte` (365, of which 19 are its module script).
+
+After Phase D:
+
+| Measure | Phase A | After C | After D |
+|---|---|---|---|
+| Participant `index.html` | sha-256 `984d769f...` | the same bytes | the same bytes |
+| Admin page (gzip -9) | 721,143 B | 724,149 B | 726,465 B (budget 730,000 B: 3,535 B left) |
+| Setup page | 854,367 B | the same bytes | the same bytes |
+| `npm test` | 2,563 tests | 2,587 tests | 2,609 tests, all passing (about 20 s) |
+| `check:svelte` | 565 files | 570 files | 574 files, 0 errors, 0 warnings |
+| Request baselines; `test:baseline`; `test:bundle` | 20 files | 38 of 38; 70 of 70 | unchanged; 38 of 38; 70 of 70 |
+| Pictures | 31 | 31 of 31 | 31 of 31, no difference |
+| Browser specs (Chromium and WebKit) | | | each screen's specs as it moved: Today 196 passed, Results 129, the Live display 115, Clients 175; the failures are below |
+
+**Found, not changed (Phase D).** Each fails the same way on the Phase A pages (copied into `build-svelte/release/` and run again):
+- the Phase C list where its specs ran: `results-charts-greyscale.spec.ts:62` in Chromium; `admin-calm.spec.ts:64` and `clients-empty-read.spec.ts`'s
+  three tests in WebKit;
+- `keyboard.spec.ts:343` in WebKit (PIN, the tab row and Today -> Go live);
+- `brand-smoke.spec.ts:41` in WebKit: the words "This browser can only save it as a PNG" are not found. It fails each time, and Brand Studio's
+  image saving was not touched.
+
+One spec followed the code it tests: `results-charts-wall-mutation.spec.ts` takes the wall's rule out of the Live display's `withNames` and
+checks that the wall then shows names. It now takes the rule out where the rule lives, `lib/admin/live-state.svelte.ts`: the same rule, the same
+mutation, and the same result (224 names found).
