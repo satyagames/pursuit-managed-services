@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { errorText } from '../lib/admin/session-notice.js';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import Icon from './Icon.svelte';
@@ -21,6 +20,8 @@
   import { PER_PAGE, hashWithPage, pageOfHash, pageRows, pagerState } from '../lib/common/paging.js';
   import { RESULTS_INDEX } from '../lib/admin/list-index.js';
   import Pager from './ui/Pager.svelte';
+  import AsyncPanel from './ui/AsyncPanel.svelte';
+  import { createLoader } from '../lib/admin/loader.svelte.js';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import ReportExports from './ReportExports.svelte';
   import ConfidenceShift from './ConfidenceShift.svelte';
@@ -63,8 +64,6 @@
   let chosenId = $state<string | null>(null);
   const shownId = $derived(chosenId && visible.some((row) => row.id === chosenId) ? chosenId : (opened[0]?.id ?? null));
   const shownCard = $derived(shownId ? cards.find((card) => card.results.session.id === shownId) ?? null : null);
-  let loading = $state(true);
-  let error = $state('');
   let updated = $state('');
   /** The sessions whose charts the person folded (Prompt 34: the charts are open, unless folded). */
   let shutResults = $state<string[]>([]);
@@ -104,24 +103,38 @@
   const lookedFor = new Map<string, number>();
   let watcher: PageWatcher | undefined;
   let refreshAll = () => {};
+  /** The next read is the timer's on SharePoint, the live session alone (refreshLive); else everything (refreshNow). */
+  let lean = false;
+  // (Prompt 51: every read goes through the one loader, lib/admin/loader.svelte.ts; the timer stays this screen's own. Each read is one of its
+  // own, none shared: one asked while another is on its way waits for it and then reads, as `writes` is each read's number.)
+  const loader = createLoader({
+    auto: false,
+    read: () => { const live = lean; lean = false; return live ? refreshLive() : refreshNow(); },
+    adopt: () => {},
+    words: 'Could not load results.',
+    writes: () => requestVersion,
+  });
+  /** The skeleton waits for the first read only: a later one, after an error too, keeps what is shown until it comes back. */
+  const face = { get loading() { return !loader.settled; }, get error() { return loader.error; } };
 
   onMount(() => {
     active = true;
 
     async function refresh(manual = false) {
       if (refreshing || busy) return;
+      const whole = local || manual || cards.length === 0;
+      // (Not whole and nothing live: nothing changes by itself, so nothing is read; Refresh reads every session again.)
+      if (!whole && !liveHeld) return;
       refreshing = true;
       const version = requestVersion + 1;
       try {
-        if (local || manual || cards.length === 0) await refreshNow();
-        else if (liveHeld) await refreshLive();
-        // else nothing is live, so nothing changes by itself: Refresh reads every session again.
+        lean = !whole;
+        await loader.refresh();
       } catch (cause) {
-        if (active && version === requestVersion) error = errorText(cause, 'Could not load results.');
+        if (active && version === requestVersion) loader.fail(cause);
         throw cause;
       } finally {
         refreshing = false;
-        if (active) loading = false;
       }
     }
 
@@ -131,7 +144,8 @@
       local,
       wait: ({ requests, failures, retryAfterMs, local: onLocal }) => adminDelay({ sharePointMs: LIVE_REFRESH_MS, localMs: 2500, local: onLocal, requests, failures, retryAfterMs }),
     });
-    void refresh().catch(() => {}).finally(() => watcher?.start());
+    refreshing = true;
+    void loader.load().finally(() => { refreshing = false; watcher?.start(); });
     return () => { active = false; requestVersion += 1; watcher?.stop(); watcher = undefined; };
   });
 
@@ -217,7 +231,7 @@
       busy = false;
     }
     // Whatever happened, show what is there now: a visit that gained an answer, or was already gone.
-    if (active) await refreshNow().catch((cause) => { error = errorText(cause, 'Could not load results.'); });
+    if (active) await loader.refresh().catch((cause) => loader.fail(cause));
   }
 
   /** Opens the warning. Nothing is read or written: the numbers are the card's, and they are read again when the person confirms. */
@@ -290,7 +304,7 @@
       focusHeading(next ?? pageHeading);
     }
     // What is there now, after a delete that stopped: the card stays, with what is left.
-    if (refresh && active) await refreshNow().catch(() => {});
+    if (refresh && active) await loader.refresh().catch(() => {});
   }
 
   async function confirmRestart() {
@@ -307,7 +321,7 @@
       restartIn = null;
       restartSectionId = undefined;
       onToast(`${targetName} restarted · ${result.removed} answers removed`, 'success');
-      await refreshNow();
+      await loader.refresh();
       if (targetIn) void focusRestartButton(targetId, targetIn);
     } catch (cause) {
       if (active) onToast(cause instanceof Error ? cause.message : 'Could not restart this track.', 'error');
@@ -385,7 +399,7 @@
       const version = requestVersion;
       await readCards(sessionRows.filter((session) => session.id === id), settingsHeld, version);
     } catch (cause) {
-      if (active) error = errorText(cause, 'Could not load results.');
+      if (active) loader.fail(cause);
     } finally {
       opening = opening.filter((each) => each !== id);
     }
@@ -406,7 +420,6 @@
     cards = cards.filter((card) => sessions.some((session) => session.id === card.results.session.id));
     await readCards(sessionRows.filter((session) => wanted.has(session.id)), settings, version);
     updated = `Updated ${new Date().toLocaleTimeString()}`;
-    error = '';
   }
 
   /** `sessions` in full, as cards, over what is held. The live one is read the lean way, so the timer can carry on from it. */
@@ -461,22 +474,20 @@
     }
     cards = cards.map((card) => (card.results.session.id === id ? cardOf(read.results) : card));
     updated = `Updated ${new Date().toLocaleTimeString()}`;
-    error = '';
   }
 
 </script>
 
-<section class="panel sessions-panel" aria-busy={loading || busy}>
+<section class="panel sessions-panel" aria-busy={face.loading || busy}>
   <!-- (Prompt 39: one title row: the title and its line on the left; the view switch, Hide names, Refresh and the time on the right.) -->
   <PageHead headClass="results-head" title="Results" focusable bind:heading={pageHeading}
     description={`How each session went: open one for its charts, the people who took part and the reports for leaders; the live session refreshes every ${local ? 'few seconds' : '15 seconds'}.`}>
   </PageHead>
   <!-- (Prompt 45, design page 20: the view switch, Hide names, Refresh and the time on one row under the title.) -->
   <div class="results-actions">{@render viewSwitch?.()}{#if mayName}<label class="choice"><input type="checkbox" checked={hideNames} onchange={(event) => onHideNames((event.currentTarget as HTMLInputElement).checked)} /><span>Hide names</span></label>{/if}<button class="btn btn--small" type="button" onclick={() => refreshAll()} disabled={busy}>Refresh</button><span class="muted results-updated" data-testid="results-updated">{updated}</span></div>
-  {#if loading}<div class="adm-card adm-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p class="sr-only" role="status">Loading results...</p>
-  {:else if error}<p class="error" role="alert">{error}</p>
-  {:else if sessionRows.length === 0}<div class="adm-empty"><Icon name="bar-chart" /><p>No sessions yet. Results appear here once a session has gone live on Today.</p></div>
-  {:else}
+  <AsyncPanel loader={face} label="Loading results..." none={sessionRows.length === 0}>
+  {#snippet empty()}<div class="adm-empty"><Icon name="bar-chart" /><p>No sessions yet. Results appear here once a session has gone live on Today.</p></div>{/snippet}
+  {#snippet content()}
     <!-- (Prompt 38: three figures first, for the session shown, the newest unless another is chosen; then the sessions.) -->
     {#if shownCard}
       <section class="lead" aria-labelledby="lead-heading" data-testid="results-lead">
@@ -510,7 +521,8 @@
         {:else if shownId || opening.length}<div class="adm-card adm-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p class="sr-only" role="status">Loading this session...</p>{/if}
       </div>
     </div>
-  {/if}
+  {/snippet}
+  </AsyncPanel>
 
   {#if deleting}
     {@const warning = deleteSessionWarning({ clientName: deleting.card.clientName || deleting.card.owner, date: deleting.card.results.session.date, status: deleting.card.results.session.status }, deleting.counts)}
