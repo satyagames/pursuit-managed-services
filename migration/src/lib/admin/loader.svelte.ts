@@ -18,8 +18,8 @@ type Options<T> = {
   read: (signal: AbortSignal) => Promise<T>;
   /** Takes an answer into the screen's state. */
   adopt: (data: T) => void;
-  /** The words of an error with none of its own. */
-  words: string;
+  /** The words of an error with none of its own; or the screen's own wording of any error. */
+  words: string | ((cause: unknown) => string);
   /** Held in this page's memory under this name (lib/admin/list-cache.js), drawn first on the next visit. */
   key?: string;
   writes?: () => number;

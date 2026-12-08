@@ -186,4 +186,11 @@ describe('the loader core', () => {
     await core.load();
     assert.equal(core.error, 'Could not load the list.');
   });
+
+  it('a screen may word its errors itself (words as a function of the cause)', async () => {
+    const refusal = Object.assign(new Error('403 on the list'), { kind: 'permission', listTitle: 'PMSClients', method: 'GET' });
+    const { core } = harness([], { words: (cause) => (cause instanceof Error ? cause.message : 'Could not build the sheet.'), read: async () => { throw refusal; } });
+    await core.load();
+    assert.equal(core.error, '403 on the list', 'its own words, not the permission sentence of errorText');
+  });
 });

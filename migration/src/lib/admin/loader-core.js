@@ -8,7 +8,7 @@
 // `settled` is whether a read of this visit (not a held one) has come back, right or wrong. The rule of Prompt 48, for every screen that says what an
 // empty answer is (`isEmpty`): an empty answer is not believed from one read; after `pause()` it is read once more and that answer stands, and an
 // empty answer is never held. A refresh that fails rejects and leaves the screen as it was (the screen says why, as it did); fail() shows the error
-// face. Two refreshes at once are one read, unless a write was sent after that read began. After stop() nothing is drawn: the read is told to stop
+// face. A screen may word its errors itself (`words` a function). Two refreshes at once are one read, unless a write was sent after that read began. After stop() nothing is drawn: the read is told to stop
 // (its AbortSignal) and a late answer is dropped.
 
 import { heldRead, holdRead } from './list-cache.js';
@@ -19,7 +19,7 @@ import { errorText } from './session-notice.js';
  * @param {{
  *   read: (signal: AbortSignal) => Promise<T>,
  *   adopt: (data: T) => void,
- *   words: string,
+ *   words: string | ((cause: unknown) => string),
  *   key?: string,
  *   writes?: () => number,
  *   isEmpty?: (data: T) => boolean,
@@ -35,6 +35,8 @@ export function createLoaderCore({ read, adopt, words, key, writes = () => 0, is
   let runningWrites = 0;
   let had = false;
   const stopped = () => controller.signal.aborted;
+  /** What the screen says for `cause`: its own words, or errorText() with its fallback. */
+  const say = (cause, fallback = words) => (typeof fallback === 'function' ? fallback(cause) : errorText(cause, fallback));
   const set = (state, error = self.error) => { if (stopped()) return; self.state = state; self.error = error; onChange?.(self); };
 
   /** One read, and once more after a pause when it is empty; then held (unless empty) and drawn (unless the same as held). */
@@ -66,7 +68,7 @@ export function createLoaderCore({ read, adopt, words, key, writes = () => 0, is
         await run();
         set('ready', '');
       } catch (cause) {
-        set('error', errorText(cause, words));
+        set('error', say(cause));
       } finally {
         if (!stopped()) self.settled = true;
       }
@@ -87,7 +89,7 @@ export function createLoaderCore({ read, adopt, words, key, writes = () => 0, is
       }
     },
     /** Shows the error face for `cause` (a screen whose re-read failed and that says so there). */
-    fail(cause, fallback = words) { set('error', errorText(cause, fallback)); },
+    fail(cause, fallback = words) { set('error', say(cause, fallback)); },
     /** The screen is gone: tell the read to stop, and draw nothing more. */
     stop() { controller.abort(); },
   };

@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { loadGuestState } from '../lib/admin/adminData.js';
   import { participantPageUrl, qrImage } from '../lib/admin/admin-links.js';
   import { completedTrackIds, guestRows, paginate, printCards } from '../lib/admin/admin-content.js';
   import { pageSizeFor, pageStorage, prefsKeyOf, recall, remember } from '../lib/admin/admin-defaults.js';
   import StickyBar from './ui/StickyBar.svelte';
+  import AsyncPanel from './ui/AsyncPanel.svelte';
+  import { createLoader } from '../lib/admin/loader.svelte.js';
 
   // The guest QR sheet: a card for each guest who holds a code nobody has scanned. Prompt 38: 6 to a page (2 columns by 3 rows, larger codes) by
   // default, or 12 (3 by 4); the paper is A4, or US Letter where the browser's language says Letter is the paper, and the last choice is remembered.
@@ -22,8 +23,6 @@
   $effect(() => { remember(pageStorage(), prefsKey, 'paper', paper); remember(pageStorage(), prefsKey, 'perPage', perPage); });
 
   type Card = { id: string; name: string; url: string; image: string };
-  let loading = $state(true);
-  let error = $state('');
   let clientName = $state('');
   let date = $state('');
   let cards = $state<Card[]>([]);
@@ -36,12 +35,7 @@
   // A page is 207 mm wide on screen (191 mm of cards and 8 mm either side): on a narrower screen it is shown smaller, never when printing.
   const SHEET_PX = 784;
 
-  onMount(() => {
-    let active = true;
-    void build().catch((cause) => { if (active) error = cause instanceof Error ? cause.message : 'Could not build the sheet.'; })
-      .finally(() => { if (active) loading = false; });
-    return () => { active = false; };
-  });
+  const loader = createLoader({ read: build, adopt: () => {}, words: (cause) => (cause instanceof Error ? cause.message : 'Could not build the sheet.') });
 
   // The sheet is built once the guests are read, so what it sits in does not exist at mount: watch it when it does.
   $effect(() => {
@@ -89,11 +83,10 @@
     </div>
   </header>
 
-  {#if loading}
-    <p role="status" class="no-print print-note">Building the sheet...</p>
-  {:else if error}
-    <p class="error print-note no-print" role="alert">{error}</p>
-  {:else}
+  <AsyncPanel {loader}>
+    {#snippet skeleton()}<p role="status" class="no-print print-note">Building the sheet...</p>{/snippet}
+    {#snippet failed(error)}<p class="error print-note no-print" role="alert">{error}</p>{/snippet}
+    {#snippet content()}
     <div class="no-print print-note">
       <p data-testid="print-summary">
         <strong>{cards.length} card{cards.length === 1 ? '' : 's'}</strong> on {pages.length} page{pages.length === 1 ? '' : 's'}, {perPage} to a page, for {clientName}{date ? `, ${date}` : ''}.
@@ -124,9 +117,10 @@
         {/each}
       </div>
     </div>
-  {/if}
+    {/snippet}
+  </AsyncPanel>
 </div>
-<StickyBar label="QR sheet" icon="printer" context={loading ? 'Building the sheet...' : `${cards.length} card${cards.length === 1 ? '' : 's'} · ${paper === 'Letter' ? 'US Letter' : 'A4'}, ${perPage} to a page`}
-  primary={{ label: 'Print or save as PDF', icon: 'printer', onclick: () => window.print(), disabled: loading || cards.length === 0 }}
+<StickyBar label="QR sheet" icon="printer" context={loader.loading ? 'Building the sheet...' : `${cards.length} card${cards.length === 1 ? '' : 's'} · ${paper === 'Letter' ? 'US Letter' : 'A4'}, ${perPage} to a page`}
+  primary={{ label: 'Print or save as PDF', icon: 'printer', onclick: () => window.print(), disabled: loader.loading || cards.length === 0 }}
   secondary={{ label: 'Back to Guests & QR', icon: 'arrow-left', onclick: onClose }} />
 <svelte:head>{@html `<style>@page { size: ${paper === 'Letter' ? 'letter' : 'A4'}; }</style>`}</svelte:head>
