@@ -110,7 +110,7 @@ shows (shares, headlines, the correct answer, a scale's average, a ranking's sup
 `lib/results/participant-names.js` and are on the admin view only: the wall (full screen, and `#live-display/<id>/wall`) is given none.
 
 The files: the leader report reads the session in 4 requests (`lib/exports/leader-report-data.js`), counts with `lib/exports/leader-report.js` (the
-counting rules it prints on its last page), lays out with `lib/exports/leader-report-layout.js` and draws with jsPDF. The Live display's summary pack
+counting rules it prints on its last page), lays out with `lib/exports/leader-report-layout.js` (its page frame in `leader-report-frame.js`, one part a section) and draws with jsPDF. The Live display's summary pack
 (PDF and PowerPoint) and Summary by activity (CSV) are `lib/exports/resultsExport.js`, from the same chart model and `lib/results/export-summary.js`.
 All of them are made in the browser on demand and stored nowhere.
 

@@ -515,8 +515,8 @@ in `migration/src/`, not by editing them, so that what the tests measure stays w
   three exports are as they were). Five plain-JS files with no DOM: `lib/exports/leader-report-data.js` reads, with calls the admin already
   had (the session; one `$batch` of its activities, client, tracks, visit log and roster; the questions and options beside
   `readSessionResponses`: **4 requests on SharePoint, 5 when an answer points outside the session's activities**; nothing was added to
-  `dataService.js`); `lib/exports/leader-report.js` counts and makes the CSV; `lib/exports/leader-report-layout.js` places everything on A4 pages as
-  rectangles, lines and single lines of text, in millimetres; `lib/exports/leader-report-pdf.js` draws them with jsPDF; `lib/exports/report-fonts.js`
+  `dataService.js`); `lib/exports/leader-report.js` counts and makes the CSV; `lib/exports/leader-report-layout.js` (with its frame and four section
+  parts, `leader-report-frame.js`, `-glance.js`, `-activities.js`, `-people.js`, `-counting.js`) places everything on A4 pages as rectangles, lines and single lines of text, in millimetres; `lib/exports/leader-report-pdf.js` draws them with jsPDF; `lib/exports/report-fonts.js`
   unpacks the fonts and measures text. The report is made on demand in the page and stored nowhere. Rules that must keep holding:
   - **The counting rules are `COUNTING_RULES` in `leader-report.js`, printed in the report's "About this report" box, which since Phase 7c is the
     last section, "How the numbers are counted"; each has a test and a mutation.** Participants are every visit (track) in the order it joined,
@@ -2285,8 +2285,10 @@ A refactor of structure only: the pages were compared with `pms-43`'s, picture b
 - **File sizes**: a `.svelte` under 450 lines and a `.js` or `.ts` under 500 is the target. A module over it is split by moving whole
   declarations into parts and passing every name on from the old path (`export { ... } from`), so no import changes; a test that reads its
   text by path reads the parts too. Known exceptions, with why: `lib/data/core.js` (all of the data layer's state and its one request path,
-  under Phase 17's 600), `lib/exports/leader-report-layout.js` (one closure over the page being filled), and the fifteen components over
-  450 lines (REFACTOR-44.md, "Chosen not to do").
+  under Phase 17's 600), and the fifteen components over
+  450 lines (REFACTOR-44.md, "Chosen not to do"). The leader report's layout (Prompt 51, Phase E) is one frame,
+  `leader-report-frame.js` (the page being filled, its fonts and helpers), handed to its four sections, `leader-report-glance.js`,
+  `-activities.js`, `-people.js` and `-counting.js`; `leader-report-layout.js` calls them in order and passes their names on.
 - **Tests and exports**: `npm test` runs `scripts/tests.manifest.json`'s groups; every `scripts/test-*.js` is in one group, or excluded with why
   (`scripts/test-package-scripts.js`, which also fails on a script key written twice). An exported name of `lib/` nothing else uses is listed,
   with why, in `scripts/unused-exports.baseline.json` (`npm run docs:check`). A `const` keeps its export even if only its own module reads it:

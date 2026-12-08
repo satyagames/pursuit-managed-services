@@ -93,7 +93,8 @@ describe('the page budgets', () => {
     // The admin build stubs html2canvas, canvg and dompurify (migration/vite.admin.config.ts); these are the calls that need them.
     assert.doesNotMatch(source, /\.html\(|addSvgAsImage|\.svg\(|html2canvas|canvg|dompurify/i, 'resultsExport.js must not use what the admin build stubs');
     // (Prompt 51: the CSV cell's rule, which leader-report-csv.js passes on, is lib/results/csv-cell.js: read too.)
-    for (const file of ['leader-report-pdf.js', 'leader-report-layout.js', 'leader-report.js', 'leader-report-text.js', 'leader-report-csv.js', 'report-fonts.js', '../results/csv-cell.js']) {
+    // (Prompt 51, Phase E: the layout's parts, leader-report-frame.js and its four sections, are read too.)
+    for (const file of ['leader-report-pdf.js', 'leader-report-layout.js', 'leader-report-frame.js', 'leader-report-glance.js', 'leader-report-activities.js', 'leader-report-people.js', 'leader-report-counting.js', 'leader-report.js', 'leader-report-text.js', 'leader-report-csv.js', 'report-fonts.js', '../results/csv-cell.js']) {
       const report = await readFile(path.join(ROOT, 'migration/src/lib/exports', file), 'utf8');
       assert.doesNotMatch(report, /\.html\(|addSvgAsImage|\.svg\(|html2canvas|canvg|dompurify/i, `${file} must not use what the admin build stubs`);
     }
