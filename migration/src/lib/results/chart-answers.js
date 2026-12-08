@@ -110,3 +110,9 @@ export function wholePercents(counts, total) {
 export const listOf = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 
 export const labelOf = (option) => (typeof option.label === 'string' && option.label.trim() ? option.label.trim() : 'Untitled answer');
+
+/**
+ * (Prompt 45, decision D6) Whether a session's Downloads come before its charts: while it has no answer (the charts only wait), Downloads first;
+ * once it has one, the charts first. @param {{ answers: number } | null | undefined} counts answerCounts()
+ */
+export const downloadsFirst = (counts) => !(Number(counts?.answers) > 0);

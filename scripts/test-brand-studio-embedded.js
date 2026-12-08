@@ -15,8 +15,9 @@ const RECORDED = fileURLToPath(new URL('./brand-studio-markup.html', import.meta
 const CLIENT = Object.freeze({ id: 'c1', name: 'Kroger', slug: 'kroger', theme: { version: 1, primary: '#0F6E3A' }, themeVersion: 1 });
 const OTHER = Object.freeze({ id: 'c2', name: 'Plain', slug: 'plain' });
 
-/** The markup with Svelte's per-file scoping class and its block comments set aside. @param {string} html */
-const normal = (html) => html.replace(/svelte-[a-z0-9]+/g, 'svelte-x').replace(/<!--[^>]*-->/g, '');
+/** The markup with Svelte's per-file scoping class and its block comments set aside, and (Prompt 46) a non-breaking space read as a space:
+ * nb() keeps a number with its unit, and no visible word changes. @param {string} html */
+const normal = (html) => html.replace(/svelte-[a-z0-9]+/g, 'svelte-x').replace(/<!--[^>]*-->/g, '').replaceAll(String.fromCharCode(0xa0), ' ');
 
 describe('Brand Studio, embedded in Content or on its own (Phase 18)', () => {
   /** @type {import('vite').ViteDevServer} */

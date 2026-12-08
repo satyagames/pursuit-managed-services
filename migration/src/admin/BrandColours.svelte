@@ -235,10 +235,10 @@
     border-radius: 3px;
   }
 
+  /* (Prompt 45 recheck, design page 11: the head on the grey band in sentence case, the rows in the body's type with room between them.) */
   .brand__contrast {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.9375rem;
   }
 
   .brand__contrast caption {
@@ -248,7 +248,7 @@
 
   .brand__contrast th,
   .brand__contrast td {
-    padding: 0.4rem 0.5rem;
+    padding: var(--adm-s3) var(--adm-s4);
     text-align: left;
     border-top: 1px solid var(--adm-line);
     vertical-align: middle;
@@ -256,8 +256,11 @@
 
   .brand__contrast thead th {
     border-top: 0;
-    color: var(--adm-muted);
-    font-size: 0.8125rem;
+    background: var(--adm-surface-2);
+    color: var(--adm-ink);
+    font-size: var(--adm-fs-label);
+    text-transform: none;
+    letter-spacing: 0;
   }
 
   .brand__contrast tbody th {

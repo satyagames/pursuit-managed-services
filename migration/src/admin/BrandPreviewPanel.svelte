@@ -7,6 +7,7 @@
   import { DEVICES } from '../lib/brand/brand-devices.js';
   import { SCENES } from '../lib/brand/brand-sample.js';
   import { copyText } from '../lib/admin/admin-links.js';
+  import { nb } from '../lib/admin/text-wrap.js';
   import BrandPreview from './BrandPreview.svelte';
 
   let { look, tokens, device, scene, deviceId, sceneId, clientName, deviceUrl, deviceQr, onDevice, onScene, onShowQr, onToast }: {
@@ -30,18 +31,18 @@
   const FRAME = 'Preview of the';
 </script>
 
-<div class="brand__switch" role="group" aria-label="Device">
+<div class="adm-seg brand__devices" role="group" aria-label="Device">
   {#each DEVICES as entry (entry.id)}
-    <button class="btn brand__tab" type="button" aria-pressed={deviceId === entry.id} onclick={() => onDevice(entry.id)}>{entry.label}</button>
+    <button type="button" aria-pressed={deviceId === entry.id} onclick={() => onDevice(entry.id)}>{entry.label}</button>
   {/each}
 </div>
 <div class="brand__switch" role="group" aria-label="Screen">
   {#each SCENES as entry (entry.id)}
-    <button class="btn brand__tab" type="button" aria-pressed={sceneId === entry.id} onclick={() => onScene(entry.id as Look['scene'])}>{entry.label}</button>
+    <button class="btn brand__tab brand__pill" type="button" aria-pressed={sceneId === entry.id} onclick={() => onScene(entry.id as Look['scene'])}>{entry.label}</button>
   {/each}
 </div>
 <BrandPreview {look} {tokens} {device} label="{FRAME} {scene.label} screen on {device.label}, {device.width} by {device.height} pixels" />
-<p class="muted small brand__caption">{scene.label} on {device.label}: {device.width} × {device.height} px, the real screen with sample content. Read-only.</p>
+<p class="muted small brand__caption">{nb(`${scene.label} on ${device.label}: ${device.width} × ${device.height} px, the real screen with sample content. Read-only.`)}</p>
 
 <section class="card brand__device" aria-labelledby="brand-device">
   <h3 id="brand-device">Check it on a real iPad</h3>
@@ -70,10 +71,33 @@
     padding: 0 0.75rem;
   }
 
+  /* (Prompt 45 recheck: the design draws the screens as one row that runs out of the column; here they wrap to a second line instead, since a
+     row that scrolls is a scroll box with nothing to focus in it when Brand is view only, which axe rightly reports.) */
   .brand__switch {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: var(--adm-s2);
+  }
+
+  .brand__switch > .brand__pill {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  /* Prompt 45 (design page 10): the device a segmented control across the column, the screens pills. Each device's name on one line. */
+  .brand__devices {
+    display: flex;
+  }
+
+  .brand__devices > button {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding-inline: var(--adm-s3);
+    white-space: nowrap;
+  }
+
+  .brand__pill {
+    border-radius: 999px;
   }
 
   .brand__tab[aria-pressed='true'] {
@@ -89,7 +113,7 @@
   .brand__device {
     display: grid;
     gap: 0.6rem;
-    padding: 1rem;
+    padding: var(--adm-s5);
   }
 
   .brand__device h3,

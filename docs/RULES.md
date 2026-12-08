@@ -343,9 +343,9 @@ in `migration/src/`, not by editing them, so that what the tests measure stays w
   surfaces and status tints, every text pair held to 4.5:1 by `scripts/test-admin-today.js`) over
   `migration/src/styles/legacy/admin.css`, which was the legacy admin's sheet and is left as it is; `styles/admin/index.css` overrides it. The bar is navy because the
   Deloitte wordmark is white. Targets are 44px, focus is the green ring with a navy halo, no page scrolls sideways at 390 wide.
-- **Today** (`admin/AdminToday.svelte`, which holds its state and draws its cards through `TodayStatus`, `TodayGoLive`, `TodayReadiness`, `TodayControls`,
-  `TodayShare` and `TodaySessions` since Phase 17; logic in `lib/admin/admin-today.js` and `lib/admin/today-view.js`, no DOM, unit-tested): the status panel, the
-  picker (active clients; the date starts as today in the browser's local time), Go live, readiness, controls on the live session
+- **Today** (`admin/AdminToday.svelte`, which holds its state and draws its cards through `TodayPicker` (Prompt 47), `TodayReadiness`, `TodayControls`,
+  `TodayShare` and `TodaySessions`; logic in `lib/admin/admin-today.js`, `lib/admin/today-view.js` and `lib/admin/today-sessions.js`, no DOM, unit-tested): the
+  pill, the Client and Session fields (no date: "Rules from Prompt 47"), Go live, readiness, controls on the live session
   (identification mode, activity flow, End session, Reopen), the participant link and its QR, and "All sessions" (any session
   whose id is not `<slug>-<date>`, made live through `activateSession`). Rules that must keep holding:
   - **Request budgets on SharePoint**: the load is 4 requests (the write token, then one `$batch` of AppSettings, Clients,
@@ -515,8 +515,8 @@ in `migration/src/`, not by editing them, so that what the tests measure stays w
   three exports are as they were). Five plain-JS files with no DOM: `lib/exports/leader-report-data.js` reads, with calls the admin already
   had (the session; one `$batch` of its activities, client, tracks, visit log and roster; the questions and options beside
   `readSessionResponses`: **4 requests on SharePoint, 5 when an answer points outside the session's activities**; nothing was added to
-  `dataService.js`); `lib/exports/leader-report.js` counts and makes the CSV; `lib/exports/leader-report-layout.js` places everything on A4 pages as
-  rectangles, lines and single lines of text, in millimetres; `lib/exports/leader-report-pdf.js` draws them with jsPDF; `lib/exports/report-fonts.js`
+  `dataService.js`); `lib/exports/leader-report.js` counts and makes the CSV; `lib/exports/leader-report-layout.js` (with its frame and four section
+  parts, `leader-report-frame.js`, `-glance.js`, `-activities.js`, `-people.js`, `-counting.js`) places everything on A4 pages as rectangles, lines and single lines of text, in millimetres; `lib/exports/leader-report-pdf.js` draws them with jsPDF; `lib/exports/report-fonts.js`
   unpacks the fonts and measures text. The report is made on demand in the page and stored nowhere. Rules that must keep holding:
   - **The counting rules are `COUNTING_RULES` in `leader-report.js`, printed in the report's "About this report" box, which since Phase 7c is the
     last section, "How the numbers are counted"; each has a test and a mutation.** Participants are every visit (track) in the order it joined,
@@ -575,8 +575,8 @@ in `migration/src/`, not by editing them, so that what the tests measure stays w
     400 kB target) is the one that matters, and Phase 8 needs room for accessibility fixes. Nothing was dropped to make the room: PowerPoint,
     both faces and the jsPDF stubs are as they were, and size is measured as it always was. `npm run test:bundle` prints each page's size and
     its headroom. Past 700,000 B, make room first (MIGRATION-PLAN.md, "Phase 7b", has what each way is worth); do not raise it again to fit.
-    (The site owner raised it once more, to 710,000 B, for Prompt 34, when the page stood at 698,147 B, and again, to 720,000 B, for Prompt 38, when
-    it stood at 714,365 B: `BUDGET.admin` in `scripts/bundle-budget.js`.)
+    (The site owner raised it once more, to 710,000 B, for Prompt 34, when the page stood at 698,147 B, again, to 720,000 B, for Prompt 38, when
+    it stood at 714,365 B, and to 730,000 B for Prompt 47, when it stood at 722,668 B: `BUDGET.admin` in `scripts/bundle-budget.js`.)
   - **Tailwind reads every file under `migration/` for class names, comments included.** The words `table`, `absolute` and `invisible`
     in the new files each added a utility rule to BOTH pages (22 bytes on the participant page) until they were reworded. After adding
     a file there, check that the participant page is still the size it was (`npm run test:bundle` prints it).
@@ -1963,9 +1963,10 @@ The general alignment rules, for every admin screen:
    edges are `--adm-inset`, so the wordmark and the first card's edge line up, and the person's chip ends on the content's right edge. No other
    side margin, wrapper or gutter element. `.adm-grid` and `.adm-span-N` in the look (`styles/admin/look.css`) are the grid; a screen's own split uses
    `repeat(12, minmax(0, 1fr))` and spans.
-2. **The title row**: icon, title and a one-line description on the left, the page's actions on the right, on one baseline (`.panel__head`,
-   `admin.css`, from 1,024 px). The description sits beside the title only when it fits there on one line; longer, it goes under the title and
-   never wraps beside a button.
+2. **The title row**: icon, title and a one-line description on the left, the page's actions on the right (`.panel__head`,
+   `styles/admin/layout.css`, from 1,024 px). The description always goes under the title (Prompt 45, the design's pages 1, 4, 5, 18 and 20),
+   never beside it and never beside a button; a client's Live now or Archived chip sits beside its name. The title is 32 px, 700; 32 px below
+   the row before what follows.
 3. **A split view's columns start on one top line** and use the same card padding: Today 8 + 4, Clients 4 (at least 340 px) + 8 with the title
    and Add client above both, Content's activities 5 + questions 7, Brand's controls 5 + preview 7 (Prompt 40), Results' sessions 3 (at least 280 px) + the
    session 9, People 4 + 8 with the title row above both. A side column sticks under the bar only while all of it fits above the bottom bar
@@ -2183,6 +2184,76 @@ They replace Prompt 38's one line of the three settings with Change and Done (`c
 - **The budget.** The participant page did not change (`PHASE_43` in `scripts/bundle-budget.js`). The brief asked the admin page to stay under
   700,000 B; it already stood at 718,034 B, so it is held to its 720,000 B budget: 719,982 B when the work stopped.
 
+## Rules from Prompt 45 (the admin page as the design draws it; keep them holding)
+
+The designer's "PMS Admin - Updated designs" decides layout, look, order and words; where it is silent the code's behaviour stays. The record is
+[REFACTOR-45.md](REFACTOR-45.md); the decisions D1 to D6 are in [DECISIONS.md](DECISIONS.md#the-client-workspace-prompt-45).
+
+- **The bar** is black with Today, Clients, Results and People (`lib/admin/tabs.js`). Content and Guests & QR are tabs inside a client:
+  `lib/admin/workspace.js` lists the four tab cards, builds and reads their addresses, redirects the old ones, and says which a role draws. A
+  role's reach is unchanged (`workspaceTabsFor` over `tabAllowed` and `contentModes`); a tab it cannot reach is not drawn.
+- **No old address is built** outside `workspace.js` (`#content`, `#sections`, `#guests`, `#people`): a link to a moved screen uses `tabAddress`.
+- **Today** (pages 1 and 2): the title and one line (D1's words), the Session group (client and session since Prompt 47, and the pill), then the readiness card
+  (its head says Ready or Not ready, with Check again, Go live or End session), each open check in its own decision box with a word and an
+  icon, and Passed checks; then Previous sessions. Session settings are segmented radios and switches, saved as they change; Share and the
+  status beside them. `readinessHead` and `sessionRowWords` (`lib/admin/today-view.js`) hold the words.
+- **The shared look** is classes, not components: `.adm-seg`, `.adm-switch` (a 44 px target), `.adm-stat`, `.adm-message`, `.adm-decision`,
+  `.chip` in `styles/admin/`. Body text stays 16 px (CLAUDE.md rule 9) where the design writes 14 px.
+- **Guests & QR** (pages 14 to 16): the message strip, the top actions, four stat cards, Add guest beside the guest list (a table with QR
+  status and the row's actions), the QR card with Copy link and Download PNG. Disable, Enable and Replace code are in the row's "···" menu.
+- **Results** (pages 20 and 21): Charts then Downloads with answers, Downloads first without (`downloadsFirst`).
+- **People** (pages 18 and 19): Active and Turned off as chips, role filters as pills, a card per person, "No people match" with Clear filters.
+- A capability the design does not draw is kept in the quietest sensible place and listed in REFACTOR-45.md, "Found, not changed".
+
+## Text wrapping (Prompt 46; keep it holding)
+
+The record is [REFACTOR-46.md](REFACTOR-46.md).
+
+- **Stacked sentences** where the design stacks them go through `lines`: PageHead's `lines` prop, or `admin/ui/Lines.svelte` inside a
+  paragraph the screen owns. Each sentence is a `span.line` with a plain space between; a line is never joined to the next. No hard `<br>` in copy.
+- **Balance and pretty** (`styles/admin/text.css`, last in `look.css`): titles, legends, `.page-desc` and the tab cards' lines balance;
+  paragraphs, list items, cells and muted words are pretty (no one-word last line). Nothing page-specific goes in `text.css`, and no layout
+  depends on `text-wrap` (a browser without it wraps as before).
+- **Measures**: page description 60ch, card paragraphs and notices' words 68ch, `.hint` 52ch, paragraphs in a dialog 56ch.
+- **No-break rules**: words are never hyphenated or split (`overflow-wrap: anywhere` only for `.email`, `.mono` and `code`); buttons, chips,
+  pills, tags, tab titles, a list table's column heads and the pager never wrap (a Results chart's grid keeps wrapping heads).
+- **`nb()`** (`lib/admin/text-wrap.js`) keeps a number with its unit or noun and a date or a size whole with non-breaking spaces. Call it
+  where the words are drawn, never on words that are stored, exported or compared; never type a non-breaking space by hand in markup. A test
+  that compares visible text reads U+00A0 as a space.
+- `scripts/migration-tests/line-endings.spec.ts` holds these on every screen of the walk-through at 1024, 1280, 1440 and 1920 px.
+
+## Rules from Prompt 47 (Today picks a client and a session, with no date; keep them holding)
+
+The record is [REFACTOR-47.md](REFACTOR-47.md); the design is pages 1 and 2 of [PMS-Admin-Updated-designs.pdf](design/PMS-Admin-Updated-designs.pdf).
+
+- **Today chooses among sessions that exist and never makes one.** Go live starts exactly the selected session: an id equal to
+  `sessionIdFor(client, date)` through `goLive` (`activateClient` finds it, so nothing is created), any other through `startPlannedSession`. The
+  writes, the access check and the requests are those of each path as it was. With no session selected Go live is off and says
+  "Pick a session to go live." (`NO_SESSIONS.why`, `goLiveWhy`). Sessions are added on the client's page (Clients, Session and team).
+- **Two listboxes** (`admin/TodayPicker.svelte`): a combobox button with `aria-haspopup="listbox"`, the list's options in groups; arrows, Home,
+  End, type-ahead (each opening starts its own), Enter or Space, Esc; the focus stays on the field, which takes it when the list opens (Safari
+  does not focus a clicked button); rows at least 44 px. The keys' rules are `listboxMove` and `typeAheadIndex`.
+- **Client**: only clients the person may run (`can('events.run', …)` over the session's client, id and date), in three groups: Live now,
+  Upcoming (soonest first), Other clients (by name); chips "Live" and "Next: 12 Dec". Choosing a client selects its own session (live, else the
+  soonest upcoming). Sessions of an archived client are never offered.
+- **Session**: the client's live and upcoming sessions (upcoming: not started, not live, dated today or later), live first, each
+  "Session name | Date & Time" (`sessionOptionLabel`; no title is "<Client> session") with a chip, Upcoming (amber outline) or
+  "Live | N participants" (green). A session chosen elsewhere (Previous sessions) is listed too while it is selected. Empty: the placeholder
+  "No upcoming sessions" and one row, "Add a session in Clients", which opens `#clients/<client>`.
+- **The pill** (`statusWords`, `role="status"`): Upcoming, "Live | N participants", In progress or Ended for the selected session; none without
+  one. "Live since" is its tooltip. There is no meta row (client, date, session, participants, live since) and no session id on Today.
+- **The default selection** (`defaultPick`): the live session; else the next upcoming; else the person's remembered choice (`rememberPick`,
+  localStorage `todayPick` per person, memory when storage is refused); else nothing. Never a session the person may not run. A choice made
+  while a load is reading wins over what that load chose.
+- **Addresses**: links the app writes use `#today?session=<id>` (`todayHash`); the old `#today?client=&date=` still selects that day's session,
+  and a link to a session the person cannot open says so (`linkPick`).
+- **The ready card** offers Check again and End session while the selected session is the live one, else Check again and Go live; Check again
+  stays on while live. The one-live notice shows under the fields only when another session is live.
+- **Clients → Sessions**: Title optional (placeholder "<Client> session"), the date the next free day; status words Upcoming, Live, In progress,
+  Ended (`sessionStatus`, also Previous sessions' word for a session not started); upcoming first, then the newest.
+- `scripts/test-today-sessions.js` holds the rules; `scripts/migration-tests/today-pickers.spec.ts` the fields at 1280, 1440 and 1920 px, the
+  empty state, the round trip through Clients, the links and the pill's contrast; `a11y.spec.ts` runs axe with each list open.
+
 ## Architecture (Prompt 44; keep it holding)
 
 A refactor of structure only: the pages were compared with `pms-43`'s, picture by picture and byte by byte, after every step. The record is
@@ -2214,12 +2285,17 @@ A refactor of structure only: the pages were compared with `pms-43`'s, picture b
 - **File sizes**: a `.svelte` under 450 lines and a `.js` or `.ts` under 500 is the target. A module over it is split by moving whole
   declarations into parts and passing every name on from the old path (`export { ... } from`), so no import changes; a test that reads its
   text by path reads the parts too. Known exceptions, with why: `lib/data/core.js` (all of the data layer's state and its one request path,
-  under Phase 17's 600), `lib/exports/leader-report-layout.js` (one closure over the page being filled), and the fifteen components over
-  450 lines (REFACTOR-44.md, "Chosen not to do").
+  under Phase 17's 600), and the fifteen components over
+  450 lines (REFACTOR-44.md, "Chosen not to do"). The leader report's layout (Prompt 51, Phase E) is one frame,
+  `leader-report-frame.js` (the page being filled, its fonts and helpers), handed to its four sections, `leader-report-glance.js`,
+  `-activities.js`, `-people.js` and `-counting.js`; `leader-report-layout.js` calls them in order and passes their names on.
 - **Tests and exports**: `npm test` runs `scripts/tests.manifest.json`'s groups; every `scripts/test-*.js` is in one group, or excluded with why
   (`scripts/test-package-scripts.js`, which also fails on a script key written twice). An exported name of `lib/` nothing else uses is listed,
   with why, in `scripts/unused-exports.baseline.json` (`npm run docs:check`). A `const` keeps its export even if only its own module reads it:
-  the bundler treats an exported const otherwise, and taking the export away made the pages bigger.
+  the bundler treats an exported const otherwise, and taking the export away made the pages bigger. A long suite that records requests is
+  split into parts in a folder of its own (`scripts/admin-today/`, `scripts/participant-storage/`: a `fixtures.js` and one file a theme, not
+  named `test-*`), which the old file imports in their old order and runs in one process, so its request baseline and its closing check that
+  no request reached another list still see every test (Prompt 51, Phase F).
 - **The refactor's pictures**: `npm run test:refactor` (build first) compares 31 screens with `test-results/refactor-before/`; record them
   again only on purpose (`-- --update-snapshots`), on a branch whose pages are the ones to keep.
 

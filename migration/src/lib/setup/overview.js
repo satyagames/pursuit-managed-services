@@ -1,0 +1,148 @@
+// Setup's Overview and its rail (Prompt 50, Phase A), as plain rules: the areas the rail names and the card each points at; each area's state in a
+// word (Ready, Needs attention, Optional, Not checked: the dot beside it is never the only sign); how full a list is (SharePoint shows at most 5,000
+// items in a list view); the one or two next steps, in order; whether the page opens on Overview or on Set up; and the live session in words. It reads
+// nothing: SetupApp.svelte hands it what the page already knows. No DOM (scripts/test-setup-overview.js). Only the Setup page imports it.
+
+// (A list is "Getting full" and "Near the limit" at the counts the self-test's size probe warns at.)
+import { SIZE_WARNINGS } from './setup-checks.js';
+
+/** The words of the four states. */
+export const STATUS_WORDS = Object.freeze({ ready: 'Ready', attention: 'Needs attention', optional: 'Optional', unchecked: 'Not checked' });
+
+/**
+ * The areas of the page, in the rail's order: `target` is the id of the card's heading (kept from the page before the rail, which tests name).
+ * The Manage group (Phase B on) holds the tools that find and remove data, for a site owner (lib/setup/destructive.js manageGate).
+ */
+export const AREAS = Object.freeze([
+  { id: 'overview', title: 'Overview', group: 'overview', target: 'overview-heading' },
+  { id: 'copy', title: 'This copy', group: 'setup', target: 'copy-heading' },
+  { id: 'lists', title: 'Lists', group: 'setup', target: 'lists-heading' },
+  { id: 'admins', title: 'Admins', group: 'setup', target: 'admins-heading' },
+  { id: 'samples', title: 'Sample clients', group: 'setup', target: 'clients-heading' },
+  { id: 'selftest', title: 'Self-test', group: 'setup', target: 'selftest-heading' },
+  { id: 'move', title: 'Move content', group: 'setup', target: 'import-heading' },
+  { id: 'sessions', title: 'Sessions', group: 'manage', target: 'sessions-heading' },
+  { id: 'clients', title: 'Clients', group: 'manage', target: 'manage-clients-heading' },
+  { id: 'cleanup', title: 'Cleanup', group: 'manage', target: 'cleanup-heading' },
+  { id: 'backup', title: 'Backup', group: 'manage', target: 'backup-heading' },
+  { id: 'pins', title: 'PIN list', group: 'manage', target: 'manage-admins-heading' },
+  { id: 'activity', title: 'Activity', group: 'manage', target: 'activity-heading' },
+]);
+
+export const SIZE_LIMIT_LINE = 'SharePoint shows at most 5,000 items in a list view, and refuses some reads above that.';
+export const LOCK_LINE = 'After setup, delete setup.html from the folder or limit it to site owners. It can make lists, add admins and delete data.';
+
+/** @param {number | null | undefined} count @returns {{ state: 'fine' | 'full' | 'limit' | 'unread', word: string, tone: 'ok' | 'warn' | 'danger' | 'neutral' }} */
+export function sizeState(count) {
+  if (typeof count !== 'number') return { state: 'unread', word: 'Not read', tone: 'neutral' };
+  if (count >= SIZE_WARNINGS[1]) return { state: 'limit', word: 'Near the limit', tone: 'danger' };
+  if (count >= SIZE_WARNINGS[0]) return { state: 'full', word: 'Getting full', tone: 'warn' };
+  return { state: 'fine', word: 'Fine', tone: 'ok' };
+}
+
+/**
+ * The rows of the sizes: each list as it was read, its count in figures, its state and a note (the limit, beside a list that is getting full; the
+ * reason a list could not be read).
+ * @param {{ key: string, title: string, count: number | null, message?: string }[]} sizes
+ */
+export function sizeRows(sizes) {
+  return sizes.map(({ key, title, count, message = '' }) => {
+    const state = sizeState(count);
+    return {
+      key, title, ...state,
+      items: typeof count === 'number' ? count.toLocaleString('en-US') : 'Could not be read',
+      note: state.state === 'full' || state.state === 'limit' ? SIZE_LIMIT_LINE : state.state === 'unread' ? message : '',
+    };
+  });
+}
+
+/**
+ * What the page knows, as the rules read it.
+ * @typedef {{ local: boolean, blocked: boolean, version: 'reading' | 'ok' | 'problem' | 'error',
+ *   check: { lists: number, problems: number, listsWithProblems: number } | null, admins: number | null,
+ *   sizes: { key: string, title: string, count: number | null }[] | null, selfTest: 'passed' | 'failed' | null,
+ *   manage?: { allowed: boolean, read: boolean, clients?: boolean, orphans?: number | null, backup?: boolean, activity?: number } }} Facts
+ */
+
+const word = (state) => ({ state, word: STATUS_WORDS[state] });
+const worst = (sizes, state) => (sizes ?? []).filter((size) => sizeState(size.count).state === state);
+
+/** The Lists card's state: the check when it has run, else the version (which is written only after a clean check). @param {Facts} facts */
+function listsState(facts) {
+  if (facts.blocked) return 'attention';
+  if (facts.check) return facts.check.problems ? 'attention' : 'ready';
+  if (facts.local) return 'unchecked';
+  return facts.version === 'ok' ? 'ready' : facts.version === 'reading' ? 'unchecked' : 'attention';
+}
+
+/** Each area's state, by its id. @param {Facts} facts @returns {Record<string, { state: string, word: string }>} */
+export function areaStatuses(facts) {
+  const lists = listsState(facts);
+  const overview = facts.blocked || lists === 'attention' || facts.admins === 0 || worst(facts.sizes, 'limit').length ? 'attention'
+    : !facts.local && facts.version === 'reading' ? 'unchecked' : 'ready';
+  return {
+    overview: word(overview),
+    copy: word(facts.blocked ? 'attention' : 'ready'),
+    lists: word(lists),
+    admins: word(facts.admins === null ? 'unchecked' : facts.admins === 0 ? 'attention' : 'ready'),
+    samples: word('optional'),
+    selftest: word(facts.selfTest === 'passed' ? 'ready' : facts.selfTest === 'failed' ? 'attention' : 'optional'),
+    move: word('optional'),
+    sessions: word(facts.manage?.allowed === false ? 'optional' : facts.manage?.read ? 'ready' : 'unchecked'),
+    clients: word(facts.manage?.allowed === false ? 'optional' : facts.manage?.clients ? 'ready' : 'unchecked'),
+    cleanup: word(facts.manage?.allowed === false ? 'optional' : facts.manage?.orphans == null ? 'unchecked' : facts.manage.orphans > 0 ? 'attention' : 'ready'),
+    backup: word(facts.manage?.backup ? 'ready' : 'optional'),
+    pins: word(facts.admins === null ? 'unchecked' : facts.admins === 0 ? 'attention' : 'ready'),
+    activity: word(facts.manage?.activity ? 'ready' : 'optional'),
+  };
+}
+
+/** True when the page should open on the Set up group: this copy's settings or its lists are not right. @param {Facts} facts */
+export const opensOnSetup = (facts) => facts.blocked || facts.version === 'problem' || facts.version === 'error';
+
+/**
+ * The one or two things to do next, in order, each with the heading it leads to. None when nothing needs doing.
+ * @param {Facts} facts @returns {{ text: string, target: string }[]}
+ */
+export function nextSteps(facts) {
+  if (facts.blocked) return [{ text: 'Put this copy\'s settings right (This copy).', target: 'copy-heading' }];
+  const steps = [];
+  if (facts.version === 'problem') steps.push({ text: 'Make the lists: Show the plan, then Create.', target: 'lists-heading' });
+  if (facts.version === 'error') steps.push({ text: 'Read the version of the lists again: press Refresh.', target: 'overview-heading' });
+  if (facts.check?.problems) steps.push({ text: 'Fix what Check Lists found.', target: 'lists-heading' });
+  if (facts.admins === 0) steps.push({ text: 'Add an admin.', target: 'admins-heading' });
+  if (!facts.check && (facts.version === 'ok' || facts.local)) steps.push({ text: 'Run Check Lists.', target: 'lists-heading' });
+  for (const size of worst(facts.sizes, 'limit')) steps.push({ text: `${size.title} is near its limit: clean up old sessions.`, target: 'sessions-heading' });
+  for (const size of worst(facts.sizes, 'full')) steps.push({ text: `${size.title} is getting full.`, target: 'overview-heading' });
+  return steps.slice(0, 2);
+}
+
+const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+
+/** The check in one line. @param {Facts['check']} check */
+export const checkSummary = (check) => (!check ? 'Not checked yet.'
+  : `${plural(check.lists, 'list')} checked: ${check.problems ? `${plural(check.problems, 'problem')} in ${plural(check.listsWithProblems, 'list')}` : 'clean'}.`);
+
+/** The check's counts from its report (setupData.ts SchemaList[]). @param {{ ready: boolean, problems: unknown[] }[]} checks */
+export const checkCounts = (checks) => ({
+  lists: checks.length,
+  problems: checks.reduce((sum, check) => sum + check.problems.length, 0),
+  listsWithProblems: checks.filter((check) => !check.ready).length,
+});
+
+/**
+ * The live session in words: "None"; its ids, as the settings item names them; or, once read, the client's and the session's names with when it
+ * went live (`timeZone` only for the tests: the page uses the browser's).
+ * @param {{ activeSessionId?: string, activeClientId?: string, activatedAt?: string } | null} settings
+ * @param {{ client: string, session: string } | null} [names]
+ * @param {string} [timeZone]
+ */
+export function liveLine(settings, names = null, timeZone = undefined) {
+  if (!settings?.activeSessionId) return 'None';
+  if (!names) return `Session ${settings.activeSessionId} of client ${settings.activeClientId || '(none named)'}`;
+  const when = settings.activatedAt ? new Date(settings.activatedAt) : null;
+  const since = when && !Number.isNaN(when.getTime())
+    ? `, live since ${when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone })}, ${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone })}`
+    : '';
+  return `${names.client}, ${names.session}${since}`;
+}

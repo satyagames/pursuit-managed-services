@@ -43,7 +43,11 @@
 22. Items **350 to 359** (Prompt 34: the wall from the back row, Dark and Light, the packs in PowerPoint with and without Open Sans, a black-and-white print, a screen reader, held names and no data, quotes never highlighted). At the end of this file.
 23. Items **360 to 365** (Prompt 34, the session page on Results: the list and one session, the four figures, Downloads with the packs, Delete at the foot, a Leadership role; and an Art of the Possible heat map in the packs). At the end of this file.
 24. Items **366 to 377** (Prompt 35: the Art of Possibility on a real iPad and a phone, a first-time guest, press and hold, whole headings, milestones, Undo, the finish, sound and the silent switch, reduce motion, a colour-blind colleague, the network panel). At the end of this file.
-27. Items **419 to 425** (Prompt 43: Today's Session settings on a real laptop and an iPad: the chips, Change and Hide in one place, saving as you go and a refused write, the staff-mode marker and notice, a chip and the keyboard, motion, a screen reader). At the end of this file.
+31. Items **456 to 465** (Prompt 50: Setup's Overview and Manage on a real site: a site owner and someone who is not, the 403 words, the sizes, Read sessions on a big site, a session and a client deleted for good, Cleanup, Backup into Moving content, the PIN list, Activity, a screen reader). At the end of this file.
+30. Items **450 to 455** (Prompt 49: Edit a session on the real site: an upcoming one's date, time and title, a live one's title only, an ended one moved to another quarter, the same time refused, a Producer and an archived client, a screen reader). At the end of this file.
+29. Items **442 to 449** (Prompt 47: Today picks a client and a session, no date field, on the real site: a Producer with one session, an upcoming session going live, an old link with a date, the empty state and Add session, the remembered choice, Safari on an iPad, a screen reader). At the end of this file.
+28. Items **426 to 441** (Prompt 45: the admin page as the designer drew it, on the real site at 1360 px, a laptop at 125 percent and an iPad: the black bar, Today live and not, the client workspace and the old addresses, Activities, Brand, Guests & QR and its QR card, People, Results with and without answers, roles, the keyboard and a screen reader). At the end of this file.
+27. Items **419 to 425** (Prompt 43; Prompt 45 replaced the chips and Change / Hide with segmented controls, switches and a chevron, so 419, 420, 423 and 425 are to be seen against items 428 and 429 instead: Today's Session settings on a real laptop and an iPad: the chips, Change and Hide in one place, saving as you go and a refused write, the staff-mode marker and notice, a chip and the keyboard, motion, a screen reader). At the end of this file.
 26. Items **410 to 418** (Prompt 42: the Art of Possibility on a real iPad: one tap for the choices, the menu at the edges, a long press, Safari's keyboard and VoiceOver, the headings, the legend, Clear all without Undo, the hub). At the end of this file.
 25. Items **389 to 397** (Prompt 38: the calm admin page on a laptop and an iPad, the sticky bar above the keyboard, the QR sheet on A4 and US Letter, a new client and session, the folds, a Pursuit leader's first five seconds). At the end of this file.
 16. Item **293** (Prompt 25: the line about SharePoint access in Give access, Add user and No access; the document ONBOARDING.md). Below item 292.
@@ -1981,3 +1985,109 @@ On the real SharePoint site with a live session, on a laptop at 100 and 125 perc
 423. **A chip, the keyboard and Esc.** *(Still to see.)* Click the Confidence chip; then, with the keyboard only, Tab to the chips, the toggle and the groups, use Left and Right in a control and Space to choose, and Esc. **Expect** the panel to open at the confidence check with its first option focused, arrows to move without choosing, Space to choose, and Esc to close the panel with the focus on the toggle.
 424. **Motion.** *(Still to see.)* With the Animations governor at Calm or Off, or Reduce Motion on the device. **Expect** the panel and the chevron to change at once, with no movement.
 425. **A screen reader.** *(Still to see.)* With NVDA or VoiceOver. **Expect** the toggle read as "Change, collapsed" and "Hide, expanded", each chip as a button that says its value and what it changes, and the footer's "Saving…" and "Changes save automatically" spoken without moving the focus.
+
+### Prompt 45: the admin page as the designer's "PMS Admin - Updated designs" draws it
+
+On the real SharePoint site, at 1360 px wide (the design's width), on a laptop at 125 percent and on an iPad, with the design
+(docs/design/PMS-Admin-Updated-designs.pdf) open beside it. The pairs saved under `test-results/design-compare/` show the local page.
+
+426. **The bar.** *(Still to see.)* Sign in as a Super admin, a Producer, a Designer and a Leadership role. **Expect** a black bar with Today, Clients, Results and People as the role reaches them (a Designer: Clients only; Leadership: Results), the role chip at the right, no Content and no Guests and QR.
+427. **The old addresses.** *(Still to see.)* Open a bookmark to `#content`, `#content/brand`, `#guests` and `#people`. **Expect** the last client's Activities, its Brand, the live client's Guests & QR, and People, with the address rewritten; with no client opened yet, the live client's.
+428. **Today, not live (page 1).** *(Still to see.)* **Expect** "Today" and "Nothing is live yet.", the Session group with a "Not live yet" chip, "Not ready to go live" or "Ready to go live" with Check again and Go live, each open check in its own box ("To fix" or "Decision needed") and Passed checks below; Previous sessions open, each row with its word (Planned, Ended, In progress) and its button.
+429. **Today, live (page 2), and the settings.** *(Still to see.)* Go live. **Expect** "The session is running. Changes apply to everyone straight away.", the Live chip, End session in the readiness head; Session settings open, "Changes are saved as you make them.", the two segmented controls, the confidence and Animations switches; a change saved at once ("Saving…" only while it is written) and, refused, its words and Retry. The chevron folds the card.
+430. **A client's workspace (pages 5 and 6).** *(Still to see.)* Open a client. **Expect** the back link and breadcrumb, the client's name, four tab cards (Session and team, Activities, Brand, Guests & QR) with the chosen one raised and underlined, a hover on the green wash; Sessions in an edged box with chips, Team with a chip per role and a red Remove.
+431. **Activities (pages 7 and 8).** *(Still to see.)* **Expect** the list and the opened activity side by side in equal halves, one line per activity from 1200 px, the chosen one white with a green edge; without a confidence check the amber "No confidence check" card and its button above the list, with one a row on the green wash below it. Delete a question: the dialog (page 9).
+432. **Brand (pages 10 and 11).** *(Still to see.)* **Expect** the controls on the left (7 of 12), the preview on the right; each picture's frame to the right of its words from 1100 px, its state as a chip, Remove in red; the device as a segmented control and the screens as pills.
+433. **Guests & QR, empty and listed (pages 14 and 15).** *(Still to see.)* **Expect** the grey message strip, Make QR codes, Export CSV and Print QR sheet at the top, four stat cards, Add guest ("Guest name (required)") beside the Guest list; empty, "Add your first guest to begin". With guests: the table's Guest, Group, QR status and Actions, Show QR or Generate QR, the pencil, and "···" with Replace code and Disable or Enable.
+434. **The QR card (page 16).** *(Still to see.)* Show a guest's QR. **Expect** "QR code: <name>", the code, Copy link and Download PNG (a PNG of that code). It is a card on the page, not a dialog (REFACTOR-45.md, "Found, not changed").
+435. **People (pages 18 and 19).** *(Still to see.)* As a Super admin. **Expect** the header's actions in words, the role filters as pills, a card per person with Active or Turned off as a chip; a search that finds nobody says "No people match" with Clear filters.
+436. **Results (pages 20 and 21).** *(Still to see.)* Open a session with answers, then one with none. **Expect** the view switch, Hide names, Refresh and the time under the title; session cards (the chosen one edged green); Charts then Downloads with answers, Downloads first with none.
+437. **A producer and a designer.** *(Still to see.)* As a Producer of one client, then a Designer. **Expect** the Producer's workspace to show Session and team (if they had Clients), Activities, Brand (View only) and Guests & QR; the Designer's Activities (View only unless the extra) and Brand; nothing they could not open before.
+438. **The keyboard.** *(Still to see.)* Tab through the bar, the tab cards, Today's settings (Left and Right inside a segmented control, Space or Enter to choose) and a guest's "···". **Expect** the focus ring on every stop, nothing reached that is hidden, Escape closing a menu.
+439. **A screen reader.** *(Still to see.)* With NVDA or VoiceOver. **Expect** the tab cards read as tabs with their state, the switches as switches with On or Off, the segmented controls as radio groups, the decision boxes with their word ("To fix", "Decision needed").
+440. **The laptop at 125 percent and the iPad.** *(Still to see.)* **Expect** no sideways scroll on any screen, the stat cards and the two Guests cards wrapping to one column where narrow, every target at least 44 px.
+441. **A phone.** *(Still to see.)* Open the admin page on a phone held upright (under 600 px wide). **Expect** the bar on two lines, the
+     Deloitte wordmark and Lock, then Menu and the signed-in name, with nothing drawn over the name; a client card's View details and "···" under
+     its words; no sideways scroll.
+
+### Prompt 47: Today picks a client and a session (no date picker)
+
+On the real SharePoint site with the design's pages 1 and 2 open beside it (docs/design/PMS-Admin-Updated-designs.pdf). Before this package
+Go live made a client's `<slug>-<date>` session when there was none; now a session must be planned first, under Clients.
+
+442. **A Producer with one session.** *(Still to see.)* As a Producer of one client that has one session planned for today. **Expect** Today to
+     open on that client and session, the pill "Upcoming", the Client list holding only that client (chip "Next: <day>"), and Go live to start
+     it: the participant page shows the client; Previous sessions and Clients → Sessions say Live.
+443. **An upcoming session goes live.** *(Still to see.)* Plan a session for a later day under Clients (no title), then pick it on Today.
+     **Expect** "<Client> session | <date>, <time>" in the field (one line, an ellipsis if long), the readiness warning that the date is not
+     today, and Go live to start exactly that session (AppSettings names its id; no other session is made).
+444. **An old link with a date.** *(Still to see.)* Open `admin.html#today?client=<client id>&date=<a day with a session>`. **Expect** that
+     session selected; a day without one says "<Client> has no session on <day>." under the fields. Then `#today?session=<id>`.
+445. **The empty state and Add session.** *(Still to see.)* Pick a client with nothing planned. **Expect** "No upcoming sessions", one row
+     "Add a session in Clients" that opens the client's page, Go live off with "Pick a session to go live."; add a session there (the date is
+     the next free day, the title optional) and find it on Today.
+446. **Another session live.** *(Still to see.)* With one client live, pick another client's upcoming session. **Expect** the one-live notice
+     under the fields, the ready card's Check again and Go live (no End session), the confirmation when people are in the live session.
+447. **The remembered choice.** *(Still to see.)* With nothing live and nothing upcoming, pick a client's in-progress session from Previous
+     sessions, reload. **Expect** the same selection after the reload, for this person only (another person's browser starts empty).
+448. **Safari on an iPad, and the keyboard on a laptop.** *(Still to see.)* Open each list with a tap, then with the keyboard (Down, type
+     the first letters, Enter, Esc). **Expect** the list under the field, rows at least 44 px, groups Live now, Upcoming, Other clients, focus
+     back on the field after a choice; the two fields side by side from 1100 px and stacked under it.
+449. **A screen reader.** *(Still to see.)* With NVDA or VoiceOver. **Expect** each field read as "Client, combo box" or "Session, combo box"
+     with its value, each option with its chip, the group names, and the pill read as the session's status when it changes.
+
+## Prompt 49: Edit a session
+
+450. **An upcoming session.** *(Still to see.)* As an Admin, open a client, Session and team, press Edit on an upcoming row. **Expect** "Edit
+     session for <client>" with the date, start time and title filled in, the row marked Editing, the breadcrumb ending "Edit session", Save
+     changes off until something differs. Change the date and the time and save. **Expect** "Session updated: <date> at <time>", the row marked
+     Just updated, and in PMSClientSessions the same AppId with the new SessionDate, StartTime, Period and Sequence, and PlannedDate as it was.
+451. **A live session.** *(Still to see.)* Start a session on Today, then Edit it on the client's page. **Expect** "The session is running, so
+     its date and time are fixed.", the date and time as text, the title still editable and saved. Open Edit on an upcoming session, start it on
+     Today in another tab, then save a new time. **Expect** "The session started while you were editing. Its date and time are fixed now."
+452. **An ended session moved to another quarter.** *(Still to see.)* Edit an ended session that has a summary (Leadership dashboard) to a date
+     in another fiscal quarter. **Expect** the confirmation "Results for this session will count in <new> instead of <old>.", and after it the
+     PMSSessionSummary item with the new Period and SessionDate, and the dashboard counting it in the new quarter. A date in the same quarter
+     asks with no sentence about results.
+453. **The same time, and the day's order.** *(Still to see.)* Edit a session to the date and start time of another session of the same client.
+     **Expect** "The client already has a session at that date and time." Move it to a day with another session at another time. **Expect**
+     "1 of 2 today" and "2 of 2 today" by start time on that day, and the day it left renumbered.
+454. **A Producer, and an archived client.** *(Still to see.)* As a Producer, open the client. **Expect** no Session and team tab and no Edit.
+     Archive a client and open it as an Admin. **Expect** "Restore the client to edit its sessions." and no Edit.
+455. **A screen reader.** *(Still to see.)* With NVDA or VoiceOver, press Edit. **Expect** the button read as "Edit session <date and time>",
+     the form's heading read when it opens, the focus back on that row's Edit button after Save or Cancel, and the leave question when Add
+     session is pressed with changes.
+
+## Prompt 50: Setup, the developer's control room
+
+Run these on a test copy of the site (the PCOE PMS-TEST copy), never on the production lists: every Manage tool deletes for good.
+
+456. **The Overview and the rail.** *(Still to see.)* Open `setup.html` on a site that is ready. **Expect** the Overview first, the Set up
+     group folded on the rail, the version, the live session, the admins and the next steps with no read beyond the settings item's and the admins'
+     (Network panel). Press Read sizes. **Expect** each list's item count as the site's own list settings show it, and Fine, Getting full or Near the
+     limit beside it.
+457. **A site owner, and someone who is not.** *(Still to see.)* As a site collection administrator, then as someone in the site's owners
+     group only, then as a Super admin who owns nothing. **Expect** Manage on for the first two, and for the third "Ask a site owner. These tools
+     delete data." with every Manage button off, and Set up as before for all three.
+458. **The delete rights, and the 403 words.** *(Still to see.)* As a site owner, delete one ended scratch session. Then, on a list whose
+     permissions a site owner has narrowed so that this account may not delete (or as an account with Edit but not Delete), try again. **Expect**
+     the refusal in words that name the list, the run stopped with what was deleted before it, and nothing else changed.
+459. **Read sessions on a big site.** *(Still to see.)* On a copy whose answer list holds more than 5,000 items. **Expect** Read sessions to
+     finish (the reads go by indexed columns), 20 sessions a page, and each row's iPads, guest codes and answer items as the lists show them.
+460. **A client deleted for good.** *(Still to see.)* Download a backup, then delete a scratch client with two sessions and its own pictures.
+     **Expect** the preview's counts to match the lists, the client's name to be asked for, everything of it gone from every list, its own
+     picture files in the site's recycle bin and the other clients' pictures untouched. Try the live client. **Expect** it refused.
+461. **Cleanup.** *(Still to see.)* Delete one session's item by hand in SharePoint, then Scan for orphans. **Expect** its iPads, guest codes
+     and answer items found, and deleted only after the list prefix is typed. Scan again. **Expect** nothing.
+462. **Backup into Moving content.** *(Still to see.)* Download a backup with Include answers, open it in a text editor, then import it on an
+     empty test copy with Moving content made on another copy. **Expect** the counts Backup gave, the clients, activities, questions, options and
+     sessions on the new copy, no admin and no PIN in the file, and a backup of a big site that finishes (note how long it took).
+463. **The PIN list.** *(Still to see.)* Change an admin's PIN, then unlock the admin page with the old PIN and the new. **Expect** the old one
+     refused and the new one let in. Remove an admin by typing the exact name, and try to remove the last one. **Expect** the last refused in words,
+     and Admin → People unchanged throughout.
+464. **Activity.** *(Still to see.)* Run a backup, a delete and a Change PIN, then Download as text. **Expect** each action newest first with
+     its time, counts and Done, Stopped or Refused, the file named for the site and the minute, nothing new in any list, and an empty record after a
+     reload.
+465. **A screen reader.** *(Still to see.)* With NVDA or VoiceOver. **Expect** the rail read as "Setup areas, navigation" with its two groups,
+     each card's heading read when its rail item is chosen, a delete's progress read every few seconds and not every item, and each Delete button
+     read with its preview.

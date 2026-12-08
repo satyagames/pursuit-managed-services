@@ -76,7 +76,7 @@ test.describe('the People screens', () => {
     await expect(page.getByRole('button', { name: 'Producers' })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'All', exact: true }).click();
     await page.getByLabel('Search people').fill('MILDER');
-    await expect(page.getByTestId('users-count')).toContainText('No one matches');
+    await expect(page.getByTestId('users-count')).toContainText('No people match');
     await page.getByLabel('Search people').fill('mathur');
     await expect(page.getByTestId('user-row')).toHaveCount(1);
     await page.getByRole('button', { name: 'Clear filters' }).click();

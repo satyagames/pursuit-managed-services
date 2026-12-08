@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { qrImage } from '../../migration/src/lib/admin/admin-links.js';
-import {
+import { chooseTab,
   another, answerQuestions, ds, expectFits, openAdmin, participantUrl, shoot, shots, startLocal, stopLocal, today, viewports, type Local,
 } from './admin-local.js';
 
@@ -78,8 +78,8 @@ test('a pasted list is read before anything is saved: blank lines, commas, repea
   expect((await rosterOf(session.id)).filter((visitor: Visitor) => visitor.displayName === 'Taylor Quinn')).toHaveLength(1);
 
   // The single field refuses a name that is on the list, whatever its case.
-  await page.getByRole('textbox', { name: 'Visitor name' }).fill('riley   fox');
-  await page.getByRole('button', { name: 'Add visitor' }).click();
+  await page.getByRole('textbox', { name: 'Guest name (required)' }).fill('riley   fox');
+  await page.getByRole('button', { name: 'Add guest', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('riley fox is already on the list.');
   await shoot(page, 'guests-bulk-paste', { full: false });
 });
@@ -96,7 +96,7 @@ test('Generate all codes makes one single-use code for each guest without one, s
     if (route.request().method() === 'POST') await new Promise((resolve) => { setTimeout(resolve, 120); });
     return route.fallback();
   });
-  await page.getByRole('tab', { name: 'Guests and QR', exact: true }).click();
+  await chooseTab(page, 'Guests and QR');
   await expect(page.getByTestId('guest-summary')).toContainText('6 guests: 4 no code, 1 not scanned, 0 joined, 0 completed, 1 disabled.');
   const generate = page.getByRole('button', { name: /^Make (\d+ )?QR codes?$/ });
   await expect(generate).toHaveText('Make 4 QR codes');
@@ -203,8 +203,9 @@ test('the actions that were there stay: show a code, replace it, the new visit c
   await guest.getByRole('button', { name: 'Show QR' }).click();
   await expect(link).toHaveValue(new RegExp(`\\?qr=${first.id}$`));
   expect(await tokensOf(session.id)).toHaveLength(1);
-  // Replace retires it and makes another.
-  await guest.getByRole('button', { name: 'Replace code' }).click();
+  // Replace retires it and makes another. (Prompt 45: Replace code, Disable and Enable are in the row's "···" menu, design page 17.)
+  await guest.getByRole('button', { name: 'More actions for Jordan Lee' }).click();
+  await page.getByRole('menuitem', { name: 'Replace code' }).click();
   await expect.poll(async () => (await tokensOf(session.id)).length).toBe(2);
   const [old, second] = await tokensOf(session.id);
   expect((await ds.getQrToken(old.id)).used, 'the replaced code no longer works').toBe(true);
@@ -218,10 +219,12 @@ test('the actions that were there stay: show a code, replace it, the new visit c
   await expect(guest).toContainText('Joined');
   await expect(guest.getByRole('button', { name: 'Show QR' })).toBeVisible();
   // Disable retires what is waiting, and the guest cannot be given a code.
-  await guest.getByRole('button', { name: 'Disable' }).click();
+  await guest.getByRole('button', { name: 'More actions for Jordan Lee' }).click();
+  await page.getByRole('menuitem', { name: 'Disable' }).click();
   await expect(guest).toContainText('Disabled');
   expect((await ds.getQrToken((await tokensOf(session.id))[2].id)).expiredAt).toBeTruthy();
-  await guest.getByRole('button', { name: 'Enable' }).click();
+  await guest.getByRole('button', { name: 'More actions for Jordan Lee' }).click();
+  await page.getByRole('menuitem', { name: 'Enable' }).click();
   await expect(guest).not.toContainText('Disabled');
   await expect(page.getByRole('heading', { name: /^Recent app entries/ })).toBeVisible();
   // (Prompt 33: Recent app entries is folded, closed on every visit.)
@@ -286,10 +289,11 @@ test('the print sheet has a card for each guest with a code waiting: name, QR, c
   }
   await shoot(page, 'guests-print-view-screen', { full: false });
   // Back to the roster.
-  await page.getByRole('button', { name: 'Back to Guests and QR' }).click();
-  await expect(page.getByRole('heading', { name: 'Guests and QR codes', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Guests & QR' }).click();
+  // (Prompt 45: back to the live client's Guests & QR tab, its Guest list.)
+  await expect(page.getByRole('heading', { name: 'Guest list', exact: true })).toBeVisible();
   await expect(page.getByTestId('print-view')).toHaveCount(0);
-  expect(new URL(page.url()).hash).toBe('#guests');
+  expect(new URL(page.url()).hash).toBe('#clients/kroger/guests');
 });
 
 test('printed: 3 by 4 cards of 61 mm on A4 and on US Letter, 12 to a page, no card split across pages, and the PDF has the pages it should', async ({ page, browserName }) => {
@@ -380,7 +384,7 @@ test('long names fit their card and the sheet says when there is nothing to prin
   }
   // With every code scanned there is nothing to print: the button says so, and the sheet says why.
   for (const token of await tokensOf(session.id)) await scan(token.id);
-  await page.getByRole('button', { name: 'Back to Guests and QR' }).click();
+  await page.getByRole('button', { name: 'Back to Guests & QR' }).click();
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(page.getByRole('button', { name: 'Print QR sheet' })).toBeDisabled();
 });
@@ -415,7 +419,7 @@ test('Export CSV downloads the guests: name, code status, joined or not, safe to
 test('Guests and QR and the print view fit 390, 820 and 1440 wide: no sideways scroll, 44px targets, and screenshots', async ({ page }) => {
   test.setTimeout(120_000);
   await sheetOf(page, 14);
-  await page.getByRole('button', { name: 'Back to Guests and QR' }).click();
+  await page.getByRole('button', { name: 'Back to Guests & QR' }).click();
   for (const size of viewports) {
     const tag = `${size.width}x${size.height}`;
     await page.setViewportSize(size);
@@ -438,7 +442,7 @@ test('Guests and QR and the print view fit 390, 820 and 1440 wide: no sideways s
     expect(sheet.right, `and ends on it at ${tag}`).toBeLessThanOrEqual(sheet.width + 0.5);
     expect(sheet.columns, `with all three columns whole at ${tag}`).toBe(true);
     await shoot(page, `guests-print-view-${tag}`);
-    await page.getByRole('button', { name: 'Back to Guests and QR' }).click();
+    await page.getByRole('button', { name: 'Back to Guests & QR' }).click();
   }
 });
 
@@ -467,7 +471,10 @@ test('keyboard: the guest controls come in reading order and show the green ring
   // (Prompt 21, Phase 4: a guest's group adds a field after the pasted names, one for lines with none, and one after the visitor's name.)
   // (Prompt 33: the three steps come first, left to right, then the guest list, then the folded Recent app entries.)
   // (Prompt 38: the guest's name first; then two folds, Group and picture and Add many at once; then the list.)
-  expect(order).toEqual(['Refresh', 'visitor-name-field', 'Group and picture', 'Add many at once', 'Make 2 QR codes', 'Export CSV', 'Add picture', 'Disable', 'Generate QR', 'Add picture', 'Disable', 'Generate QR', 'Recent app entries'].map((name) => (name.endsWith('-field') ? expect.stringMatching(/./) : /^(Group and picture|Add many at once|Recent app entries)$/.test(name) ? expect.stringMatching(new RegExp(`^${name}`)) : name)));
+  // (Prompt 45, design pages 14 and 15: the top row (Refresh, Make QR codes, Export CSV), then Add guest's name and its two folds, then each
+  // row's Generate QR, its picture pencil and its "···" menu, which holds Disable.)
+  expect(order).toEqual(['Refresh', 'Make 2 QR codes', 'Export CSV', expect.stringMatching(/./), expect.stringMatching(/^Group and picture/), expect.stringMatching(/^Add many at once/),
+    'Generate QR', 'Add picture: Guest 01', 'More actions for Guest 01', 'Generate QR', 'Add picture: Guest 02', 'More actions for Guest 02', expect.stringMatching(/^Recent app entries/)]);
 });
 
 // ---- The participant, for completeness ----------------------------------------------------------------------------------
@@ -483,7 +490,7 @@ test('a guest who scans the code on a card lands on the participant page with th
   await guest.page.goto(`${participantUrl}?qr=${token}`);
   await expect(guest.page.getByRole('heading', { name: 'Hi Jordan Lee!' })).toBeVisible();
   await guest.context.close();
-  await page.getByRole('button', { name: 'Back to Guests and QR' }).click();
+  await page.getByRole('button', { name: 'Back to Guests & QR' }).click();
   await livePage(page);
   await expect(row(page, 'Jordan Lee')).toHaveAttribute('data-status', 'joined');
 });

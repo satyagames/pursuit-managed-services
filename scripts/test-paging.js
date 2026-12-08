@@ -12,7 +12,7 @@ import { createSharePointFake } from './sharepoint-fake.js';
 
 describe('the page sums', () => {
   it('each list has its constant: 5, 5, 5, 5, 20, 10', () => {
-    assert.deepEqual({ ...PER_PAGE }, { people: 5, clients: 5, sessions: 5, dashboardClients: 5, guests: 20, history: 10 });
+    assert.deepEqual({ ...PER_PAGE }, { people: 5, clients: 5, sessions: 5, dashboardClients: 5, guests: 20, history: 10, setupSessions: 20 }); // (Prompt 50: Setup's Sessions)
   });
   it('says where the person is', () => {
     const state = pagerState({ total: 23, pageSize: 5, page: 2 });

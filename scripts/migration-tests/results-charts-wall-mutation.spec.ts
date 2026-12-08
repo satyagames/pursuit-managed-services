@@ -7,8 +7,9 @@ import { PIN, ds, root, startLocal, stopLocal, useServer, type Local } from './a
 import { walkTheWall } from './results-charts-support.js';
 
 // Phase 11a, part D: the wall's check can fail. results-charts-names.spec.ts walks the wall display and finds no name in the page; this builds the
-// admin page again with the wall's rule taken out (LiveDisplay.svelte's `withNames` no longer asks whether this is the wall, which is what keeps
-// names off it) and walks the same wall with the same check, which must find them. Chromium only (migration/playwright.config.ts says why).
+// admin page again with the wall's rule taken out (the Live display's `withNames`, in lib/admin/live-state.svelte.ts since Prompt 51, Phase D,
+// no longer asks whether this is the wall, which is what keeps names off it) and walks the same wall with the same check, which must find them.
+// Chromium only (migration/playwright.config.ts says why).
 
 let local: Local;
 test.beforeEach(async () => { local = await startLocal(); });
@@ -22,8 +23,8 @@ test('the wall check finds the names on a page built without the wall\'s rule', 
     name: 'the-wall-is-given-names',
     enforce: 'pre' as const,
     transform(code: string, id: string) {
-      if (!id.split('?')[0].endsWith('/admin/LiveDisplay.svelte')) return null;
-      if (!code.includes(RULE)) throw new Error(`The rule this mutation removes is not in LiveDisplay.svelte any more: ${RULE}`);
+      if (!id.split('?')[0].endsWith('/lib/admin/live-state.svelte.ts')) return null;
+      if (!code.includes(RULE)) throw new Error(`The rule this mutation removes is not in live-state.svelte.ts any more: ${RULE}`);
       return code.replace(RULE, 'const withNames = $derived(namesShown);');
     },
   };

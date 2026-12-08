@@ -38,7 +38,7 @@ async function openClients(page: Page, fake: Fake) {
   fake.reset();
   await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible();
-  await expect(page.locator('.row').filter({ hasText: 'Kroger' })).toBeVisible();
+  await expect(page.locator('.client-card').filter({ hasText: 'Kroger' })).toBeVisible();
   return served;
 }
 
@@ -55,7 +55,7 @@ test('opening Brand Studio costs no request of its own; Save costs 1 read and 1 
 
   // Open: the client is already on the page from the list, the preview needs no data, the fonts are in the page.
   fake.reset();
-  await page.locator('.row').filter({ hasText: 'Kroger' }).getByRole('button', { name: 'Brand' }).click();
+  await page.locator('.client-card').filter({ hasText: 'Kroger' }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
   await expect(page.getByRole('heading', { name: /Brand · Kroger/ })).toBeVisible();
   await expect(page.frameLocator('iframe[data-device]').getByRole('heading', { name: 'Hi Jane Doe!' })).toBeVisible();
   await page.frameLocator('iframe[data-device]').locator('.shell').evaluate(() => document.fonts.ready);
@@ -118,7 +118,7 @@ test('opening Brand Studio costs no request of its own; Save costs 1 read and 1 
 test('on SharePoint a participant\'s page reads the uploaded hero from the library and shows it; an SVG is never offered an upload', async ({ page, browser }) => {
   const fake = await site();
   await openClients(page, fake);
-  await page.locator('.row').filter({ hasText: 'Kroger' }).getByRole('button', { name: 'Brand' }).click();
+  await page.locator('.client-card').filter({ hasText: 'Kroger' }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
   // SVG: refused in the browser, nothing sent to the library.
   fake.reset();
   await card(page, 'logo').locator('input[type="file"]').setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>') });
@@ -146,7 +146,7 @@ test('on SharePoint a participant\'s page reads the uploaded hero from the libra
 test('the first write on a freshly opened page also needs the write token and the list\'s columns: what one picture costs from cold', async ({ page }) => {
   const fake = await site();
   await openClients(page, fake);
-  await page.locator('.row').filter({ hasText: 'Kroger' }).getByRole('button', { name: 'Brand' }).click();
+  await page.locator('.client-card').filter({ hasText: 'Kroger' }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
   await card(page, 'hero').locator('input[type="file"]').setInputFiles({ name: 'badge.png', mimeType: 'image/png', buffer: await makeImage(page, { width: 1300, height: 1300, type: 'image/png', paint: 'photo' }) });
   await crop(page).getByRole('button', { name: 'Use this picture' }).click();
   await expect(card(page, 'hero').getByTestId('hero-status')).toHaveText('Not saved yet');

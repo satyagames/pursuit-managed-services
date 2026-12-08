@@ -14,13 +14,36 @@
 
 .activity--selected {
   border-color: var(--adm-primary);
-  background: var(--adm-primary-wash);
-  box-shadow: inset 3px 0 0 var(--adm-accent); /* Prompt 41: a selected card's edge is the accent, on the wash */
+  background: var(--adm-surface);
+  box-shadow: inset 0 0 0 1px var(--adm-primary); /* Prompt 45 (design page 7): the chosen card on white, its edge the primary, twice as thick */
 }
 
 /* ---- A "more" menu ------------------------------------------------------------------------ */
 .adm-menu {
   position: relative;
+}
+
+/* (Prompt 45 recheck, design page 4: its "···" is bare, in the primary, with no edge until hovered. In the guest list it keeps the edge of the
+   edit button beside it, as page 15 draws them as a pair.) */
+.adm-menu > .btn--icon {
+  border-color: transparent;
+  background: transparent;
+  color: var(--adm-primary);
+}
+
+/* (Its three dots drawn as dots, as heavy as the design's, not as hairline points.) */
+.adm-menu > .btn--icon [data-icon='more'] path {
+  stroke-width: 3.5;
+}
+
+.adm-menu > .btn--icon:is(:hover, [aria-expanded='true']):not(:disabled) {
+  border-color: var(--adm-line);
+  background: var(--adm-primary-wash);
+}
+
+.guests__table .adm-menu > .btn--icon {
+  border-color: var(--adm-line);
+  color: var(--adm-ink);
 }
 
 .adm-menu__list {
@@ -37,6 +60,14 @@
   background: var(--adm-surface);
   box-shadow: var(--adm-shadow);
   list-style: none;
+}
+
+/* (Prompt 45) Inside a box that scrolls sideways (the guest list's table), drawn fixed to the window so that box does not cut it; MoreMenu places it. */
+.adm-menu__list--fixed {
+  position: fixed;
+  inset-inline-end: auto;
+  bottom: auto;
+  z-index: 40;
 }
 
 .adm-menu__list button {
@@ -177,46 +208,6 @@ body.admin div.error[role='alert']::before {
   border-color: var(--adm-primary);
   background: var(--adm-primary-wash);
   box-shadow: inset 3px 0 0 var(--adm-accent); /* Prompt 41: a selected card's edge is the accent, on the wash */
-}
-
-/* The open client's context strip: its logo, name and status and the way back, held at the top of the right column while it scrolls. */
-.adm-context {
-  position: sticky;
-  top: var(--adm-sticky-top, var(--adm-bar-h));
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: var(--adm-s3);
-  box-sizing: border-box;
-  min-height: 48px;
-  padding: 0 var(--adm-s3);
-  border-bottom: 1px solid var(--adm-line);
-  background: var(--adm-surface);
-}
-
-.adm-context__logo {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  object-fit: contain;
-}
-
-.adm-context__name {
-  overflow: hidden;
-  min-width: 0;
-  font-weight: var(--fw-semibold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.adm-context > .btn {
-  flex: none;
-  margin-inline-start: auto;
-}
-
-/* What the keyboard or a focused heading brings into view stops under the strip too. */
-html:has(.adm-context) {
-  --adm-sticky-room: calc(var(--adm-bar-h) + 48px + var(--adm-s4));
 }
 
 /* A row's more menu at the foot of a column that scrolls inside itself opens upward (MoreMenu.svelte). */

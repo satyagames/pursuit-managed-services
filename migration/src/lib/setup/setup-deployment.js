@@ -1,10 +1,11 @@
 // What Setup says about this copy of the app (Phase 10b). Plain JS with JSDoc and no DOM, and ONLY the Setup page imports it (the
 // participant and admin pages have a size to keep to: scripts/test-bundle-budget.js fails if it is in either).
 //
-// Three things, none of which changes anything on the site:
+// Four things, none of which changes anything on the site:
 //   copyRows()            the rows of "This copy of the app": what the page is really using and where each value came from. They are
 //                         made from the answer of lib/settings/deploy-settings.js itself, so they cannot disagree with what the page does.
 //   waysToFix()           for a page that could not be set up: the two ways to name this copy's lists.
+//   configText()          Copy as pms-config.txt (Prompt 50, Phase D): the settings in use, as the file's text.
 //   readListAddresses()   asks SharePoint, for each list by its title, what its address and its id are; sameListByAddress() then
 //                         asks for one of them by that address (web/GetList) and says whether it is the same list. A title can be
 //                         changed by anyone who may manage lists and an address cannot, so the address may one day be what the
@@ -135,4 +136,22 @@ export async function sameListByAddress(read, rows) {
       ? `Asked for ${row.title} by its title and by its address (${row.address}): the same list both ways (id ${row.id}).`
       : `Asked for ${row.title} by its title and by its address (${row.address}): NOT the same list (by title ${row.id}, by address ${answer.data?.Id ?? 'no id'}). Tell the developer before anything is changed.`,
   };
+}
+
+/** The settings pms-config.txt may hold, in its own order (lib/settings/deploy-settings.js), after configVersion. */
+const FILE_ORDER = Object.freeze(['siteUrl', 'listPrefix', 'lists', 'logoLibrary', 'batch', 'support', 'label']);
+
+/**
+ * Copy as pms-config.txt (Prompt 50, Phase D): the settings this page is using, as the file's text (JSON, the file's order). A value the file or the
+ * build gave is written; one the page works out for itself (the site from its address, batching, the library's usual title) is left out, so the text,
+ * saved beside the pages, gives this page the same settings. Nothing is written anywhere: the page only shows and copies it.
+ * @param {{ known?: Record<string, unknown>, sources?: Record<string, string> }} resolved lib/settings/deploy-settings.js resolveSettings()
+ */
+export function configText({ known = {}, sources = {} }) {
+  /** @type {Record<string, unknown>} */
+  const file = { configVersion: 1 };
+  for (const key of FILE_ORDER) {
+    if (known[key] !== undefined && (sources[key] === 'file' || sources[key] === 'built in')) file[key] = known[key];
+  }
+  return `${JSON.stringify(file, null, 2)}\n`;
 }

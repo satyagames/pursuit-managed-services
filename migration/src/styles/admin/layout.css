@@ -64,18 +64,19 @@
   /* One title line: each tab's heading, its help and its buttons share a line; the help wraps under the heading when the line is short. */
   .panel__head {
     /* (Prompt 39: the title and the actions on one baseline; a description under the title runs below the buttons, never squeezed beside them.) */
-    align-items: baseline;
+    align-items: flex-start;
     gap: 0.5rem 1rem;
-    margin-bottom: 0.75rem;
+    margin-bottom: var(--adm-s6);
   }
 
   .panel__head > div:first-child {
     display: flex;
     /* (Prompt 39: small enough a basis that a row of actions stays beside the title; the description then goes under it.) */
     flex: 1 1 16rem;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.25rem 1rem;
+    /* (Prompt 45 recheck: the design puts a screen's line of words under its title, always, never beside it.) */
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--adm-s1);
     min-width: 0;
   }
 

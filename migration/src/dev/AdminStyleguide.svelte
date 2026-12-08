@@ -9,6 +9,7 @@
   import { PATHS } from '../admin/icons.js';
   import { MEANING } from '../admin/icon-meanings.js';
   import { contrastRatio } from '../lib/brand/theme.js';
+  import AsyncPanel from '../admin/ui/AsyncPanel.svelte';
 
   const declared = new Map([...tokensCss.matchAll(/--([a-z0-9-]+):\s*([^;]+);/gi)].map((match) => [match[1], match[2].trim()]));
   /** A token's solid colour, following var() chains; null when it is not one. */
@@ -44,6 +45,13 @@
     { name: 'Benchmark', share: 0.6, colour: 'var(--adm-grad-graph-3)' },
   ];
   const heat = [10, 25, 45, 65, 85, 100];
+  // (Prompt 51) AsyncPanel's four faces, from a loader held still in each.
+  const faces = [
+    { name: 'Loading', loader: { loading: true, error: '' }, none: false },
+    { name: 'Error', loader: { loading: false, error: 'Could not load clients.' }, none: false },
+    { name: 'Empty', loader: { loading: false, error: '' }, none: true },
+    { name: 'Rows', loader: { loading: false, error: '' }, none: false },
+  ];
 </script>
 
 <section class="sg-adm" style={vars} aria-labelledby="sg-admin">
@@ -123,6 +131,15 @@
       <li><span class="sg-adm__step" style:width={`${step.px}px`} aria-hidden="true"></span><code>--{step.name}</code><span>{step.px} px</span></li>
     {/each}
   </ul>
+
+  <h3>A screen's read: AsyncPanel's four faces (lib/admin/loader.svelte.ts)</h3>
+  {#each faces as face (face.name)}
+    <h4>{face.name}</h4>
+    <AsyncPanel loader={face.loader} label="Loading clients..." none={face.none}>
+      {#snippet empty()}<div class="adm-card adm-empty"><h3>No clients yet</h3><p>Add the first client you visit.</p></div>{/snippet}
+      {#snippet content()}<div class="adm-card"><p>Kroger, Domino's</p></div>{/snippet}
+    </AsyncPanel>
+  {/each}
 
   <h3>Icons ({icons.length}), 1.75 stroke, each with one meaning</h3>
   <ul class="sg-adm__icons">

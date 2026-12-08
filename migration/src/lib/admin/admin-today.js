@@ -44,7 +44,7 @@ const CHUNK = 20;
  * sign-in end up on one visit and overwrite each other's answers. The code was deliberately not changed (boot.js): the rule is
  * said out loud instead, beside "How people are identified" and as a warning in the readiness list. It never blocks Go live.
  */
-export const STAFF_MODE_WARNING = "Staff mode: every person needs their own sign-in. iPads that share one sign-in must use Guests scan a personal QR, or two people's answers will be mixed.";
+export const STAFF_MODE_WARNING = "Staff mode: every person needs their own sign-in. iPads that share one sign-in must use Personal QR code, or two people's answers will be mixed.";
 
 /** Is this session (or one that Go live is about to make, `null`) in staff mode? Anything but guests is staff, as the data service has it. */
 export const isStaffMode = (session) => session?.participationMode !== 'client-visit';
@@ -158,10 +158,12 @@ export function holdSchema(api, schema, now = Date.now()) {
 /**
  * Everything Today shows on first paint.
  * @param {any} api
- * @param {{ clientId?: string | null, date?: string, keepClient?: boolean, sessionId?: string | null, access?: any, heldSchema?: any }} [options]
+ * @param {{ clientId?: string | null, date?: string, keepClient?: boolean, sessionId?: string | null, access?: any, heldSchema?: any, choose?: ((held: { clients: any[], sessions: any[], status: any }) => { clientId: string, sessionId: string }) | null }} [options]
  *   `heldSchema`: a good report the page holds (Prompt 26): the check of every list's columns is not made again on every reload of the screen.
+ *   `choose` (Prompt 47): Today picks a client and a session that exists, from what the first round read (lib/admin/today-sessions.js); readiness
+ *   is read for that session, in the same round as before. Without it the client and date pick as they did.
  */
-export async function loadToday(api, { clientId = null, date = localDate(), keepClient = false, sessionId = null, access = null, heldSchema = null } = {}) {
+export async function loadToday(api, { clientId = null, date = localDate(), keepClient = false, sessionId = null, access = null, heldSchema = null, choose = null } = {}) {
   const read = readerOf(api, access);
   const scoped = Boolean(access && !reachOf(access).all);
   // The schema check is only meaningful on SharePoint, and only a read: a failure to run it is
@@ -176,14 +178,17 @@ export async function loadToday(api, { clientId = null, date = localDate(), keep
   const settings = settingsOf(settingRows);
   const active = settings?.activeSessionId ? sessions.find((session) => session.id === settings.activeSessionId) ?? null : null;
   const status = liveStatus({ settings, session: active, clients, elsewhere: scoped });
-  const picked = startingClientId(clients, clientId, status.live ? status.client.id : null, { keepWanted: keepClient });
+  const chosen = choose ? choose({ clients, sessions, status }) : null;
+  const picked = chosen ? chosen.clientId || null : startingClientId(clients, clientId, status.live ? status.client.id : null, { keepWanted: keepClient });
+  const pickedSessionId = chosen ? chosen.sessionId : sessionId;
+  const day = chosen ? sessions.find((session) => session.id === chosen.sessionId)?.date ?? '' : date;
   const client = clients.find((entry) => entry.id === picked) ?? null;
   const inputs = client
-    ? await loadReadinessInputs(api, { client, date, sections, sessions, sessionId, access }, active ? [{ list: 'tracks', where: { sessionId: active.id } }] : [])
+    ? await loadReadinessInputs(api, { client, date: day, sections, sessions, sessionId: pickedSessionId, access }, active ? [{ list: 'tracks', where: { sessionId: active.id } }] : [])
     : { questions: [], options: [], roster: null, target: null, extraAnswers: [] };
   const { extraAnswers, ...held } = inputs;
   const tracks = extraAnswers[0] ?? (active && !client ? (await read([{ list: 'tracks', where: { sessionId: active.id } }]))[0] : []);
-  return { settings, clients, sessions, sections, schema: schemaResult, status, participants: tracks.length, pickedClientId: picked, ...held };
+  return { settings, clients, sessions, sections, schema: schemaResult, status, participants: tracks.length, pickedClientId: picked, pickedSessionId, ...held };
 }
 
 /**
@@ -378,18 +383,18 @@ export function evaluateReadiness({ client, date, today, sections, questions, op
   if (live.length === 0) {
     add({ id: 'activities', level: 'blocker', title: 'Live activities',
       detail: owned.length === 0 ? `${name} has no activities.` : `${name} has ${owned.length} activit${owned.length === 1 ? 'y' : 'ies'}, none switched on.`,
-      fix: owned.length === 0 ? 'Add activities under Content, then switch them on there.' : 'Switch at least one on under Content.',
-      go: { label: 'Open Content', tab: 'content' } });
+      fix: owned.length === 0 ? 'Add activities under Activities, then switch them on there.' : 'Switch at least one on under Activities.',
+      go: { label: 'Open Activities', tab: 'content' } });
   } else {
     add({ id: 'activities', level: 'pass', title: 'Live activities', detail: `${live.length} activit${live.length === 1 ? 'y is' : 'ies are'} live: ${list(live.map((section) => section.title))}.` });
     if (live.length === 1) {
       add({ id: 'one-activity', level: 'warning', title: 'Only one activity', detail: `Participants will see a single activity (${live[0].title}).`,
-        fix: 'Switch on another under Content if you want more.', go: { label: 'Open Content', tab: 'content' } });
+        fix: 'Switch on another under Activities if you want more.', go: { label: 'Open Activities', tab: 'content' } });
     }
     const empty = live.filter((section) => (section.questionIds ?? []).length === 0);
     if (empty.length > 0) {
       add({ id: 'empty-activity', level: 'warning', title: 'Empty activity', detail: `${list(empty.map((section) => section.title))} ${empty.length === 1 ? 'is' : 'are'} live but ${empty.length === 1 ? 'has' : 'have'} no questions.`,
-        fix: 'Add questions under Content, or switch it off there.', go: { label: 'Open Content', tab: 'content' } });
+        fix: 'Add questions under Activities, or switch it off there.', go: { label: 'Open Activities', tab: 'content' } });
     }
   }
 
@@ -401,7 +406,7 @@ export function evaluateReadiness({ client, date, today, sections, questions, op
   if (bare.length > 0) {
     add({ id: 'no-options', level: 'blocker', title: 'Answer options',
       detail: `${list(bare.map((question) => `${quoted(question.prompt)} (${sectionOf(question)})`), 2)} ${bare.length === 1 ? 'has' : 'have'} no answer options.`,
-      fix: 'Open the question under Content and add its answers.', go: { label: 'Open Content', tab: 'content' } });
+      fix: 'Open the question under Activities and add its answers.', go: { label: 'Open Activities', tab: 'content' } });
   }
   // (Until Phase 12 a single choice or true-or-false whose answers were all "not correct" was a blocker, "marked as graded but no answer
   // is marked correct". That is a poll: Content allows it for both types, the pager runs it as one, and on SharePoint every poll reads
@@ -428,12 +433,13 @@ export function evaluateReadiness({ client, date, today, sections, questions, op
       fix: 'Upload a logo on Clients if you have one.', go: { label: 'Open Clients', tab: 'clients' } });
   }
   if (target?.participationMode === 'client-visit' && (roster ?? []).filter((guest) => guest.enabled !== false).length === 0) {
-    add({ id: 'guests', level: 'warning', title: 'Guests', detail: 'Guests scan a personal QR is on, but no guests are added.',
-      fix: 'Add their names under Guests and QR, or switch to Staff sign in.', go: { label: 'Open Guests and QR', tab: 'guests' } });
+    add({ id: 'guests', level: 'warning', title: 'Guests', detail: 'Personal QR code is on, but no guests are added.',
+      fix: 'Add their names under Guests & QR, or switch to Staff sign-in.', go: { label: 'Open Guests & QR', tab: 'guests' } });
   }
   if (isStaffMode(target)) {
     add({ id: 'staff-signin', level: 'warning', title: 'Staff mode', detail: STAFF_MODE_WARNING,
-      fix: 'Fine when every person signs in as themselves. Otherwise switch to Guests scan a personal QR under Controls once the session is live.' });
+      fix: 'Fine when every person signs in as themselves. Otherwise switch to Personal QR code under Session settings once the session is live.',
+      go: { label: 'Open session settings', action: 'settings' } });
   }
   const clash = sessions.filter((session) => session.date === date && session.clientId !== client.id);
   if (clash.length > 0) {

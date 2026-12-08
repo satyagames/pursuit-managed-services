@@ -627,6 +627,11 @@
     "arity": 2
   },
   {
+    "name": "updateSessionPlan",
+    "kind": "async function",
+    "arity": 2
+  },
+  {
     "name": "updateVisitor",
     "kind": "async function",
     "arity": 2

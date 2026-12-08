@@ -21,14 +21,16 @@
 </div>
 
 <style>
+  /* (Prompt 45 recheck, design page 20: Dark and Light are one segmented control, as Today's choices are: joined, an ink edge, the chosen one
+     filled with the primary.) */
   .look {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
   }
 
   .look__label {
+    margin-right: 0.5rem;
     color: var(--adm-muted);
   }
 
@@ -42,15 +44,31 @@
     font: inherit;
     font-weight: var(--fw-semibold, 600);
     background: var(--adm-card);
-    border: 1px solid var(--adm-line);
-    border-radius: 999px;
+    border: 1px solid var(--adm-ink);
+    border-radius: 0;
     cursor: pointer;
   }
 
+  .look__option:first-of-type {
+    border-radius: var(--adm-radius-sm) 0 0 var(--adm-radius-sm);
+  }
+
+  .look__option:last-of-type {
+    border-radius: 0 var(--adm-radius-sm) var(--adm-radius-sm) 0;
+  }
+
+  .look__option + .look__option {
+    margin-left: -1px;
+  }
+
+  .look__option:hover:not([aria-pressed='true']) {
+    background: var(--adm-primary-wash);
+  }
+
   .look__option[aria-pressed='true'] {
-    color: var(--adm-on-deep);
-    background: var(--adm-deep);
-    border-color: var(--adm-deep);
+    color: var(--adm-on-primary);
+    background: var(--adm-primary);
+    border-color: var(--adm-primary);
   }
 
   @media (forced-colors: active) {

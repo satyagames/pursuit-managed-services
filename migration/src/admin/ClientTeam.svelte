@@ -14,7 +14,6 @@
   import { errorText } from '../lib/admin/session-notice.js';
   import SiteAccessHandoff from './SiteAccessHandoff.svelte';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
-  import IconButton from './IconButton.svelte';
   import Icon from './Icon.svelte';
   import EmailBox from './EmailBox.svelte';
   import EmailPanel from './EmailPanel.svelte';
@@ -191,10 +190,10 @@
       {#each team as row (row.id)}
         <li class="row">
           <div class="row__main">
-            <span class="row__title">{row.name} <span class="pill">{row.role}</span></span>
+            <span class="row__title">{row.name} <span class="chip">{row.role}</span></span>
             <span class="muted small">{row.reach}{row.extras ? ` · ${row.extras}` : ''}</span>
           </div>
-          {#if mayAssign}<IconButton icon="minus-circle" danger tip="Remove" label="Remove {row.role} for {client.name}{row.reach === 'Whole client' ? '' : `, ${row.reach}`} from {row.name}" disabled={busy} onclick={() => { emailed = false; confirm = row; }} />{/if}
+          {#if mayAssign}<button class="btn btn--danger team__remove" type="button" aria-label="Remove {row.role} for {client.name}{row.reach === 'Whole client' ? '' : `, ${row.reach}`} from {row.name}" disabled={busy} onclick={() => { emailed = false; confirm = row; }}>Remove</button>{/if}
         </li>
       {/each}
     </ul>

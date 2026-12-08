@@ -2,7 +2,7 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { THEMES, THEME_KEYS, a11yPack, notLivePage, openParticipant, settle, themedSite, walkParticipant, type ThemeKey } from './a11y-support.js';
-import { PIN, adminUrl, ds, startLocal, stopLocal, today, useServer, type Local } from './admin-local.js';
+import { chooseTab, PIN, adminUrl, ds, startLocal, stopLocal, today, useServer, type Local } from './admin-local.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
 
 // Phase 8, part C: contrast, computed from what the browser actually painted. axe can check a colour against a flat background but not against
@@ -29,6 +29,8 @@ async function findText(page: Page): Promise<Box[]> {
       const element = node.parentElement;
       if (!text || !element) continue;
       if (element.closest('script, style, noscript, canvas, [hidden], .sr-only, [inert]')) continue;
+      // (Prompt 45: the words inside a closed <details> fold are not drawn, though they still have boxes.)
+      if (!element.checkVisibility()) continue;
       const style = getComputedStyle(element);
       if (style.visibility === 'hidden' || style.display === 'none' || Number.parseFloat(style.fontSize) === 0) continue;
       let opacity = 1;
@@ -291,13 +293,15 @@ test.describe('admin: text and the focus ring', () => {
     await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');
     await look('Today');
     for (const tab of ['Clients', 'Content', 'Guests and QR', 'Results']) {
-      await page.getByRole('tab', { name: tab, exact: true }).click();
-      await expect(page.getByRole('heading', { name: tab === 'Guests and QR' ? 'Guests and QR codes' : tab, exact: true }).first()).toBeVisible();
+      await chooseTab(page, tab);
+      // (Prompt 45: Content and Guests & QR are tabs of a client's workspace, titled with the client's name.)
+      await expect(tab === 'Content' || tab === 'Guests and QR' ? page.locator('#workspace-heading') : page.getByRole('heading', { name: tab, exact: true }).first()).toBeVisible();
       await look(tab);
     }
     for (const [theme, name] of [['kroger', 'Kroger'], ['dominos', "Domino's"], ['light', 'Lemon Co'], ['default', 'Plain Co']] as const) {
       await page.getByRole('tab', { name: 'Clients', exact: true }).click();
-      await page.getByRole('button', { name: `Brand: ${name}` }).click();
+      await page.getByRole('button', { name: `More actions for ${name}`, exact: true }).click(); // (Prompt 45: Brand is in the card's "···" menu)
+      await page.getByRole('menuitem', { name: 'Brand', exact: true }).click();
       await expect(page.getByRole('heading', { name: /Brand/ }).first()).toBeVisible();
       await look(`Brand Studio, ${theme}`);
       await page.getByRole('tab', { name: 'Clients', exact: true }).click(); // (Phase 18: Brand is a view of Content; no Back button)

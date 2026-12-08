@@ -405,7 +405,7 @@
     margin: 0;
   }
 
-  /* Prompt 40: the controls 5 of the page's 12 columns on the left, the preview 7 on the right, on one top line. */
+  /* Prompt 45 (design page 10): the controls 7 of the page's 12 columns on the left, the preview 5 on the right (Prompt 40 had 5 and 7). */
   .brand__grid {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -414,11 +414,11 @@
   }
 
   .brand__grid > .brand__preview {
-    grid-column: span 7;
+    grid-column: span 5;
   }
 
   .brand__grid > .brand__controls {
-    grid-column: span 5;
+    grid-column: span 7;
   }
 
   .brand__controls,
@@ -436,7 +436,7 @@
   .brand__card {
     display: grid;
     gap: 1rem;
-    padding: 1rem;
+    padding: var(--adm-s5); /* (Prompt 45 recheck: a card's 24 px, design page 10) */
     min-width: 0;
   }
 
@@ -447,7 +447,7 @@
   .brand__actions {
     display: grid;
     gap: 0.6rem;
-    padding: 1rem;
+    padding: var(--adm-s5);
   }
 
   .brand__actions p {
@@ -462,7 +462,7 @@
 
   .brand__preview {
     position: sticky;
-    top: calc(var(--adm-sticky-top, 0px) + var(--adm-s4));
+    top: calc(var(--adm-sticky-top, var(--adm-bar-h, 0px)) + var(--adm-s4));
     display: grid;
     gap: 0.6rem;
     min-width: 0;

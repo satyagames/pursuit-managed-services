@@ -4,7 +4,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  failureText, goLiveLabel, goLiveWhy, levelCounts, otherSessionsOf, pickableClients, readinessSummary, settingsChips, sinceText, staffNotice, upsertSession,
+  failureText, goLiveLabel, goLiveWhy, levelCounts, otherSessionsOf, readinessHead, readinessSummary, sessionRowWords, settingsChips, sinceText, staffNotice, upsertSession,
+  END_SESSION_CONFIRM, STAFF_SWITCH_CONFIRM, canGoLive, keptPick, modeToast, notVerifiedText, rowGoal, settingUnchanged, verifiedText, wallAddress,
 } from '../migration/src/lib/admin/today-view.js';
 import { STAFF_MODE_WARNING, localDate } from '../migration/src/lib/admin/admin-today.js';
 import { readFile } from 'node:fs/promises';
@@ -66,19 +67,22 @@ describe("the admin's Today screen, worked out before it draws (Phase 17)", () =
     assert.ok(settingsChips({}).slice(1).every((chip) => chip.warning === ''), 'only the Identification chip carries it');
   });
 
-  it('Prompt 43: without events.run for the session shown, the chips are not buttons and there is no toggle or panel; the toggle never says Done', async () => {
+  it('Prompt 45 (was Prompt 43): without events.run for the session shown, the settings are plain chips, with no controls and no fold; with it, the open card', async () => {
     const read = (file) => readFile(path.join(ROOT, 'migration/src/admin', file), 'utf8');
-    const [controls, today] = await Promise.all([read('TodayControls.svelte'), read('AdminToday.svelte')]);
-    assert.match(today, /mayChange=\{!access \|\| can\(access, 'events\.run', \{ clientId: controlSession\?\.clientId \}\)\}/, 'AdminToday asks can() for the session shown');
+    const [controls, today, state] = await Promise.all([read('TodayControls.svelte'), read('AdminToday.svelte'), readFile(path.join(ROOT, 'migration/src/lib/admin/today-state.svelte.ts'), 'utf8')]);
+    // (Prompt 51, Phase D: Today's state moved to lib/admin/today-state.svelte.ts; the same can() is asked there, and the screen passes it on.)
+    assert.match(state, /mayChange = \$derived\(!access\(\) \|\| can\(access\(\), 'events\.run', \{ clientId: controlSession\?\.clientId \}\)\)/, 'Today asks can() for the session shown');
+    assert.match(today, /<TodayControls[^]*?mayChange=\{t\.mayChange\}/, 'and AdminToday hands it to the card');
     const markup = controls.slice(controls.indexOf('</script>'), controls.indexOf('<style>'));
-    const chipsAt = markup.indexOf('{#each chips as chip');
-    const chipBlock = markup.slice(chipsAt, markup.indexOf('{/each}', chipsAt));
-    assert.match(chipBlock, /this=\{mayChange \? 'button' : 'span'\}/, 'a button only when the person may change it, else a plain chip');
-    assert.match(controls, /button\.chip \{[^}]*cursor: pointer/, 'the pointer and the hover only on a chip that is a button');
-    assert.match(chipBlock, /onclick=\{mayChange \? /, 'a plain chip opens nothing');
-    assert.equal((markup.match(/\{#if mayChange\}/g) ?? []).length, 2, 'the toggle and the panel each behind mayChange');
-    assert.ok(!/>\s*Done\s*</.test(markup) && !/'Done'/.test(controls), 'no Done in the card');
-    assert.match(markup, />Change<\/span><span[^>]*>Hide<\/span>/, 'both words, one shown');
+    assert.match(markup, /\{#if controlSession && mayChange\}\s*<button[^>]*data-testid="settings-toggle"/, 'the fold only for a person who may change them');
+    const plainAt = markup.indexOf('{#if !mayChange}');
+    const plain = markup.slice(plainAt, markup.indexOf('{:else}', plainAt));
+    assert.match(plain, /\{#each chips as chip/, 'without it: the chips');
+    assert.doesNotMatch(plain, /<button|onclick|type="radio"/, 'which open nothing and change nothing');
+    const panel = markup.slice(markup.indexOf('{:else}', plainAt));
+    assert.match(panel, /type="radio"[\s\S]*role="switch"/, 'with it: the segmented radios, then the confidence switch');
+    assert.match(markup, /Changes are saved as you make them\./, 'the design’s line under the title (decision D1: nothing locked)');
+    assert.doesNotMatch(markup, /locked/i, 'and no word of locking on the card');
   });
 
   it('the readiness line: checking, blockers (and warnings), ready with warnings, ready', () => {
@@ -96,15 +100,17 @@ describe("the admin's Today screen, worked out before it draws (Phase 17)", () =
     assert.deepEqual(levelCounts([]), { blockers: 0, warnings: 0 });
   });
 
-  it('why Go live is off: nothing before loading, then client, date, checking, the first blocker, already live; nothing when it can go', () => {
-    const base = { loaded: true, client: { name: 'Kroger' }, dateValid: true, inputsBusy: false, blockers: 0, reason: null, alreadyLive: false, date: '2026-10-22' };
+  it('why Go live is off: nothing before loading, then a client, a session, checking, the first blocker; nothing when it can go', () => {
+    const base = { loaded: true, client: { name: 'Kroger' }, session: { id: 'k-1' }, hasClients: true, inputsBusy: false, blockers: 0, reason: null, alreadyLive: false };
     assert.equal(goLiveWhy({ ...base, loaded: false }), '');
-    assert.equal(goLiveWhy({ ...base, client: null }), 'Add a client first.');
-    assert.equal(goLiveWhy({ ...base, dateValid: false }), 'Choose a date.');
+    // (Prompt 47: Today picks a session, not a date: "Choose a date." and "Kroger is already live for <date>." went with the date picker.)
+    assert.equal(goLiveWhy({ ...base, client: null, session: null, hasClients: false }), 'Add a client first.');
+    assert.equal(goLiveWhy({ ...base, client: null, session: null }), 'Pick a session to go live.');
+    assert.equal(goLiveWhy({ ...base, session: null }), 'Pick a session to go live.');
     assert.equal(goLiveWhy({ ...base, inputsBusy: true }), 'Checking that everything is ready...');
     assert.equal(goLiveWhy({ ...base, blockers: 1, reason: 'Kroger has no activity switched on.' }), 'Kroger has no activity switched on.');
     assert.equal(goLiveWhy({ ...base, blockers: 1, reason: null }), '');
-    assert.equal(goLiveWhy({ ...base, alreadyLive: true }), 'Kroger is already live for 2026-10-22.');
+    assert.equal(goLiveWhy({ ...base, alreadyLive: true }), '');
     assert.equal(goLiveWhy(base), '');
   });
 
@@ -115,12 +121,8 @@ describe("the admin's Today screen, worked out before it draws (Phase 17)", () =
     assert.equal(goLiveLabel({ goingLive: false, checking: false, alreadyLive: false }), 'Go live');
   });
 
-  it('the clients offered: not archived (but the picked one is kept), by name', () => {
-    const clients = [{ id: 'b', name: 'Beta' }, { id: 'a', name: 'alpha' }, { id: 'z', name: 'Zed', status: 'archived' }, { id: 'y', name: 'Yonder', status: 'archived' }];
-    assert.deepEqual(pickableClients(clients, '').map((entry) => entry.id), ['a', 'b']);
-    assert.deepEqual(pickableClients(clients, 'z').map((entry) => entry.id), ['a', 'b', 'z']);
-    assert.equal(clients[0].id, 'b', 'the list it was given is not reordered');
-  });
+  // (Prompt 47: the clients offered are lib/admin/today-sessions.js clientGroups', tested in scripts/test-today-sessions.js: archived ones left out but
+  // the picked one, by group then by name. pickableClients went with the native select.)
 
   it('the other sessions: newest date first, then the later id; the live one left out only while it is live', () => {
     const sessions = [{ id: 's1', date: '2026-10-20' }, { id: 's3', date: '2026-10-22' }, { id: 's2', date: '2026-10-22' }, { id: 's0' }];
@@ -141,5 +143,78 @@ describe("the admin's Today screen, worked out before it draws (Phase 17)", () =
     assert.equal(failureText(new Error('SharePoint (403): Access denied.'), 'Could not go live.'), 'SharePoint (403): Access denied.');
     assert.equal(failureText('a string', 'Could not go live.'), 'Could not go live.');
     assert.equal(failureText(undefined, 'Could not refresh.'), 'Could not refresh.');
+  });
+});
+
+describe('Today, as the design draws it (Prompt 45, design pages 1 and 2)', () => {
+  it('the readiness card title and line: checks passed first, then what needs a decision; what to fix leads', () => {
+    assert.deepEqual(readinessHead({ inputsBusy: true, blockers: 1, warnings: 1, passed: 3 }), { title: 'Checking...', detail: 'Reading what the session needs.', tone: 'busy' });
+    assert.deepEqual(readinessHead({ inputsBusy: false, blockers: 0, warnings: 1, passed: 4 }), { title: 'Ready to go live', detail: '4 checks passed. 1 thing needs your decision.', tone: 'warning' });
+    assert.deepEqual(readinessHead({ inputsBusy: false, blockers: 0, warnings: 0, passed: 1 }), { title: 'Ready to go live', detail: '1 check passed.', tone: 'pass' });
+    assert.deepEqual(readinessHead({ inputsBusy: false, blockers: 2, warnings: 3, passed: 0 }), { title: 'Not ready to go live', detail: '2 things to fix. 3 things need your decision.', tone: 'blocker' });
+    assert.deepEqual(readinessHead({ inputsBusy: false, blockers: 1, warnings: 0, passed: 2 }), { title: 'Not ready to go live', detail: '1 thing to fix. 2 checks passed.', tone: 'blocker' });
+  });
+
+  it('a row of Previous sessions: its state in a word, and the button it offers (Reopen, Continue, Make live)', () => {
+    assert.deepEqual(sessionRowWords({ status: 'completed' }), { state: 'Ended', action: 'Reopen' });
+    assert.deepEqual(sessionRowWords({ status: 'in-progress' }), { state: 'In progress', action: 'Continue' });
+    assert.deepEqual(sessionRowWords({ status: 'not-started' }), { state: 'Upcoming', action: 'Make live' });
+    assert.deepEqual(sessionRowWords({}), { state: 'Upcoming', action: 'Make live' });
+  });
+});
+
+// Prompt 51, Phase D: the rules AdminToday.svelte wrote inline until its state moved to lib/admin/today-state.svelte.ts; each case is what the
+// screen did.
+describe("the admin's Today screen, its rules out of the component (Prompt 51)", () => {
+  const ready = { loaded: true, target: { id: 's-1' }, inputsBusy: false, blockers: 0, alreadyLive: false, busy: false, mayRun: true };
+  it('Go live is possible only when loaded, with a session, checked, nothing to fix, not live yet, nothing running, and the role may run it', () => {
+    assert.equal(canGoLive(ready), true);
+    for (const [key, value] of [['loaded', false], ['target', null], ['inputsBusy', true], ['blockers', 1], ['alreadyLive', true], ['busy', true], ['mayRun', false]]) {
+      assert.equal(canGoLive({ ...ready, [key]: value }), false, key);
+    }
+  });
+
+  it('a re-check keeps the session chosen while it still exists, else its client’s default', () => {
+    const sessions = [{ id: 's-1' }, { id: 's-2' }];
+    let asked = 0;
+    const fallback = () => { asked += 1; return 's-2'; };
+    assert.deepEqual(keptPick({ clientId: 'c-1', sessionId: 's-1', sessions }, fallback), { clientId: 'c-1', sessionId: 's-1' });
+    assert.equal(asked, 0, 'the default is not worked out when not needed');
+    assert.deepEqual(keptPick({ clientId: 'c-1', sessionId: 's-9', sessions }, fallback), { clientId: 'c-1', sessionId: 's-2' });
+  });
+
+  it('the words of going live, verified or not', () => {
+    assert.equal(verifiedText('Kroger'), 'Verified: participants now see Kroger');
+    assert.equal(notVerifiedText({ list: 'PMS_AppSettings', now: 'Dominos', name: 'Kroger' }),
+      'Not verified: PMS_AppSettings now names Dominos, not Kroger. Another admin may have switched it. Check the status above.');
+  });
+
+  it('a readiness row’s action: Session settings, Reopen (only with a session chosen), or a tab', () => {
+    assert.deepEqual(rowGoal({ go: { action: 'settings', tab: 'clients' } }, true), { action: 'settings' });
+    assert.deepEqual(rowGoal({ go: { action: 'reopen' } }, true), { action: 'reopen' });
+    assert.equal(rowGoal({ go: { action: 'reopen' } }, false), null);
+    assert.deepEqual(rowGoal({ go: { action: 'reopen', tab: 'clients' } }, false), { tab: 'clients' });
+    assert.deepEqual(rowGoal({ go: { tab: 'content' } }, false), { tab: 'content' });
+    assert.equal(rowGoal({}, true), null);
+  });
+
+  it('a setting already as asked is not written again; unset is staff sign-in, sequential, the check off', () => {
+    assert.equal(settingUnchanged({}, 'participationMode', 'staff'), true);
+    assert.equal(settingUnchanged({ participationMode: 'client-visit' }, 'participationMode', 'staff'), false);
+    assert.equal(settingUnchanged({}, 'activityFlow', 'sequential'), true);
+    assert.equal(settingUnchanged({ activityFlow: 'open' }, 'activityFlow', 'open'), true);
+    assert.equal(settingUnchanged({}, 'confidenceCheck', false), true);
+    assert.equal(settingUnchanged({ confidenceCheck: null }, 'confidenceCheck', true), false);
+    assert.equal(settingUnchanged({ confidenceCheck: true }, 'confidenceCheck', true), true);
+  });
+
+  it('the wall’s address while something is live; the confirmations and the toast in their words', () => {
+    assert.equal(wallAddress('/sites/x/admin.html', { live: true, session: { id: 's-1' } }), '/sites/x/admin.html#live-display/s-1/wall');
+    assert.equal(wallAddress('/admin.html', { live: false, session: { id: 's-1' } }), '');
+    assert.equal(wallAddress('/admin.html', { live: true, session: null }), '');
+    assert.equal(STAFF_SWITCH_CONFIRM, 'Switch to staff sign-in? Guest QR codes that nobody has scanned yet will stop working.');
+    assert.equal(END_SESSION_CONFIRM('Kroger'), "End the Kroger session? iPads can't join or resume afterwards, and QR codes nobody has scanned stop working.");
+    assert.equal(modeToast('client-visit'), 'Guests now scan a personal QR code');
+    assert.equal(modeToast('staff'), 'Staff now sign in');
   });
 });

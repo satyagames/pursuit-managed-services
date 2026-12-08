@@ -7,14 +7,12 @@
   import { APP_NAME, APP_SHORT_NAME } from './lib/common/app-name.js';
   import { deployment } from './lib/settings/start.js';
   import { mayLeave } from './lib/admin/unsaved.js';
-  import { DEFAULT_VIEW, lastView, rememberView } from './lib/admin/admin-content-views.js';
-  import { ADMIN_TABS } from './lib/admin/tabs.js';
-  import { PRINT_HASH, contentViewOf, hashOfTab, liveHash, liveOfHash, openingScreen, tabKeyTarget, tabOfHash } from './lib/admin/router.js';
+  import { ADMIN_TABS, tabsShown } from './lib/admin/tabs.js';
+  import { PRINT_HASH, hashOfTab, liveHash, liveOfHash, openingScreen, tabKeyTarget, tabOfHash } from './lib/admin/router.js';
+  import { LIVE, redirectHash, tabAddress } from './lib/admin/workspace.js';
   import DeloitteWordmark from './components/DeloitteWordmark.svelte';
-  import Icon, { type IconName } from './admin/Icon.svelte';
+  import Icon from './admin/Icon.svelte';
   import AdminClients from './admin/AdminClients.svelte';
-  import AdminContent from './admin/AdminContent.svelte';
-  import AdminGuests from './admin/AdminGuests.svelte';
   import ResultsTab from './admin/ResultsTab.svelte';
   import AdminToday from './admin/AdminToday.svelte';
   import AdminPeople from './admin/AdminPeople.svelte';
@@ -25,7 +23,7 @@
   import NoAccess from './admin/NoAccess.svelte';
   import { lostAccess, recheckDue, resolveAccess, signInStep, withoutGrants } from './lib/access/resolve.js';
   import { legacyAccess } from './lib/access/can.js';
-  import { tabAllowed, tabsFor } from './lib/access/scope.js';
+  import { tabAllowed } from './lib/access/scope.js';
   import { writeGuard } from './lib/access/guard.js';
   import { OWNER_BANNER } from './lib/access/access-words.js';
   import { identityOf } from './lib/access/identity-words.js';
@@ -34,11 +32,9 @@
 
   type Admin = { id: string; name?: string };
   type Tab = (typeof ADMIN_TABS)[number]['id'];
-  type ContentRows = { settings: unknown[]; clients: unknown[]; sections: unknown[] };
 
-  // The tabs, their words, icons and order are one list (lib/admin/tabs.js, Prompt 44); the addresses are lib/admin/router.ts's.
-  // (Prompt 38: each tab's icon, admin/icons.js; beside the word, so aria-hidden.)
-  const tabs = ADMIN_TABS as unknown as { id: Tab; title: string; icon: IconName; legacy: boolean }[];
+  // The tabs, their words and order are one list (lib/admin/tabs.js, Prompt 44; four since Prompt 45); the addresses are lib/admin/router.ts's.
+  const tabs = ADMIN_TABS as unknown as { id: Tab; title: string; legacy: boolean }[];
 
   /** This copy's label, from its settings ("Test, folder 3"): shown in the bar, so that two folders on one site can be told apart. */
   const label = typeof deployment()?.settings?.label === 'string' ? String(deployment()?.settings?.label) : '';
@@ -57,11 +53,8 @@
   let printing = $state(false);
   /** The Live display is a view of Results (the tab stays Results; Back returns to its list). null: not showing; '': the session that is live now; else a session id. */
   let liveDisplay = $state<string | null>(null);
-  /** Content's view (lib/admin/admin-content-views.js): it is in the address, #content or #content/<view>. */
-  let contentView = $state(DEFAULT_VIEW);
-  /** A client for Content to open on, once (Clients' Brand button), and the rows Clients read, which Content takes instead of reading them again. */
-  let contentClient = $state<string | null>(null);
-  let contentRows = $state<ContentRows | null>(null);
+  /** Clients' address (#clients or a client's workspace, lib/admin/workspace.js): Clients follows it. */
+  let clientsHash = $state('#clients');
   /** The Live display as the wall (Phase 11a: `#live-display/<id>/wall`, what "Open in a new tab" opens): the charts with no names in the page. */
   let wallPage = $state(false);
 
@@ -73,7 +66,7 @@
   let signIn = $state<'checking' | 'pin' | 'no-access'>(onSharePoint ? 'checking' : 'pin');
   let access = $state<any>(null);
   /** The tabs this person's role may open: the menu is the role matrix's (lib/access/scope.js, Phase 4), for a Producer, a Designer or Leadership as for a Super admin. Before there is an access, none but People is shown, as before. */
-  const shownTabs = $derived(access ? tabsFor(access, tabs) : tabs.filter((tab) => tab.legacy));
+  const shownTabs = $derived(access ? (tabsShown(access) as unknown as typeof tabs) : tabs.filter((tab) => tab.legacy));
   /** Who is signed in, with what role, for the bar's chip and the welcome strip (lib/access/identity-words.js): from the access already read, nothing more. A PIN shows the name alone, as before. */
   const identity = $derived(identityOf(access, { tabs, name: admin?.name ?? '' }));
   let accessOpen = $state(false);
@@ -160,10 +153,13 @@
     return () => keepAlive.stop();
   });
 
-  // Content's addresses (#content, #content/brand, the old #sections of the Activities tab) are its views' (lib/admin/router.ts).
+  // A client's workspace is Clients' (#clients/<key>/...); the old #content, #guests and #people land where their screens are (lib/admin/workspace.js).
   const tabFromHash = (): Tab | null => tabOfHash(window.location.hash, shownTabs);
-  /** The address of a tab: Content's carries its view. */
-  const hashOf = (tab: Tab) => hashOfTab(tab, contentView);
+  /** An old address in the bar is written as the one it lands on, so a reload and a copied link use the new one. */
+  function followRedirect() {
+    const to = redirectHash(window.location.hash);
+    if (to) try { window.history.replaceState(window.history.state, '', to); } catch { /* the screen still opens */ }
+  }
 
   async function unlock(event: SubmitEvent) {
     event.preventDefault();
@@ -200,7 +196,8 @@
     liveDisplay = screen.liveDisplay;
     wallPage = screen.wall;
     activeTab = screen.tab as Tab;
-    if (activeTab === 'content') setContentView(contentViewOf(window.location.hash));
+    if (!printing) followRedirect();
+    if (activeTab === 'clients' && !printing) clientsHash = tabOfHash(window.location.hash, shownTabs) === 'clients' ? window.location.hash : '#clients';
     void newScreen();
   }
 
@@ -262,39 +259,27 @@
 
   function closePrintSheet() {
     printing = false;
-    activeTab = 'guests';
-    try { window.history.replaceState(window.history.state, '', '#guests'); } catch { /* the tab still shows */ }
-  }
-
-  /** Content's view changed (its strip, an address, the tab opened): kept for the visit and in the address. */
-  function setContentView(view: string) {
-    contentView = contentViewOf(hashOfTab('content', view));
-    rememberView(contentView);
-    if (activeTab === 'content' && liveDisplay === null) {
-      try { window.history.replaceState(window.history.state, '', hashOfTab('content', contentView)); } catch { /* the view still switches */ }
-    }
+    activeTab = 'clients';
+    clientsHash = `#clients/${LIVE}/guests`;
+    try { window.history.replaceState(window.history.state, '', clientsHash); } catch { /* the tab still shows */ }
   }
 
   /**
    * Opens a tab; the address keeps it, so a reload (after the PIN) comes back to the same screen. False when the person chose to stay (unsaved
-   * changes). Content opens on `to.view`, else the view last shown this visit, and on `to.clientId` when given (Clients' Brand button), with
-   * the rows Clients has just read (`to.rows`), so that it reads nothing more.
+   * changes). The old tab names a screen may still ask for ('content', 'guests') open the client's workspace there (lib/admin/workspace.js).
    */
-  async function open(tab: string, to: { view?: string; clientId?: string; rows?: ContentRows } = {}): Promise<boolean> {
+  async function open(tab: string): Promise<boolean> {
     void recheckAccess();
-    const next = shownTabs.find((entry) => entry.id === tab)?.id;
+    const address = tabAddress(tab);
+    const next = tabOfHash(address, shownTabs);
     if (!next) return false;
     if (next !== activeTab && !(await mayLeave())) return false;
-    const entering = next !== activeTab || liveDisplay !== null;
     activeTab = next;
     liveDisplay = null;
     wallPage = false;
-    if (next === 'content') {
-      if (entering) { contentClient = to.clientId ?? null; contentRows = to.rows ?? null; }
-      contentView = to.view ?? (entering ? lastView() : contentView);
-      rememberView(contentView);
-    }
-    try { window.history.replaceState(window.history.state, '', hashOf(next)); } catch { /* the tab still switches */ }
+    if (next === 'clients') clientsHash = address;
+    // (Prompt 47: Today's address keeps the session it is asked to select, #today?session=<id>, and the old ?client= and ?date=.)
+    try { window.history.replaceState(window.history.state, '', next === 'clients' || next === 'today' ? address : hashOfTab(next)); } catch { /* the tab still switches */ }
     await tick();
     document.getElementById(`admin-tab-${next}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     return true;
@@ -305,14 +290,10 @@
     if (!admin || printing) return;
     const view = liveOfHash(window.location.hash);
     if (view !== null) { if (view.sessionId !== liveDisplay || view.wall !== wallPage) void openLiveDisplay(view.sessionId, view.wall); return; }
+    followRedirect();
     const tab = tabFromHash();
-    if (tab === 'content') {
-      const view = contentViewOf(window.location.hash);
-      if (activeTab !== 'content' || liveDisplay !== null) void open(tab, { view });
-      else if (view !== contentView) setContentView(view);
-      return;
-    }
-    if (tab && (tab !== activeTab || liveDisplay !== null)) void open(tab);
+    if (tab === 'clients' && activeTab === 'clients' && liveDisplay === null) { clientsHash = window.location.hash; return; }
+    if (tab && (tab !== activeTab || liveDisplay !== null)) void open(tab === 'clients' ? window.location.hash.slice(1) : tab);
   }
 
   function onTabKeydown(event: KeyboardEvent, index: number) {
@@ -356,8 +337,8 @@
   <PrintSheet onClose={closePrintSheet} person={access?.person ?? null} />
 {:else}
   <div class="shell">
-    <!-- Prompt 39: one 56 px bar, its edges the page's: the brand left, the six tabs in the middle (never a scrollbar), the person right. Below
-         1,024 px the tabs fold into Menu. The copy's label (Phase 10b) is the brand's tooltip and data-label, no longer a pill. -->
+    <!-- Prompt 45: one 64 px black bar, its edges the page's: the brand left, the four tabs centred (words only), the person right. Below
+         1,024 px the tabs fold into Menu. The copy's label (Phase 10b) is the brand's tooltip and data-label. -->
     <header class="shell__bar">
       <div class="shell__brand" title={label || undefined} data-label={label || undefined}>
         <div class="shell__wordmark"><DeloitteWordmark /></div>
@@ -368,7 +349,7 @@
           onclick={() => (menuOpen = !menuOpen)}><Icon name="menu" />Menu</button>
         <div id="admin-tabs" class="tabs" class:tabs--open={menuOpen} role="tablist">
           {#each shownTabs as tab, index (tab.id)}
-            <button id={`admin-tab-${tab.id}`} class="tab" type="button" role="tab" aria-controls="admin-panel" aria-selected={activeTab === tab.id} tabindex={activeTab === tab.id ? 0 : -1} onkeydown={(event) => onTabKeydown(event, index)} onclick={() => { menuOpen = false; void open(tab.id); }}><Icon name={tab.icon} size={18} />{tab.title}</button>
+            <button id={`admin-tab-${tab.id}`} class="tab" type="button" role="tab" aria-controls="admin-panel" aria-selected={activeTab === tab.id} tabindex={activeTab === tab.id ? 0 : -1} onkeydown={(event) => onTabKeydown(event, index)} onclick={() => { menuOpen = false; void open(tab.id); }}>{tab.title}</button>
           {/each}
         </div>
       </nav>
@@ -389,11 +370,8 @@
       {#if activeTab === 'today'}
         <AdminToday {access} onToast={showToast} onNavigate={(tab) => void open(tab)} onLiveDisplay={(sessionId) => void openLiveDisplay(sessionId)} />
       {:else if activeTab === 'clients'}
-        <AdminClients {access} onToast={showToast} adminName={admin.name ?? ''} onNavigate={(tab, to) => void open(tab, to)} />
-      {:else if activeTab === 'content'}
-        <AdminContent {access} onToast={showToast} adminName={admin.name ?? ''} view={contentView} clientRequest={contentClient} rows={contentRows} onView={setContentView} />
-      {:else if activeTab === 'guests'}
-        <AdminGuests {access} onToast={showToast} onNavigate={(tab) => void open(tab)} onPrint={openPrintSheet} />
+        <AdminClients {access} onToast={showToast} adminName={admin.name ?? ''} address={clientsHash} onAddress={(hash: string) => { clientsHash = hash; }}
+          onNavigate={(tab: string) => void open(tab)} onPrint={openPrintSheet} />
       {:else if activeTab === 'users'}
         <AdminPeople {access} onToast={showToast} />
       {:else if activeTab === 'results'}

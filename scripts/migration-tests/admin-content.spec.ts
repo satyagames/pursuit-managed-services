@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import {
-  activityRow, activityTitles, addActivity, another, answerQuestions, ds, expectFits, openAdmin, participantUrl, pickClient, shoot, startLocal, stopLocal,
+  activityRow, activityTitles, addActivity, another, answerQuestions, chooseTab, ds, expectClient, expectFits, openAdmin, participantUrl, pickClient, shoot, startLocal, stopLocal,
   today, viewports, type Local,
 } from './admin-local.js';
 
@@ -44,7 +44,7 @@ async function participantHub(browser: Parameters<typeof another>[0]) {
 test("the client switcher shows only that client's activities, and an activity made under Domino's is neither on Kroger's list nor on a Kroger participant page", async ({ page, browser }) => {
   await openAdmin(page, local, 'Content');
   // Nothing is live: the first active client by name.
-  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('c-dominos');
+  await expectClient(page, 'c-dominos');
   await expect(activityTitles(page)).toHaveText(["Domino's History", 'Guess the Innovation']);
   await pickClient(page, 'Kroger');
   await expect(activityTitles(page)).toHaveText(["Kroger's History", 'Guess the Brand', 'Confidence Continuum', 'Open Feedback', 'Straight Talk']);
@@ -87,24 +87,26 @@ test('it opens on the live client; a client picked this visit stays picked while
   await ds.createClient({ id: 'c-acme', name: 'Acme Foods', slug: 'acme-foods', status: 'active', logoUrl: '', primaryColor: '#045bcc', secondaryColor: '#64748b', createdAt: new Date().toISOString(), themeVersion: 1 });
   await ds.activateClient('c-kroger', today);
   await openAdmin(page, local, 'Content');
-  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('c-kroger');
-  await expect(page.locator('.content-client .pill--live')).toHaveText('LIVE NOW');
+  await expectClient(page, 'c-kroger');
+  await expect(page.getByTestId('ws-state')).toHaveText('Live now');
   await pickClient(page, "Domino's");
-  await expect(page.locator('.content-client .pill--live')).toHaveCount(0);
+  await expect(page.getByTestId('ws-state')).toHaveCount(0);
   await page.getByRole('tab', { name: 'Today', exact: true }).click();
-  await page.getByRole('tab', { name: 'Content', exact: true }).click();
-  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('c-dominos');
+  await chooseTab(page, 'Content');
+  await expectClient(page, 'c-dominos');
   // Another client goes live: Content opens on it, whatever was picked before.
   await ds.activateClient('c-acme', today);
   await page.getByRole('tab', { name: 'Today', exact: true }).click();
-  await page.getByRole('tab', { name: 'Content', exact: true }).click();
-  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('c-acme');
-  // A reload forgets the visit and starts from what is live again.
+  await chooseTab(page, 'Content');
+  await expectClient(page, 'c-acme');
+  // (Prompt 45: the address names the client, so a reload keeps it.) A reload forgets the visit: the old #content starts from what is live again.
   await pickClient(page, "Domino's");
   await page.reload();
   await page.getByRole('textbox', { name: 'PIN' }).fill('1234');
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('c-acme');
+  await expectClient(page, 'c-dominos');
+  await page.evaluate(() => { window.location.hash = '#content'; });
+  await expectClient(page, 'c-acme');
 });
 
 // ---- An activity: rename, describe, switch, duplicate, reorder, delete ----------------------------------
@@ -185,7 +187,7 @@ test('deleting an activity or a question that has recorded answers says how many
   expect(answersTo([history.questionIds[0]]), 'the first question has today\'s answer and the earlier day\'s').toBe(2);
   expect(answersTo(history.questionIds)).toBe(3);
   await openAdmin(page, local, 'Content');
-  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('c-kroger');
+  await expectClient(page, 'c-kroger');
 
   // A question first.
   await activityRow(page, 'sec-trivia').locator('.activity__select').click();
@@ -219,7 +221,7 @@ test('Layout and option pictures round-trip through the editor, and the particip
   const { session } = await ds.activateClient('c-dominos', today);
   await ds.updateSession(session.id, { activityFlow: 'open' });
   await openAdmin(page, local, 'Content');
-  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('c-dominos');
+  await expectClient(page, 'c-dominos');
   await page.getByRole('button', { name: 'Add activity' }).click();
   await dialogOf(page).getByLabel('Name', { exact: true }).fill('Which logo?');
   await dialogOf(page).getByRole('button', { name: 'Add activity' }).click();
@@ -315,7 +317,7 @@ test('an older question with no stored layout opens as tiles when every answer h
 
 test('picking another activity while a question is being saved does not move the save to it', async ({ page }) => {
   await openAdmin(page, local, 'Content');
-  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('c-dominos');
+  await expectClient(page, 'c-dominos');
   await page.route('**/api/questions', async (route) => {
     if (route.request().method() === 'POST') await new Promise((resolve) => { setTimeout(resolve, 700); });
     return route.fallback();
@@ -372,7 +374,7 @@ const tick = (page: Page, title: string) => dialogOf(page).getByRole('checkbox',
 
 test('copying from Kroger to Domino\'s: the counts are shown first, the copy has new ids, the same questions, is not live and goes last; copying again does nothing and says so', async ({ page }) => {
   const requests = await openAdmin(page, local, 'Content');
-  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('c-dominos');
+  await expectClient(page, 'c-dominos');
   await openCopy(page);
   const dialog = dialogOf(page);
   await expect(dialog.getByLabel('Copy from')).toHaveValue('c-kroger');
@@ -472,9 +474,9 @@ test('a copy that fails part way leaves no half-built activity, the others are c
 test('an archived client is not the first choice, and cannot have activities added or copied into it', async ({ page }) => {
   await ds.updateClient('c-dominos', { status: 'archived' });
   await openAdmin(page, local, 'Content');
-  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('c-kroger'); // the archived one is not the first choice
+  await expectClient(page, 'c-kroger'); // the archived one is not the first choice
   await pickClient(page, "Domino's");
-  await expect(page.locator('.content-client .pill--archived')).toHaveText('Archived');
+  await expect(page.getByTestId('ws-state')).toHaveText('Archived');
   await expect(page.getByRole('button', { name: 'Add activity' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Copy from another client...' })).toBeDisabled();
 });
@@ -485,13 +487,13 @@ test('every capability of the old Activities tab is in Content: the list, the li
   // One of Kroger's that is switched off, to switch on and off again.
   await ds.createSection({ id: 'loose', title: 'Loose activity', order: 9, enabled: false, industryTags: [], questionIds: ['q-trivia-1'], clientId: 'c-kroger' });
   await openAdmin(page, local);
-  await expect(page.getByRole('navigation', { name: 'Admin sections' }).getByRole('tab')).toHaveText(['Today', 'Clients', 'Content', 'Guests and QR', 'Results']);
+  await expect(page.getByRole('navigation', { name: 'Admin sections' }).getByRole('tab')).toHaveText(['Today', 'Clients', 'Results']);
   // The old address for the Activities tab lands on Content.
   await page.evaluate(() => { window.location.hash = '#sections'; });
   await page.reload();
   await page.getByRole('textbox', { name: 'PIN' }).fill('1234');
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await expect(page.getByRole('tab', { name: 'Content' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
 
   // Every activity, whichever client it belongs to, has a switch, a Preview and a question count.
   for (const [client, id, title, count] of [["Domino's", 'sec-dominos-history', "Domino's History", '5 questions'], ['Kroger', 'sec-trivia', "Kroger's History", '5 questions']] as const) {
@@ -577,10 +579,10 @@ test('keyboard: the controls come in reading order and show the green ring, dial
   const order: string[] = [];
   const rings: string[] = [];
   // (A keyboard focus: in Firefox a script's focus() alone is not one, so go away and come back with the keys.)
-  await page.getByLabel('Client', { exact: true }).focus();
+  await page.locator('#ws-tab-activities').focus();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
-  // (Phase 18: the strip's chosen view and the line that opens Brand come after the client picker; two more stops keep the rest as they were.)
+  // (Prompt 45: the walk starts at the workspace's Activities tab card, where the client picker and the strip were.)
   for (let step = 0; step < 15; step += 1) {
     const focused = await page.evaluate(() => {
       const element = document.activeElement as HTMLElement;
@@ -595,9 +597,11 @@ test('keyboard: the controls come in reading order and show the green ring, dial
   expect(order).toEqual([
     // (Phase 9b, SAM-2: Domino's is a sample client, so "Mark as confirmed" is the next stop after the two buttons, before the activities.)
     // (Prompt 20: a client without a confidence check offers to add one, above its activities: one stop more, so the list ends a stop earlier.)
-    'content-client', expect.stringContaining('Activities'), 'Open Brand', 'Add activity', 'Copy from another client...', 'Mark as confirmed', 'Add a confidence check', expect.stringContaining("Domino's History"), "Set Domino's History live", "Preview Domino's History",
+    // (Prompt 45: the walk starts at the Activities tab card, so the client picker's stop is gone; one more at the end, the second row's Move up.)
+    expect.stringContaining('Activities'), 'Open Brand', 'Add activity', 'Copy from another client...', 'Mark as confirmed', 'Add a confidence check', expect.stringContaining("Domino's History"), "Set Domino's History live", "Preview Domino's History",
     // (Prompt 38: Rename or describe, Duplicate and Delete are one stop, the row's more menu, after the arrows; so the next row's switch and preview come in.)
     "Move Domino's History down", "More actions for Domino's History", expect.stringContaining('Guess the Innovation'), 'Set Guess the Innovation live', 'Preview Guess the Innovation',
+    'Move Guess the Innovation up',
   ]);
 
   // Dialogs: focus goes in, Escape comes out, and the button that opened it has the focus again.

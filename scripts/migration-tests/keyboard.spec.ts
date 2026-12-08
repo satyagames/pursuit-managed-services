@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import { PIN, adminUrl, startLocal, stopLocal, useServer, type Local } from './admin-local.js';
+import { PIN, adminUrl, ds, startLocal, stopLocal, today, useServer, type Local } from './admin-local.js';
+import { plannedSession } from './today-support.js';
 import { themedSite, openParticipant, a11yPack, pageUrl, serveSharePoint, THEMES, type ThemeKey } from './a11y-support.js';
 
 // Phase 8, part C: the keyboard alone. The whole participant flow (Welcome, hub, a graded activity with a wrong try, Retry and a reveal, tiles, every
@@ -10,10 +11,13 @@ import { themedSite, openParticipant, a11yPack, pageUrl, serveSharePoint, THEMES
 
 const RING = ['solid', '3px', 'rgb(134, 188, 37)'];
 // Prompt 41: the admin page's ring is 2 px of its primary, #26890D, with the accent's glow outside it.
-const ADMIN_RING = ['solid', '2px', 'rgb(38, 137, 13)'];
-const ringOf = (page: Page) => (/admin.html/.test(page.url()) ? ADMIN_RING : RING);
+const ADMIN_RING = ['solid', '2px', 'rgb(0, 89, 62)']; // (Prompt 45, D3: the design's primary, #00593E, is the ring)
+// (Prompt 45: on the black bar the ring is the bar's white, as the green would be under 3:1 against black; the contrast spec measures it.)
+const BAR_RING = ['solid', '2px', 'rgb(255, 255, 255)'];
+// (Prompt 50: Setup carries the admin page's sheets and its bar, so its rings are the admin page's.)
+const ringOf = (page: Page, stop?: Stop) => (/(admin|setup)\.html/.test(page.url()) ? (stop?.bar ? BAR_RING : ADMIN_RING) : RING);
 
-type Stop = { uid: number; tag: string; name: string; ring: string[]; heading: boolean; marked: boolean; inside: string | null };
+type Stop = { uid: number; tag: string; name: string; ring: string[]; heading: boolean; marked: boolean; inside: string | null; bar: boolean };
 
 /** A number for an element in the page, the same every time it is asked (so that two fields with the same label are still two stops), and a name for it. */
 const identify = () => {
@@ -37,6 +41,7 @@ async function stopOf(page: Page): Promise<Stop | null> {
       tag: element.tagName.toLowerCase(),
       name: nameOf(element),
       ring: [style.outlineStyle, style.outlineWidth, style.outlineColor],
+      bar: Boolean(element.closest('.shell__bar')),
       heading: /^H[1-6]$/.test(element.tagName),
       marked: element.hasAttribute('data-keyboard-focus'),
       inside: visible ? (element.closest('[role="group"]')?.classList.contains('pms-options') ? 'options' : element.closest('[role="tablist"]') ? 'tabs' : null) : 'hidden',
@@ -67,7 +72,7 @@ class Keys {
     await this.page.keyboard.press(key(this.browserName, shift));
     const stop = await stopOf(this.page);
     if (stop && stop.inside !== 'hidden' && !stop.name.startsWith('__tab-')) {
-      expect(stop.ring, `the ring on "${stop.name}"`).toEqual(ringOf(this.page));
+      expect(stop.ring, `the ring on "${stop.name}"`).toEqual(ringOf(this.page, stop));
       this.stops.push(stop.name);
     }
     return stop;
@@ -307,6 +312,27 @@ test('the stop screen (Phase 10b): the heading takes focus, Try again is the one
   }
 });
 
+test("Setup (Prompt 50): Tab reaches the rail, Enter on an area focuses its card's heading with the ring, and Tab carries on inside that card", async ({ page, browserName }) => {
+  const { fake } = await themedSite({ theme: 'kroger', live: false });
+  await serveSharePoint(page, fake);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(pageUrl('setup.html'));
+  const rail = page.getByRole('navigation', { name: 'Setup areas' });
+  await expect(page.getByTestId('overview-version')).toContainText('ready');
+  const keys = new Keys(page, browserName);
+  await keys.tabTo(/^Overview/);
+  await keys.tab();
+  await expect(rail.getByRole('button', { name: /^Set up/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await keys.tabTo(/^Lists/);
+  await page.keyboard.press('Enter');
+  const heading = page.getByRole('heading', { name: 'Lists', exact: true });
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveAttribute('data-keyboard-focus', '');
+  await keys.tab();
+  await expect(page.getByRole('button', { name: 'Show the plan', exact: true })).toBeFocused();
+});
+
 // ---- The admin ------------------------------------------------------------------------------------------------------------------------
 
 test.describe('the admin, with the keyboard alone', () => {
@@ -316,6 +342,7 @@ test.describe('the admin, with the keyboard alone', () => {
 
   test('PIN, the tab row, and Today -> Go live: the ring on every stop, no trap, focus on the new heading', async ({ page, browserName }) => {
     test.setTimeout(90_000);
+    await ds.planSession(plannedSession('c-kroger', 'kroger', today)); // (Prompt 47: Go live needs a session that exists; Today selects it)
     await useServer(page, local);
     await page.goto(adminUrl);
     const keys = new Keys(page, browserName);
@@ -331,7 +358,7 @@ test.describe('the admin, with the keyboard alone', () => {
     // Today reads what it shows, and its controls are off until it has. The walk below counts the Tab stops forwards and then backwards, so
     // it must start once they are on: a panel that finished loading between the two walks gave 3 stops one way and 9 the other (seen once
     // in 1,062 tests in Phase 10c-1, and never in 15 repeats; the race was in this test, not in the page).
-    await expect(page.getByLabel('Client', { exact: true })).toBeEnabled();
+    await expect(page.locator('#today-client')).toBeEnabled();
     await keys.noTrap('Today');
 
     // The tab row is one Tab stop; the arrows walk it; Enter or the arrow opens a tab; the panel it opens is reached next.
@@ -341,12 +368,19 @@ test.describe('the admin, with the keyboard alone', () => {
     expect((await stopOf(page))?.name, 'focus stays on the tab that was opened').toBe('Clients');
     await page.keyboard.press('ArrowLeft');
     await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByLabel('Client', { exact: true })).toBeEnabled(); // (Today reads what it shows: its controls are off until it has)
+    await expect(page.locator('#today-client')).toBeEnabled(); // (Today reads what it shows: its controls are off until it has)
 
-    // Pick a client by typing its name in the list, check the date field is reachable, and press Go live.
-    await keys.tabTo('Client', { max: 12 });
-    await page.keyboard.type('Kroger');
-    await expect(page.getByLabel('Client', { exact: true })).toHaveValue(/kroger/i);
+    // Pick a client by typing its name in the open list (Prompt 47: the Client field is a listbox; Kroger's session is selected with it), and
+    // press Go live.
+    await keys.tabTo('Kroger', { max: 12 });
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('listbox')).toBeVisible();
+    await page.keyboard.press('End');
+    await page.keyboard.type('Kro');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    await expect(page.locator('#today-client')).toHaveText('Kroger');
+    await expect(page.locator('#today-client')).toBeFocused();
     await expect(page.getByRole('button', { name: 'Go live', exact: true })).toBeEnabled(); // (it is off while Today checks that the client is ready)
     await keys.enter('Go live', { max: 20 });
     await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();

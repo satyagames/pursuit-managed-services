@@ -12,6 +12,13 @@ import { sharePointFolderPath } from '../deployment-config.js';
 
 /** Opens a tab, through Menu below 1,024 px (Prompt 39; as admin-local.ts's chooseTab, which this file does not import). */
 async function chooseTab(page: Page, name: string) {
+  // (Prompt 45: Content and Guests & QR are tabs inside a client; their old addresses open them.)
+  const moved = ({ Content: ['#content', 'activities'], 'Guests and QR': ['#guests', 'guests'] } as Record<string, [string, string]>)[name];
+  if (moved) {
+    await page.evaluate((hash) => { window.location.hash = hash; }, moved[0]);
+    await expect(page.locator(`#ws-tab-${moved[1]}`)).toHaveAttribute('aria-selected', 'true');
+    return;
+  }
   const menu = page.getByTestId('tabs-menu');
   if (await menu.isVisible() && (await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
   await page.getByRole('tab', { name, exact: true }).click();
@@ -88,13 +95,31 @@ async function another(browser: Browser) {
 
 const goLiveButton = (page: Page) => page.getByRole('button', { name: /^(Go live|Going live\.\.\.|Checking\.\.\.|Already live)$/ });
 const check = (page: Page, id: string) => page.locator(`[data-check="${id}"]`);
-const pickClient = (page: Page, name: string) => page.getByLabel('Client', { exact: true }).selectOption({ label: name });
-const status = (page: Page) => page.locator('section[data-live]');
+// (Prompt 47, design pages 1 and 2: Today's Client and Session fields are listboxes, and Today chooses among sessions that exist: a test plans the
+// client's session first, with the id <slug>-<date> that Go live used to make. The pill above the fields says the selected session's status.)
+const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+async function choose(page: Page, field: 'client' | 'session', name: string) {
+  await page.locator(`#today-${field}`).click();
+  await page.getByRole('option', { name: new RegExp(`^${escapeRe(name)}`) }).click();
+}
+const pickClient = (page: Page, name: string) => choose(page, 'client', name);
+const pill = (page: Page) => page.getByTestId('session-pill');
+const planToday = (clientId: string, slug: string, date = today) => ds.planSession({ id: `${slug}-${date}`, clientId, date, startTime: '', title: '', sequence: 1, period: '', plannedDate: new Date().toISOString() });
+/** The Client field's options, as the open list says them (each name, and its chip). */
+async function clientOptions(page: Page) {
+  await page.locator('#today-client').click();
+  const names = await page.getByRole('option').allTextContents();
+  await page.keyboard.press('Escape');
+  return names.map((name) => name.trim());
+}
+// (Prompt 45: the live session's facts are in Today's head, beside its line; the Live chip is beside the session picker.)
+const status = (page: Page) => page.locator('.today__head');
 // (Prompt 38) Re-check is the sticky bar's secondary; the session's three settings are one line with Change; a client row's Archive, Restore and
 // Delete are in its more menu; a new client's short name and words are folded under More details, and its button says Add client.
-const recheck = (page: Page) => page.getByTestId('sticky-bar').getByRole('button', { name: 'Re-check' });
+// (Prompt 45, design pages 1 and 2: Check again is in the readiness card's head, and Session settings fold under a chevron, open by default.)
+const recheck = (page: Page) => page.getByRole('button', { name: 'Check again' });
 async function openSettings(page: Page) {
-  const toggle = page.getByRole('button', { name: /^(Change|Hide)$/ }); // (Prompt 43: the toggle says Change or Hide, never Done)
+  const toggle = page.getByTestId('settings-toggle');
   await expect(toggle).toBeVisible();
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
 }
@@ -164,15 +189,18 @@ test('create a client, find it in the Today picker, go live, and a second browse
   await page.getByLabel('Subtitle').fill('Fresh ideas since 1901.');
   await page.getByLabel('Welcome line').fill('Welcome to Acme night!');
   await saveClient(page).click();
-  const row = page.locator('.row').filter({ hasText: 'Acme Foods' });
+  // (Prompt 45: a new client opens its workspace, which takes the list's place; Back returns to the list.)
+  await page.getByRole('button', { name: 'Back to clients' }).click();
+  const row = page.locator('.client-card').filter({ hasText: 'Acme Foods' });
   await expect(row).toContainText('Active');
-  await expect(row).toContainText('0 activities (0 live) · Last live never · acme-foods');
+  await expect(row).toContainText('0 activities (0 live) | Last live never | acme-foods');
   const stored = await ds.getClient('c-acme-foods');
   expect(stored).toMatchObject({ name: 'Acme Foods', slug: 'acme-foods', status: 'active', themeVersion: 1 });
   expect(stored.theme).toMatchObject({ version: 1, primary: '#045BCC', copy: { eventTitle: 'ACME FOODS TRIVIA NIGHT', eventSubtitle: 'Fresh ideas since 1901.', welcomeLine: 'Welcome to Acme night!', logoText: 'Acme Foods' } });
   expect(stored.theme.tokens['--bg-mid']).toBe('#045BCC');
 
-  // It is in the picker, but it has no activity yet: that is a blocker, and Go live says why.
+  // It is in the picker, but it has no activity yet: that is a blocker, and Go live says why. (Prompt 47: its session is planned in Clients.)
+  await planToday('c-acme-foods', 'acme-foods');
   await chooseTab(page, 'Today');
   await pickClient(page, 'Acme Foods');
   await expect(goLiveButton(page)).toBeDisabled();
@@ -186,15 +214,14 @@ test('create a client, find it in the Today picker, go live, and a second browse
 
   await goLiveButton(page).click();
   await expect(page.getByText('Verified: participants now see Acme Foods')).toBeVisible();
-  await expect(status(page)).toContainText('LIVE');
+  await expect(pill(page)).toContainText('Live | 0 participants');
   await expect(status(page)).toContainText('Acme Foods');
-  await expect(status(page)).toContainText(`acme-foods-${today}`);
-  await expect(page.getByTestId('participants')).toHaveText('0');
+  await expect(status(page), 'Prompt 47: no session id on Today').not.toContainText(`acme-foods-${today}`);
   // The link, its QR image, the participant view and the Live display (the old Master screen, now in the admin page).
   await expect(page.getByRole('textbox', { name: 'Participant link' })).toHaveValue(/\/index\.html$/);
   await expect(page.getByRole('img', { name: 'QR code for the participant link' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Open participant view' })).toHaveAttribute('target', '_blank');
-  await expect(page.getByRole('button', { name: 'Live display' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open the participant view' })).toHaveAttribute('target', '_blank');
+  await expect(page.getByRole('button', { name: 'Live display in Results' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Master screen' }), 'the participant page no longer has results to link to').toHaveCount(0);
   expect(await ds.getAppSettings()).toMatchObject({ activeSessionId: `acme-foods-${today}`, activeClientId: 'c-acme-foods' });
 
@@ -212,10 +239,10 @@ test('create a client, find it in the Today picker, go live, and a second browse
   await context.close();
 
   // The new participant is counted on the next refresh, and the client's row says it is live.
-  await expect(page.getByTestId('participants')).toHaveText('1', { timeout: 15_000 });
+  await expect(pill(page)).toContainText('Live | 1 participant', { timeout: 15_000 });
   await chooseTab(page, 'Clients');
-  await expect(page.locator('.row').filter({ hasText: 'Acme Foods' })).toContainText('LIVE NOW');
-  await expect(page.locator('.row').filter({ hasText: 'Acme Foods' })).toContainText(`Last live ${today}`);
+  await expect(page.locator('.client-card').filter({ hasText: 'Acme Foods' })).toContainText('Live now');
+  await expect(page.locator('.client-card').filter({ hasText: 'Acme Foods' })).toContainText(`Last live ${today}`);
 });
 
 test('switching to another client with participants present asks first, says what happens, and a fresh page then shows the new client', async ({ page, browser }) => {
@@ -233,9 +260,10 @@ test('switching to another client with participants present asks first, says wha
   const [track] = await ds.listClientTracks(krogerSession);
   await expect.poll(async () => (await ds.getParticipantResponses(track.id))?.responses.length ?? 0).toBe(1);
 
+  await planToday('c-dominos', 'dominos');
   await openAdmin(page);
   await expect(status(page)).toContainText('Kroger');
-  await expect(page.getByTestId('participants')).toHaveText('1');
+  await expect(pill(page)).toContainText('Live | 1 participant');
   await pickClient(page, "Domino's");
   await goLiveButton(page).click();
   const dialog = page.getByRole('dialog');
@@ -259,7 +287,7 @@ test('switching to another client with participants present asks first, says wha
   await page.getByRole('dialog').getByRole('button', { name: "Switch to Domino's" }).click();
   await expect(page.getByText("Verified: participants now see Domino's")).toBeVisible();
   await expect(status(page)).toContainText("Domino's");
-  await expect(status(page)).toContainText('0');
+  await expect(pill(page)).toContainText('Live | 0 participants');
   await expect(guest.getByText("Welcome to the Domino's experience.", { exact: true })).toBeVisible({ timeout: 12_000 });
   await expect(guest.getByText(/Your facilitator changed the active session/)).toBeVisible();
   await expect(guest.getByRole('heading', { name: /question|first store/i }), 'taken out of the Kroger activity').toHaveCount(0);
@@ -281,6 +309,7 @@ test('switching to another client with participants present asks first, says wha
 });
 
 test('a double click and a second admin at the same moment make exactly one session and one AppSettings result', async ({ page, browser }) => {
+  await planToday('c-kroger', 'kroger');
   const requests = await useServer(page);
   await page.goto(adminUrl);
   await page.getByRole('textbox', { name: 'PIN' }).fill(PIN);
@@ -301,8 +330,8 @@ test('a double click and a second admin at the same moment make exactly one sess
   expect(sessions.filter((session: { id: string }) => session.id === `kroger-${today}`)).toHaveLength(1);
   expect(await (await fetch(`${local.api}/api/appsettings`)).json()).toHaveLength(1);
   expect(await ds.getAppSettings()).toMatchObject({ activeSessionId: `kroger-${today}`, activeClientId: 'c-kroger' });
-  // The double click on one page was one call: that page tried to create the session at most once.
-  expect(requests.filter((entry) => entry.startsWith('POST sessions')).length).toBeLessThanOrEqual(1);
+  // The double click on one page was one call; and Today never makes a session (Prompt 47): it starts the one planned.
+  expect(requests.filter((entry) => entry.startsWith('POST sessions'))).toHaveLength(0);
   await second.context.close();
 });
 
@@ -320,6 +349,7 @@ test('each readiness blocker disables Go live and says why; each warning shows a
   const warn = await addClient('Warn Co'); // no logo, one activity
   await addActivity(warn);
   expect([bare, noOptions, noCorrect, warn]).toHaveLength(4);
+  for (const [id, slug] of [[bare, 'bare-co'], [noOptions, 'no-options-co'], [noCorrect, 'no-correct-co'], [warn, 'warn-co']]) await planToday(id, slug);
 
   await openAdmin(page);
   const go = goLiveButton(page);
@@ -329,7 +359,7 @@ test('each readiness blocker disables Go live and says why; each warning shows a
   await expect(go).toBeDisabled();
   await expect(check(page, 'activities')).toHaveAttribute('data-level', 'blocker');
   await expect(check(page, 'activities')).toContainText('Bare Co has no activities.');
-  await expect(check(page, 'activities')).toContainText('Add activities under Content');
+  await expect(check(page, 'activities')).toContainText('Add activities under Activities');
   await expect(page.getByTestId('readiness-summary')).toContainText('1 thing to fix');
 
   await pickClient(page, 'No Options Co');
@@ -350,13 +380,20 @@ test('each readiness blocker disables Go live and says why; each warning shows a
   expect(await level('one-activity')).toBe('warning');
   // Phase 9b (DI-1): a session that does not exist yet is made in staff mode, so its reminder is the third warning (it was 2 before).
   expect(await level('staff-signin')).toBe('warning');
-  await expect(page.getByTestId('readiness-summary')).toContainText('Ready to go live, with 3 warnings');
+  // (Prompt 45, design page 1: the head says it is ready, and how many things need a decision.)
+  await expect(page.getByTestId('readiness-summary')).toContainText('Ready to go live');
+  // (Prompt 47: Today never makes a session, so each client has one planned today, and the others' make "Another client on this date" the fourth.)
+  expect(await level('same-date')).toBe('warning');
+  await expect(page.getByTestId('readiness-summary')).toContainText('4 things need your decision.');
   await expect(page.getByTestId('go-live-why')).toHaveCount(0);
   await shoot(page, 'today-blockers-1440x900');
 
-  // A date that is not today: a warning too. Another client the same day: a warning.
+  // A session on a day that is not today: a warning too. Another client the same day: a warning. (Prompt 47: chosen in the Session field.)
   const tomorrow = localDate(new Date(Date.now() + 86_400_000));
-  await page.getByLabel('Date').fill(tomorrow);
+  await planToday(warn, 'warn-co', tomorrow);
+  await recheck(page).click();
+  await page.locator('#today-session').click();
+  await page.getByRole('option').nth(1).click();
   await expect(check(page, 'date')).toHaveAttribute('data-level', 'warning');
   await expect(check(page, 'date')).toContainText(`${tomorrow} is not today (${today})`);
   await ds.createSession({ id: `kroger-${tomorrow}`, clientId: 'c-kroger', date: tomorrow, sectionIds: [], status: 'not-started', activityFlow: 'sequential', participationMode: 'staff' });
@@ -366,19 +403,20 @@ test('each readiness blocker disables Go live and says why; each warning shows a
   await go.click();
   await expect(page.getByText('Verified: participants now see Warn Co')).toBeVisible();
 
-  // Phase 9b (DI-1): the live session is in staff mode, so the rule is on the screen beside "How people are identified" (Prompt 43: under it, in the
-  // open panel; folded, a marker on the Identification chip) ...
-  const staffWarning = page.getByTestId('staff-mode-warning');
-  await expect(page.getByTestId('staff-mode-marker')).toBeVisible();
+  // Phase 9b (DI-1): the live session is in staff mode, so the rule is on the screen (Prompt 46: once, in Readiness's Decision needed box; the
+  // card's "How people are identified" carries a marker) ...
+  const staffWarning = page.getByTestId('staff-mode-marker');
   await openSettings(page);
-  await expect(staffWarning).toHaveText("Staff mode: every person needs their own sign-in. iPads that share one sign-in must use Guests scan a personal QR, or two people's answers will be mixed.");
+  await expect(staffWarning).toBeVisible();
+  await expect(check(page, 'staff-signin')).toContainText("Staff mode: every person needs their own sign-in. iPads that share one sign-in must use Personal QR code, or two people's answers will be mixed.");
+  await expect(page.getByText('own sign-in')).toHaveCount(1);
   await expect(check(page, 'staff-signin')).toHaveAttribute('data-level', 'warning');
-  await expect(page.getByTestId('bar-wall'), 'a warning never blocks: it is live, and the bar offers the wall').toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open display' }), 'a warning never blocks: it is live, and Share offers the wall').toBeVisible();
 
   // Guests on, nobody added: a warning, after the client is live.
   await openSettings(page);
-  await page.getByRole('radio', { name: /Guests scan a personal QR/ }).check();
-  await expect(page.locator('.toast')).toContainText('Guests now scan a personal QR');
+  await page.getByRole('radio', { name: 'Personal QR code' }).check();
+  await expect(page.locator('.toast')).toContainText('Guests now scan a personal QR code');
   await expect(check(page, 'guests')).toHaveAttribute('data-level', 'warning');
   await expect(check(page, 'guests')).toContainText('no guests are added');
   // ... and in guest mode it is gone from both places.
@@ -386,9 +424,9 @@ test('each readiness blocker disables Go live and says why; each warning shows a
   await expect(check(page, 'staff-signin')).toHaveCount(0);
   await expect(page.getByText('own sign-in')).toHaveCount(0);
   page.once('dialog', (dialog) => dialog.accept()); // "Switch to staff sign-in? Guest QR codes that nobody has scanned yet will stop working."
-  await page.getByRole('radio', { name: /Staff sign in/ }).check();
+  await page.getByRole('radio', { name: 'Staff sign-in' }).check();
   await expect(staffWarning).toBeVisible();
-  await page.getByRole('radio', { name: /Guests scan a personal QR/ }).check();
+  await page.getByRole('radio', { name: 'Personal QR code' }).check();
   await expect(staffWarning).toHaveCount(0);
 
   // A client archived by someone else after this page loaded: a blocker, and Go live refuses.
@@ -404,42 +442,44 @@ test('each readiness blocker disables Go live and says why; each warning shows a
   await recheck(page).click();
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'End session' }).click();
-  await expect(status(page)).toContainText('NOT LIVE');
+  await expect(pill(page)).toContainText('Ended');
   await recheck(page).click();
   await expect(check(page, 'session-ended')).toHaveAttribute('data-level', 'blocker');
   await expect(go).toBeDisabled();
   await check(page, 'session-ended').getByRole('button', { name: 'Reopen session' }).click();
   await expect(check(page, 'session-ended')).toHaveCount(0);
-  await expect(status(page)).toContainText('LIVE');
+  await expect(pill(page)).toContainText('Live | 0 participants');
 });
 
 // ---- Clients: archive, restore, slugs ---------------------------------------------------------------
 
 test('an archived client is not selectable on Today, a live client cannot be archived, and restoring brings it back', async ({ page }) => {
+  await planToday('c-kroger', 'kroger');
+  await planToday('c-dominos', 'dominos');
   await openAdmin(page, 'Clients');
-  const dominos = page.locator('.row').filter({ hasText: "Domino's" });
+  const dominos = page.locator('.client-card').filter({ hasText: "Domino's" });
   page.once('dialog', (dialog) => dialog.accept());
   await rowAction(dominos, 'Archive');
   await expect(dominos).toContainText('Archived');
   expect((await ds.getClient('c-dominos')).status).toBe('archived');
-  await expect(dominos.getByRole('button', { name: 'Generate QR' })).toBeDisabled();
+  await menuItem(dominos, 'Generate QR', 'disabled'); // (Prompt 45: in the card's "···" menu)
   await chooseTab(page, 'Today');
-  await expect(page.getByLabel('Client', { exact: true }).locator('option')).toHaveText(['Kroger']);
+  expect(await clientOptions(page)).toEqual([expect.stringMatching(/^Kroger/)]);
   // The server refuses it as well, whatever the page says.
   await expect(ds.activateClient('c-dominos', today)).rejects.toMatchObject({ code: 'client-archived' });
   await chooseTab(page, 'Clients');
   await rowAction(dominos, 'Restore');
   await expect(dominos).toContainText('Active');
   await chooseTab(page, 'Today');
-  await expect(page.getByLabel('Client', { exact: true }).locator('option')).toHaveText(["Domino's", 'Kroger']);
+  expect(await clientOptions(page)).toEqual([expect.stringMatching(/^Domino's/), expect.stringMatching(/^Kroger/)]);
 
   // A live client has no Archive button to press, and if it goes live after the page loaded, the click is refused.
   await pickClient(page, 'Kroger');
   await goLiveButton(page).click();
   await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();
   await chooseTab(page, 'Clients');
-  const kroger = page.locator('.row').filter({ hasText: 'Kroger' });
-  await expect(kroger).toContainText('LIVE NOW');
+  const kroger = page.locator('.client-card').filter({ hasText: 'Kroger' });
+  await expect(kroger).toContainText('Live now');
   await menuItem(kroger, /^Archive/, 'disabled');
   await chooseTab(page, 'Today');
   await pickClient(page, "Domino's");
@@ -482,13 +522,14 @@ test('slugs: made from the name, a to z and hyphens only, unique, and locked onc
   await slug.fill('something-else');
   await expect(page.locator('#slug-help')).toContainText('Session ids are the slug, the date and the start time');
   await saveClient(page).click();
-  await expect(page.locator('.row').filter({ hasText: 'Something Else' })).toContainText('something-else');
+  await page.getByRole('button', { name: 'Back to clients' }).click();
+  await expect(page.locator('.client-card').filter({ hasText: 'Something Else' })).toContainText('something-else');
   // Two admins adding the same slug together: the second is refused by the unique id, not by luck.
   await expect(ds.createClient({ id: 'c-something-else', name: 'Again', slug: 'something-else' })).rejects.toMatchObject({ status: 409 });
 
   // A client with a session has its slug locked; one without can still change it, and an edit bumps ThemeVersion.
-  const kroger = page.locator('.row').filter({ hasText: 'Kroger' });
-  await kroger.getByRole('button', { name: 'Edit' }).click();
+  const kroger = page.locator('.client-card').filter({ hasText: 'Kroger' });
+  await rowAction(kroger, 'Edit'); // (Prompt 45: in the card's "···" menu)
   await expect(slug).toBeDisabled();
   await expect(page.locator('#slug-help')).toContainText('Locked: this client already has sessions');
   await page.getByLabel('Event title').fill('KROGER NIGHT');
@@ -500,27 +541,31 @@ test('slugs: made from the name, a to z and hyphens only, unique, and locked onc
   expect(edited.theme).toMatchObject({ version: 2, copy: { eventTitle: 'KROGER NIGHT' } });
   expect(edited.theme.copy.eventSubtitle, 'the words it did not touch stayed').toBe("Celebrating 140+ years of Kroger's history and the people who built them.");
   expect(edited.theme.tokens['--action'], 'and so did its palette').toBe('#296CD4');
-  const fresh = page.locator('.row').filter({ hasText: 'Something Else' });
-  await fresh.getByRole('button', { name: 'Edit' }).click();
+  const fresh = page.locator('.client-card').filter({ hasText: 'Something Else' });
+  await rowAction(fresh, 'Edit');
   await expect(slug).toBeEnabled();
   await slug.fill('something-new');
   await saveClient(page).click();
-  await expect(page.locator('.row').filter({ hasText: 'something-new' })).toBeVisible();
+  await expect(page.locator('.client-card').filter({ hasText: 'something-new' })).toBeVisible();
   expect((await ds.getClient('c-something-else')).slug).toBe('something-new');
 });
 
 // ---- Every capability of the old tabs is still reachable --------------------------------------------
 
 test.describe('capabilities that moved', () => {
-  test('active session: Go live picks a client and date; any other session is made live from All sessions', async ({ page }) => {
+  test('active session: Go live starts the session picked; any other session is made live from Previous sessions, which selects it', async ({ page }) => {
     await openAdmin(page);
-    await page.getByText(/^All sessions/).click();
-    // The seed's own session (made before ids were <slug>-<date>) is listed, and can be made live.
-    await expect(page.locator('.row').filter({ hasText: 's-kroger-kickoff' })).toContainText('Kroger · 2026-09-18');
-    await page.locator('.row').filter({ hasText: 's-kroger-kickoff' }).getByRole('button', { name: 'Make live' }).click();
+    // The seed's own session (made before ids were <slug>-<date>) is listed, and can be made live. (Prompt 45, design page 1: Previous sessions
+    // is open, each row "Client | date | state" with the session's id as its title.)
+    const kickoff = page.locator('.previous__row').filter({ has: page.locator('[title="s-kroger-kickoff"]') });
+    await expect(kickoff).toContainText('Kroger');
+    await expect(kickoff).toContainText('2026-09-18');
+    await kickoff.getByRole('button', { name: /^Continue/ }).click(); // (an in-progress session's button says Continue)
     await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();
     expect(await ds.getAppSettings()).toMatchObject({ activeSessionId: 's-kroger-kickoff', activeClientId: 'c-kroger' });
-    await expect(status(page)).toContainText('s-kroger-kickoff');
+    await expect(status(page), 'Prompt 47: no session id on Today').not.toContainText('s-kroger-kickoff');
+    await expect(page.locator('#today-session')).toHaveText('Kroger session | 18\u00a0Sep\u00a02026');
+    await expect(pill(page)).toContainText('Live | 6 participants');
     expect((await ds.getLiveExperience()).status).toBe('live');
   });
 
@@ -528,13 +573,13 @@ test.describe('capabilities that moved', () => {
     await ds.activateClient('c-kroger', today);
     await openAdmin(page);
     await openSettings(page);
-    await page.getByRole('radio', { name: /Guests scan a personal QR/ }).check();
+    await page.getByRole('radio', { name: 'Personal QR code' }).check();
     await expect.poll(async () => (await ds.getSession(`kroger-${today}`)).participationMode).toBe('client-visit');
-    await page.getByRole('radio', { name: /^Open/ }).check();
+    await page.getByRole('radio', { name: 'Any order' }).check();
     await expect.poll(async () => (await ds.getSession(`kroger-${today}`)).activityFlow).toBe('open');
     // Back to staff: guest codes nobody scanned stop working, so it asks.
     page.once('dialog', (dialog) => { expect(dialog.message()).toContain('Guest QR codes that nobody has scanned yet will stop working'); void dialog.accept(); });
-    await page.getByRole('radio', { name: /Staff sign in/ }).check();
+    await page.getByRole('radio', { name: 'Staff sign-in' }).check();
     await expect.poll(async () => (await ds.getSession(`kroger-${today}`)).participationMode).toBe('staff');
 
     // End session: participants are told, by themselves, at their next check; Reopen brings it back.
@@ -543,7 +588,7 @@ test.describe('capabilities that moved', () => {
     await expect(guest.page.getByText('Welcome to the Kroger experience.', { exact: true })).toBeVisible();
     page.once('dialog', (dialog) => { expect(dialog.message()).toContain('End the Kroger session?'); void dialog.accept(); });
     await page.getByRole('button', { name: 'End session' }).click();
-    await expect(status(page)).toContainText('NOT LIVE');
+    await expect(pill(page)).toContainText('Ended');
     await expect(status(page)).toContainText('The Kroger session has ended');
     expect((await ds.getSession(`kroger-${today}`)).status).toBe('completed');
     // The page that was open notices by itself (the local server is checked every 3 seconds; SharePoint every 20), and a reloaded one says the same.
@@ -552,8 +597,9 @@ test.describe('capabilities that moved', () => {
     await expect(guest.page.getByText('Thank you. Your answers are saved.')).toBeVisible();
     await guest.page.reload();
     await expect(ended).toBeVisible();
-    await page.getByRole('region', { name: 'Session settings' }) /* (Prompt 38: it was Controls) */.getByRole('button', { name: 'Reopen session' }).click();
-    await expect(status(page)).toContainText('LIVE');
+    // (Prompt 45: Reopen is the ended session's button under Previous sessions.)
+    await page.locator('.previous__row').filter({ hasText: 'Kroger' }).getByRole('button', { name: /^Reopen/ }).first().click();
+    await expect(pill(page)).toContainText('Live | 0 participants');
     // And Reopen brings the page back to Welcome, again by itself.
     await expect(guest.page.getByText('Welcome to the Kroger experience.', { exact: true })).toBeVisible({ timeout: 12_000 });
     await expect(page.getByRole('button', { name: 'End session' })).toBeVisible();
@@ -567,8 +613,8 @@ test.describe('capabilities that moved', () => {
     await ds.recordUserVisit({ id: 'visit-1', sessionId: `kroger-${today}`, clientId: 'c-kroger', entryMode: 'client-visit', visitorName: 'Earlier Guest', visitedAt: new Date().toISOString() });
     await openAdmin(page, 'Guests and QR');
     await expect(page.getByText(/Live session: Kroger/)).toBeVisible();
-    await page.getByRole('textbox', { name: 'Visitor name' }).fill('Jordan Lee');
-    await page.getByRole('button', { name: 'Add visitor' }).click();
+    await page.getByRole('textbox', { name: 'Guest name (required)' }).fill('Jordan Lee');
+    await page.getByRole('button', { name: 'Add guest' }).click();
     // (Prompt 39: the guest list is a table: a guest is a row.)
     const guest = page.getByRole('row').filter({ hasText: 'Jordan Lee' });
     await expect(guest).toContainText('No code');
@@ -577,10 +623,10 @@ test.describe('capabilities that moved', () => {
     await expect(guest).toContainText('Not scanned');
     const before = (await ds.listQrTokens()).length;
     const first = (await ds.listQrTokens()).at(-1);
-    await guest.getByRole('button', { name: 'Replace code' }).click();
+    await rowAction(guest, 'Replace code'); // (Prompt 45: a guest's other actions are in its "···" menu)
     await expect.poll(async () => (await ds.listQrTokens()).length).toBe(before + 1);
     expect((await ds.getQrToken(first.id)).used, 'the replaced code no longer works').toBe(true);
-    await guest.getByRole('button', { name: 'Disable' }).click();
+    await rowAction(guest, 'Disable');
     await expect(guest).toContainText('Disabled');
     await expect(page.getByRole('heading', { name: /^Recent app entries/ })).toBeVisible();
     await page.getByRole('button', { name: /^Recent app entries/ }).click(); // (Prompt 33: folded, closed on every visit.)
@@ -589,7 +635,7 @@ test.describe('capabilities that moved', () => {
     await ds.setSessionParticipationMode(`kroger-${today}`, 'staff');
     await chooseTab(page, 'Today');
     await chooseTab(page, 'Guests and QR');
-    await expect(page.getByText(/Staff sign in is on/)).toBeVisible();
+    await expect(page.getByText(/Staff sign-in is on/)).toBeVisible();
     await page.getByRole('button', { name: 'Open Today' }).click();
     await expect(tabNamed(page, 'today')).toHaveAttribute('aria-selected', 'true');
   });
@@ -608,7 +654,7 @@ test.describe('capabilities that moved', () => {
     await expect(page.getByRole('heading', { name: 'Results', exact: true })).toBeVisible();
     const card = page.locator(`article[data-session="${session.id}"]`);
     // The card's Live display (it was the Master screen link, opening the participant page) opens in this page, and Back returns here.
-    await card.getByRole('button', { name: 'Live display' }).click();
+    await card.getByRole('button', { name: 'Live display', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Live results' })).toBeVisible();
     await expect(page.locator('.live__meta')).toContainText('1 answer from 1 iPad');
     await page.getByRole('button', { name: 'Results', exact: true }).click();
@@ -630,12 +676,12 @@ test.describe('capabilities that moved', () => {
     const wholeLists: string[] = [];
     page.on('request', (request) => { const url = new URL(request.url()); if (request.method() === 'GET' && /\/api\/(qrtokens|tracks)$/.test(url.pathname) && !url.search) wholeLists.push(url.pathname); });
     await openAdmin(page, 'Clients');
-    const kroger = page.locator('.row').filter({ hasText: 'Kroger' });
+    const kroger = page.locator('.client-card').filter({ hasText: 'Kroger' });
     // Not live yet: the code needs the live session, and says so.
-    await kroger.getByRole('button', { name: 'Generate QR' }).click();
+    await rowAction(kroger, 'Generate QR');
     await expect(page.locator('.toast')).toContainText('Kroger is not live. Go live with it on Today first');
     await ds.activateClient('c-kroger', today);
-    await kroger.getByRole('button', { name: 'Generate QR' }).click();
+    await rowAction(kroger, 'Generate QR');
     await expect(page.getByRole('img', { name: 'QR code that checks an iPad in' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Check-in link' })).toHaveValue(/\/index\.html\?qr=/);
     const had = (await ds.listQrTokens()).length;
@@ -655,8 +701,8 @@ test.describe('capabilities that moved', () => {
     expect(themeAsked).toEqual([]);
     expect(await ds.getClient('c-kroger')).toBeTruthy();
     // Logo upload (it moved from the Clients form to Brand Studio's Client logo, which also keeps Clients.LogoUrl in step for the legacy app).
-    const dominos = page.locator('.row').filter({ hasText: "Domino's" });
-    await dominos.getByRole('button', { name: 'Brand: Domino\'s' }).click();
+    const dominos = page.locator('.client-card').filter({ hasText: "Domino's" });
+    await rowAction(dominos, 'Brand'); // (Prompt 45: Brand is a tab of the client, in its "···" menu)
     await page.locator('section.asset[data-slot="logo"] input[type="file"]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: await makeImage(page, { width: 900, height: 450, type: 'image/png', paint: 'logo' }) });
     await page.getByRole('dialog', { name: /Crop and fit/ }).getByRole('button', { name: 'Use this picture' }).click();
     await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
@@ -668,8 +714,8 @@ test.describe('capabilities that moved', () => {
     await chooseTab(page, 'Today');
     await chooseTab(page, 'Clients');
     page.once('dialog', (dialog) => dialog.accept());
-    await rowAction(page.locator('.row').filter({ hasText: 'Spare Co' }), 'Delete');
-    await expect(page.locator('.row').filter({ hasText: 'Spare Co' })).toHaveCount(0);
+    await rowAction(page.locator('.client-card').filter({ hasText: 'Spare Co' }), 'Delete');
+    await expect(page.locator('.client-card').filter({ hasText: 'Spare Co' })).toHaveCount(0);
     expect(await ds.getClient(spare)).toBeNull();
     expect(wholeLists, 'no whole list of visits or codes was read').toEqual([]);
   });
@@ -683,10 +729,11 @@ test.describe('capabilities that moved', () => {
     await expect(page.getByRole('alert')).toContainText('Incorrect PIN');
     await page.getByRole('textbox', { name: 'PIN' }).fill(PIN);
     await page.getByRole('button', { name: 'Unlock' }).click();
-    await expect(page.getByRole('tab')).toHaveText(['Today', 'Clients', 'Content', 'Guests and QR', 'Results']);
+    await expect(page.getByRole('tab')).toHaveText(['Today', 'Clients', 'Results']);
     await chooseTab(page, 'Content');
-    await expect(page.getByRole('heading', { name: 'Content', exact: true })).toBeVisible();
-    await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Kroger' });
+    // (Prompt 45: Content is Activities, a tab inside the client; the client is chosen by opening it.)
+    await page.evaluate(() => { window.location.hash = '#clients/kroger/activities'; });
+    await expect(page.locator('#workspace-heading')).toHaveText('Kroger');
     await expect(page.getByRole('checkbox', { name: "Set Kroger's History live" })).toBeChecked();
     await page.getByRole('button', { name: 'Lock' }).click();
     await expect(page.getByRole('textbox', { name: 'PIN' })).toBeVisible();
@@ -721,6 +768,7 @@ test('the admin fits 390, 820 and 1440 wide on every tab: no sideways scroll, 44
   // A client with problems, so the blockers screen has something to show; Kroger live with a guest in the roster.
   const blocked = await addClient('Acme Foods');
   await addActivity(blocked, { questions: [{ prompt: 'A question with no answers', options: [] }, { prompt: 'Which one is right?', options: [['A', false], ['B', false]] }] });
+  await planToday(blocked, 'acme-foods');
   const { session } = await ds.activateClient('c-kroger', today);
   await ds.beginVisit(crypto.randomUUID(), session.id, 'c-kroger');
   await ds.setSessionParticipationMode(session.id, 'client-visit');
@@ -733,8 +781,7 @@ test('the admin fits 390, 820 and 1440 wide on every tab: no sideways scroll, 44
     const tag = `${size.width}x${size.height}`;
     await page.setViewportSize(size);
     await openAdmin(page);
-    await expect(status(page)).toContainText('LIVE');
-    await expect(page.getByTestId('participants')).toHaveText('2');
+    await expect(pill(page)).toContainText('Live | 2 participants');
     await expectFits(page, `Today (live) at ${tag}`);
     await shoot(page, `today-live-${tag}`);
     await pickClient(page, 'Acme Foods');
@@ -744,8 +791,9 @@ test('the admin fits 390, 820 and 1440 wide on every tab: no sideways scroll, 44
     await shoot(page, `today-blockers-${tag}`);
     for (const tab of ['Clients', 'Content', 'Guests and QR', 'Results']) {
       await chooseTab(page, tab);
-      // (Prompt 33: the Guests and QR tab's title is "Guests and QR codes".)
-      await expect(page.getByRole('heading', { name: tab === 'Guests and QR' ? 'Guests and QR codes' : tab, exact: true }).first()).toBeVisible();
+      // (Prompt 45: Content and Guests and QR are tabs inside a client, whose name is the heading.)
+      if (tab === 'Content' || tab === 'Guests and QR') await expect(page.locator('#workspace-heading')).toBeVisible();
+      else await expect(page.getByRole('heading', { name: tab, exact: true }).first()).toBeVisible();
       await page.waitForTimeout(150);
       await expectFits(page, `${tab} at ${tag}`);
       if (tab === 'Clients') {
@@ -767,18 +815,19 @@ test('the admin fits 390, 820 and 1440 wide on every tab: no sideways scroll, 44
   for (const size of viewports) {
     await page.setViewportSize(size);
     await openAdmin(page);
-    await expect(status(page)).toContainText('NOT LIVE');
+    await expect(page.getByTestId('today-line')).toContainText('Nothing is live yet.');
     await expectFits(page, `Today (not live) at ${size.width}`);
     await shoot(page, `today-not-live-${size.width}x${size.height}`);
   }
-  // The confirmation, at each width: Domino's is live with a participant, and Kroger (reopened) is the client to switch to.
-  await ds.reopenSession(session.id);
+  // The confirmation, at each width: Domino's is live with a participant, and Kroger is the client to switch to. (Prompt 47: Today lists live
+  // and upcoming sessions, so Kroger has a second session planned today; its ended one is reopened under Previous sessions.)
+  await planToday('c-kroger', 'kroger-later');
   await ds.activateClient('c-dominos', today);
   await ds.beginVisit(crypto.randomUUID(), `dominos-${today}`, 'c-dominos');
   for (const size of viewports) {
     await page.setViewportSize(size);
     await openAdmin(page);
-    await expect(page.getByTestId('participants')).toHaveText('1');
+    await expect(pill(page)).toContainText('Live | 1 participant');
     await pickClient(page, 'Kroger');
     await goLiveButton(page).click();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -792,8 +841,9 @@ test('the admin fits 390, 820 and 1440 wide on every tab: no sideways scroll, 44
 
 test('keyboard: the tab row is one stop with arrows, every control shows the green ring, and Enter on Go live works', async ({ page }) => {
   await ds.activateClient('c-kroger', today);
+  await planToday('c-dominos', 'dominos');
   await openAdmin(page);
-  await expect(status(page)).toContainText('LIVE');
+  await expect(pill(page)).toContainText('Live | 0 participants');
   // Tab order: Lock, the tab row (one stop), the panel, then the page in reading order.
   const order: string[] = [];
   const rings: string[] = [];
@@ -813,7 +863,8 @@ test('keyboard: the tab row is one stop with arrows, every control shows the gre
   }
   expect(rings, 'every stop draws the 3px green ring with its halo').toEqual([]);
   // (Prompt 39: the bar is read left to right: the tabs, then the person and Lock.)
-  expect(order.slice(0, 5)).toEqual(['tab:admin-panel', 'button:Lock', expect.stringMatching(/^tabpanel:/), expect.stringMatching(/^select:/), expect.stringMatching(/^input:/)]);
+  // (Prompt 47: the Client and Session fields are comboboxes; there is no date field.)
+  expect(order.slice(0, 5)).toEqual(['tab:admin-panel', 'button:Lock', expect.stringMatching(/^tabpanel:/), 'combobox:today-client-list', 'combobox:today-session-list']);
   expect(order.filter((entry) => entry.startsWith('tab:')), 'the six tabs are one tab stop').toHaveLength(1);
 
   // Arrow keys move along the row and open the tab; Home and End jump.
@@ -827,8 +878,14 @@ test('keyboard: the tab row is one stop with arrows, every control shows the gre
   await expect(page.getByRole('tab', { name: 'Today' })).toBeFocused();
 
   // Pick Domino's, then Enter on Go live with the keyboard (nobody is in Kroger, so no confirmation).
-  await page.getByLabel('Client', { exact: true }).focus();
-  await page.getByLabel('Client', { exact: true }).selectOption('c-dominos');
+  await page.locator('#today-client').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.keyboard.type('Dom');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(page.locator('#today-client')).toBeFocused();
+  await expect(page.locator('#today-session')).toContainText('Domino\'s session | ');
   await expect(goLiveButton(page)).toBeEnabled();
   await goLiveButton(page).focus();
   await page.keyboard.press('Enter');
@@ -839,8 +896,13 @@ test('keyboard: the tab row is one stop with arrows, every control shows the gre
   await recheck(page).click();
   await ds.activateClient('c-kroger', today);
   await ds.activateClient('c-dominos', today);
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Kroger' });
-  await expect(page.getByTestId('participants')).toHaveText('1', { timeout: 15_000 });
+  await page.locator('#today-client').focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.type('Kro');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#today-client')).toHaveText('Kroger');
+  await expect(page.getByText('Going live with this one takes the place of Domino\'s')).toBeVisible({ timeout: 15_000 });
+  await expect(goLiveButton(page), 'enabled once the readiness of the chosen session is read').toBeEnabled();
   await goLiveButton(page).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();

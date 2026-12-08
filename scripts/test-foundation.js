@@ -76,7 +76,8 @@ test('the shared export code still defaults to the old product name, and the Liv
   assert.match(source, /pptx\.company = producer;/);
   // (Prompt 34: the Live display and Results' Downloads make the pack through lib/exports/pack-download.js, which passes the name.)
   assert.match(await read('migration/src/lib/exports/pack-download.js'), /appName: APP_NAME/);
-  assert.match(await read('migration/src/admin/LiveDisplay.svelte'), /downloadPack\(kind, current, fileLook\)/);
+  // (Prompt 51, Phase D: the Live display's exports are in its state, lib/admin/live-state.svelte.ts.)
+  assert.match(await read('migration/src/lib/admin/live-state.svelte.ts'), /downloadPack\(kind, current, fileLook\)/);
 });
 
 test('the HTML shells no longer block zoom', async () => {
@@ -139,7 +140,10 @@ test('a heading is focused by script only through lib/common/focus.ts, and only 
   for (const file of await files('migration/src', ['.svelte', '.ts'])) {
     const name = file.split(path.sep).join('/');
     if (name.startsWith('migration/src/dev/') || name.endsWith('lib/common/focus.ts')) continue;
-    const text = (await read(file)).replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    let text = (await read(file)).replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    // (Prompt 51, Phase D: an admin screen whose state is lib/admin/<screen>-state.svelte.ts focuses its heading from there: both are read as one.)
+    const state = /from '\.\.\/lib\/admin\/([\w-]+-state)\.svelte\.js'/.exec(text);
+    if (state) text += (await read('migration/src/lib/admin', `${state[1]}.svelte.ts`)).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
     // (Prompt 44: a screen's title row drawn by admin/ui/PageHead.svelte with `focusable` is a focusable heading of that screen.)
     const headings = [...text.matchAll(/<h[1-6]\b[^>]*\btabindex="-1"[^>]*>|<PageHead\b[^>]*\bfocusable\b/g)];
     if (headings.length > 0) {
@@ -152,7 +156,7 @@ test('a heading is focused by script only through lib/common/focus.ts, and only 
     }
   }
   assert.deepEqual(offenders, []);
-  assert.equal(focused, 23, '(Prompt 35: the One at a time card\'s sub-process, when the card moves on, whose focus aop-calm-screen.spec.ts checks) (Prompt 34: the Live display heading, when full screen opens, whose focus live-display.spec.ts checks) (Prompt 32: Your access, when it opens from the welcome strip, whose focus identity-chip.spec.ts checks) (Prompt 26: Clients, and the Guests roster, for a change of page) NotLive, ThankYou, ActivityComplete, ActivityPager, (Phase 8) Welcome, the hub (Agenda) and the admin shell, (Phase 10b) the stop screen of lib/settings/start.ts, (Phase 16) Results, after the last session is deleted (session-delete.spec.ts), (Phase 20) the confidence check, (Prompt 21) the No access screen, (Phase 2) the People list and the page of one person, whose focus users.spec.ts checks, (Phase 3) a client\'s page and its Client team (when a session is planned with its own team), whose focus client-sessions.spec.ts checks, and (Phase 5) the Leadership dashboard, when it opens and after Reset, whose focus leader-dashboard.spec.ts checks, and (Phase 7) History of changes, whose focus users.spec.ts checks, and (Prompt 22) Reporting settings, whose focus reporting-settings.spec.ts checks; add a new one to scripts/migration-tests/focus.spec.ts and keyboard.spec.ts');
+  assert.equal(focused, 24, '(Prompt 50: the heading of a Setup card, setup/SetupCard.svelte, when the rail or a next step chooses it, whose focus focus.spec.ts and keyboard.spec.ts check) (Prompt 49: the Add and Edit session form of a client page, when Edit opens it, whose focus client-sessions.spec.ts checks) (Prompt 45: the heading of a client page is the workspace heading, in AdminClients.svelte, which already counted for Clients) (Prompt 35: the One at a time card\'s sub-process, when the card moves on, whose focus aop-calm-screen.spec.ts checks) (Prompt 34: the Live display heading, when full screen opens, whose focus live-display.spec.ts checks) (Prompt 32: Your access, when it opens from the welcome strip, whose focus identity-chip.spec.ts checks) (Prompt 26: Clients, and the Guests roster, for a change of page) NotLive, ThankYou, ActivityComplete, ActivityPager, (Phase 8) Welcome, the hub (Agenda) and the admin shell, (Phase 10b) the stop screen of lib/settings/start.ts, (Phase 16) Results, after the last session is deleted (session-delete.spec.ts), (Phase 20) the confidence check, (Prompt 21) the No access screen, (Phase 2) the People list and the page of one person, whose focus users.spec.ts checks, (Phase 3) a client\'s page and its Client team (when a session is planned with its own team), whose focus client-sessions.spec.ts checks, and (Phase 5) the Leadership dashboard, when it opens and after Reset, whose focus leader-dashboard.spec.ts checks, and (Phase 7) History of changes, whose focus users.spec.ts checks, and (Prompt 22) Reporting settings, whose focus reporting-settings.spec.ts checks; add a new one to scripts/migration-tests/focus.spec.ts and keyboard.spec.ts');
   const base = await read('migration/src/styles/base.css');
   assert.match(base, /:where\(h1, h2, h3, h4, h5, h6\)\[tabindex='-1'\]:focus \{\s*outline: none;\s*box-shadow: none;\s*\}/);
   assert.match(base, /\[tabindex='-1'\]\[data-keyboard-focus\]:focus \{\s*outline: 3px solid var\(--focus\);/);

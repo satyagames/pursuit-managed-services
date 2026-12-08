@@ -26,7 +26,7 @@ async function open(page: Page, hash: string) {
 
 test('an idle screen (Clients) checks its sign-in once after ten quiet minutes, with one light read', async ({ page }) => {
   const fake = await open(page, '#clients');
-  await expect(page.locator('.row').filter({ hasText: 'Kroger' })).toBeVisible();
+  await expect(page.locator('.client-card').filter({ hasText: 'Kroger' })).toBeVisible();
   await quiet(page);
   fake.reset();
   await page.clock.runFor(IDLE - 30_000);
@@ -39,7 +39,7 @@ test('an idle screen (Clients) checks its sign-in once after ten quiet minutes, 
 
 test('a busy screen (Today refreshes every 10 seconds) adds no request in ten minutes', async ({ page }) => {
   const fake = await open(page, '#today');
-  await expect(page.getByTestId('participants')).toHaveText('0');
+  await expect(page.getByTestId('session-pill')).toContainText('Live | 0 participants'); // (Prompt 47: the pill)
   await quiet(page);
   fake.reset();
   for (let minute = 0; minute < 11; minute += 1) {
@@ -52,7 +52,7 @@ test('a busy screen (Today refreshes every 10 seconds) adds no request in ten mi
 
 test('no request while the tab is hidden; shown again after the idle time, one at once', async ({ page }) => {
   const fake = await open(page, '#clients');
-  await expect(page.locator('.row').filter({ hasText: 'Kroger' })).toBeVisible();
+  await expect(page.locator('.client-card').filter({ hasText: 'Kroger' })).toBeVisible();
   await quiet(page);
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });

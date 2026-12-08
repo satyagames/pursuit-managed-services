@@ -1,7 +1,9 @@
 // The leader report's spreadsheets (Phase 7b, Prompt 23): All answers (CSV), Art of the Possible in long form, the file names, and the one rule
-// that no cell starts a formula (csvCell). Moved out of leader-report.js unchanged (Prompt 44), which passes these names on. Plain JS, no DOM.
+// that no cell starts a formula (csvCell, lib/results/csv-cell.js's, passed on). Moved out of leader-report.js unchanged (Prompt 44), which passes these names on.
+// Plain JS, no DOM.
 
 import { STRAY_TITLE } from './leader-report-text.js';
+import { csvCell } from '../results/csv-cell.js';
 
 // ---- The participant CSV ----------------------------------------------------------------------------------------------------------------
 
@@ -14,25 +16,8 @@ export const CHECK_CSV_COLUMNS = Object.freeze(['Confidence before', 'Confidence
 /** The CSV's header: CSV_COLUMNS, and CHECK_CSV_COLUMNS when the session lists the client's check. @param {{ summary: { confidence?: unknown } }} report */
 export const csvColumns = (report) => (report.summary.confidence ? [...CSV_COLUMNS, ...CHECK_CSV_COLUMNS] : [...CSV_COLUMNS]);
 
-// White space a spreadsheet ignores in front of a formula's sign: what \s matches, and the zero-width space (written as a number:
-// the character itself does not show in an editor).
-const BLANK = `[\\s${String.fromCharCode(0x200B)}]*`;
-const FORMULA_AT_START = new RegExp(`^${BLANK}[=+\\-@]|^[\\t\\r]`);
-const FORMULA_AFTER_SPLIT = new RegExp(`([;\\t])(?=${BLANK}[=+\\-@])`, 'g');
-
-/**
- * One CSV cell. Text that would start a formula in a spreadsheet (= + - @, or a tab or carriage return) gets a leading
- * apostrophe, because names and comments come from the audience; a number stays a number. White space in front of the sign does
- * not get it through, and neither does a semicolon or a tab inside the text (a spreadsheet set to split on those would begin a new
- * cell there, whatever this file's own commas and quotes say): the sign after one gets the apostrophe too.
- * @param {unknown} value
- */
-export function csvCell(value) {
-  if (typeof value === 'number') return String(value);
-  let text = String(value ?? '').replace(FORMULA_AFTER_SPLIT, "$1'");
-  if (FORMULA_AT_START.test(text)) text = `'${text}`;
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
+// The one rule that no cell starts a formula (csvCell) is lib/results/csv-cell.js's (Prompt 51, Phase B), passed on here.
+export { csvCell };
 
 /**
  * One row for each participant and question (an unanswered question is a row with no answer and 0 attempts, so someone who

@@ -125,10 +125,28 @@ export const SIZE_WARNINGS = Object.freeze([3_000, 4_500]);
 /** The plain sentence for a list of `count` items, or null below the first warning. @param {string} title @param {number} count */
 export const sizeWarning = (title, count) => (count >= SIZE_WARNINGS[0] ? `${title} has ${count.toLocaleString('en-US')} items. SharePoint refuses some reads above 5,000. Ask Satyadev to run Housekeeping.` : null);
 
+const countOf = (probe, title) => probe(null, `/web/lists/getbytitle('${title.replace(/'/g, "''")}')?$select=ItemCount`);
+
+/**
+ * (Prompt 50) Each list's ItemCount and whether the picture library is there: one small read of each title, side by side, never a write. A list that
+ * could not be read has `count: null` and SharePoint's words. Setup's Overview asks it only when Read sizes is pressed.
+ * @param {Probe} probe @param {Record<string, string>} titles
+ */
+export async function readListSizes(probe, titles) {
+  const entries = Object.entries(titles);
+  const read = await Promise.all(entries.map(async ([key, title]) => ({ key, title, answer: await countOf(probe, title) })));
+  const lists = read.filter(({ key }) => key !== 'logoLibrary').map(({ key, title, answer }) => (answer.ok
+    ? { key, title, count: Number(answer.data?.ItemCount ?? 0) }
+    : { key, title, count: null, message: `${answer.status ?? 'no answer'}: ${answer.message}` }));
+  const shelf = read.find(({ key }) => key === 'logoLibrary');
+  const library = shelf ? { title: shelf.title, present: shelf.answer.ok, words: shelf.answer.ok ? 'Present' : `Missing (${shelf.answer.status ?? 'no answer'}: ${shelf.answer.message})` } : null;
+  return { lists, library };
+}
+
 /** Each list's ItemCount (one small read each; Setup's alone), with the sentence for any that has grown. @param {Probe} probe @param {Record<string, string>} titles */
 async function listSizes(probe, titles) {
-  const read = await Promise.all(Object.entries(titles).filter(([key]) => key !== 'logoLibrary').map(async ([, title]) => ({ title, answer: await probe(null, `/web/lists/getbytitle('${title.replace(/'/g, "''")}')?$select=ItemCount`) })));
-  const counts = read.filter(({ answer }) => answer.ok).map(({ title, answer }) => ({ title, count: Number(answer.data?.ItemCount ?? 0) }));
+  const { lists } = await readListSizes(probe, Object.fromEntries(Object.entries(titles).filter(([key]) => key !== 'logoLibrary')));
+  const counts = lists.filter(({ count }) => count !== null);
   const warnings = counts.map(({ title, count }) => sizeWarning(title, count)).filter(Boolean);
   const list = counts.map(({ title, count }) => `${title} ${count.toLocaleString('en-US')}`).join(', ');
   return `${warnings.length ? `${warnings.join(' ')} ` : ''}Items in each list: ${list}.`;

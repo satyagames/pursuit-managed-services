@@ -703,7 +703,8 @@ test('admin preview steps through the questions, shows the right answers, and ne
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
   // Content opens on the live client, whose activities these are.
-  await page.getByRole('tab', { name: 'Content' }).click();
+  await page.evaluate(() => { window.location.hash = '#content'; }); // (Prompt 45: Content is Activities inside the client; its old address opens it)
+  await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
   await page.locator('.row').filter({ hasText: "Alpha's History" }).getByRole('button', { name: 'Preview' }).click();
 
   const dialog = page.locator('dialog');

@@ -1,27 +1,32 @@
-// The admin page's tabs (Prompt 44): the one list of them. Each tab's id (its address, `#<id>`), its label, its icon (admin/Icon.svelte), the
-// actions that open it (the role matrix's, through TAB_ACTIONS in lib/access/scope.js, which a tab shows for when the person may at least look
-// at one), and its place in the bar, the Menu and "the first tab a person sees". AdminApp.svelte draws the bar, the Menu and the panel from it,
+// The admin page's tabs (Prompt 44; four since Prompt 45): the one list of them. Each tab's id (its address, `#<id>`), its label, the role
+// matrix's screens it holds (TAB_ACTIONS in lib/access/scope.js: a tab shows when the person may at least look at one of them), and its place in
+// the bar, the Menu and "the first tab a person sees". AdminApp.svelte draws the bar, the Menu and the panel from it,
 // and lib/admin/router.ts reads addresses by it. Plain data and JSDoc, no DOM, no request; the participant page never imports it.
 //
 // What is not here, and why: the screen each tab shows. lib/admin is a lower layer than the screens (scripts/test-boundaries.js), so the panel
 // is chosen in AdminApp.svelte by the tab's id, and scripts/test-admin-router.js holds every tab to a panel there.
 
-import { TAB_ACTIONS } from '../access/scope.js';
+import { tabAllowed } from '../access/scope.js';
 
 /**
- * The tabs in the bar's order: the day's work first. Content is the old Activities and Content tabs in one, scoped by client (Phase 5b); its
- * address carries its view (lib/admin/admin-content-views.js). `legacy` says whether the PIN's legacy admin, who has no access read, sees it.
- * @typedef {'today' | 'clients' | 'content' | 'guests' | 'results' | 'users'} TabId
- * @type {readonly { id: TabId, title: string, icon: string, actions: readonly string[], legacy: boolean }[]}
+ * The tabs in the bar's order (Prompt 45: four, words only). `screens` are the role matrix's screens (TAB_ACTIONS) a tab holds: Clients holds
+ * the clients' list and each client's workspace, whose tabs were the Content and Guests and QR tabs until Prompt 45 (lib/admin/workspace.js),
+ * so it shows for whoever may open any of the three. `legacy` says whether the PIN's legacy admin, who has no access read, sees it.
+ * @typedef {'today' | 'clients' | 'results' | 'users'} TabId
+ * @type {readonly { id: TabId, title: string, screens: readonly string[], legacy: boolean }[]}
  */
 export const ADMIN_TABS = Object.freeze([
-  Object.freeze({ id: 'today', title: 'Today', icon: 'calendar-check', actions: TAB_ACTIONS.today, legacy: true }),
-  Object.freeze({ id: 'clients', title: 'Clients', icon: 'building', actions: TAB_ACTIONS.clients, legacy: true }),
-  Object.freeze({ id: 'content', title: 'Content', icon: 'layers', actions: TAB_ACTIONS.content, legacy: true }),
-  Object.freeze({ id: 'guests', title: 'Guests and QR', icon: 'qr', actions: TAB_ACTIONS.guests, legacy: true }),
-  Object.freeze({ id: 'results', title: 'Results', icon: 'bar-chart', actions: TAB_ACTIONS.results, legacy: true }),
-  Object.freeze({ id: 'users', title: 'People', icon: 'users', actions: TAB_ACTIONS.users, legacy: false }),
+  Object.freeze({ id: 'today', title: 'Today', screens: Object.freeze(['today']), legacy: true }),
+  Object.freeze({ id: 'clients', title: 'Clients', screens: Object.freeze(['clients', 'content', 'guests']), legacy: true }),
+  Object.freeze({ id: 'results', title: 'Results', screens: Object.freeze(['results']), legacy: true }),
+  Object.freeze({ id: 'users', title: 'People', screens: Object.freeze(['users']), legacy: false }),
 ]);
+
+/** Whether a person's role opens a tab: any of its screens. @param {any} access @param {string} id */
+export const tabShown = (access, id) => (ADMIN_TABS.find((tab) => tab.id === id)?.screens ?? [id]).some((screen) => tabAllowed(access, screen));
+
+/** The tabs a person's role opens, in the bar's order. @param {any} access */
+export const tabsShown = (access) => ADMIN_TABS.filter((tab) => tabShown(access, tab.id));
 
 /** The tab a page with no address, and no tab it may open, falls back to. */
 export const DEFAULT_TAB = 'today';

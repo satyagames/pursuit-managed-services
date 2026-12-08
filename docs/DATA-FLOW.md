@@ -110,7 +110,7 @@ shows (shares, headlines, the correct answer, a scale's average, a ranking's sup
 `lib/results/participant-names.js` and are on the admin view only: the wall (full screen, and `#live-display/<id>/wall`) is given none.
 
 The files: the leader report reads the session in 4 requests (`lib/exports/leader-report-data.js`), counts with `lib/exports/leader-report.js` (the
-counting rules it prints on its last page), lays out with `lib/exports/leader-report-layout.js` and draws with jsPDF. The Live display's summary pack
+counting rules it prints on its last page), lays out with `lib/exports/leader-report-layout.js` (its page frame in `leader-report-frame.js`, one part a section) and draws with jsPDF. The Live display's summary pack
 (PDF and PowerPoint) and Summary by activity (CSV) are `lib/exports/resultsExport.js`, from the same chart model and `lib/results/export-summary.js`.
 All of them are made in the browser on demand and stored nowhere.
 
@@ -267,7 +267,7 @@ minutes; a 429 or 503's `Retry-After` is a floor (15 minutes at most). One timer
 
 ## What a long list reads (Prompt 26)
 
-People reads `PEOPLE_INDEX`, one batch (`lib/admin/list-index.js`); its chips, search and filters run over that in memory, and it draws five. Results reads `RESULTS_INDEX`, draws five shut cards, and reads a session (its answers, its codes, the names it needs) when its card opens; the first of a page opens by itself, and the live one too. An opened card stays in memory when the person pages away. Clients and Content draw at once from what the page last read, and read behind it. The participant page holds the activities' content for five minutes, or until its watch reports a change.
+People reads `PEOPLE_INDEX`, one batch (`lib/admin/list-index.js`); its chips, search and filters run over that in memory, and it draws five. Results reads `RESULTS_INDEX`, draws five shut cards, and reads a session (its answers, its codes, the names it needs) when its card opens; the first of a page opens by itself, and the live one too. An opened card stays in memory when the person pages away. Clients and Content draw at once from what the page last read, and read behind it. Every admin screen that reads a list does so through one loader (Prompt 51: `createLoader`, `lib/admin/loader.svelte.ts`, over `lib/admin/loader-core.js`): what is held first, the read behind it, and an empty first answer read once more after a short pause before the screen says it is empty (not for a role that reaches only some clients); its skeleton, error and empty words are drawn by `admin/ui/AsyncPanel.svelte`. A screen with a timer (Guests & QR, Results) keeps it; the loader does the first read and the reads it is asked for. The participant page holds the activities' content for five minutes, or until its watch reports a change.
 
 ## When things go wrong
 

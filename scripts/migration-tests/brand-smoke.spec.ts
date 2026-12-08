@@ -44,7 +44,7 @@ test('smoke: choose, crop and save a hero and a logo; the preview shows them; a 
   await openAdmin(page, local, 'Clients');
   // The upload is sent on to the server as it is (Playwright's WebKit cannot read a Blob request body to forward it by hand).
   await page.route('**/api/uploads/logo**', (route) => route.continue({ url: `${local.api}/api/uploads/logo${new URL(route.request().url()).search}` }));
-  await page.locator('.row').filter({ hasText: 'Kroger' }).getByRole('button', { name: 'Brand' }).click();
+  await page.locator('.client-card').filter({ hasText: 'Kroger' }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
   await expect(page.frameLocator('iframe[data-device]').getByRole('heading', { name: 'Hi Jane Doe!' })).toBeVisible();
 
   // A busy photo as a hero: where WebP can be made it is fitted under the cap; Safari cannot make WebP, so it says so, in words, and nothing changes.

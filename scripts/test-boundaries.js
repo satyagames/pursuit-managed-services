@@ -45,7 +45,9 @@ export const DATA_DOORS = ['lib/data/dataService.js', 'lib/data/read-groups.js',
 
 /**
  * The exceptions, each one an edge `from -> to` (paths under migration/src) and why it is allowed. Each is a module placed in a higher layer than
- * the code that needs it; moving it is a structural change for its own commit (see docs/REFACTOR-44.md, "Chosen not to do").
+ * the code that needs it; moving it is a structural change for its own commit (see docs/REFACTOR-44.md, "Chosen not to do"). Prompt 51 moved the
+ * fiscal period and the CSV cell down; it measured the data layer's three below (the picture names, the check's record ids, the Art of the Possible
+ * answer) and left them, because each move changes the participant page's bytes, which that prompt pins (docs/REFACTOR-51.md, Phase B).
  */
 export const ALLOWED = [
   ['lib/data/pictures.js', 'lib/brand/asset-names.js', 'the data layer names an uploaded picture by the brand\'s naming rule (sha-256 and slot); the rule has no state and no other import but asset-specs.js'],
@@ -53,10 +55,6 @@ export const ALLOWED = [
   ['lib/data/responses.js', 'lib/participant/confidence-check.js', 'the answer readers tell a check\'s records (@before, @after) from an activity\'s'],
   ['lib/data/today.js', 'lib/participant/confidence-check.js', 'Go live adds the client\'s confidence check to the session'],
   ['lib/data/responses.js', 'lib/participant/aop-answer.js', 'the answer readers decode an Art of the Possible answer by the format the pager stores'],
-  ['lib/results/dashboard-model.js', 'lib/exports/leader-report.js', 'the dashboard counts exactly as the leader report does (COUNTING_RULES, decision of Prompt 21 Phase 5)'],
-  ['lib/results/dashboard-model.js', 'lib/admin/session-plan.js', 'the fiscal period of a session (periodOf) is defined with the session plan'],
-  ['lib/results/index-math.js', 'lib/admin/session-plan.js', 'the fiscal period of a session (periodOf) is defined with the session plan'],
-  ['lib/results/session-summary.js', 'lib/admin/session-plan.js', 'the fiscal period of a session (periodOf) is defined with the session plan'],
   ['lib/setup/setupData.ts', 'setup/sample-picture-data.ts', 'the sample pictures are data (generated), kept beside Setup\'s screens by Phase 10f'],
   ['App.svelte', 'dev/Styleguide.svelte', 'the styleguide is a development page: App.svelte imports it only under import.meta.env.DEV, so no build carries it'],
 ];

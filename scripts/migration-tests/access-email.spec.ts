@@ -160,7 +160,7 @@ test.describe('Email them about this', () => {
     const fake = await site(me('pulmathur', 'Mathur, Pulkit'));
     await open(page, fake);
     await page.getByRole('tab', { name: 'Clients' }).click();
-    await page.getByRole('button', { name: 'Sessions and team: Kroger' }).click();
+    await page.getByRole('button', { name: 'View details: Kroger' }).click();
     await page.locator('.part__head').getByRole('button', { name: 'Add team member' }).click();
     await expect(page.getByRole('checkbox', { name: 'Email them about this' })).not.toBeChecked();
     await page.getByLabel('Search people').fill('milder');

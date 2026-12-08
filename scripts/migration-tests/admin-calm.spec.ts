@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { openAdmin, startLocal, stopLocal, type Local } from './admin-local.js';
+import { chooseTab, openAdmin, startLocal, stopLocal, type Local } from './admin-local.js';
 
 // Prompt 38: the admin page, calm and premium. On the built admin page and the local server's sample data: no sideways scroll at 1024, 1280 and
 // 1440 px on any tab; axe finds nothing (contrast included) on each tab; every control drawn as an icon alone has a name; the sticky bar never hides
@@ -12,7 +12,7 @@ import { openAdmin, startLocal, stopLocal, type Local } from './admin-local.js';
 
 const pictures = fileURLToPath(new URL('../../test-results/admin/calm/', import.meta.url));
 const WIDTHS = [1024, 1280, 1440] as const;
-const TABS = ['Today', 'Clients', 'Content', 'Guests and QR', 'Results'];
+const TABS = ['Today', 'Clients', 'Results'];
 
 let local: Local | undefined;
 test.beforeEach(async () => { local = await startLocal(); });
@@ -60,9 +60,13 @@ test('axe finds nothing on each tab, and every icon-only control has a name', as
   }
 });
 
+// (Prompt 45: Today has no bottom bar (design pages 1 and 2); the sticky bar is a form's, so a client's New session is the one measured.)
 test('the sticky bar never hides the focused field, and holds one primary action', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 640 });
   await openAdmin(page, local!);
+  await openTab(page, 'Clients');
+  await page.getByRole('button', { name: 'View details: Kroger' }).click();
+  await page.getByRole('button', { name: 'Add session' }).click();
   const bar = page.getByTestId('sticky-bar');
   await expect(bar).toBeVisible();
   await expect(bar.locator('.btn--primary')).toHaveCount(1);
@@ -72,7 +76,7 @@ test('the sticky bar never hides the focused field, and holds one primary action
     const [box, top] = await Promise.all([field.boundingBox(), bar.evaluate((element) => element.getBoundingClientRect().top)]);
     expect(box!.y + box!.height, 'the focused field is above the bar').toBeLessThanOrEqual(top);
   }
-  await page.screenshot({ path: `${pictures}today-bar-1024.png` });
+  await page.screenshot({ path: `${pictures}new-session-bar-1024.png` });
 });
 
 test('Esc closes a more menu and a dialog, and the focus goes back to what opened it', async ({ page }) => {
@@ -86,7 +90,7 @@ test('Esc closes a more menu and a dialog, and the focus goes back to what opene
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(more).toBeFocused();
-  await openTab(page, 'Content');
+  await chooseTab(page, 'Content');
   await page.getByRole('button', { name: 'Add activity' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();

@@ -33,9 +33,9 @@
 
 <!-- (Prompt 39: the switch sits in each view's title row, beside its controls, not above it.) -->
 {#snippet viewSwitch()}
-  <div class="results-views" role="group" aria-label="Results view">
-    <button class="btn btn--small results-views__choice" type="button" aria-pressed={view === 'dashboard'} onclick={() => { chosen = 'dashboard'; }}>Dashboard</button>
-    <button class="btn btn--small results-views__choice" type="button" aria-pressed={view === 'sessions'} onclick={() => { chosen = 'sessions'; }}>Sessions</button>
+  <div class="adm-seg results-views" role="group" aria-label="Results view">
+    <button class="results-views__choice" type="button" aria-pressed={view === 'dashboard'} onclick={() => { chosen = 'dashboard'; }}>Dashboard</button>
+    <button class="results-views__choice" type="button" aria-pressed={view === 'sessions'} onclick={() => { chosen = 'sessions'; }}>Sessions</button>
   </div>
 {/snippet}
 {#if view === 'dashboard'}
@@ -46,16 +46,11 @@
 
 <style>
   .results-views {
-    display: flex;
     flex: none;
-    gap: var(--adm-s1);
   }
 
-  /* (Prompt 38: the chosen view in the primary wash, not a black fill; it is also aria-pressed.) */
-  .results-views__choice[aria-pressed='true'] {
-    border-color: var(--adm-green);
-    background: var(--adm-green-wash);
-    color: var(--adm-text);
-    box-shadow: inset 0 0 0 1px var(--adm-green);
+  /* (Prompt 45, design page 20: a segmented control, the chosen view filled with the primary; it is also aria-pressed.) */
+  .results-views__choice {
+    min-height: 44px;
   }
 </style>

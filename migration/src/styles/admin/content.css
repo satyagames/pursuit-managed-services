@@ -49,13 +49,6 @@
   margin-bottom: 1rem;
 }
 
-.content-bar__pick {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem;
-}
-
 .content-working {
   margin: 0 0 0.75rem;
   padding: 0.5rem 0.9rem;
@@ -69,7 +62,7 @@
   gap: 1.5rem;
 }
 
-/* Prompt 39: the activities 5 of the page's 12 columns, the questions 7, on one top line. */
+/* Prompt 45 (design page 7): the activities and the questions half and half of the page's 12 columns, on one top line (Prompt 39 had 5 and 7). */
 @media (min-width: 960px) {
   .content-layout {
     grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -78,13 +71,17 @@
   }
 
   .content-layout > .content-activities {
-    grid-column: span 5;
+    grid-column: span 6;
     min-width: 0;
   }
 
   .content-layout > .content-detail {
-    grid-column: span 7;
+    grid-column: span 6;
     min-width: 0;
+    padding: var(--adm-s5);
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius);
+    background: var(--adm-surface);
   }
 }
 
@@ -94,9 +91,20 @@
   font-size: 1.15rem;
 }
 
+/* Prompt 45 (design page 7): an activity on one line from 1200 px: its place, its name and line, Live, Preview, the arrows and its menu. */
 .activity {
   flex-wrap: wrap;
   align-items: center;
+}
+
+@media (min-width: 1200px) {
+  .content-activities .activity {
+    flex-wrap: nowrap;
+  }
+
+  .content-activities .activity__actions {
+    flex: 0 0 auto;
+  }
 }
 
 
@@ -118,6 +126,28 @@
   flex: 1 0 100%;
 }
 
+/* The arrows are bare (design page 7): no edge until hovered. */
+.activity__actions .btn--icon {
+  border-color: transparent;
+  background: transparent;
+  color: var(--adm-primary);
+}
+
+.activity__actions .btn--icon:hover:not(:disabled) {
+  border-color: var(--adm-line);
+}
+
+/* (Prompt 45 recheck, design page 7: "Live" beside an activity's switch is in the primary, as the switch is; "Off" stays ink.) */
+.activity .switch input:checked ~ .switch__text {
+  color: var(--adm-primary);
+}
+
+/* (Prompt 45 recheck: an arrow that cannot move stays bare, only its arrow greyed, not a grey box.) */
+body.admin .activity__actions .btn--icon:disabled {
+  border-color: transparent;
+  background: transparent;
+}
+
 .activity__actions .btn--danger {
   margin-left: auto;
 }
@@ -136,7 +166,7 @@
     z-index: 2;
     margin-bottom: 0.5rem;
     padding-block: 0.25rem 0.5rem;
-    background: var(--adm-bg);
+    background: var(--adm-surface);
   }
 
   .content-activities::after {

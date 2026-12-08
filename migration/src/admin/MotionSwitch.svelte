@@ -9,12 +9,14 @@
    * shows the new state at once and saves it; if the save fails it goes back to the saved state and says so. A missing or damaged value
    * reads as On. The participant page applies it at its next load.
    */
-  let { client, help = false, compact = false, onSaved, onToast }: {
+  let { client, help = false, compact = false, row = false, onSaved, onToast }: {
     client: Client;
     /** One line under it saying what it does (Brand Studio). */
     help?: boolean;
     /** The small form for the Controls panel of Today. */
     compact?: boolean;
+    /** (Prompt 45) A setting's row in Today's Session settings: its name and one line, and the switch on the right (design page 1). */
+    row?: boolean;
     /** The client as written. */
     onSaved: (client: Client) => void;
     onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
@@ -40,6 +42,15 @@
   }
 </script>
 
+{#if row}
+<div class="adm-switch-row">
+  <div><strong id="{uid}-name">Animations</strong><p class="muted small">Screen changes and confetti on participants' devices. Turn off for a quieter session.</p></div>
+  <button
+    class="adm-switch" type="button" role="switch" aria-checked={on} aria-busy={pending !== null} aria-labelledby="{uid}-name" data-testid="motion-switch"
+    onclick={() => void flip()}
+  >{on ? 'On' : 'Off'}</button>
+</div>
+{:else}
 <div class="motion-switch" class:motion-switch--compact={compact}>
   <button
     class="btn motion-switch__button"
@@ -55,6 +66,7 @@
     <p class="muted small" id="{uid}-help">Turns the screen transitions and the celebration confetti on or off for participants. People whose device asks for reduced motion never see them.</p>
   {/if}
 </div>
+{/if}
 
 <style>
   .motion-switch {

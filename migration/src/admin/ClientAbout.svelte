@@ -9,7 +9,9 @@
   // has clients.manage (a Super admin, an Admin) types them, with the values other clients already use offered as suggestions; anyone else sees them to
   // read. Saved with the client update and written to the audit list (lib/admin/client-tags.js); the data layer's guard asks the same again.
   type Tags = { industry: string; region: string };
-  let { client, clients = [], access = null, onSaved, onToast }: {
+  let { client, clients = [], access = null, onSaved, onToast, onEdit }: {
+    /** (Prompt 45) Edit: the client's own editor (its name and words), from the card's corner as the design has it. */
+    onEdit?: () => void;
     client: { id: string; name: string; industry?: string | null; region?: string | null };
     /** Every client read, for the suggestions. */
     clients?: { industry?: string | null; region?: string | null }[];
@@ -43,8 +45,8 @@
   }
 </script>
 
-<section class="card about" aria-labelledby="about-heading">
-  <h4 id="about-heading">Industry and region</h4>
+<section class="adm-card about" aria-labelledby="about-heading">
+  <div class="about__head"><h3 id="about-heading">Industry and region</h3>{#if onEdit && mayEdit}<button class="btn" type="button" onclick={onEdit}>Edit</button>{/if}</div>
   {#if mayEdit}
     <form class="about__form" onsubmit={(event) => void save(event)} novalidate>
       {#each TAGS as tag (tag.key)}
@@ -69,12 +71,16 @@
 </section>
 
 <style>
-  .about {
-    padding: 1rem;
+  .about__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--adm-s3);
+    margin-bottom: var(--adm-s3);
   }
 
-  .about h4 {
-    margin: 0 0 0.75rem;
+  .about__head h3 {
+    margin: 0;
   }
 
   .about__form {

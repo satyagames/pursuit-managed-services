@@ -21,7 +21,7 @@ test.afterEach(async () => { await stopLocal(local); });
 
 export async function openBrand(page: Page, name = 'Kroger') {
   await openAdmin(page, local, 'Clients');
-  await page.locator('.row').filter({ hasText: name }).getByRole('button', { name: 'Brand' }).click();
+  await page.locator('.client-card').filter({ hasText: name }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
   await expect(page.getByRole('heading', { name: new RegExp(`Brand · ${name}`) })).toBeVisible();
 }
 
@@ -755,7 +755,8 @@ test('the unsaved-changes guard: leaving by tab, by Back or by Lock asks first; 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Keep editing' })).toBeFocused();
   await dialog.getByRole('button', { name: 'Keep editing' }).click();
-  await expect(page.getByRole('tab', { name: 'Content' }), '(Phase 18: Brand is a view of Content)').toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Clients', exact: true }), "(Prompt 45: Brand is a tab of a client's workspace, in Clients)").toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#ws-tab-brand')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByLabel('Primary', { exact: true })).toHaveValue('#8B2F6F');
 
   await page.getByRole('button', { name: 'Lock' }).click();
@@ -775,7 +776,7 @@ test('the unsaved-changes guard: leaving by tab, by Back or by Lock asks first; 
   expect((await ds.getClient('c-kroger')).theme.primary, 'nothing was saved').toBe('#045BCC');
   // And once saved there is nothing to ask.
   await page.getByRole('tab', { name: 'Clients' }).click();
-  await page.locator('.row').filter({ hasText: 'Kroger' }).getByRole('button', { name: 'Brand' }).click();
+  await page.locator('.client-card').filter({ hasText: 'Kroger' }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
   await page.getByRole('button', { name: /Plum/ }).click();
   await save(page).click();
   await expect(status(page)).toHaveText('All changes saved');
@@ -1082,7 +1083,8 @@ test('an answer tile\'s picture can be uploaded in Content: cropped to 480 x 320
   const byPicture: string[] = [];
   page.on('request', (request) => { if (/[?&]imageUrl=/i.test(request.url())) byPicture.push(request.url()); });
   await openAdmin(page, local, 'Content');
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: "Domino's" });
+  await page.evaluate(() => { window.location.hash = '#clients/dominos/activities'; }); // (Prompt 45: a client is opened by its address)
+  await expect(page.locator('#workspace-heading')).toHaveText("Domino's");
   await page.getByRole('button', { name: 'Add activity' }).click();
   await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill('Which logo?');
   await page.getByRole('dialog').getByRole('button', { name: 'Add activity' }).click();

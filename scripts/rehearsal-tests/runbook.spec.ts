@@ -470,7 +470,7 @@ test('a site of version 2 (the 10i note\'s case): the plan, Create, raised to ve
   await page.goto(`${FOLDER_URL}/admin.html`);
   await page.getByRole('textbox', { name: 'PIN' }).fill(PIN);
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await page.getByRole('radio', { name: /Guests scan a personal QR/ }).check();
+  await page.getByRole('radio', { name: 'Personal QR code' }).check();
   await expect.poll(() => fake.item('sessions', sessionId)?.ParticipationMode).toBe('client-visit');
   await page.getByRole('tab', { name: 'Guests and QR', exact: true }).click();
   await page.getByLabel('Paste names').fill('Jordan Lee');
@@ -581,7 +581,7 @@ test('the 10j note\'s case, the PCOE site of version 3: the pages replaced, Setu
   await page.goto(`${FOLDER_URL}/admin.html`);
   await page.getByRole('textbox', { name: 'PIN' }).fill(PIN);
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await page.getByRole('radio', { name: /Guests scan a personal QR/ }).check();
+  await page.getByRole('radio', { name: 'Personal QR code' }).check();
   await expect.poll(() => fake.item('sessions', sessionId)?.ParticipationMode).toBe('client-visit');
   await page.getByRole('tab', { name: 'Guests and QR', exact: true }).click();
   await page.getByLabel('Paste names').fill('Jordan Lee');
@@ -680,7 +680,7 @@ test('the runbook\'s note for the PCOE site (Phase 11a): the pages replaced, Set
   await page.goto(`${FOLDER_URL}/admin.html`);
   await page.getByRole('textbox', { name: 'PIN' }).fill(PIN);
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await page.getByRole('radio', { name: /Guests scan a personal QR/ }).check();
+  await page.getByRole('radio', { name: 'Personal QR code' }).check();
   await expect.poll(() => fake.item('sessions', sessionId)?.ParticipationMode).toBe('client-visit');
   await page.getByRole('tab', { name: 'Guests and QR', exact: true }).click();
   await page.getByLabel('Paste names').fill('Mike A');

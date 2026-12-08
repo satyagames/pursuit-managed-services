@@ -41,11 +41,17 @@
     padding: 0 0.25rem;
     border: 0;
     background: transparent;
-    color: var(--adm-link);
+    /* (Prompt 45 recheck, design page 5: the way back is quiet grey like the rest of the trail, underlined under the pointer or the focus.) */
+    color: var(--adm-ink-2);
     font: inherit;
-    text-decoration: underline;
+    text-decoration: none;
     text-underline-offset: 0.2em;
     cursor: pointer;
+  }
+
+  .crumbs__link:is(:hover, :focus-visible) {
+    color: var(--adm-ink);
+    text-decoration: underline;
   }
 
   .crumbs__here {

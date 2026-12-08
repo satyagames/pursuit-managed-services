@@ -61,8 +61,11 @@
     white-space: nowrap;
   }
 
+  /* (Prompt 45 recheck, design page 18: an end of the pages is drawn as every disabled button is, grey on grey.) */
   .pager__button[aria-disabled='true'] {
-    opacity: 0.55;
+    border-color: var(--adm-disabled-bg);
+    background: var(--adm-disabled-bg);
+    color: var(--adm-disabled-text);
     cursor: not-allowed;
   }
 

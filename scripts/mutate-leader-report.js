@@ -24,10 +24,12 @@ const NAMES = path.join(LIB, 'results', 'participant-names.js');
 const TESTS = path.join(ROOT, 'scripts', 'test-leader-report.js');
 /** Prompt 44: the parts leader-report.js passes on. */
 const REPORT_PARTS = ['leader-report-text.js', 'leader-report-csv.js'].map((file) => path.join(LIB, 'exports', file));
+// Prompt 51: the CSV cell's rule moved from leader-report-csv.js to lib/results/csv-cell.js, which it passes on: its mutations are made there.
+REPORT_PARTS.push(path.join(LIB, 'results', 'csv-cell.js'));
 /** Prompt 44: the files that pass on parts which were their own lines, and those parts. */
 const PASSED_ON = {
   'migration/src/lib/exports/resultsExport.js': ['migration/src/lib/exports/summary-pack.js', 'migration/src/lib/exports/summary-csv.js'],
-  'migration/src/lib/exports/leader-report.js': ['migration/src/lib/exports/leader-report-text.js', 'migration/src/lib/exports/leader-report-csv.js'],
+  'migration/src/lib/exports/leader-report.js': ['migration/src/lib/exports/leader-report-text.js', 'migration/src/lib/exports/leader-report-csv.js', 'migration/src/lib/results/csv-cell.js'],
   'migration/src/lib/results/results-chart-model.js': ['migration/src/lib/results/chart-answers.js', 'migration/src/lib/results/chart-words.js'],
 };
 
@@ -146,19 +148,19 @@ const MUTATIONS = [
   ["The leader report prints no headline above a chart",
     "rows.push(...marked(paragraph(chart.headline,",
     "rows.push(...marked(paragraph('',",
-    { file: "migration/src/lib/exports/leader-report-layout.js", tests: ["scripts/test-leader-report-charts.js"] }],
+    { file: "migration/src/lib/exports/leader-report-activities.js", tests: ["scripts/test-leader-report-charts.js"] }],
   ["The leader report prints no \"N of M got it right first time\"",
     "if (chart.gradedLine) rows.push(",
     "if (false) rows.push(",
-    { file: "migration/src/lib/exports/leader-report-layout.js", tests: ["scripts/test-leader-report-charts.js"] }],
+    { file: "migration/src/lib/exports/leader-report-activities.js", tests: ["scripts/test-leader-report-charts.js"] }],
   ["The leader report draws its bars in the client's colour",
     "chartFigure(chart, { x, width, palette, measure: figureMeasure,",
     "chartFigure(chart, { x, width, palette: { ...palette, primary: accent, tint: accent, correct: accent }, measure: figureMeasure,",
-    { file: "migration/src/lib/exports/leader-report-layout.js", tests: ["scripts/test-leader-report-charts.js"] }],
+    { file: "migration/src/lib/exports/leader-report-frame.js", tests: ["scripts/test-leader-report-charts.js"] }],
   ["The last page does not say what the Live display's files count",
     "const notes = [...report.rules, LIVE_FILES_NOTE, ...report.notes,",
     "const notes = [...report.rules, ...report.notes,",
-    { file: "migration/src/lib/exports/leader-report-layout.js", tests: ["scripts/test-leader-report-charts.js"] }],
+    { file: "migration/src/lib/exports/leader-report-counting.js", tests: ["scripts/test-leader-report-charts.js"] }],
   ["A correct answer is drawn without its tick",
     "items.push({ kind: 'tick', x: tagX,",
     "if (false) items.push({ kind: 'tick', x: tagX,",
@@ -219,19 +221,19 @@ const MUTATIONS = [
   ["Page 1 of the leader report lists every activity, however many, and runs onto a second page",
     "while (shown > 0 && sum(coverRows(shown).map((box) => box.h)) > room) shown -= 1;",
     "while (false) shown -= 1;",
-    { file: "migration/src/lib/exports/leader-report-layout.js", tests: ["scripts/test-leader-report-glance.js"] }],
+    { file: "migration/src/lib/exports/leader-report-glance.js", tests: ["scripts/test-leader-report-glance.js"] }],
   ["A question of the leader report is not framed as one card",
     "      if (whole.h <= BOTTOM - (PAGE.top + HEADER)) {",
     "      if (false) {",
-    { file: "migration/src/lib/exports/leader-report-layout.js", tests: ["scripts/test-leader-report-glance.js"] }],
+    { file: "migration/src/lib/exports/leader-report-activities.js", tests: ["scripts/test-leader-report-glance.js"] }],
   ["The leader report's rules wear the client's colour again",
     "  const GREEN = palette.brand;",
     "  const GREEN = accent;",
-    { file: "migration/src/lib/exports/leader-report-layout.js", tests: ["scripts/test-leader-report-glance.js"] }],
+    { file: "migration/src/lib/exports/leader-report-frame.js", tests: ["scripts/test-leader-report-glance.js"] }],
   ["A graded activity of the leader report has no scoreboard",
     "    if (found.scoreboard) block(",
     "    if (false) block(",
-    { file: "migration/src/lib/exports/leader-report-layout.js", tests: ["scripts/test-leader-report-glance.js"] }],
+    { file: "migration/src/lib/exports/leader-report-activities.js", tests: ["scripts/test-leader-report-glance.js"] }],
   ["The pack puts more than four cards on a page",
     "const CARDS_A_PAGE = 4;",
     "const CARDS_A_PAGE = 99;",

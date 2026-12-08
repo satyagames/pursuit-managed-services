@@ -40,10 +40,10 @@ async function site() {
 async function openContent(page: Page, fake: Fake) {
   await page.route('https://img.test/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320"><rect width="480" height="320" fill="#0B648F"/></svg>' }));
   await serveSharePoint(page, fake);
-  await page.goto(`${pageUrl('admin.html')}#content`);
+  await page.goto(`${pageUrl('admin.html')}#clients/kroger/activities`); // (Prompt 45: Kroger's Activities, by its address)
   await page.getByRole('textbox', { name: 'PIN' }).fill(PIN);
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Kroger' });
+  await expect(page.locator('#workspace-heading')).toHaveText('Kroger');
   await page.locator(`[data-activity="${SECTION}"] .activity__select`).click();
   await expect(rowOf(page, MANY)).toBeVisible();
 }

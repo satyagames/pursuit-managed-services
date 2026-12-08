@@ -174,7 +174,60 @@ JSON) stops the page with `PMS-CFG-002`, because falling through on an error is 
 
 ## Setup (`setup.html`)
 
-Setup opens even when the others stop, and says the problem in full. Its steps, in order:
+Setup opens even when the others stop, and says the problem in full. Since Prompt 50 it has the admin page's black bar, a rail of its areas (on a
+laptop beside the cards, on a narrow window above them), each with its state in a word (Ready, Needs attention, Optional, Not checked), and one card
+for each area. On a site whose settings and lists are right it opens on the **Overview**, with the rail's Set up group folded (its cards stay on the
+page); on one that is not, Set up comes first. The Overview reads nothing more as the page opens: the version of the lists and the live session come
+from the one read of the settings item, the admins from their one read. It shows the next one or two steps, the check (once Check Lists has run), the
+picture library, the build, the admins, the live session (names after Refresh) and, after **Read sizes** (one small read of each list and of the
+library), each list's item count: Fine under 3,000, Getting full from 3,000, Near the limit from 4,500, with SharePoint's 5,000 list-view limit beside
+it. **Refresh** reads the Overview again. Its **Lock this page** card says to delete `setup.html` or limit it to site owners, with the folder's address
+to copy, until dismissed for the visit.
+
+**Manage** (Prompt 50, Phase B on) is a site owner's: the signed-in account is a site collection administrator or in the site's owners group, as
+the access read on load already says (or, where the access lists are not read, one more read with the first Manage action). Anyone else sees "Ask a
+site owner. These tools delete data." and every Manage button off; on the local server the developer may use them. **Sessions** reads nothing until
+**Read sessions**: then every session's index columns, the clients' names and the settings item in one `$batch`, and, for the rows on the page (20),
+their iPads and guest codes in one `$batch` and their answer items in one read, for up to 20 sessions at a time. Every delete goes through one
+safety pattern: a preview that only reads (Results' own Delete session plan of each session), a backup (required for more than one session, a nudge
+for one), the exact phrase typed (`DELETE 3 SESSIONS`), the numbers read again just before each session is written, a paced run (children first,
+the session item last) with Stop, and a report. A 403 names the list. **Clear the live session** (typed `CLEAR LIVE SESSION`) empties
+`ActiveSessionId` and `ActiveClientId` in the settings item, which stays; **Expire unused guest codes** marks the codes nobody scanned of ended
+sessions used and expired, one write each, and deletes nothing.
+
+**Clients** (Phase C) reads nothing until **Read clients**: then the clients, the sessions' and the activities' client columns, the answer options'
+questions and pictures, the iPads' clients and the settings item in one `$batch`, and the answer items' keys in one read. **Delete client...** on a
+row deletes the client for good, children first: each of its sessions as above, then its answer options, questions and activities, then the picture
+files in the library that are its own (named for it by Brand Studio and used by no other client; to the site's recycle bin), then the client item.
+It asks for the client's exact name and always needs a backup taken in this visit; the live client is refused. Items of a session deleted earlier
+by hand are not found by the client's id (`ClientId` is not indexed on those lists): Cleanup finds them. **Remove sample clients** deletes the
+sample Kroger and Domino's the same way, only while nobody has confirmed them (`REMOVE SAMPLE CLIENTS`). **Cleanup** reads only on **Scan for
+orphans**: each list a rule names (its id and the column it points by) in one `$batch`, then the answer items of the sessions that are gone, by
+session. An orphan points to a session, client, activity or question that is not there (an activity with no client is shared, never one; the live
+session's items never are). **Delete orphans...** scans again, refuses a scan that differs, and deletes list by list, children first, after the
+site's list prefix is typed (`DELETE ORPHANS` where the lists have none); a guest's picture goes before the guest's row. The rules are
+`migration/src/lib/setup/orphans.js`; the access lists, the audit list and the settings item are never scanned.
+
+**Backup** (Phase D) reads the clients, activities, questions, answer options and sessions (and, with **Include answers**, on by default, the
+iPads) in one `$batch`, then each session's answer items by its indexed `SessionId`, one read a session. It reads the file back (it must parse and
+hold as many records of each list as were read) before it says "Backup ready" and downloads `pms-backup-<site>-<yyyy-mm-dd-hhmm>.json`. The file
+is the seed file `npm run export:sharepoint` makes, `{ "version": 1, "data": ... }`, so **Moving content made on another copy** imports it: the
+content lists where they are missing, nothing else. It holds no admin and no PIN hash, and no picture file. A backup taken in this visit (the page
+remembers it until it is closed) is what a client delete, and a delete of more than one session, need. The **PIN list** shows the admins by name;
+**Change PIN** writes a new item with the new hash and then deletes the old one, so the admin is never without a PIN that works; **Remove** asks for
+the admin's exact name and refuses the last admin. Neither touches the access lists. **This copy of the app** has **Copy as pms-config.txt**: the
+settings the file or the build gave, in the file's own format, shown and copied; the file is never written from the page.
+
+**Activity** (Phase E) lists what this page did in this visit, newest first: each action's time, what it was, how it ended in a word (Done,
+Stopped, Refused, Not run: the numbers changed, Failed) and its counts in words. Every action that writes adds an entry: Create, Mark the site as
+ready, Add an admin, Seed sample clients, the import, the permissions' Apply, Remove the site's groups and the switch, the self-test, every delete,
+Clear the live session, Expire unused guest codes, Backup and Change PIN. It is kept in the page only, the newest 200: nothing of it is written to
+SharePoint, no list holds it, and closing or reloading the page clears it. **Download as text** saves it as
+`pms-setup-activity-<site>-<yyyy-mm-dd-hhmm>.txt`. The rail is a `nav` with a labelled group for Set up and Manage; choosing an item moves focus
+to its card's heading, and at the foot of the page the last card on screen is the one marked. Each card is a `section` named by its heading, a
+running delete's progress is announced at most every four seconds, and each delete button is described by its preview.
+
+The Set up steps, in order:
 
 1. **This copy of the app**: what the pages use and where each value came from (the file, the build, the address): site, lists, picture library,
    batching, support, label, and the build name (`pms-<commit>`). Below it, **Where the lists are** asks SharePoint for each list by title (reads only).

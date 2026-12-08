@@ -107,7 +107,22 @@ export async function servePictures(page: Page, local: Local) {
  * Opens one of the admin page's tabs. Below 1,024 px the tabs are inside Menu (Prompt 39), so Menu is opened first; a tab hidden in a shut
  * Menu has no role a test can find.
  */
+/** (Prompt 45) Content and Guests and QR are tabs inside a client now (#clients/<key>/activities, /brand, /guests); their old addresses land there. */
+const MOVED: Record<string, { hash: string; view: string }> = {
+  Content: { hash: '#content', view: 'activities' }, 'Guests and QR': { hash: '#guests', view: 'guests' }, 'Guests & QR': { hash: '#guests', view: 'guests' },
+};
+
 export async function chooseTab(page: Page, name: string) {
+  const moved = MOVED[name];
+  if (moved) {
+    await page.evaluate((hash) => { window.location.hash = hash; }, moved.hash);
+    // (#guests opens the live client's; with nothing live it opens nothing, so the last client's is opened instead.)
+    if (moved.view === 'guests' && !(await page.locator('#ws-tab-guests').waitFor({ timeout: 3000 }).then(() => true, () => false))) {
+      await page.evaluate(() => { window.location.hash = '#clients/@last/guests'; });
+    }
+    await expect(page.locator(`#ws-tab-${moved.view}`)).toHaveAttribute('aria-selected', 'true');
+    return;
+  }
   const menu = page.getByTestId('tabs-menu');
   if (await menu.isVisible() && (await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
   await page.getByRole('tab', { name, exact: true }).click();
@@ -142,7 +157,24 @@ export const shoot = async (page: Page, name: string, { full = true } = {}) => {
 };
 
 export const activityRow = (page: Page, id: string) => page.locator(`[data-activity="${id}"]`);
-export const pickClient = (page: Page, name: string) => page.getByLabel('Client', { exact: true }).selectOption({ label: name });
+/** A client's key in a workspace address (its short name, else its id), as lib/admin/workspace.js writes it. */
+async function keyOf(match: (client: { id: string; name: string; slug?: string }) => boolean) {
+  const client = (await ds.listClients()).find(match);
+  if (!client) throw new Error('no such client');
+  return client.slug || client.id;
+}
+/** Prompt 45: Content is a client's workspace, so another client is another address (its Activities, or its Brand when Brand shows). */
+export async function pickClient(page: Page, name: string) {
+  const key = await keyOf((client) => client.name === name);
+  const view = (await page.evaluate(() => window.location.hash)).split(/[/?]/)[2] === 'brand' ? 'brand' : 'activities';
+  await page.evaluate((hash) => { window.location.hash = hash; }, `#clients/${key}/${view}`);
+  await expect(page.locator('#workspace-heading')).toHaveText(name);
+}
+/** Prompt 45: the client Content shows is the workspace's, in the address (was the picker's value). */
+export async function expectClient(page: Page, id: string) {
+  const key = await keyOf((client) => client.id === id);
+  await expect.poll(() => page.evaluate(() => window.location.hash.split(/[/?]/).slice(0, 2).join('/'))).toBe(`#clients/${key}`);
+}
 export const activityTitles = (page: Page) => page.locator('.content-activities > ul .activity__select .row__title');
 
 /** A settled answer to each question, as a participant's device saves it. */

@@ -8,6 +8,7 @@
   import { superAdmins } from '../lib/access/grants.js';
   import { grantsOf } from '../lib/access/can.js';
   import { makeMeSuperAdmin, migrateAdmins, MIGRATED_ROLES } from '../lib/access/migrate-admins.js';
+  import { page } from '../lib/setup/setup-state.svelte.js';
 
   let { active }: { active: boolean } = $props();
 
@@ -27,6 +28,8 @@
     try {
       forgetAccess();
       access = await resolveAccess(dataService);
+      // (Prompt 50, Phase B: whether this person owns the site, which the Manage tools ask, is known from this read: no request more.)
+      if (access?.person) page.owner = access.owner === true;
       const [users, roles, old] = await Promise.all([
         dataService.listAccessRecords('users') as Promise<any[]>, dataService.listAccessRecords('roleassignments') as Promise<any[]>,
         dataService.listAdminUsers() as Promise<{ id: string; name: string }[]>,

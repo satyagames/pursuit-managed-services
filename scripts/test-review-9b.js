@@ -176,10 +176,11 @@ describe('DI-9: a visit with no answers can be removed from Results, and a page 
   });
 
   it('Results offers it only through canRemoveVisit, and removes through removeEmptyVisit alone (never deleteClientTrack, which also unlinks the QR code)', async () => {
-    const [results, data] = await Promise.all([source('migration/src/admin/AdminResults.svelte'), source('migration/src/lib/admin/adminData.ts')]);
+    // (Prompt 51, Phase D: the screen's markup offers it; its state, lib/admin/results-state.svelte.ts, removes it.)
+    const [results, state, data] = await Promise.all([source('migration/src/admin/AdminResults.svelte'), source('migration/src/lib/admin/results-state.svelte.ts'), source('migration/src/lib/admin/adminData.ts')]);
     assert.match(results, /\{#if canRemoveVisit\(row, session\)\}/);
-    assert.match(results, /removeEmptyVisit\(row\.track\.id\)/);
-    assert.doesNotMatch(results, /deleteClientTrack/);
+    assert.match(state, /removeEmptyVisit\(row\.track\.id\)/);
+    for (const text of [results, state]) assert.doesNotMatch(text, /deleteClientTrack/);
     assert.match(data, /dataService\.removeEmptyVisit/);
   });
 });
@@ -244,8 +245,10 @@ describe('SAM-1: Kroger has no logo until a real one is uploaded, on a fresh sit
     assert.equal(resolveClientTheme({ ...seeded, ...recoloured }).assets.logo, null);
   });
 
-  it('the Live display and the Clients list read a client\'s logo through the same rule', async () => {
-    for (const file of ['migration/src/lib/admin/live-view.js', 'migration/src/admin/AdminClients.svelte', 'migration/src/lib/admin/master-brand.ts', 'migration/src/lib/admin/admin-today.js', 'migration/src/lib/brand/client-theme.js', 'migration/src/lib/brand/brand-studio.js']) {
+  // (Prompt 45, design page 4: a client's card on Clients draws no logo, so AdminClients.svelte reads none; the rest still go through the rule.)
+  it('the Live display and every other screen that draws a client\'s logo read it through the same rule', async () => {
+    assert.doesNotMatch(await source('migration/src/admin/AdminClients.svelte'), /logoUrl\)|<img class="logo"/, 'Clients draws no logo');
+    for (const file of ['migration/src/lib/admin/live-view.js', 'migration/src/lib/admin/master-brand.ts', 'migration/src/lib/admin/admin-today.js', 'migration/src/lib/brand/client-theme.js', 'migration/src/lib/brand/brand-studio.js']) {
       assert.match(await source(file), /withoutRetiredLogo|isRetiredLogo/, file);
     }
   });

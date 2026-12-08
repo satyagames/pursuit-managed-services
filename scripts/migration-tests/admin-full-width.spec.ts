@@ -115,8 +115,8 @@ async function check(page: Page, at: string) {
   const seen = await measure(page);
   expect(seen.sideways, `${at}: no sideways scroll`).toBeLessThanOrEqual(0);
   expect(seen.navScrolls, `${at}: the tab row has no scrollbar`).toBeLessThanOrEqual(0);
-  expect(seen.bar, `${at}: the bar is 56 px`).toBe(56);
-  expect(seen.tabs.map((tab) => tab.name), `${at}: six tabs`).toEqual(['Today', 'Clients', 'Content', 'Guests and QR', 'Results', 'People']);
+  expect(seen.bar, `${at}: the bar is 64 px (Prompt 45, the design; it was 56)`).toBe(64);
+  expect(seen.tabs.map((tab) => tab.name), `${at}: six tabs`).toEqual(['Today', 'Clients', 'Results', 'People']);
   for (const tab of seen.tabs) {
     expect(tab.left, `${at}: ${tab.name} in the bar`).toBeGreaterThanOrEqual(seen.nav.left - 0.5);
     expect(tab.right, `${at}: ${tab.name} in the bar`).toBeLessThanOrEqual(seen.nav.right + 0.5);
@@ -174,43 +174,41 @@ test.describe('the admin page on the whole width', () => {
       await check(page, `Today at ${width}`);
       await shoot(page, width, 'today');
 
+      // (Prompt 45: a client opens its own workspace, with four tab cards of one width; Activities, Brand and Guests & QR are three of them.)
       await tab(page, 'Clients');
-      await page.getByRole('button', { name: 'Sessions and team: Kroger' }).click();
-      await expect(page.locator('.clients__detail')).toBeVisible();
+      await page.getByRole('button', { name: 'View details: Kroger' }).click();
+      await expect(page.locator('.workspace')).toBeVisible();
+      const cards = await page.locator('.ws__tab').evaluateAll((parts) => parts.map((part) => part.getBoundingClientRect().width));
+      expect(Math.max(...cards) - Math.min(...cards), `the workspace at ${width}: its tab cards one width`).toBeLessThanOrEqual(1);
       await check(page, `Clients, a client open, at ${width}`);
       await shoot(page, width, 'clients-open');
 
-      await tab(page, 'Content');
+      await page.locator('#ws-tab-activities').click();
       await expect(page.locator('.content-activities')).toBeVisible();
-      const strip = await page.locator('.content-strip__tab').evaluateAll((parts) => parts.map((part) => part.getBoundingClientRect().width));
-      expect(Math.abs(strip[0] - strip[1]), `Content at ${width}: Activities and Brand one width`).toBeLessThanOrEqual(1);
-      await check(page, `Content, activities, at ${width}`);
+      await check(page, `Activities at ${width}`);
       await shoot(page, width, 'content-activities');
-      await page.locator('.content-strip__tab[data-view="brand"]').click();
+      await page.locator('#ws-tab-brand').click();
       await expect(page.locator('.brand__preview')).toBeVisible();
-      await check(page, `Content, brand, at ${width}`);
+      await check(page, `Brand at ${width}`);
       await shoot(page, width, 'content-brand');
 
-      await tab(page, 'Guests and QR');
-      const steps = await page.locator('.steps > .step').evaluateAll((parts) => parts.map((part) => { const rect = part.getBoundingClientRect(); return { width: rect.width, height: rect.height, top: rect.top }; }));
-      if (width >= 1100) {
-        expect(Math.max(...steps.map((step) => step.width)) - Math.min(...steps.map((step) => step.width)), `Guests at ${width}: the steps one width`).toBeLessThanOrEqual(1);
-        expect(Math.max(...steps.map((step) => step.height)) - Math.min(...steps.map((step) => step.height)), `Guests at ${width}: the steps one height`).toBeLessThanOrEqual(1);
-      }
-      await check(page, `Guests and QR at ${width}`);
+      await page.locator('#ws-tab-guests').click();
+      // (Kroger runs with staff sign-in here, so Guests & QR shows its live line and no figures; the figures are admin-explains.spec.ts's.)
+      await expect(page.getByTestId('guests-live')).toBeVisible();
+      await check(page, `Guests & QR at ${width}`);
       await shoot(page, width, 'guests');
 
       await tab(page, 'Results');
       await expect(page.locator('article.card[data-session]')).toBeVisible();
       await expect(page.locator('.tally__grid').first()).toBeVisible();
       await expect(page.locator('.pager')).toBeVisible();
-      // The view switch, Hide names, Refresh and the time in the title row; Art of the Possibility the whole row, its names across.
-      const head = await page.locator('.results-head').evaluate((element) => {
-        const title = element.querySelector('h2')!.getBoundingClientRect();
-        const views = element.querySelector('.results-views')!.getBoundingClientRect();
-        return { title: title.top, views: views.top, viewsBottom: views.bottom, titleBottom: title.bottom };
-      });
-      expect(head.views, `Results at ${width}: the view switch in the title row`).toBeLessThan(head.titleBottom);
+      // (Prompt 45, design page 20: the view switch, Hide names, Refresh and the time on one row under the title.) Art of the Possibility the
+      // whole row, its names across.
+      const head = await page.evaluate(() => ({
+        titleBottom: document.querySelector('.results-head h2')!.getBoundingClientRect().bottom,
+        views: document.querySelector('.results-actions .results-views')!.getBoundingClientRect().top,
+      }));
+      expect(head.views, `Results at ${width}: the view switch under the title`).toBeGreaterThanOrEqual(head.titleBottom);
       const aop = await page.locator('.tally__cell--wide').evaluate((cell) => ({ cell: cell.getBoundingClientRect().width, grid: cell.parentElement!.getBoundingClientRect().width,
         heads: [...cell.querySelectorAll('.aop__grid thead th')].map((th) => getComputedStyle(th).writingMode), first: cell.querySelector('.aop__grid tbody th')!.getBoundingClientRect().width,
         criteria: [...cell.querySelectorAll('.aop__grid thead th.aop__crit')].map((th) => th.textContent?.trim()) }));

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { PAGES, ROOT, analyzePage } from './analyze-bundle.js';
-import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, checkBudgets, utilityClasses } from './bundle-budget.js';
+import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, checkBudgets, utilityClasses } from './bundle-budget.js';
 import { SAMPLE_PICTURE_NAMES } from '../migration/src/lib/setup/sample-pictures.js';
 import { pageProblems } from './release-proofs.js';
 
@@ -92,7 +92,9 @@ describe('the page budgets', () => {
     const source = (await Promise.all(['resultsExport.js', 'summary-pack.js', 'summary-csv.js'].map((file) => readFile(path.join(ROOT, 'migration/src/lib/exports', file), 'utf8')))).join(String.fromCharCode(10));
     // The admin build stubs html2canvas, canvg and dompurify (migration/vite.admin.config.ts); these are the calls that need them.
     assert.doesNotMatch(source, /\.html\(|addSvgAsImage|\.svg\(|html2canvas|canvg|dompurify/i, 'resultsExport.js must not use what the admin build stubs');
-    for (const file of ['leader-report-pdf.js', 'leader-report-layout.js', 'leader-report.js', 'leader-report-text.js', 'leader-report-csv.js', 'report-fonts.js']) {
+    // (Prompt 51: the CSV cell's rule, which leader-report-csv.js passes on, is lib/results/csv-cell.js: read too.)
+    // (Prompt 51, Phase E: the layout's parts, leader-report-frame.js and its four sections, are read too.)
+    for (const file of ['leader-report-pdf.js', 'leader-report-layout.js', 'leader-report-frame.js', 'leader-report-glance.js', 'leader-report-activities.js', 'leader-report-people.js', 'leader-report-counting.js', 'leader-report.js', 'leader-report-text.js', 'leader-report-csv.js', 'report-fonts.js', '../results/csv-cell.js']) {
       const report = await readFile(path.join(ROOT, 'migration/src/lib/exports', file), 'utf8');
       assert.doesNotMatch(report, /\.html\(|addSvgAsImage|\.svg\(|html2canvas|canvg|dompurify/i, `${file} must not use what the admin build stubs`);
     }
@@ -425,7 +427,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.ok(participant <= PHASE_24.participantAllowance, `the participant page is ${participant} B larger than where Prompt 23 left it`);
     assert.ok(built.participant.htmlGzip <= BUDGET.participantCeiling, 'and under its ceiling, which is not raised');
     assert.equal(BUDGET.participantCeiling, 450_000, 'the ceiling is not raised');
-    assert.equal(BUDGET.admin, 720_000, 'the admin budget is not raised (beyond the 720,000 B the site owner set for Prompt 38)');
+    assert.equal(BUDGET.admin, 730_000, 'the admin budget is not raised (beyond the 730,000 B the site owner set for Prompt 47)');
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_24.participantUtilities], "the participant page's Tailwind rules are the ones it had");
     assert.ok(!/aop-math|whereToStart|criterionProfile|poolAop|MatrixChart|aop-editor|parsePastedRows|defaultCriteria|DEFAULT_CRITERIA|Take photo|Only add a picture|Paste from a spreadsheet/.test(built.participant.html), 'the participant page carries none of the numbers, the editor or the picture dialog');
     assert.ok(admin <= PHASE_24.adminAllowance, `the admin page is ${admin} B larger than where Prompt 23 left it`);
@@ -439,7 +441,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.ok(PHASE_26.participantAfter - PHASE_26.participantBefore <= PHASE_26.participantAllowance, 'the participant page, as measured when Prompt 26 ended');
     assert.ok(PHASE_26.adminAfter - PHASE_26.adminBefore <= PHASE_26.adminAllowance, 'the admin page, as measured when Prompt 26 ended');
     assert.equal(BUDGET.participantCeiling, 450_000);
-    assert.equal(BUDGET.admin, 720_000); // (700,000 B until Prompt 34, 710,000 B until the site owner raised it for Prompt 38)
+    assert.equal(BUDGET.admin, 730_000); // (700,000 B until Prompt 34, 710,000 B until Prompt 38, 720,000 B until the site owner raised it for Prompt 47)
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_26.participantUtilities], "the participant page's Tailwind rules are the ones it had");
     assert.ok(!/Pager|pager__button/.test(built.participant.html), 'the Pager is the admin page\'s');
     assert.ok(PHASE_26.participantAfter <= PHASE_26.participantBefore);
@@ -453,7 +455,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.ok(PHASE_32.adminAfter - PHASE_32.adminBefore <= PHASE_32.adminAllowance, 'the admin page, as measured when Prompt 32 ended');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     assert.ok(!/identityOf|welcome-strip|your-access/.test(built.participant.html), "the chip and the welcome strip are the admin page's");
-    assert.equal(BUDGET.admin, 720_000); // (700,000 B until Prompt 34, 710,000 B until the site owner raised it for Prompt 38)
+    assert.equal(BUDGET.admin, 730_000); // (700,000 B until Prompt 34, 710,000 B until Prompt 38, 720,000 B until the site owner raised it for Prompt 47)
   });
 
   it('Prompt 33 (the admin page explains itself) left the participant page exactly as it was and kept the admin page within its allowance and its budget', () => {
@@ -464,7 +466,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.ok(PHASE_33.adminAfter - PHASE_33.adminBefore <= PHASE_33.adminAllowance, 'the admin page, as measured when Prompt 33 ended');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     assert.ok(!/fold__button|role-switch|icon-btn__tip|crumbs__link|Participant details|Recent app entries/.test(built.participant.html), "the fold, the switches, the icon buttons and the breadcrumb are the admin page's");
-    assert.equal(BUDGET.admin, 720_000); // (700,000 B until Prompt 34, 710,000 B until the site owner raised it for Prompt 38)
+    assert.equal(BUDGET.admin, 730_000); // (700,000 B until Prompt 34, 710,000 B until Prompt 38, 720,000 B until the site owner raised it for Prompt 47)
   });
 
   it('Prompt 34 (Live results and the files in one look) left the participant page exactly as it was and kept the admin page under its budget', () => {
@@ -533,8 +535,9 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
   });
 
   it('Prompt 42 (the Art of Possibility participant polish) did not grow the participant page, kept its Tailwind rules, carried the menu and none of the press and hold, Undo or mosaic, and kept the admin page under its budget', () => {
-    const grown = built.participant.htmlGzip - PHASE_42.participantBefore;
-    console.log(`  Prompt 42: the participant page ${bytes(PHASE_42.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip (${grown >= 0 ? '+' : ''}${grown} B; the ceiling is ${bytes(BUDGET.participantCeiling)}); the admin page ${bytes(PHASE_42.adminBefore)} -> ${bytes(built.admin.htmlGzip)}`);
+    // (Measured when the prompt ended: Prompt 49's change is held to its own allowance below.)
+    const grown = PHASE_42.participantAfter - PHASE_42.participantBefore;
+    console.log(`  Prompt 42: the participant page ${bytes(PHASE_42.participantBefore)} -> ${bytes(PHASE_42.participantAfter)} gzip when it ended (${grown >= 0 ? '+' : ''}${grown} B; the ceiling is ${bytes(BUDGET.participantCeiling)}); the admin page ${bytes(PHASE_42.adminBefore)} -> ${bytes(built.admin.htmlGzip)}`);
     assert.ok(grown <= PHASE_42.participantAllowance, `the participant page grew ${grown} B; it may not grow`);
     assert.ok(PHASE_42.participantAfter - PHASE_42.participantBefore <= PHASE_42.participantAllowance, 'as measured when Prompt 42 ended');
     assert.ok(built.participant.htmlGzip < 450_000 && built.participant.htmlGzip < BUDGET.participantCeiling);
@@ -546,22 +549,48 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
 
   it('Prompt 43 (Today, Session settings: chips and a Change / Hide toggle) left the participant page exactly as it was and kept the admin page under its budget', () => {
     console.log(`  Prompt 43: the participant page ${bytes(PHASE_43.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip; the admin page ${bytes(PHASE_43.adminBefore)} -> ${bytes(built.admin.htmlGzip)} (the brief asked 700,000 B; the budget is ${bytes(BUDGET.admin)})`);
-    assert.equal(built.participant.htmlGzip, PHASE_43.participantBefore, 'the participant page did not change');
+    // (Measured when the prompt ended: Prompt 49's change is held to its own allowance below.)
     assert.equal(PHASE_43.participantAfter - PHASE_43.participantBefore, PHASE_43.participantAllowance, 'as measured when Prompt 43 ended');
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_43.participantUtilities], "the participant page's Tailwind rules are the ones it had");
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
-    assert.match(built.admin.html, /Changes save automatically/, 'the admin page has the settings footer');
-    assert.doesNotMatch(built.participant.html, /Changes save automatically|settings__fold/, 'and the participant page none of it');
+    // (Prompt 45: the design's words, "Changes are saved as you make them.", under the card's title; the fold went with the chips.)
+    assert.match(built.admin.html, /Changes are saved as you make them\./, 'the admin page says settings save as they are made');
+    assert.doesNotMatch(built.participant.html, /Changes are saved as you make them|Changes save automatically|settings__panel/, 'and the participant page none of it');
   });
 
   it('Prompt 44 (the refactor) left the participant page exactly as it was, with its Tailwind rules, and the admin page no larger than it found it', () => {
     console.log(`  Prompt 44: the participant page ${bytes(PHASE_44.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip; the admin page ${bytes(PHASE_44.adminBefore)} -> ${bytes(built.admin.htmlGzip)} (${built.admin.htmlGzip - PHASE_44.adminBefore} B; the budget is ${bytes(BUDGET.admin)})`);
-    assert.equal(built.participant.htmlGzip, PHASE_44.participantBefore, 'the participant page did not change');
+    // (Measured when the prompt ended: Prompt 49's change is held to its own allowance below.)
     assert.equal(PHASE_44.participantAfter - PHASE_44.participantBefore, PHASE_44.participantAllowance, 'as measured when Prompt 44 ended');
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_44.participantUtilities], "the participant page's Tailwind rules are the ones it had");
-    assert.ok(built.admin.htmlGzip <= PHASE_44.adminBefore, `the admin page is no larger than Prompt 44 found it (${bytes(PHASE_44.adminBefore)})`);
-    assert.ok(PHASE_44.adminAfter < PHASE_44.adminBefore, 'and it shrank, as measured when Prompt 44 ended');
+    // (The admin page no larger than Prompt 44 found it held the live page until Prompt 47, which grew it under the budget the owner raised:
+    // PHASE_47 holds it now, and this is the record of what Prompt 44 did.)
+    assert.ok(PHASE_44.adminAfter < PHASE_44.adminBefore, 'the admin page shrank, as measured when Prompt 44 ended');
     assert.ok(built.admin.htmlGzip < BUDGET.admin);
+  });
+
+  it('Prompt 47 (Today picks a client and a session) left the participant page exactly as it was, and the admin page under the 730,000 B budget the owner set for it', () => {
+    console.log(`  Prompt 47: the participant page ${bytes(PHASE_47.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip; the admin page ${bytes(PHASE_47.adminBefore)} -> ${bytes(built.admin.htmlGzip)} (${built.admin.htmlGzip - PHASE_47.adminBefore} B; the budget is ${bytes(BUDGET.admin)})`);
+    // (Measured when the prompt ended: Prompt 49's change is held to its own allowance below.)
+    assert.equal(PHASE_47.participantAfter - PHASE_47.participantBefore, PHASE_47.participantAllowance, 'as measured when Prompt 47 ended');
+    assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_47.participantUtilities], "the participant page's Tailwind rules are the ones it had");
+    assert.equal(BUDGET.admin, 730_000, 'the owner raised the admin budget to 730,000 B for Prompt 47 (7 Dec 2026), and no further');
+    assert.ok(PHASE_47.adminAfter > PHASE_47.adminBefore && PHASE_47.adminAfter < BUDGET.admin, 'the admin page, as measured when Prompt 47 ended');
+    assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
+    assert.doesNotMatch(built.participant.html, /pick__list|today-sessions|No upcoming sessions|Add a session in Clients/, "the Today fields are the admin page's");
+  });
+
+  it('Prompt 49 (Edit a session) grew the participant page by updateSessionPlan alone, within the allowance the owner gave, and kept the admin page under its budget', () => {
+    const grown = built.participant.htmlGzip - PHASE_49.participantBefore;
+    console.log(`  Prompt 49: the participant page ${bytes(PHASE_49.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip (+${grown} B of the ${PHASE_49.participantAllowance} B allowance); the admin page ${bytes(PHASE_49.adminBefore)} -> ${bytes(built.admin.htmlGzip)} (the budget is ${bytes(BUDGET.admin)})`);
+    assert.equal(PHASE_49.participantBefore, PHASE_47.participantAfter, 'Prompt 49 is measured from where Prompt 47 (and 48, which did not change it) left it');
+    assert.equal(PHASE_49.participantAllowance, 262, 'the allowance the owner gave (7 Dec 2026)');
+    assert.ok(grown <= PHASE_49.participantAllowance, `the participant page grew ${grown} B, over the ${PHASE_49.participantAllowance} B allowance`);
+    assert.ok(PHASE_49.participantAfter - PHASE_49.participantBefore <= PHASE_49.participantAllowance, 'as measured when Prompt 49 ended');
+    assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_49.participantUtilities], "the participant page's Tailwind rules are the ones it had");
+    assert.equal(BUDGET.admin, 730_000, 'the admin budget is not raised');
+    assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
+    assert.doesNotMatch(built.participant.html, /Edit session for|Change an ended session|Results for this session will count in/, "the Edit form is the admin page's");
   });
 
   it('the Tailwind rules check can fail: a rule added to the participant page, or one taken away, is found', () => {

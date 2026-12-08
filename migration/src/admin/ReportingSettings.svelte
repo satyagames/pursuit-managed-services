@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { tick } from 'svelte';
   import PageHead from './ui/PageHead.svelte';
+  import AsyncPanel from './ui/AsyncPanel.svelte';
+  import { createLoader } from '../lib/admin/loader.svelte.js';
   import * as dataService from '../lib/data/dataService.js';
   import { focusHeading } from '../lib/common/focus.js';
   import { fieldProblem } from '../lib/access/field-values.js';
@@ -26,19 +28,22 @@
   let before = $state<Settings>({ fiscalYearStartMonth: null, minSample: null });
   let month = $state(String(DEFAULT_FISCAL_START));
   let min = $state('');
-  let loading = $state(true);
-  let error = $state('');
   let problem = $state('');
   let saving = $state(false);
   let pending = $state<{ moves: Moves; month: number } | null>(null);
   let moving = $state('');
   let heading = $state<HTMLElement>();
 
-  async function load() {
-    before = await readReportingSettings(dataService);
-    month = String(before.fiscalYearStartMonth ?? DEFAULT_FISCAL_START);
-    min = before.minSample === null ? '' : String(before.minSample);
-  }
+  const loader = createLoader({
+    read: () => readReportingSettings(dataService) as Promise<Settings>,
+    adopt: (read) => {
+      before = read;
+      month = String(before.fiscalYearStartMonth ?? DEFAULT_FISCAL_START);
+      min = before.minSample === null ? '' : String(before.minSample);
+    },
+    words: 'Could not read the reporting settings.',
+    done: () => void tick().then(() => focusHeading(heading)),
+  });
 
   /** What the form changes, against what is stored (an empty setting is its default: June, and 10). */
   function changesOf(): Record<string, number | null> {
@@ -71,7 +76,7 @@
         if (!window.confirm(words)) return;
       }
       await saveReportingSettings(dataService, access, before, changes);
-      await load();
+      await loader.refresh();
       onToast('Reporting settings saved', 'success');
       onSaved();
       if (moves && moves.sessions.length + moves.summaries.length) pending = { moves, month: Number(changes.fiscalYearStartMonth) };
@@ -98,21 +103,16 @@
       moving = '';
     }
   }
-
-  onMount(() => {
-    void load().catch((cause) => { error = errorText(cause, 'Could not read the reporting settings.'); })
-      .finally(() => { loading = false; void tick().then(() => focusHeading(heading)); });
-  });
 </script>
 
-<section class="panel reporting" aria-labelledby="reporting-heading" aria-busy={loading || saving || Boolean(moving)}>
+<section class="panel reporting" aria-labelledby="reporting-heading" aria-busy={loader.loading || saving || Boolean(moving)}>
   <PageHead id="reporting-heading" title="Reporting settings" focusable bind:heading
     description="What the Leadership dashboard counts quarters from, and how few answers it marks as a low sample. Only a Super admin changes them; each change is kept in the history of changes.">
     {#snippet actions()}<button class="btn" type="button" onclick={onBack}>Back to the dashboard</button>{/snippet}
   </PageHead>
-  {#if loading}<p role="status">Loading the settings...</p>
-  {:else if error}<p class="error" role="alert">{error}</p>
-  {:else}
+  <AsyncPanel {loader}>
+    {#snippet skeleton()}<p role="status">Loading the settings...</p>{/snippet}
+    {#snippet content()}
     <form class="reporting__form" onsubmit={(event) => void save(event)} novalidate>
       <div class="field">
         <label class="field__label" for="reporting-month">Fiscal year starts in</label>
@@ -135,7 +135,8 @@
         <button class="btn" type="button" onclick={() => void move()} disabled={Boolean(moving)}>{moving || 'Move stored quarters'}</button>
       </div>
     {/if}
-  {/if}
+    {/snippet}
+  </AsyncPanel>
 </section>
 
 <style>

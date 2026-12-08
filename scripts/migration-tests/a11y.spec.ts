@@ -6,6 +6,7 @@ import { PIN, activityRow, adminUrl, chooseTab, ds, openAdmin, startLocal, stopL
 import { a11yPack, axeCheck, describeFindings, notLivePage, openParticipant, themedSite, THEMES, THEME_KEYS, walkParticipant, type Finding } from './a11y-support.js';
 import { newFake, pageUrl, serveSharePoint } from './sharepoint.js';
 import { sharePointFolderPath } from '../deployment-config.js';
+import { pickTodayClient, plannedSession } from './today-support.js';
 
 // Phase 8, part C: axe-core at WCAG 2.1 A and AA (wcag2a, wcag2aa, wcag21a, wcag21aa) on every participant screen and state, in four looks
 // (the default one, Kroger's and Domino's sample themes, and one with a LIGHT primary colour), on the unsupported-browser page, and on every
@@ -136,6 +137,7 @@ test.describe('admin', () => {
   test('the PIN gate, then every tab, its dialogs and views, at a laptop width and on a phone', async ({ page }) => {
     test.setTimeout(240_000);
     await seedPack(ds, a11yPack());
+    await ds.planSession(plannedSession('c-kroger', 'kroger', today)); // (Prompt 47: Today goes live on a session that exists)
     const findings: Finding[] = [];
     await useServer(page, local);
     for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
@@ -154,19 +156,28 @@ test.describe('admin', () => {
 
       // Today: nothing live, a client picked, then live.
       findings.push(...await check(page, `admin ${at}: Today, nothing live`));
-      await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Kroger' });
+      await pickTodayClient(page, 'Kroger');
+      // (Prompt 47: each field's list, open, with its groups and chips, and the pill.)
+      await page.locator('#today-client').click();
+      await expect(page.getByRole('listbox')).toBeVisible();
+      findings.push(...await check(page, `admin ${at}: Today, the Client list open`));
+      await page.keyboard.press('Escape');
+      await page.locator('#today-session').click();
+      await expect(page.getByRole('listbox')).toBeVisible();
+      findings.push(...await check(page, `admin ${at}: Today, the Session list open`));
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('listbox')).toHaveCount(0);
       // (Prompt 32: on a laptop the ready checks fold into one line; Prompt 38: "N checks passed", at every width. It is opened, so that axe reads
       // the fold's control and every ready row too.)
       await expect(page.locator('[data-check="lists"]')).toBeAttached();
-      const fold = page.getByRole('button', { name: /^\d+ checks? passed/ });
-      if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+      // (Prompt 45, design page 1: the passed checks are listed under the open ones, not folded.)
       await expect(page.locator('[data-check="lists"]')).toBeVisible();
       findings.push(...await check(page, `admin ${at}: Today, a client picked, with readiness`));
       // (The second pass finds Kroger already live from the first.)
       if (await page.getByRole('button', { name: 'Go live', exact: true }).count()) {
         await page.getByRole('button', { name: 'Go live', exact: true }).click();
         await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();
-      } else await expect(page.getByTestId('bar-wall'), 'live: the bar offers the wall (Prompt 38; it said Already live)').toBeVisible();
+      } else await expect(page.getByRole('link', { name: 'Open display' }), 'live: Share offers the wall (Prompt 45; the bar did from Prompt 38)').toBeVisible();
       findings.push(...await check(page, `admin ${at}: Today, live`));
 
       // Clients, its form, and Brand Studio for each look.
@@ -178,7 +189,8 @@ test.describe('admin', () => {
       await page.keyboard.press('Escape');
       for (const [theme, name] of [['kroger', 'Kroger'], ['dominos', "Domino's"], ['light', 'Lemon Co'], ['default', 'Plain Co']] as const) {
         await chooseTab(page, 'Clients');
-        await page.getByRole('button', { name: `Brand: ${name}` }).click();
+        await page.getByRole('button', { name: `More actions for ${name}`, exact: true }).click(); // (Prompt 45: Brand is in the card's "···" menu)
+        await page.getByRole('menuitem', { name: 'Brand', exact: true }).click();
         await expect(page.getByRole('heading', { name: /Brand/ }).first()).toBeVisible();
         findings.push(...await check(page, `admin ${at}: Brand Studio, ${theme} look`));
         await chooseTab(page, 'Clients'); // (Phase 18: Brand is a view of Content; no Back button)
@@ -186,7 +198,7 @@ test.describe('admin', () => {
 
       // Content with its dialogs.
       await chooseTab(page, 'Content');
-      await expect(page.getByRole('heading', { name: 'Content', exact: true }).first()).toBeVisible();
+      await expect(page.locator('#workspace-heading')).toBeVisible(); // (Prompt 45: Activities inside the client)
       findings.push(...await check(page, `admin ${at}: Content`));
       for (const [button, label] of [[/Add activity/, 'the Add activity form'], [/Copy from another client/, 'the Copy dialog']] as const) {
         const control = page.getByRole('button', { name: button }).first();
@@ -199,7 +211,7 @@ test.describe('admin', () => {
 
       // Guests and QR (a few guests, a code each), and the print sheet.
       await chooseTab(page, 'Guests and QR');
-      await expect(page.getByRole('heading', { name: 'Guests and QR codes', exact: true }).first()).toBeVisible();
+      await expect(page.locator('#ws-tab-guests')).toHaveAttribute('aria-selected', 'true'); // (Prompt 45: a tab inside the live client)
       findings.push(...await check(page, `admin ${at}: Guests and QR`));
 
       // Results.

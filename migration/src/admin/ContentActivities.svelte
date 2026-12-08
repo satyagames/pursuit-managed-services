@@ -14,6 +14,7 @@
   import CopyActivitiesDialog from './CopyActivitiesDialog.svelte';
   import Icon from './Icon.svelte';
   import MoreMenu from './MoreMenu.svelte';
+  import { nb } from '../lib/admin/text-wrap.js';
 
   type Client = { id: string; name: string; status?: string; theme?: unknown; themeVersion?: number | null; logoUrl?: string | null };
   type Section = { id: string; title: string; enabled: boolean; order?: number; questionIds?: string[]; clientId?: string | null; description?: string | null; kind?: string | null };
@@ -303,7 +304,7 @@
     {#if ownedIndex >= 0}<span class="activity__grip" aria-hidden="true"><Icon name="grip" /><span>{ownedIndex + 1}</span></span>{/if}
     <button class="activity__select" type="button" aria-current={section.id === selectedId ? 'true' : undefined} onclick={() => { selectedId = section.id; }}>
       <span class="row__title">{section.title}</span>
-      <span class="muted small">{plural(questionCount(section), 'question', 'questions')}{section.description ? ` · ${section.description}` : ''}</span>
+      <span class="muted small">{nb(plural(questionCount(section), 'question', 'questions'))}{section.description ? ` · ${section.description}` : ''}</span>
     </button>
     <label class="switch">
       <input type="checkbox" aria-label={`Set ${section.title} live`} checked={section.enabled === true} disabled={pendingIds.includes(section.id)} onchange={(event) => void setEnabled(section, event)} />
@@ -337,25 +338,14 @@
   <section class="content-activities adm-sticky-col" aria-labelledby="activities-heading">
     <!-- (Prompt 32: at the top of the activities, so the questions beside them start higher on a laptop.) -->
     <SampleNotice client={client as never} {busy} onConfirm={() => void confirmSample()} />
-    <div class="content-check" data-testid="content-check">
-      {#if check}
-        <ul class="rows" aria-label="Confidence check">
-          <li class="row activity" class:activity--selected={check.id === selectedId} data-activity={check.id}>
-            <button class="activity__select" type="button" aria-current={check.id === selectedId ? 'true' : undefined} onclick={() => { selectedId = check!.id; }}>
-              <span class="row__title">{CHECK_TITLE}</span>
-              <span class="muted small">{CHECK_DESCRIPTION} {plural(questionCount(check), 'question', 'questions')}</span>
-            </button>
-            <div class="row__actions activity__actions">
-              <button class="btn" type="button" aria-label="Preview the confidence check" onclick={() => { preview = { section: check!, client: clients.find((entry) => entry.id === clientId) ?? null }; }}>Preview</button>
-              <MoreMenu label="More actions for the confidence check" items={[{ label: 'Delete', icon: 'trash', danger: true, onclick: () => void removeCheck(check!), disabled: busy }]} />
-            </div>
-          </li>
-        </ul>
-      {:else}
-        <p class="muted small">No confidence check. One question asked before the first activity and after the last shows how far confidence moved.</p>
-        <button class="btn" type="button" onclick={() => void addCheck()} disabled={archived || busy}>Add a confidence check</button>
-      {/if}
-    </div>
+    {#if !check}
+      <!-- (Prompt 45, design page 8) No check yet: the amber card above the activities, and its one button. -->
+      <div class="content-check content-check--none" data-testid="content-check">
+        <h4>No confidence check</h4>
+        <p>Add one question before the first activity and after the last to show how far confidence moved.</p>
+        <button class="btn btn--primary" type="button" onclick={() => void addCheck()} disabled={archived || busy}>Add a confidence check</button>
+      </div>
+    {/if}
     <h3 id="activities-heading">{client.name} activities</h3>
     {#if owned.length === 0}
       <p class="muted">{client.name} has no activities yet. Add one, or copy some from another client.</p>
@@ -363,6 +353,23 @@
       <ul class="rows" aria-labelledby="activities-heading">
         {#each owned as section (section.id)}{@render activityRow(section)}{/each}
       </ul>
+    {/if}
+    {#if check}
+      <!-- (Prompt 45, design page 7) The check, under the activities on the green wash: pressing it opens its question beside; Preview; Delete in its menu. -->
+      <div class="content-check" data-testid="content-check">
+        <ul class="rows" aria-label="Confidence check">
+          <li class="row activity content-check__row" class:activity--selected={check.id === selectedId} data-activity={check.id}>
+            <button class="activity__select" type="button" aria-current={check.id === selectedId ? 'true' : undefined} onclick={() => { selectedId = check!.id; }}>
+              <span class="row__title">{CHECK_TITLE}</span>
+              <span class="muted small">{CHECK_DESCRIPTION} {nb(plural(questionCount(check), 'question', 'questions'))}. Switched on for a session in Today's Session settings.</span>
+            </button>
+            <div class="row__actions activity__actions">
+              <button class="btn" type="button" aria-label="Preview the confidence check" onclick={() => { preview = { section: check!, client: clients.find((entry) => entry.id === clientId) ?? null }; }}>Preview</button>
+              <MoreMenu label="More actions for the confidence check" items={[{ label: 'Delete', icon: 'trash', danger: true, onclick: () => void removeCheck(check!), disabled: busy }]} />
+            </div>
+          </li>
+        </ul>
+      </div>
     {/if}
   </section>
 
@@ -405,6 +412,37 @@
 {/if}
 
 <style>
+  .content-check--none {
+    display: grid;
+    gap: var(--adm-s3);
+    justify-items: start;
+    margin-bottom: var(--adm-s4);
+    padding: var(--adm-s5);
+    border: 1px solid var(--adm-warn);
+    border-radius: var(--adm-radius);
+    background: var(--adm-warn-wash);
+  }
+
+  .content-check--none h4 {
+    margin: 0;
+    font-size: var(--adm-fs-title);
+    line-height: var(--adm-lh-title);
+    font-weight: var(--fw-bold);
+  }
+
+  .content-check--none p {
+    margin: 0;
+  }
+
+  .content-check {
+    margin-top: var(--adm-s4);
+  }
+
+  .content-check__row:not(.activity--selected) {
+    border-color: transparent;
+    background: var(--adm-primary-wash);
+  }
+
   .content-look {
     display: flex;
     flex-wrap: wrap;

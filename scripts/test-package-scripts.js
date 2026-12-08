@@ -106,8 +106,19 @@ motion-switch confidence-check access users sessions-plan scope guest-group inde
 access-recheck hardening reporting-settings aop-math aop-view aop-editor aop-results guest-picture site-access-words site-access site-sync
 access-message`.split(/\s+/).map((name) => `scripts/test-${name}.js`);
 /** The tests Prompt 44 added to npm test. */
-const ADDED_44 = ['scripts/test-package-scripts.js', 'scripts/test-boundaries.js', 'scripts/test-admin-router.js', 'scripts/test-unused-exports.js']
+const ADDED_44 = ['scripts/test-package-scripts.js', 'scripts/test-boundaries.js', 'scripts/test-admin-router.js', 'scripts/test-unused-exports.js', 'scripts/test-admin-workspace.js']
   .filter((file) => existsSync(path.join(ROOT, file)));
+/** Prompt 46: nb(), toLines(), Today's lines and the markup of PageHead and Lines. */
+const ADDED_46 = ['scripts/test-text-wrap.js'];
+const ADDED_47 = ['scripts/test-today-sessions.js'];
+/** Prompt 48: Clients and an empty first read. */
+const ADDED_48 = ['scripts/test-admin-clients-read.js'];
+/** Prompt 49: editing a session. */
+const ADDED_49 = ['scripts/test-session-edit.js'];
+// Prompt 50, Phase A: Setup's Overview and rail rules.
+// Prompt 51, Phase C: the admin's one loader, and the scan that every reading screen uses it.
+const ADDED_51 = ['scripts/test-loader-core.js', 'scripts/test-loader-use.js'];
+const ADDED_50 = ['scripts/test-setup-overview.js', 'scripts/test-setup-destructive.js', 'scripts/test-setup-sessions.js', 'scripts/test-setup-clients.js', 'scripts/test-setup-orphans.js', 'scripts/test-setup-pins.js', 'scripts/test-setup-backup.js', 'scripts/test-setup-activity.js'];
 
 describe('the test manifest (scripts/tests.manifest.json)', async () => {
   const { allFiles, filesFor, readManifest } = await import('./run-tests.js');
@@ -134,8 +145,8 @@ describe('the test manifest (scripts/tests.manifest.json)', async () => {
     assert.deepEqual(named.filter((file) => !existsSync(path.join(ROOT, file))), []);
   });
 
-  it('runs, as npm test, exactly what the hand-written list ran, and the tests Prompt 44 added', () => {
-    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44].sort());
+  it('runs, as npm test, exactly what the hand-written list ran, and the tests Prompt 44 (and 46, 47, 48, 49, 50) added', () => {
+    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44, ...ADDED_46, ...ADDED_47, ...ADDED_48, ...ADDED_49, ...ADDED_50, ...ADDED_51].sort());
   });
 
   it('gives every per-area npm script its suite, made of files the manifest knows, and package.json runs them all through scripts/run-tests.js', () => {

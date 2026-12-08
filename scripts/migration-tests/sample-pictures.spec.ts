@@ -4,6 +4,7 @@ import path from 'node:path';
 import { SAMPLE_PICTURES } from '../../migration/src/lib/setup/sample-pictures.js';
 import { seedSampleClients } from '../../migration/src/lib/setup/sample-seed.js';
 import { another, ds, openAdmin, participantUrl, startLocal, stopLocal, today, type Local } from './admin-local.js';
+import { pickTodayClient, plannedSession } from './today-support.js';
 import { newFake, onSite, pageUrl, serveSharePoint } from './sharepoint.js';
 
 // Phase 10f: the sample clients have VJR's pictures (a logo, a hero and a background each), stored as Brand Studio stores them. On the local
@@ -55,7 +56,7 @@ test.describe('on the local server (server/data and its uploads)', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const client of CLIENTS) {
       await openAdmin(page, local, 'Clients');
-      await page.locator('.row').filter({ hasText: client.name }).getByRole('button', { name: 'Brand' }).click();
+      await page.locator('.client-card').filter({ hasText: client.name }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
       await expect(page.getByRole('heading', { name: new RegExp(`Brand · ${client.name}`) })).toBeVisible();
       for (const slot of SLOTS) {
         const card = page.locator(`section.asset[data-slot="${slot}"]`);
@@ -67,8 +68,9 @@ test.describe('on the local server (server/data and its uploads)', () => {
       await page.goto('about:blank');
     }
     // Today, with Kroger picked: readiness says nothing about a logo.
+    await ds.planSession(plannedSession('c-kroger', 'kroger', today)); // (Prompt 47: Go live needs a session that exists)
     await openAdmin(page, local);
-    await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Kroger' });
+    await pickTodayClient(page, 'Kroger');
     await expect(page.getByRole('button', { name: /^Go live$/ })).toBeEnabled({ timeout: 15_000 });
     await expect(page.getByText(/has no logo or hero image/)).toHaveCount(0);
   });

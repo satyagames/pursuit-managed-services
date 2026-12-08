@@ -2,6 +2,7 @@ import * as dataService from '../data/dataService.js';
 import { MAX_WRONG_TRIES, isRecordSettled } from '../participant/pager-logic.js';
 import { nameParticipants, withNamesHidden } from '../results/participant-names.js';
 import { checkSummary } from '../results/confidence-shift.js';
+import { answerCounts } from '../results/chart-answers.js';
 
 // What Admin → Results works out for each iPad of a session: the name it shows, and where it has got to. Plain JS with JSDoc and no
 // DOM, so scripts/test-participant-names.js can hold the screen's names equal to the leader report's, on both adapters.
@@ -243,4 +244,44 @@ function shiftFigure(words) {
   return /^[+-]?\d+%$/.test(words)
     ? { key: 'shift', figure: words, label: 'confidence shift' }
     : { key: 'shift', figure: '–', label: `confidence shift · ${words.charAt(0).toLowerCase()}${words.slice(1)}` };
+}
+
+// ---- (Prompt 51, Phase D) The words and small rules AdminResults.svelte wrote inline, out of it unchanged; its state is
+// lib/admin/results-state.svelte.ts. ----
+
+/** @type {Record<string, string>} */
+const SESSION_WORDS = { 'in-progress': 'In progress', 'not-started': 'Not started', completed: 'Ended', planned: 'Planned', scheduled: 'Planned' };
+/** A session's status in a word (its chip in the list and on its card). @param {string | null | undefined} status */
+export const sessionWord = (status) => SESSION_WORDS[String(status)] ?? (status ? String(status) : 'Status unknown');
+
+/** A row's status in a word (its pill). @param {string} status */
+export const rowStatusText = (status) => (status === 'in-progress' ? 'In progress' : status === 'completed' ? 'Completed' : status === 'used' ? 'Scanned'
+  : status === 'expired' ? 'Expired' : status === 'unused' ? 'Unused' : status === 'unreadable' ? 'Answers unreadable' : 'Not started');
+/** @param {string} status */
+export const rowStatusClass = (status) => `pill pill--${status}`;
+
+/** "60 answers", for a session's line in the list (once it has been read). @param {{ results: { sections: { questions: any[] }[] } }} card */
+export function answersWords(card) {
+  const { answers } = answerCounts(card.results.sections.flatMap((section) => section.questions));
+  return `${answers} ${answers === 1 ? 'answer' : 'answers'}`;
+}
+
+/** The QR codes of a session, each as expired, used or unused. @param {{ sessionId: string, used?: boolean, expiredAt?: string | null }[]} tokens @param {string} sessionId */
+export const codeStates = (tokens, sessionId) => tokens.filter((token) => token.sessionId === sessionId).map((token) => (token.expiredAt ? 'expired' : token.used ? 'used' : 'unused'));
+
+/** "3 unused · 2 scanned · 0 expired". @param {string[]} codes */
+export function codeCounts(codes) {
+  const count = (status) => codes.filter((value) => value === status).length;
+  return `${count('unused')} unused · ${count('used')} scanned · ${count('expired')} expired`;
+}
+
+/**
+ * Each visit's guest group, for the Group filter of an Art of the Possible question (Prompt 23); null until the session's roster has been read,
+ * or when it names no group.
+ * @param {{ tracks: { id: string | number, visitorId?: string | number | null }[] }} result @param {NameSources | undefined} sources
+ */
+export function guestGroups(result, sources) {
+  const groupOf = new Map((sources?.roster ?? []).map((visitor) => [String(visitor.id), visitor.guestGroup ?? '']));
+  const hasGroups = [...groupOf.values()].some(Boolean);
+  return hasGroups ? new Map(result.tracks.map((track) => [String(track.id), groupOf.get(String(track.visitorId ?? '')) ?? ''])) : null;
 }

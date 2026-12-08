@@ -9,7 +9,7 @@
 // with no correct answer) and of rankings (the option put first); a feedback theme is a word of four letters or more, once a comment, without common words;
 // the facilitator is the person who wrote the summary (who ended the session, or rebuilt it).
 
-import { periodOf } from '../admin/session-plan.js';
+import { periodOf } from './fiscal-period.js';
 import { criterionProfile } from './aop-math.js';
 
 /** The fewest comments kept for the dashboard's Survey feedback panel, and the longest each may be. */

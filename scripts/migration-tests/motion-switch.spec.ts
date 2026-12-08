@@ -15,7 +15,7 @@ const stored = async (clientId = 'c-kroger') => ((await ds.getClient(clientId)) 
 
 async function openBrand(page: Page, name = 'Kroger') {
   await openAdmin(page, local, 'Clients');
-  await page.locator('.row').filter({ hasText: name }).getByRole('button', { name: 'Brand' }).click();
+  await page.locator('.client-card').filter({ hasText: name }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
   await expect(page.getByRole('heading', { name: new RegExp(`Brand · ${name}`) })).toBeVisible();
   // (Prompt 40: Animations is folded under Pictures and Colours, its state in one line: opened here to reach the switch.)
   await page.getByTestId('brand-motion-fold').locator('summary').click();

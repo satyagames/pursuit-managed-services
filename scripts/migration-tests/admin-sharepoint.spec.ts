@@ -7,6 +7,7 @@ import { TITLE } from '../sharepoint-fake.js';
 import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, shape, type Fake } from './sharepoint.js';
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
+import { pickTodayClient, plannedSession, todayPill } from './today-support.js';
 
 // The BUILT admin page in SharePoint mode, served at the approved host's address, against the mocked
 // SharePoint REST (scripts/sharepoint-fake.js), which counts every request. These are the request
@@ -41,12 +42,19 @@ async function openAdmin(page: Page, fake: Fake) {
 
 const unlock = (page: Page) => page.getByRole('button', { name: 'Unlock' }).click();
 const goLiveButton = (page: Page) => page.getByRole('button', { name: /^(Go live|Going live\.\.\.|Checking\.\.\.|Already live)$/ });
-const pickClient = (page: Page, name: string) => page.getByLabel('Client', { exact: true }).selectOption({ label: name });
+// (Prompt 47: Today's Client field is a listbox, and Today goes live on a session that exists: planToday plans a client's session today, as Clients
+// → Sessions adds it, with the id Go live used to make.)
+const pickClient = (page: Page, name: string) => pickTodayClient(page, name);
+const pill = (page: Page) => todayPill(page);
+const planToday = (fake: Fake, clientId: string, slug: string) => onSite(fake, (ds) => ds.planSession(plannedSession(clientId, slug, today)));
 const quiet = (page: Page) => page.waitForTimeout(400);
 
 test('Today loads in at most 6 requests from the PIN, with nothing live and with a client live', async ({ page }) => {
   for (const live of [null, 'c-kroger']) {
     const fake = await site({}, live);
+    // (Prompt 47: with nothing live, Today selects the next upcoming session, so Kroger has one planned today: a site with no session at all
+    // selects nothing and reads no client's questions, one batch fewer.)
+    if (!live) await planToday(fake, 'c-kroger', 'kroger');
     const served = await openAdmin(page, fake);
     fake.reset();
     await unlock(page);
@@ -61,7 +69,7 @@ test('Today loads in at most 6 requests from the PIN, with nothing live and with
     expect(fake.requests.filter((entry) => entry.method !== 'GET' && !/contextinfo|\$batch/.test(entry.path)), 'it only reads').toEqual([]);
     expect(served.unexpected).toEqual([]);
     measured[`todayLoad_${live ?? 'nothingLive'}`] = { requests: sent.length, breakdown: sent };
-    if (live) await expect(page.getByTestId('participants')).toHaveText('0');
+    if (live) await expect(pill(page)).toContainText('Live | 0 participants');
     await page.goto('about:blank');
   }
 });
@@ -71,7 +79,7 @@ test('the status panel refreshes with one request every 10 seconds, none while t
   await page.clock.install();
   await openAdmin(page, fake);
   await unlock(page);
-  await expect(page.getByTestId('participants')).toHaveText('0');
+  await expect(pill(page)).toContainText('Live | 0 participants');
   await quiet(page);
 
   const windows: number[] = [];
@@ -89,7 +97,7 @@ test('the status panel refreshes with one request every 10 seconds, none while t
   // A participant joins: the next refresh shows them.
   await onSite(fake, (ds) => ds.beginVisit(crypto.randomUUID(), `kroger-${today}`, 'c-kroger'));
   await page.clock.runFor(10_000);
-  await expect(page.getByTestId('participants')).toHaveText('1');
+  await expect(pill(page)).toContainText('Live | 1 participant');
 
   // Hidden: nothing is sent. Visible again: one refresh at once.
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); });
@@ -113,6 +121,8 @@ test('the status panel refreshes with one request every 10 seconds, none while t
 
 test('Go live costs only what it needs: the session, AppSettings, and one read to prove it', async ({ page }) => {
   const fake = await site();
+  await planToday(fake, 'c-kroger', 'kroger');
+  await planToday(fake, 'c-dominos', 'dominos');
   await openAdmin(page, fake);
   await unlock(page);
   await pickClient(page, 'Kroger');
@@ -125,14 +135,18 @@ test('Go live costs only what it needs: the session, AppSettings, and one read t
   await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();
   await quiet(page);
   const first = fake.requests.map(shape);
-  // (Since Phase 10c-2b the AppSettings item is there before the first Go live: Setup makes it, with the lists' version. Go live updates it.)
-  expect(fake.requests.filter((entry) => entry.method !== 'GET' && entry.list).map(shape)).toEqual(['POST sessions', 'MERGE appsettings']);
-  expect(first.at(-1)).toBe('GET appsettings');
+  // (Since Phase 10c-2b the AppSettings item is there before the first Go live: Setup makes it, with the lists' version. Go live updates it.
+  // Prompt 47: the session was planned, so Go live finds it and makes none: until then Today's Go live made <slug>-<date>, one POST more.)
+  expect(fake.requests.filter((entry) => entry.method !== 'GET' && entry.list).map(shape)).toEqual(['MERGE appsettings']);
+  // (The read that proves it, then, because the session already existed, the one read that says how many are in it, as a planned session's
+  // Go live always did: Prompt 47.)
+  expect(first.at(-2)).toBe('GET appsettings');
+  expect(fake.requests.at(-1)!.parts!.map(shape)).toEqual(['GET appsettings', 'GET sessions', 'GET tracks']);
   expect(first.length, first.join(' | ')).toBeLessThanOrEqual(14);
   measured.goLive_firstOfTheDay = { requests: first.length, breakdown: first };
   expect(fake.item('appsettings', 'default')).toMatchObject({ ActiveSessionId: `kroger-${today}`, ActiveClientId: 'c-kroger' });
 
-  // Switching with nobody in the first client: no confirmation, and nothing is written but the new session and AppSettings.
+  // Switching with nobody in the first client: no confirmation, and nothing is written but AppSettings (the new session was planned).
   await pickClient(page, "Domino's");
   await quiet(page);
   fake.reset();
@@ -140,12 +154,12 @@ test('Go live costs only what it needs: the session, AppSettings, and one read t
   await expect(page.getByText("Verified: participants now see Domino's")).toBeVisible();
   await quiet(page);
   const switched = fake.requests.map(shape);
-  expect(fake.requests.filter((entry) => entry.method !== 'GET' && !/contextinfo|\$batch/.test(entry.path)).map(shape)).toEqual(['POST sessions', 'MERGE appsettings']);
+  expect(fake.requests.filter((entry) => entry.method !== 'GET' && !/contextinfo|\$batch/.test(entry.path)).map(shape)).toEqual(['MERGE appsettings']);
   measured.goLive_switchingClient = { requests: switched.length, breakdown: switched };
 
   // The client that is live has no Go live to press again (Prompt 38: the bar offers the wall instead), and nothing is sent.
   fake.reset();
-  await expect(page.getByTestId('bar-wall')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open display' })).toBeVisible(); // (Prompt 45: Share's Open display)
   await expect(goLiveButton(page)).toHaveCount(0);
   await quiet(page);
   expect(fake.requests.filter((entry) => entry.method !== 'GET' && !/\$batch|contextinfo/.test(entry.path))).toEqual([]);
@@ -156,6 +170,7 @@ test('a missing SharePoint list or column is a blocker that names it; a missing 
   // A column the app needs is missing: the site is seeded first, and the column taken away afterwards. (A list Today does not read as it loads:
   // since Phase 10h every item read names its columns, and a read that names one the list lacks is refused, below.)
   let fake = await site();
+  await planToday(fake, 'c-kroger', 'kroger');
   fake.fields.set('qrtokens', fake.fields.get('qrtokens')!.filter((column) => column.InternalName !== 'UsedAt'));
   await openAdmin(page, fake);
   await unlock(page);
@@ -184,6 +199,7 @@ test('a missing SharePoint list or column is a blocker that names it; a missing 
 
   // A list that is not there at all.
   fake = await site({ without: ['uservisitlogs'] });
+  await planToday(fake, 'c-kroger', 'kroger');
   await openAdmin(page, fake);
   await unlock(page);
   await pickClient(page, 'Kroger');
@@ -194,6 +210,7 @@ test('a missing SharePoint list or column is a blocker that names it; a missing 
 
   // Only an index is missing: a warning, and Go live works.
   fake = await site();
+  await planToday(fake, 'c-kroger', 'kroger');
   fake.fields.get('sections')!.find((column) => column.InternalName === 'ClientId')!.Indexed = false;
   await openAdmin(page, fake);
   await unlock(page);

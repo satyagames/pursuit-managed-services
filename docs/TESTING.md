@@ -82,7 +82,7 @@ seven sizes.
 - `npm run validate:data` — runs [scripts/validate-data.js](../scripts/validate-data.js):
   checks `server/data/*.json` for duplicate IDs, dangling references, bidirectional
   section/question links, and valid enum values. Run after hand-editing any seed JSON.
-- `npm run test:storage` — runs `scripts/test-participant-storage.js` and `scripts/test-seeds.js`
+- `npm run test:storage` — runs `scripts/test-participant-storage.js` (its parts are in `scripts/participant-storage/`) and `scripts/test-seeds.js`
   (both also part of `npm test`): request budgets, races, resume, both response shapes, adapter
   parity, activation, the schema check and self-test, and the sample-client seeds, against the mocked
   SharePoint REST in [scripts/sharepoint-fake.js](../scripts/sharepoint-fake.js) and the real local
@@ -91,7 +91,7 @@ seven sizes.
 - `npm run go-live -- <clientId> [YYYY-MM-DD]` — makes a client today's client on the running local
   server (`activateClient`); with no argument it lists the clients. A local shortcut: the admin's
   **Today** screen does the same for a facilitator (Phase 5), on SharePoint too.
-- `npm run test:admin` — runs [scripts/test-admin-today.js](../scripts/test-admin-today.js) (also part of `npm test`):
+- `npm run test:admin` — runs [scripts/test-admin-today.js](../scripts/test-admin-today.js) (also part of `npm test`; its parts are in `scripts/admin-today/`):
   the Today and Clients rules (readiness, what is live, the switch confirmation, slugs, the stored theme,
   contrast of the admin colours) and the request counts of Today's load, poll and Go live against the
   mocked SharePoint REST and the local server. Run it after touching `migration/src/lib/admin-*.js`,
@@ -268,7 +268,7 @@ seven sizes.
   estimates scaled to add up to the page's exact gzip; the page totals are exact.
 - `npm run test:bundle` — [scripts/test-bundle-budget.js](../scripts/test-bundle-budget.js) (also part of `npm test`): builds the real pages and holds
   them to the budgets in [scripts/bundle-budget.js](../scripts/bundle-budget.js) (participant gzip ceiling 450,000 B with a 400,000 B target,
-  admin 700,000 B since Phase 7c, 710,000 B since Prompt 34 and 720,000 B since Prompt 38, and prints each page's size and its headroom), checks that no export library (jsPDF, PptxGenJS, html2canvas, Chart.js, `resultsExport.js`,
+  admin 700,000 B since Phase 7c, 710,000 B since Prompt 34, 720,000 B since Prompt 38 and 730,000 B since Prompt 47, and prints each page's size and its headroom), checks that no export library (jsPDF, PptxGenJS, html2canvas, Chart.js, `resultsExport.js`,
   the Results charts of Phase 11a) is anywhere in the participant page (by the modules the bundler reports and by text), and has negative controls: the
   check is run against the admin page standing in for the participant page, at one byte over each limit, and against a real participant
   build into which the libraries are imported. Run it after touching `migration/src/main.ts`, `App.svelte`, an import in a participant
@@ -305,6 +305,10 @@ seven sizes.
   inside Playwright's Chromium, no system tool; also `node scripts/render-pdf-pages.js <file.pdf>`) and its times to
   `test-results/report/browser.json`. Run it after touching `migration/src/lib/exports/` (`leader-report*.js`, `report-fonts.js`),
   `admin/ReportExports.svelte` or `scripts/build-report-fonts.py`, and LOOK at the pictures.
+- `scripts/migration-tests/design-compare.spec.ts` (Prompt 45) — the designer's PDF beside the built admin page at 1,360 px: render the PDF
+  first with `node scripts/render-pdf-pages.js docs/design/PMS-Admin-Updated-designs.pdf test-results/design-compare/pdf --scale 1`, then run
+  the spec (Chromium); each page's pair is `test-results/design-compare/pNN-design.png` and `pNN-page.png`, to be looked at side by side. It
+  asserts only that each screen opened. What was found is in [docs/REFACTOR-45.md](REFACTOR-45.md).
 - `npm run build:report-fonts` — `python3 scripts/build-report-fonts.py` (needs `pip install fonttools`): subsets Open Sans Regular and Bold
   for the leader report's PDF into `migration/src/assets/report-fonts/open-sans-report.js` (generated, committed, with the licence text
   beside it). Re-run only when the source TTFs or the ranges change; builds never need Python.

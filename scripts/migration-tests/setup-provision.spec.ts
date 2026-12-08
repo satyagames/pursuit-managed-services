@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { sha256Hex } from '../../migration/src/lib/admin/sha256.js';
-import { newFake, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
+import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
+import { localDate } from '../../migration/src/lib/admin/admin-today.js';
+import { pickTodayClient, plannedSession } from './today-support.js';
 import { LIBRARY, LISTS, VERSION } from '../../migration/src/lib/schema/pms-schema.js';
 import { makePlan } from '../../migration/src/lib/setup/provision.js';
 
@@ -225,8 +227,11 @@ test('the seed-file import leaves the file\'s admins out, and says so', async ({
 
 test('the Setup page reads as the steps of a new site: settings, lists, admins, then the optional ones, and moving content last', async ({ page }) => {
   await openSetup(page, newFake());
+  // (Prompt 50: the rail replaced the numbers, as the owner's brief asked; on a ready site the Overview comes first. The order of the steps is as it was;
+  // Phase B's Manage group follows them, with Phase C's Clients and Cleanup and Phase D's Backup and PIN list.)
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
-    '1. This copy of the app', '2. Lists', '3. Admins', '4. Sample clients (optional)', '5. SharePoint self-test (optional)', 'Where the lists are', 'Moving content made on another copy',
+    'Overview', 'This copy of the app', 'Lists', 'Admins', 'Sample clients (optional)', 'SharePoint self-test (optional)', 'Where the lists are', 'Moving content made on another copy',
+    'Sessions', 'Clients', 'Cleanup', 'Backup', 'PIN list', 'Activity',
   ]);
   await expect(lists(page).getByRole('heading', { level: 3 })).toHaveText(['Show the plan', 'Create', 'Check Lists', 'Mark the site as ready']);
 });
@@ -254,11 +259,13 @@ test('a new site from nothing: plan, Create (which marks it ready), an admin, th
   await samples.getByRole('button', { name: 'Seed sample clients' }).click();
   await expect(samples.getByRole('status')).toContainText('Complete: 76 created, 0 completed, 0 already present.', { timeout: 30_000 });
 
+  // (Prompt 47: Today goes live on a session that exists; the producer plans Kroger's under Clients, here through the data layer.)
+  await onSite(fake, (ds) => ds.planSession(plannedSession('c-kroger', 'kroger', localDate())));
   await page.goto(pageUrl('admin.html'));
   await page.getByRole('textbox', { name: 'PIN' }).fill('482916');
   await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(page.getByRole('tab', { name: 'Today' })).toBeVisible();
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Kroger' });
+  await pickTodayClient(page, 'Kroger');
   const goLive = page.getByRole('button', { name: /^(Go live|Going live\.\.\.|Checking\.\.\.)$/ });
   await expect(goLive).toBeEnabled({ timeout: 15_000 });
   await goLive.click();

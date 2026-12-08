@@ -152,7 +152,8 @@ test.describe('admin', () => {
       await look('Today');
       for (const tab of ['Clients', 'Content', 'Guests and QR', 'Results']) {
         await chooseTab(page, tab);
-        await expect(page.getByRole('heading', { name: tab === 'Guests and QR' ? 'Guests and QR codes' : tab, exact: true }).first()).toBeVisible();
+        // (Prompt 45: Content and Guests & QR are tabs of a client's workspace, titled with the client's name.)
+        await expect(tab === 'Content' || tab === 'Guests and QR' ? page.locator('#workspace-heading') : page.getByRole('heading', { name: tab, exact: true }).first()).toBeVisible();
         await look(tab);
       }
       expect([...new Set(problems)]).toEqual([]);
