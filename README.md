@@ -1,97 +1,314 @@
-# Pursuit Managed Services
+# Pursuit Managed Services (PMS)
 
-An interactive session app for Deloitte client visits. Participants answer short activities on iPads; a facilitator runs the day from an admin
-page and shows the results live on a projector; leaders get a report of what the room said. It runs as three HTML files in a SharePoint document
-folder and keeps everything in SharePoint lists: there is no server, nothing to install on the devices and nothing loaded from outside the tenant.
+**An interactive session app for Deloitte client visits.** Guests answer short activities on iPads, a facilitator runs the day from a laptop and shows live
+results on a projector, and leaders get a report of what the room said. It runs as three web pages in one SharePoint folder and keeps everything in
+SharePoint lists: no server to run, nothing to install on the devices, nothing loaded from outside the tenant.
 
-| Who | Uses | To |
-|---|---|---|
-| **Participant** | an iPad (or any browser), `index.html` | join by a link or a personal QR code, answer each activity, see their progress |
-| **Super admin** | `admin.html` | manages people, clients, sessions, content and results |
-| **Admin** | `admin.html` | creates clients and sessions and chooses each team |
-| **Producer** | a laptop, `admin.html` | runs the sessions of their clients: Today, guests and QR codes, activities, results |
-| **Designer** | `admin.html` | edits the brand of their clients (Brand Studio) |
-| **Leadership** | `admin.html` | sees the results and exports them |
-| **Facilitator** | a laptop, `admin.html` (PIN) | until Setup copies the old admins list: pick today's client and go live, manage guests, watch and export results |
-| **Site owner** | `setup.html` | create and check the SharePoint lists, make the app's groups (Apply), add the first Super admin, run a self-test |
+| | |
+|---|---|
+| **What it is** | A tool for running a hosted workshop or client visit: planned sessions, guided activities, live results, exports |
+| **Who uses it** | Guests, producers (facilitators), admins, designers, leadership, and the developer who owns the SharePoint site |
+| **Where it runs** | Three single-file pages (`index.html`, `admin.html`, `setup.html`) in a SharePoint document folder, using each person's own SharePoint sign-in |
+| **Where data lives** | Sixteen SharePoint lists and one picture library on the same site (schema version 9) |
+| **Built with** | Svelte 5, TypeScript, Vite, Tailwind CSS 4; tested with Node's test runner, Playwright and axe |
 
-```text
- iPads ──── index.html ──┐                           ┌── PMSClients, PMSActivities, PMSActivityQuestions, PMSAnswerOptions
-                         │   SharePoint REST, the    ├── PMSClientSessions, PMSAppSettings (what is live)
- Laptop ─── admin.html ──┼── browser's own sign-in ──┼── PMSParticipants, PMSParticipantAnswers, PMSVisitLog
-                         │   (same site, no server)  ├── PMSGuestList, PMSGuestQRCodes, PMSAdminUsers
- Owner ──── setup.html ──┘                           └── PMSClientImages (pictures)
+## How to read this document
+
+| If you are... | Read |
+|---|---|
+| New, and not technical: you want to know what this is | [The idea in plain words](#the-idea-in-plain-words), [Who uses it](#who-uses-it), [A session from start to finish](#a-session-from-start-to-finish) |
+| A producer, admin or designer who will use it | [What each page does](#what-each-page-does), [Roles and access](#roles-and-access), [Running a session day](#running-a-session-day) |
+| An owner or leader who needs to trust it | [Data, privacy and security](#data-privacy-and-security), [Results and exports](#results-and-exports), [Quality and what is proven](#quality-and-what-is-proven) |
+| The developer or site owner | [Architecture](#architecture), [SharePoint at a glance](#sharepoint-at-a-glance), [Run it and ship it](#run-it-and-ship-it), [Troubleshooting](#troubleshooting) |
+| Changing the code | [Working on the code](#working-on-the-code), then [CLAUDE.md](CLAUDE.md) |
+
+**Contents:** [The idea](#the-idea-in-plain-words) · [Who uses it](#who-uses-it) · [A session from start to finish](#a-session-from-start-to-finish) ·
+[What each page does](#what-each-page-does) · [Question types](#question-types) · [Results and exports](#results-and-exports) ·
+[Roles and access](#roles-and-access) · [Data, privacy and security](#data-privacy-and-security) · [Architecture](#architecture) ·
+[SharePoint at a glance](#sharepoint-at-a-glance) · [Run it and ship it](#run-it-and-ship-it) · [Running a session day](#running-a-session-day) ·
+[Quality and what is proven](#quality-and-what-is-proven) · [Troubleshooting](#troubleshooting) · [Glossary](#glossary) ·
+[Working on the code](#working-on-the-code) · [Documents](#documents) · [Wish list](#wish-list) · [Licence and notices](#licence-and-notices)
+
+---
+
+## The idea in plain words
+
+### The problem
+
+A client visit is a few hours with a room of people. The team wants to ask them things, in a planned order, in the client's own look and words,
+see how the room answers while it is still in the room, and leave the client with something they can read afterwards. Doing that with paper, a
+survey link and a spreadsheet means no live view, no consistent look, answers scattered across tools, and a report written by hand the next week.
+
+### The answer
+
+PMS is one small system for the whole visit.
+
+1. **Before the day**, a producer or admin sets up the client: its name, its look (logo, colours, pictures), its activities (the questions people
+   will answer), its team, and the planned sessions with their date and time. Guests can be named, and each gets a personal QR code.
+2. **On the day**, the producer opens **Today**, picks the client and the session, and presses **Go live**. Every guest's iPad moves to that client's
+   welcome screen. Guests answer one question per screen, are told at once whether a graded answer was right, and see how far they have come.
+3. **In the room**, the producer opens the **Live display**: charts that update as answers arrive, and a full-screen **wall** for the projector that never
+   shows anyone's name.
+4. **After the day**, leaders get a **leader report (PDF)**, a **summary pack (PDF and PowerPoint)** and spreadsheets (CSV) of every answer, plus a
+   **Leadership dashboard** across clients and sessions, with a confidence index that shows how much the room moved.
+
+### Why it is built the way it is
+
+- **No server.** The three pages are plain files in a SharePoint folder. They talk to the same SharePoint site, with the browser's own sign-in, so
+  access rides on what the tenant already controls, and there is nothing extra to host, patch or approve.
+- **Nothing leaves the tenant.** No CDN, no external fonts, no analytics, no outside API. Pictures, fonts and libraries are inside the pages or the site.
+- **Made for an iPad in a room.** One question per screen, large touch targets (44 px), text at least 16 px, portrait and landscape, a reload picks up
+  where the guest was, answers are saved as they are given, and a flaky connection retries quietly.
+- **Right for each client.** Each client has its own look, words and activities; the app's own look stays out of the way.
+- **Honest numbers.** Every number on a screen, the wall, the PDF, the PowerPoint and the CSV comes from one place and counts each person's **first**
+  answer only, so the files agree with the screen.
+- **Privacy by design.** Names appear on the facilitator's screens only. The wall display and the files made for the room carry none, and a
+  **Hide names** switch numbers everyone "Guest 1", "Guest 2" everywhere on Results and in exports.
+- **The right person sees the right thing.** Five roles, each limited to the clients or sessions they were given, decided by one reviewed matrix.
+
+---
+
+## Who uses it
+
+| Persona | In one line | Page and device | Mostly does | Never sees |
+|---|---|---|---|---|
+| **Guest** (participant) | A person in the room answering on an iPad or phone | `index.html`, any browser | Joins by a link or personal QR code, answers each activity, sees their own progress and a thank-you | Other people's answers, any admin screen |
+| **Producer** (facilitator) | Runs the sessions of their clients | `admin.html`, a laptop | **Today** (go live, end), guests and QR codes, activities, Live display, results | People and roles; other producers' clients |
+| **Admin** | Sets up clients and who works on them | `admin.html` | Creates clients and sessions, chooses each team; may add people when a Super admin allows it | Running a session; results |
+| **Designer** | Makes a client look right | `admin.html` | **Brand**: logo, colours, hero and background pictures, previewed on real participant screens; may edit activities when allowed | Sessions, results, people |
+| **Leadership** | Wants the outcome, not the machinery | `admin.html` | Reads **Results**, downloads the leader report and files, opens the Leadership dashboard | Anything that changes data |
+| **Super admin** | Owns access in the app | `admin.html` | Everything above, plus **People** (add people, give and remove roles, turn access off), the history of changes, reporting settings, deleting a session's results | Nothing |
+| **Site owner / developer** | Owns the SharePoint site | `setup.html` | Creates and checks the lists, makes the app's SharePoint groups, adds the PIN list, checks the site's health, and finds and removes data safely | Not a role in the app: the page is for whoever owns the site |
+| **Facilitator with the PIN** (legacy) | An admin carried over from before roles | `admin.html` with a PIN | Today, guests, activities, results, as before; roles replace this once Setup copies the old list | People |
+
+A person's role says what they may do **in the app**. Separately, they must be allowed into the **SharePoint site** itself. Both are set from the admin
+page's **People** tab: see [Roles and access](#roles-and-access) and [docs/ONBOARDING.md](docs/ONBOARDING.md).
+
+---
+
+## A session from start to finish
+
+```mermaid
+flowchart LR
+  A[Site owner: Setup<br/>lists, groups, first admin] --> B[Admin: add the client<br/>and its team]
+  B --> C[Designer: Brand<br/>Producer: Activities]
+  C --> D[Admin: plan sessions<br/>date, time, title]
+  D --> E[Producer: add guests,<br/>make QR codes]
+  E --> F[Today: pick client<br/>and session, Go live]
+  F --> G[Guests answer<br/>on their iPads]
+  G --> H[Live display and wall<br/>on the projector]
+  H --> I[End the session]
+  I --> J[Results: leader report,<br/>pack, CSVs, dashboard]
 ```
 
-## Features
+**The life of one session**
 
-| Role | What it can do |
+| Stage | What it means | Who moves it |
+|---|---|---|
+| **Upcoming** | Planned on the client's page with a date, a start time and a title. Its date, time and title can still be edited. | Admin plans and edits it |
+| **Live** | Today's session: guests see this client's welcome screen. Only **one** session is live at a time; starting another replaces it for guests and ends nothing. A live session's title can be edited, its date and time are fixed. | Producer, on **Today** |
+| **In progress** | Was started, is no longer the live one (another took its place) and has not ended; its answers are kept | Producer |
+| **Ended** | The session was ended: guests see "This session has ended. Thank you. Your answers are saved." Its results stay for reports. | Producer, on **Today** (it can be reopened) |
+
+**What a guest experiences**
+
+1. Opens the link or scans their QR code. The welcome screen is in the client's logo, colours and words.
+2. Sees the **Activities hub**: which activities are done, started, ready or locked, and how far they have come. The producer chooses whether
+   activities open one after another (sequential) or all at once (open).
+3. Answers **one question per screen** with Next and Back. A graded question says right or wrong at once, offers one Retry, and reveals the answer
+   after a second wrong pick. Progress is saved after every answer.
+4. When every activity is done, a short **thank-you finale** plays (reduced for anyone with reduced motion), with their own totals.
+
+---
+
+## What each page does
+
+The product is three pages built from one codebase. Each is one HTML file; `index.html` is the guests', `admin.html` the team's, `setup.html` the site owner's.
+
+### Participant page: `index.html`
+
+| Part | What it does |
 |---|---|
-| Participant | A welcome in the client's look and words; an Activities hub (one activity at a time, or all open); one question per screen, with Next and Back; a graded question says right or wrong at once, offers one Retry, and reveals the answer after a second wrong pick; progress is saved as each answer is given and a reload picks up where it was; optional sound and confetti; screens that move by the kind of question (the answers come in from both sides; off with the device's reduced motion or the client's switch); works with the keyboard and a screen reader, in portrait and landscape, from a phone to a desktop. |
-| Producer (or a facilitator with the PIN) | **Today**: pick a client and date, see what is not ready, Go live (verified), choose staff sign-in or guests with personal QR codes, sequential or open activities, End and Reopen, the participant link and its QR. **Guests & QR** (a tab inside the client): add or paste names, generate single-use codes, show one as a QR card (Copy link, Download PNG), print a sheet of cards. **Results**: every session, newest first (and the newest iPad first), with each person's progress, Restart (under its row) or Remove a visit, **Delete session** (all of a session's data, permanently, after a warning; never the live one), the live charts, the **Live display** and its full-screen **wall** for the projector (no names on it). |
-| Admin, Producer, Designer | **Clients** (an Admin's): names, slugs, archive, a check-in QR for shared iPads; opening a client opens its workspace (Prompt 45): four tab cards, **Session and team**, **Activities**, **Brand** and **Guests & QR**, Activities and Brand each kept as it was left while the other shows. **Activities**: the client's activities and questions (a question is edited where it is, in its own row), copy from another client, duplicate, reorder, picture tiles, a preview. **Brand** (Brand Studio, beside the client's activities): colours checked for contrast, a logo, a hero and a background, cropped and compressed in the browser, previewed on real participant screens at real device sizes; an **Animations** switch per client (also on Today); "Preview an activity in this look..." once it is saved. |
-| Everyone signed in | Their role beside their name in the bar (Prompt 32): the initials, the role and where it holds, and when it ends if that is within 14 days; pressed, **Your access** says what they can do, what is not available to them and whom to ask. A short welcome says the same once, and again when the role changes. On a laptop the admin page uses the whole screen, each tab in columns from 1,100 px. |
-| Super admin | **People**: add a person, give and remove roles, turn access off and on, each person's history; **History of changes**; **Check site access** (who is waiting for the app's SharePoint groups); **Reporting settings**. An Admin gives team roles from a client's **Client team**. |
-| Site owner | **Setup**: shows exactly what the site lacks, creates only that (never deletes or renames), checks every list strictly, marks the site ready, adds admins, seeds two sample clients, and a self-test of the site in 12 steps. |
-| Art of the Possible | Guests rate a client's sub-processes against criteria, Low, Medium or High; Results shows a heat map, each sub-process's opportunity and band, and where to start. A guest may have a picture, shown only where a name may be. A guest sees one calm screen (Prompt 35): the grid across the width on a laptop or an iPad in landscape, one sub-process at a time on a phone or an iPad in portrait; a tap takes the next level, press and hold opens the choices; each level has its colour, shape and letter; and once every box is rated, "Your ratings at a glance". |
-| The Activities hub | Between activities each guest sees what is done, started, ready and locked, how far they have come, and a short moment of sound and motion when the next activity opens. |
-| The grand finale | When every activity is done (Prompt 36), the thank-you page dims a little and petals, discs and ribbons fall from above across the whole width in the client's tints; a lime medal lands with its rays and rings and its check draws itself; "Thank you, <name>!" rises in; white cards count up the activities finished, the ratings given and the answers right first try; then a calm afterglow with **Celebrate again**. About four seconds, a rising chord and bells with Sound on, and every button usable from the first moment. With less motion the medal, name and cards simply fade in under a still garland of petals; with none, the page is shown as it ends. |
-| Leadership | **Leader report (PDF)**: at a glance on page 1, then each activity on its own pages, every question as a chart, the counting rules on the last page. **Summary pack (PDF and PowerPoint, 16:9)** from the Live display, with speaker notes. **Summary by activity (CSV)** and **All answers (CSV)**. **Hide names** on Results (the dashboard and Sessions alike) numbers everyone Guest 1, Guest 2 in the order they joined, on the screen, in the leader report and in All answers (CSV) (Prompt 21, Phase 6). The **Leadership dashboard** shows each client's confidence index with its shift and how many moved to confident, by client and by session (Prompt 22); a Super admin sets the fiscal-year start month and the minimum sample on **Reporting settings**, and a client's Industry and Region are set on its page. |
+| **Joining** | By the session link (staff sign-in mode) or a guest's personal single-use QR code (guest mode). A check-in QR can serve shared iPads. |
+| **Welcome** | The client's logo, hero picture, colours and welcome line; "not live" and "ended" notices when there is nothing to answer. |
+| **Activities hub** | What is done, started, ready, locked; progress; a moment of sound and motion when the next activity opens (the client's **Animations** switch and the device's reduced-motion setting turn motion down or off). |
+| **The pager** | One question per screen, Next and Back, the right controls for each [question type](#question-types), graded feedback, one Retry, save as you go, resume after a reload. |
+| **Confidence check** | An optional **Before** and **After** question set around the activities, so leaders can see how confidence moved. |
+| **Art of the Possible** | A calm rating screen: the guest rates a client's sub-processes against criteria as Low, Medium or High. A grid across the width on a laptop or an iPad in landscape, one sub-process at a time on a phone or an iPad in portrait; a tap takes the next level, press and hold opens the choices; each level has its own colour, shape and letter. A guest may have a picture, shown only where a name may be shown. |
+| **Finale** | The thank-you page: falling petals in the client's tints, a medal, "Thank you, name!", counts of activities finished, ratings given and answers right first time. Still and calm with reduced motion. |
+| **Everywhere** | Works from a phone to a desktop, with the keyboard and a screen reader, in portrait and landscape. The participant page is held to a size budget and carries none of the admin page's libraries. |
 
-### The admin page explains itself (Prompt 33)
+### Admin page: `admin.html`
 
-Every tab starts the same way: its icon and title, one sentence on what it is for, and at most one main action, in the deep green. Low-priority blocks are folded.
+A black bar with the Deloitte mark and **PMS Admin**, a **Menu**, and the signed-in person's **role chip**. Pressing the chip opens **Your access**:
+what this role can do, where it holds, when it ends if that is soon, and whom to ask. There are four tabs, and each person sees only the tabs their role
+opens. On a laptop the page uses the whole screen.
 
-- **Today**: the calendar icon and its one sentence; nothing else changed.
-- **Clients**: a client's page has a breadcrumb (Clients › Kroger › New session) and three named sections, **Client details** (with **Edit client details**),
-  **Sessions** (**Add session**) and **Team** (**Add team member**); each form's title names the verb and the client, marks what is Required, and ends
-  with Cancel and the specific verb; a new session is marked "Just added".
-- **Content**: two large parts, **Activities** (what people answer) and **Brand** (how it looks), deep green when chosen; a breadcrumb says which.
-  Since Prompt 45 they are tab cards inside a client's workspace.
-- **Guests and QR codes** (Prompt 33; Prompt 45 replaced the steps with a message strip, four stat cards, Add guest and the guest list): three numbered steps, **Add guests**, **Make codes** ("Make 24 QR codes"), **Print or share**, the current one marked "Do this
-  now", a done one with a check; a step that cannot work yet says why. **Recent app entries** is folded.
-- **Results**: each session's people are folded under its charts (Prompt 34 calls the fold **People**).
-- **People**: Super admin and Admin are on/off switches (turning one off asks first); removing a client role is the round red minus; a person's
-  **History of changes** is folded; a breadcrumb (People › name).
-
-### Live results and the files in one look (Prompt 34)
-
-- **Live results** (Results › a session › Live) runs the whole width of a laptop screen. A breadcrumb, the chart icon, "Live results" and one
-  sentence; then three numbered steps: **Check the room is ready** (how many answered, the confidence check's counts, **Refresh**), **Show the wall**
-  (**Wall: Dark | Light**, then **Show the wall full screen**, the one main action) and **Share the wall** (**Open the wall in a new tab**). Under
-  them one **Download** row: **Packs: Dark | Light**, **Download PDF pack**, **Download PowerPoint pack** and **Download CSV**. Both choices last for
-  the visit only; the wall starts Dark and the packs Light.
-- **The wall** is flat: Dark is black with white words and lime figures, Light is white with deep green figures, each panel outlined. Each question
-  has one large figure with a line saying what it is (the top share, a scale's average, the top support score, how many comments), and its
-  headline puts the figures in bold and draws a sky-blue line under the measure's name ("top choice", "Most people", "support score", "Average").
-  Nothing it does changed: the fit, the polling, Previous, Next, Auto-advance, Show answer and no names.
-- **The summary pack (PDF and PowerPoint)** is in the same look, Light or Dark: a cover with the session's figures (answers, iPads, activities) in
-  an outlined box and one takeaway per activity; each activity's page with outlined cards, a pale band naming each; every page ends "Source:
-  <session> · <n> people". The speaker notes are as they were.
-- **The leader report** takes the Light look: its title band deep green, each activity's band pale green, its charts as the pack's.
-- No file or wall wears the client's colours any more; the client's name and logo stay.
-- **Results' session page** is one list and one session: the page's sessions on the left (client, date, status, and the number of answers once
-  read), the one chosen beside it (above it below 1,100 px). The session shows its head and **Live display**; four figures (joined, answered,
-  answers, finished every activity); one **Downloads** box in three groups, **For leaders** (Leader report (PDF)), **For the room · no names**
-  (Look: Dark | Light, **Download PDF pack**, **Download PowerPoint pack**: the Live display's files) and **Data** (Summary by activity (CSV), All
-  answers (CSV)); **Charts**, open, the confidence check first; **People**, folded, with the QR codes' count; and **Delete session...** at its foot.
-  There is no leader report in PowerPoint: the PowerPoint is the session pack.
-
-### Question types
-
-| Type | The participant | Counted as | Charted as |
+| Tab | For | What is on it | Roles |
 |---|---|---|---|
-| Single choice (`single-select`) | picks one answer | graded when one answer is marked correct (first pick right = right first time), else a poll | bars that add up to 100%; the correct answer in dark green with a tick and "Correct"; the top choice in blue |
-| Multiple choice (`multi-select`) | ticks any number | never graded | bars, each share on its own (they add up to more than 100%) |
+| **Today** | Running the day | Pick a **client** and a **session** from two lists (Live first, then Upcoming, then others, each shown as "Session name \| date and time" with a status such as "Live \| 20 participants"); see what is not ready; **Go live** (checked: it says "Verified" only when SharePoint confirms what guests now see); End and Reopen; staff sign-in or guests with QR codes; sequential or open activities; the **Animations** switch; the participant link and its QR; the live session's state. | Producer, Super admin |
+| **Clients** | Setting a client up | The **client list** (name, Active or archived, Industry and Region tags, activity counts, last live date, **Live now**, paging, **Add client**). Opening a client opens its **workspace** with four tabs: **Session and team**, **Activities**, **Brand**, **Guests & QR** (below). Admins can archive and edit a client. | Admin, Producer, Designer, Super admin (each sees their own clients) |
+| **Results** | Reading the outcome | Every session, newest first, with its people and progress; the **Live results** page; the **Live display** and its full-screen **wall**; downloads; the **Leadership dashboard**; **Delete session** (permanent, after a warning, never the live one). | Producer, Leadership, Super admin |
+| **People** | Access | Add a person, give and remove roles, turn access on or off, see each person's history of changes, **Check site access**, **Reporting settings**. | Super admin (Admin may be allowed to add people) |
+
+**Inside a client's workspace (Clients tab)**
+
+| Workspace tab | What it holds |
+|---|---|
+| **Session and team** | **Client details** (name, slug, Industry, Region, edit); **Sessions**: a table of the client's sessions (date and time, title, period, status, team) with **Add session** and **Edit** (an upcoming session's date, time and title; a live one's title; an ended one's date and time only after a confirmation that says the results move to another period); the **team**: who may work on the client and, optionally, on a single session. |
+| **Activities** | The client's activities and questions: edit a question where it stands, copy activities from another client, duplicate, reorder, picture tiles, and a preview. |
+| **Brand** | **Brand Studio**: colours checked for contrast, a logo, a hero and a background picture (cropped and compressed in the browser), previewed on real participant screens at real device sizes, an Animations switch, and a preview of an activity in this look. |
+| **Guests & QR** | Add or paste guest names, generate single-use QR codes, show one as a card (Copy link, Download PNG), print a sheet of cards, and a list of recent app entries. |
+
+Every tab opens the same way: its icon and title, one sentence on what it is for, and at most one main action in deep green; low-priority blocks are folded.
+
+### Setup page: `setup.html`
+
+For the site owner or developer. It opens even when the other two pages stop, and says what is wrong in full. A **rail** on the left names every area with
+its state in a word (**Ready**, **Needs attention**, **Optional**, **Not checked**). The page opens on **Overview** once the site is ready, and on
+**Set up** when it is not.
+
+| Group | Area | What it does |
+|---|---|---|
+| Overview | **Overview** | The site's health at a glance: lists' version, the strict check, the picture library, the live session, how full each list is against SharePoint's 5,000-item list-view limit, and the next steps. |
+| Set up | **This copy** | What this copy of the pages uses and where each value came from; where each list is. |
+| | **Lists** | **Show the plan** (reads only: what is missing and what it will not touch), **Create** (only adds; never deletes, renames or retypes a column), **Check Lists** (strict), **Mark the site as ready**. |
+| | **Admins** | The PIN list for facilitators; a name and a 6 to 12 digit PIN, stored only as a hash. Also the SharePoint groups the app uses, and the access lists' permissions (**Apply**). |
+| | **Sample clients** | Optional: Kroger and Domino's with their activities and pictures. Run twice, it makes nothing. |
+| | **Self-test** | Optional, on a test site: a step-by-step check of how this SharePoint site answers, with each step's request count. |
+| | **Move content** | Import the seed file exported from another copy (never brings admins). |
+| Manage (site owners) | **Sessions** | Find sessions and see how much data each holds; delete the data of one or several; clear the live session; expire unused guest codes. |
+| | **Clients** | Delete a client for good with everything under it; remove the sample clients. |
+| | **Cleanup** | Find items that point at a session or client that no longer exists, and delete them. |
+
+**Every delete in Setup follows one safety pattern:** a **preview** of exactly what will go (counts per list), a **typed confirmation** of an exact phrase
+(for example `DELETE 3 SESSIONS` or the client's name), a **recheck** just before writing, then a **paced, resumable** run with progress and **Stop**, and
+a report. It never deletes the lists, columns, picture library, settings item or anything outside the app's own lists, and it refuses a live client
+or session. The Manage tools show only to a site owner. Deleting is permanent: there is no undo, so take a copy of what you need first.
+
+After setup, **delete `setup.html` from the folder or limit it to site owners**: it can make lists, add admins and delete data.
+
+---
+
+## Question types
+
+Seven kinds of question; the guest, the counting and the chart for each:
+
+| Type | The guest | Counted as | Charted as |
+|---|---|---|---|
+| Single choice (`single-select`) | picks one answer | graded when one answer is marked correct (first pick right = right first time), else a poll | bars that add up to 100%; the correct answer in dark green with a tick and "Correct" |
+| Multiple choice (`multi-select`) | ticks any number | never graded | bars, each share on its own |
 | True or false (`true-false`) | picks one | graded when one is marked correct | one split bar |
 | Confidence scale (`confidence-continuum`) | picks a place on a scale | the place's value | a column per step, the average as a line, three bands |
 | Ranking (`ranked-voting`) | orders every answer | support score 0 to 100 (100 = everyone ranked it first) | bars of support, with places |
 | Survey feedback (`open-text-feedback`) | writes up to 1,000 characters | not graded | the words that came up most, and the comments |
+| Art of the Possible (`art-of-the-possible`) | rates sub-processes against criteria: Low, Medium, High | an opportunity score and band per sub-process | a heat map, the opportunity and band of each sub-process, and where to start |
 
-Every number on a chart is worked out in one place, so the screen, the wall, the PDF, the PowerPoint and the CSV agree. Scores use each person's
-**first** answer only.
+A graded question is never shown as colour alone: right and wrong are always a mark and a word.
 
-## Technology
+---
+
+## Results and exports
+
+| What | Where | Notes |
+|---|---|---|
+| **Charts** | Results, a session | Open by default, the confidence check first; every question as a chart that matches its type. |
+| **Live results** | Results, a session, Live | Three steps: check the room is ready (how many answered), show the wall, share the wall. |
+| **The wall** | Full screen, or in a new tab | For the projector. **Dark** (black, white words, lime figures) or **Light**. One large figure per question and a line saying what it is. **Never shows names.** |
+| **Leader report (PDF)** | Downloads, "For leaders" | At a glance on page 1, then each activity on its own pages, every question as a chart, the counting rules on the last page. |
+| **Summary pack (PDF and PowerPoint, 16:9)** | Downloads, "For the room" | A cover with the session's figures and one takeaway per activity, then a page per activity; speaker notes in the PowerPoint. Light or Dark. |
+| **Summary by activity (CSV), All answers (CSV)** | Downloads, "Data" | Cells that could start a formula are neutralised. |
+| **Hide names** | Results | Numbers everyone Guest 1, Guest 2 in the order they joined, on every Results screen and in every export. |
+| **Leadership dashboard** | Results | Each client's confidence index with its shift and how many moved to confident, by client and by session; a Super admin sets the fiscal-year start month and the minimum sample on **Reporting settings**. |
+
+All files are made in the browser on demand and stored nowhere. **The counting rules are fixed** and printed on the report: only each person's first answer
+counts, so the screen, the wall, the PDF, the PowerPoint and the CSVs agree.
+
+---
+
+## Roles and access
+
+Access has **two layers**, and both must say yes:
+
+1. **The app's roles** (the People tab): what a person may do in the app, and for which clients, sessions or period.
+2. **The SharePoint site's groups**: whether they may open the site at all. Each role puts the person in the app's matching group (PMS staff, PMS access
+   managers, PMS leadership), and a site owner chooses who is in **PMS super admins** and **PMS participants**.
+
+| Role | What it lets them do | Can be given for |
+|---|---|---|
+| **Super admin** | Everything, including access, settings and deleting results | the whole app |
+| **Admin** | Clients, sessions and their teams; may also add people when a Super admin allows it | the whole app |
+| **Producer** | Runs the day: sessions, guests, QR codes, content and results | a client, a session, or (for migrated admins) everything |
+| **Designer** | The brand; may also edit activities when a Super admin allows it | a client, a session, or everything |
+| **Leadership** | Results and their exports, to read | a client, a session, or all clients for a period |
+| **Participant** | Answers on `index.html`; no role in People | the SharePoint group PMS participants |
+
+The rules are in one reviewed matrix (`lib/access/access-matrix.js`) and one check (`can()`); screens never decide access on their own, and the data layer
+refuses every write the signed-in role may not make. A change to the matrix is a decision with its test, not a refactor. A role can end on a date, and
+a Super admin can turn a person off without deleting them (their roles come back when access is turned on).
+
+**What a person sees when something is missing**
+
+| What they see | What it means |
+|---|---|
+| "Sorry, this item hasn't been shared with you" | They are not on the site, so the app never started. A role in People does not fix this: add them to their SharePoint group. |
+| "You do not have access to *the app* yet" | They can open the site but have no role in People. |
+| "Your access to *the app* is turned off" or "has changed" | Their row is turned off, has no current role, or the end date passed. |
+
+How to add, change and remove people step by step (with the optional "Email them about this" message): [docs/ONBOARDING.md](docs/ONBOARDING.md).
+
+---
+
+## Data, privacy and security
+
+- **What is stored:** content, sessions, each visit's answers, guests' names, staff sign-in names and SharePoint user ids, a visit log, roles and the
+  history of access changes, and the PIN list's hashes, all in the site's lists. Nothing is kept in the browser between page loads except unsaved
+  answers, the tab's visit keys and the sound choice.
+- **Who sees names:** facilitators on the admin page, and only there. The wall and the files made for the room carry none. Anyone SharePoint lets read
+  the lists can read them directly, so **site permissions are the real boundary**.
+- **Deleting:** **Delete session** on Results removes everything a session holds, including its guests' picture files, permanently after a warning. Setup's
+  Manage tools do the same for several sessions, a whole client, and orphaned items, each with a preview and a typed confirmation.
+- **The PIN** only gates the admin page's screens for the old facilitator list. The PIN list must be unreadable to participant accounts.
+- **No external calls:** the pages talk only to their own SharePoint site. Lock the iPads on the day (Guided Access or a kiosk profile) so no address can be typed.
+- **Accessibility:** body text at least 16 px, targets at least 44 px, axe finds nothing on the screens it checks, and every graded answer is a mark and a word.
+
+---
+
+## Architecture
+
+### The picture
+
+```text
+ iPads ──── index.html ──┐                          ┌── clients, activities, questions, answer options
+                         │   SharePoint REST, the   ├── sessions, app settings (what is live)
+ Laptop ─── admin.html ──┼── browser's own sign-in ─┼── participants, answers, visit log, guests, QR codes
+                         │   (same site, no server) ├── users, role assignments, audit log, session summaries
+ Owner ──── setup.html ──┘                          └── client pictures (library)
+```
+
+```mermaid
+flowchart LR
+  P[index.html] -- answers, visits, scans --> L[(SharePoint lists)]
+  A[admin.html] -- content, Go live, guests, people --> L
+  S[setup.html] -- creates lists, version, admins, deletes --> L
+  L -- what is live, today's client --> P
+  L -- answers --> T[tally] --> M[chart model] --> C[charts and wall]
+  M --> F[report, pack, CSVs]
+```
+
+### How it behaves
+
+- **Starting:** a page reads its settings file (`pms-config.txt`, beside the pages), then which session is live (one request), then the client, the
+  session and its activities together (one more): two rounds before the first screen. A wrong or missing setting, or lists of another version, stops the
+  page with a code (`PMS-CFG-*`, `PMS-LST-*`) and Setup says what to do.
+- **Saving:** each answer is saved in the background as it is given, one request per save.
+- **Looking for news:** waiting guest pages look every 20 seconds (60 on a question); the facilitator's screens every 10 to 15; the Live display every 12.
+- **Sign-in:** SharePoint's own. A refused or expired sign-in goes through a renewal ladder; a banner says "reload" only when it could not renew.
+- **Scale:** long lists are read by index columns and by page, never whole; every screen has a request budget that tests count.
+
+More, with sequence diagrams: [docs/DATA-FLOW.md](docs/DATA-FLOW.md).
+
+### Technology
 
 | Part | What | Version (`package.json`) |
 |---|---|---|
@@ -101,113 +318,78 @@ Every number on a chart is worked out in one place, so the screen, the wall, the
 | Routing | `svelte-spa-router` (hash routes) | ^5.1.1 |
 | Exports | jsPDF, PptxGenJS (admin page only, loaded on first use) | `jspdf` ^4.2.1, `pptxgenjs` ^4.0.1 |
 | Other | lean-qr (QR codes), canvas-confetti | `lean-qr` ^2.7.4, `canvas-confetti` 1.9.4 |
-| Runtime | Three static pages in one SharePoint folder; same-origin SharePoint REST with the user's sign-in; settings in `pms-config.txt` beside them | |
+| Runtime | Three static pages in one SharePoint folder; same-origin REST with the user's sign-in | |
 | Local stand-in | Express over JSON files (`server/`), for development and tests only | `express` ^5.2.1 |
 | Tests | Node's test runner; Playwright in Chromium, WebKit and Firefox; axe-core; pdf.js to read back PDFs; a local copy of the PCOE site | `@playwright/test` ^1.64.0, `@axe-core/playwright` 4.13.0, `pdfjs-dist` 5.4.624 |
 
-Node 22.12 or later. `docs/project-map.json` lists every library with its version and role, read from `package.json`.
+Node 22.12 or later. `docs/project-map.json` lists every library with its version and role.
 
-## How it fits together
+### Modules of the code (`migration/src/lib/`)
 
-```mermaid
-flowchart LR
-  P[index.html] -- answers, visits, scans --> L[(SharePoint lists)]
-  A[admin.html] -- content, Go live, guests --> L
-  S[setup.html] -- creates lists, version, admins --> L
-  L -- what is live, today's client --> P
-  L -- answers --> T[tally] --> M[chart model] --> C[charts and wall]
-  M --> F[report, pack, CSVs]
-```
-
-A page reads its settings file, then which session is live (one request), then the client, the session and its activities together (one more): two
-rounds before the first screen. Each answer is saved in the background as it is given, one request per save; the facilitator's screens look for news
-every 10 to 15 seconds, the Live display every 12. More: [docs/DATA-FLOW.md](docs/DATA-FLOW.md).
-
-| Module (`migration/src/lib/`) | What it holds |
+| Folder | What it holds |
 |---|---|
-| `data/` | the data layer: `dataService.js`, the door, over its parts (`core.js` holds its state and is the only code that talks to SharePoint) |
-| `schema/` | the lists and columns, named once |
-| `settings/` | how a page starts and finds its settings |
-| `participant/` | the boot sequence, the visit, the pager's rules, saving answers |
-| `admin/` | the admin screens' rules and data |
-| `results/` | the tally, the chart model, the palette, names, takeaways |
-| `exports/` | the leader report and the summary pack |
-| `brand/` | a client's look, Brand Studio's pictures |
-| `effects/` | sound and confetti |
-| `motion/` | the screens' motion: the plan, the tokens, the one door |
-| `setup/` | Setup's plan, Create, admins, sample clients |
-| `common/` | the product name, focus, kiosk mode, polling |
+| `data/` | The data layer. `dataService.js` is the one door every importer uses; `core.js` holds its state and is the **only** code that talks to SharePoint (or the local server); the other files are one job each (records, today, responses, QR scan, watch, removal, planning, pictures...). |
+| `schema/` | The lists and columns, named **once** (`pms-schema.js`), described in `pms-schema-meta.js` |
+| `settings/` | How a page starts and finds its settings file |
+| `access/` | Roles, the matrix, `can()`, scope (which clients a role reads), the write guard, sign-in resolution |
+| `participant/` | The boot sequence, the visit, the pager's rules, saving answers |
+| `admin/` | The admin screens' rules and data: Today, session planning, client rules, workspace addresses, tabs, the router |
+| `results/` | The tally, the chart model, the palette, names, takeaways |
+| `exports/` | The leader report, the summary pack, the CSVs |
+| `brand/` | A client's look and Brand Studio's pictures |
+| `effects/`, `motion/` | Sound and confetti through one door; motion's plan, tokens and one door |
+| `setup/` | Setup's plan, Create, admins, sample clients, the Overview rules, and every Manage tool |
+| `common/` | The product name, focus, kiosk mode, polling, paging |
 
-Each folder, file and dependency: [docs/MODULES.md](docs/MODULES.md) (generated from the code).
+The screens are in `migration/src/admin/` (admin), `routes/`, `pager/` and `components/` (participant), and `setup/` (Setup); styles in `styles/`.
+Every file starts with a header saying what it owns. Each folder, file and dependency: [docs/MODULES.md](docs/MODULES.md) (generated from the code).
+
+### Rules that hold the design together
+
+| Rule | Why |
+|---|---|
+| Only the data layer fetches (`lib/data/core.js`, plus the settings reader) | One place for sign-in, retries, request budgets and the local-server switch |
+| A list or column is named in one file | Renames are a schema version and a Setup upgrade, not a search |
+| Every number a chart shows comes from one chart model, every colour from one token file | The screen, the wall and the files cannot disagree |
+| Access is checked in one place, over one reviewed matrix | A screen can never be more generous than the data layer |
+| The participant page may not grow, and must not carry admin libraries, charts, exports or Setup | An iPad on hotel Wi-Fi must open fast |
+| Names appear on the facilitator's view only | Privacy is a rule of the model, not of each screen |
+
+The full list and the reasons: [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/RULES.md](docs/RULES.md).
+
+---
 
 ## SharePoint at a glance
 
-Sixteen lists and one picture library, schema version 8 (Prompt 21 added who may do what: `PMSUsers`, `PMSRoleAssignments`, `PMSAuditLog`; the admin page's People tab, for a Super admin, manages them, and its History of changes shows every change, read only; its Phase 3 gave a session a start time, a title, its order in the day, a period and when it was planned, so that a client may have several sessions a day, planned on the client's page and started by a Producer on Today). Every column is described in [SHAREPOINT-LISTS.md](SHAREPOINT-LISTS.md); setting up, the
-settings file and what SharePoint does are in [docs/SHAREPOINT.md](docs/SHAREPOINT.md). A role in the app does not give access to the site: how to add a person to both is [docs/ONBOARDING.md](docs/ONBOARDING.md).
+Sixteen lists and one picture library, schema version 9. Every column is described in [SHAREPOINT-LISTS.md](SHAREPOINT-LISTS.md) (generated from the
+schema); setting up, the settings file and what SharePoint does are in [docs/SHAREPOINT.md](docs/SHAREPOINT.md).
 
 | List | Holds |
 |---|---|
-| PMSClients | each client: name, slug, look |
-| PMSClientSessions | each client and day: the session people join |
+| PMSClients | each client: name, slug, look, Industry, Region |
+| PMSClientSessions | each planned session: client, date, start time, title, order in the day, period, status |
 | PMSActivities, PMSActivityQuestions, PMSAnswerOptions | the content, per client |
 | PMSParticipants | each visit (one person on one device in one session) |
 | PMSParticipantAnswers | each visit's answers, in one item |
 | PMSGuestList, PMSGuestQRCodes | named guests and their single-use codes |
 | PMSVisitLog | one row per browser tab: how staff are named in Results |
-| PMSAppSettings | which session and client are live; the lists' version |
-| PMSSessionSummary | each ended session's totals, which the Leadership dashboard in Results reads instead of every answer (Prompt 21, Phase 5) |
-| PMSAdminUsers | facilitators' names and PIN hashes |
+| PMSAppSettings | which session and client are live; the lists' version; reporting settings |
+| PMSSessionSummary | each ended session's totals, which the Leadership dashboard reads instead of every answer |
+| PMSUsers, PMSRoleAssignments, PMSAuditLog | who may do what, for which place, and the history of changes |
+| PMSAdminUsers | the old facilitators' names and PIN hashes |
 | PMSClientImages (library) | the clients' pictures |
 
-**Permissions:** participant accounts write the session, visit, code, visit-log and answer lists and only read the rest; they must have **no access to
-PMSAdminUsers**. Facilitators edit the content lists. A site owner runs Setup, whose **Apply** makes the app's own groups and gives its lists and folder their permissions.
+**Permissions:** participant accounts write the session, visit, code, visit-log and answer lists and only read the rest, and must have **no access** to the
+PIN list. Producers and designers edit the content lists. A site owner runs Setup, whose **Apply** makes the app's own groups and gives its lists and
+folder their permissions.
 
-## Adding a person
+---
 
-Two things make a person ready: a **role in the app** and a **place in the app's SharePoint groups**. Both are done on the admin page's **People**
-tab; nobody needs SharePoint's People and groups page unless the page says it could not change a group. The detail is in
-[docs/ONBOARDING.md](docs/ONBOARDING.md).
+## Run it and ship it
 
-| Role | What it lets them do | PMS group it puts them in |
-|---|---|---|
-| Super admin | manages people, clients, sessions, content and results | PMS staff and PMS access managers |
-| Admin | creates clients and sessions and chooses each team | PMS staff and PMS access managers |
-| Producer | runs the sessions of their clients, edits their activities, sees their results | PMS staff |
-| Designer | edits the brand of their clients | PMS staff |
-| Leadership | sees the results and exports them | PMS leadership |
-| Participant | answers on `index.html`; no role in People | PMS participants (a site owner adds them, or IT's directory group) |
+### Try it on your computer
 
-Each copy of the app names its groups with its own list prefix. Only a site owner chooses who is in **PMS super admins** and **PMS participants**; a
-Super admin changes the other three, from People.
-
-**A Super admin:** People, **Add user** (the work email), open the person, **Give access** (role, client or session, an optional end date). Read the
-line that says what was done about site access: with Setup's switch on the person is added to their groups; otherwise press **Open site groups**.
-Before saving, tick **Email them about this** to tell them.
-
-**An Admin:** give a team role from the client's **Client team**. The person shows as waiting for site access until a Super admin adds them. The same
-box is there.
-
-**Email them about this** is unticked every time a screen opens, and nothing remembers it. Nobody types an address: the person's comes from People and
-yours from your sign-in. After the change saves, the message appears for you to read and edit, with **Open email draft** (your own mail; you press
-Send) and **Copy message** (paste it anywhere). The app does not send it. A message never holds a PIN, a QR code or a participant link, and a removal
-or a turn-off carries no link.
-
-- **Changing a role:** remove the old one and give the new one; with Setup's switch on, their groups follow.
-- **Turning a person off:** their roles stay, so turning access on gives everything back; nobody is deleted.
-- **A person who leaves:** turn their access off; with Setup's switch on, they are taken out of the PMS groups.
-
-| What the person sees | What it means |
-|---|---|
-| "Sorry, this item hasn't been shared with you" | They are not on the site; the app never started. A role in People does not fix this: a Super admin adds them to their group. |
-| "You do not have access to *the app* yet" | They can open the site, but have no role in People. |
-| "Your access to *the app* is turned off" / "has changed" | Their row is turned off, or has no current role, or the end date passed. |
-
-Settings, lists and who may do what on each: [docs/SHAREPOINT.md](docs/SHAREPOINT.md).
-
-## Quick start
-
-Clone the repository and open its folder. It needs Node 22.12 or newer (`.nvmrc` says 22). On a computer the project was just moved to, install the
-packages with `npm ci` (never copy `node_modules` from another computer) and check everything with `npm run doctor`:
+Needs Node 22.12 or newer (`.nvmrc` says 22). On a computer the project was just moved to, install with `npm ci` (never copy `node_modules`) and check it with `npm run doctor`:
 
 ```bash
 npm ci
@@ -217,17 +399,15 @@ npm ci
 npm run doctor
 ```
 
-Try it locally, with a dummy database, in one command:
-
 ```bash
 npm run dev
 ```
 
-This starts the local server (the stand-in for SharePoint) and the three pages: participant http://localhost:5173, admin http://localhost:5175/admin.html,
-Setup http://localhost:5176/setup.html, and prints the address for an iPad. The dummy data is a copy of `server/data` made into `.local-data/` (ignored by git),
-so trying the app never changes a tracked file; `npm run dev -- --reset` starts again from the seed. Pages reload as you edit.
+That starts the local server (the stand-in for SharePoint) and the three pages: participant http://localhost:5173, admin http://localhost:5175/admin.html,
+Setup http://localhost:5176/setup.html, and prints the address for an iPad. The dummy data is a copy of `server/data` made into `.local-data/` (ignored by
+git), so trying the app never changes a tracked file; `npm run dev -- --reset` starts again from the seed. The seed's admin PIN is the demo PIN 1234, on the local server only.
 
-Make the files to upload to SharePoint, from this folder as it is now:
+### Make the files to upload
 
 ```bash
 npm run build
@@ -235,134 +415,76 @@ npm run build
 
 That puts `index.html`, `admin.html`, `setup.html` and `pms-config.txt` in `build-svelte/upload/` (`npm run build -- --zip` also makes `upload.zip`).
 
-The seed data's admin PIN is the demo PIN 1234, on the local server only (`server/data/adminusers.json` holds its hash). To try the shipped pages
-against a stand-in of the real site instead (they need `https`), make a package and serve it:
+### Put it on SharePoint (the short version)
 
-```bash
-npm run package:release
-```
+1. A site owner uploads the four files to one document folder, with `pms-config.txt` filled in for that site (copy `pms-config.example.txt`).
+2. Open `setup.html`: **Show the plan**, **Create**, **Mark the site as ready**; add the first Super admin and the PIN list if needed; **Apply** the permissions.
+3. Open `admin.html`, sign in, add the client and its team; add people from **People**.
+4. When done, delete `setup.html` from the folder or limit it to site owners.
 
-```bash
-npm run local:site -- --open
-```
-
-Tests:
-
-```bash
-npm run check:svelte
-```
-
-```bash
-npm test
-```
-
-```bash
-npm run test:migration
-```
-
-Deploying the official, checksummed package (from a clean commit): `npm run package:release` makes `build-svelte/package/pms-<commit>/` with the pages, `pms-config.txt`, checksums and a `RUNBOOK.md` with
-every step for the site. Upload to a test folder first. See [docs/SHAREPOINT.md](docs/SHAREPOINT.md#deploying-a-package).
+For an official, checksummed release use `npm run package:release` (from a clean commit): it makes `build-svelte/package/pms-<commit>/` with the pages,
+`pms-config.txt`, checksums and a `RUNBOOK.md` with every step. Upload to a test folder first. See [docs/SHAREPOINT.md](docs/SHAREPOINT.md#deploying-a-package).
 
 ### Commands
 
 | Command | What it does |
 |---|---|
-| `npm ci` | Installs the packages exactly as the lock file says. Use it on every new computer; never copy `node_modules` between computers. |
+| `npm ci` | Installs the packages exactly as the lock file says. |
 | `npm run doctor` | Checks this computer (Node version, Vite install, git, free ports) and prints the fix for anything wrong. Changes nothing. |
-| `npm run dev` | Everything for local work: the server plus the participant (5173), admin (5175) and Setup (5176) pages, on a dummy database in `.local-data/`. |
-| `npm run dev -- --reset` | Same, after throwing the dummy data away and copying the seed again. |
-| `npm run dev -- --only admin` | Same, with one page only (`participant`, `admin` or `setup`). Add `--open` to open the browser. |
-| `npm run dev:api` | The local server alone, restarting when its files change. The single pages are `npm run dev:svelte`, `dev:svelte:admin` and `dev:svelte:setup`. |
-| `npm run build` | Builds this folder as it is now and puts the four files to upload in `build-svelte/upload/`. `-- --zip` also makes `build-svelte/upload.zip`. |
-| `npm run package:release` | The official package with checksums and `RUNBOOK.md`, from a clean commit, in `build-svelte/package/`. |
-| `npm run local:site -- --open` | Serves a built package as a stand-in of the real SharePoint site (needs `package:release` first). |
+| `npm run dev` | Everything for local work, on a dummy database in `.local-data/`. `-- --reset` starts from the seed; `-- --only admin` runs one page (`participant`, `admin` or `setup`); `-- --open` opens the browser. |
+| `npm run dev:api` | The local server alone. The single pages are `npm run dev:svelte`, `dev:svelte:admin` and `dev:svelte:setup`. |
+| `npm run build` | The four files to upload, in `build-svelte/upload/`. |
+| `npm run package:release` | The official package with checksums and `RUNBOOK.md`, from a clean commit. |
+| `npm run local:site -- --open` | Serves a built package as a stand-in of the real SharePoint site (run `package:release` first; it needs `https`). |
 | `npm run check:svelte`, `npm test` | The fast checks to run after every change. |
+| `npm run docs:check`, `npm run docs:modules` | Check the documents against the code; regenerate the module map. |
 
-Working on another computer after changing code by hand: `npm ci`, `npm run doctor`, `npm run dev` to look at it, `npm run build` to get the files to upload.
+---
 
-## Repository layout
+## Running a session day
 
-```text
-migration/            the app: HTML shells, Vite and Playwright configs, tsconfig
-  src/                entries (main.ts, admin-main.ts, setup-main.ts) and the three apps
-    lib/              the modules, in folders (see above)
-    admin/ charts/    admin screens; the hand-drawn Results charts
-    routes/ pager/    participant screens; one question per screen
-    components/       participant building blocks
-    setup/ dev/       Setup's pieces; the styleguide (dev only)
-    styles/ assets/   tokens, fonts, palette; inlined fonts and sample pictures
-server/               the local stand-in for SharePoint (Express + JSON, data/ is seed data)
-scripts/              node tests, the mocked SharePoint, oracle, baselines, generators, packager
-  migration-tests/    the Playwright specs
-  local-site/         the local PCOE site and screenshot harness
-public/assets/        the local server's pictures, and the brand files
-docs/                 the documents (history/ is the record)
-CLAUDE.md, AGENTS.md  for coding agents
-QA-TESTING.md         what only a real site, iPad, projector or printer can show
-```
+A short checklist for a producer. Everything is on the admin page.
 
-## Quality gates
+**The day before**
+- [ ] The client exists, with its logo, colours and welcome line (**Clients › the client › Brand**).
+- [ ] The activities are what you want, in order, and previewed (**Activities**).
+- [ ] The session is planned with the right date, start time and title (**Session and team › Add session**, **Edit** to correct it).
+- [ ] The team is right (**Session and team › team**).
+- [ ] Guests are added and QR codes made if you use personal codes (**Guests & QR**); sheets are printed.
+- [ ] The iPads are charged, on the venue's Wi-Fi and locked to the browser (Guided Access).
 
-| Gate | Proves | Time |
-|---|---|---|
-| `npm run check:svelte` | types and Svelte diagnostics clean | 6 s |
-| `npm test` | 1,300+ node tests: both adapters, request baselines, budgets, counting, exports, schema, documents | 20 s |
-| `npm run test:report:mutations` | the report tests catch 64 deliberate breakages | 22 s |
-| `npm run oracle -- --seeds 500` | 500 random sessions recounted independently: 0 differences | 6 s |
-| `npm run test:migration` | every screen in real browsers, accessibility (axe), devices, request counts | about 45 min |
-| `npm run test:local-site` | the local site answers as the real one, Setup's self-test 11 of 11 | 3 s |
+**On the day**
+- [ ] **Today**: pick the client and the session. Read what is "not ready". Press **Go live** and wait for "Verified".
+- [ ] Open the participant link on one iPad to see what guests see.
+- [ ] **Results › the session › Live display**: put the wall on the projector (no names).
+- [ ] When finished, **End** the session on Today.
 
-What each proves, and how to run one: [docs/TESTING.md](docs/TESTING.md). How to watch the calls in a browser: [docs/DEVTOOLS-NETWORK.md](docs/DEVTOOLS-NETWORK.md). **What is proven on the real site:** the lists, Setup, Go live, guest and
-staff visits, the Results charts on a Windows laptop and an iPad, and the self-test (PCOE, 14 to 16 Oct 2026). Not yet: the newest exports opened in
-PowerPoint and Excel, printing, the projector and the open items at the top of [QA-TESTING.md](QA-TESTING.md).
+**Afterwards**
+- [ ] **Results**: download the leader report (PDF), the summary pack, the CSVs.
+- [ ] Use **Hide names** before sharing any screen or file beyond the facilitation team.
+- [ ] Delete what you must not keep (**Delete session**); the live session cannot be deleted.
 
-## Wish list
+---
 
-Proposals, not features: nothing below exists yet. Size: S (days), M (a week or two), L (more). ◆ needs a decision from the owner.
+## Quality and what is proven
 
-**Content and authoring**
-- Import activities from a spreadsheet (CSV or Excel), with a preview before anything is saved. M
-- Session templates: a set of activities to start a client from. M
-- Follow-up questions and an activity's purpose in the content (the dataset has purposes the app has no place for). M ◆
-- A "reveal" line after "Guess the brand" (needs a column: schema version 5). M ◆
-- A ranking version of "Straight talk". S ◆
-- Whether Setup's "Seed sample clients" uses VJR's dataset instead of the older pack. S ◆
+| Gate | Proves |
+|---|---|
+| `npm run check:svelte` | types and Svelte diagnostics clean |
+| `npm test` | the node test suites: both data adapters, request baselines, size budgets, counting, exports, schema, access, documents |
+| `npm run test:report:mutations` | the report tests catch deliberate breakages |
+| `npm run oracle -- --seeds 500` | 500 random sessions recounted by independent rules: no differences |
+| `npm run test:bundle` | the participant page has not grown and carries none of the admin libraries; the admin page stays inside its budget |
+| `npm run test:a11y` | axe finds nothing on the checked screens |
+| `npm run test:migration` | every screen in real browsers, devices, request counts (long: about 45 minutes) |
+| `npm run test:local-site` | the local site answers as the real one, and Setup's self-test passes |
 
-**Participant experience**
-- Multi-language content and screens. L ◆
-- An offline queue for flaky iPad Wi-Fi beyond today's in-tab retry. M
-- Retry and Home nearer the answers on an iPad in portrait. S
-- A client's logo on Welcome when it also has a hero. S ◆
-- A lighter scrim for clients with a light background. S ◆
-- A motion profile per activity, chosen in Content (needs a column: schema version 5). M ◆
-- A motion "personality" per client (calmer, livelier) beside the Animations switch. S ◆
+What each proves and how to run one: [docs/TESTING.md](docs/TESTING.md). How to watch the calls in a browser: [docs/DEVTOOLS-NETWORK.md](docs/DEVTOOLS-NETWORK.md).
+**Proven on the real site (PCOE, October 2026):** the lists, Setup, Go live, guest and staff visits, the Results charts on a Windows laptop and an iPad,
+and the self-test. **Still to confirm on real devices:** the newest exports opened in PowerPoint and Excel, printing, the projector, and the open items at
+the top of [QA-TESTING.md](QA-TESTING.md).
 
-**Facilitation and live**
-- A pace panel: who is on which question, and who is stuck. M
-- A read-only leadership link to a session's results. M ◆
-- Results' "finished" when a question is added mid-session (today everyone becomes "in progress"). S ◆
-
-**Results and exports**
-- The blues of the chart palette (decision D3). S ◆
-- A smaller admin page: jsPDF, PptxGenJS and their parts are about 240 KB of its 563 KB gzip (UX review F-07). M
-
-**Admin and governance**
-- SharePoint groups only, instead of the PIN. M ◆
-- Per-client brand packs and logo licensing terms. S ◆
-- Retention and archiving of old sessions and answers. M ◆
-
-**Data and platform**
-- Power Automate or Teams messages (a session went live, a report is ready). M ◆
-- Split the data layer into smaller modules (REST, batch, paging). M
-- One visit-log row per tab without a refused duplicate create on reload. S
-
-**Accessibility and devices**
-- Run the browser suite in Firefox on Windows (it will not start there today). S
-- Real-device checks as a routine: iPad Safari, the projector, printing. S
-
-**Operations**
-- The legacy stylesheets' unused rules removed (checked screen by screen). S
-- A CI run of the gates on every push. M ◆
+---
 
 ## Troubleshooting
 
@@ -375,36 +497,128 @@ Proposals, not features: nothing below exists yet. Size: S (days), M (a week or 
 | `PMS-CFG-002` with `page 200` | A web page came back for the settings file: the sign-in page, or "File Not Found" (a `.json` name). | Sign in; the file must be `pms-config.txt`; open its address to check. |
 | `PMS-LST-010` | The site is not marked ready. | Setup: Show the plan, Create, Mark the site as ready. |
 | `PMS-LST-011` / `012` | The lists are older / newer than the pages. | Run Setup / upload the newer pages. |
-| The admin page says the account may not open it | The account cannot read PMSAdminUsers. | Use a facilitator account. |
+| The admin page says the account may not open it | The account cannot read the PIN list or has no role. | Use an account with a role in People, or a facilitator account. |
 | "Your sign-in has expired" | The SharePoint session ended. | Reload and sign in; unsaved answers are kept. |
-| Admin or Setup: "Your SharePoint sign-in needs refreshing. Reload this page to carry on." | SharePoint stopped accepting the tab's sign-in (often after the tab sat idle, the laptop slept or the network changed) and the page could not renew it. | Press **Reload** (save unsaved work first if the banner warns). If it comes back after the same time every day, a tenant policy ends sessions: [docs/SHAREPOINT.md](docs/SHAREPOINT.md#sessions-tokens-and-the-403). Send **Details** (its SPRequestGuid) to IT. |
+| Admin or Setup: "Your SharePoint sign-in needs refreshing. Reload this page to carry on." | SharePoint stopped accepting the tab's sign-in (often after the tab sat idle or the network changed) and the page could not renew it. | Press **Reload** (save unsaved work first if the banner warns). If it returns after the same time every day, a tenant policy ends sessions: [docs/SHAREPOINT.md](docs/SHAREPOINT.md#sessions-tokens-and-the-403). Send **Details** to IT. |
 | "Your account cannot read PMSClients. Ask the site owner for Contribute access to the PMS lists." (or "change", or another list) | The account is signed in, and that list refuses it. | A site owner gives the account Contribute on the PMS lists; nothing is wrong with the page. |
 | Participants still see the old client | Their page looks every 20 s (60 s on a question). | Wait, or reload. After a Brand Studio save, reload open pages. |
 | Two iPads overwrite each other | They share one sign-in in staff mode. | Use guests with personal QR codes. |
 | "Answers could not be read" on Results | One answer item was edited by hand and is not valid JSON. | Fix or delete that item in PMSParticipantAnswers. |
 | Printed QR codes do not work | The files moved to another folder. | Print the codes again from the new folder. |
+| A list is "Getting full" or "Near the limit" on Setup's Overview | SharePoint shows at most 5,000 items in a list view. | Delete old sessions' data from Setup's Manage tools after exporting what you need. |
 
 More in [docs/SHAREPOINT.md](docs/SHAREPOINT.md) and the package's RUNBOOK.md.
 
-## Security and privacy
+---
 
-- **What is stored:** content, sessions, each visit's answers, guests' names, staff sign-in names and SharePoint user ids, a visit log, and the
-  facilitators' PIN hashes, all in the site's lists. Nothing is stored in the browser between page loads except unsaved answers, this tab's
-  visit keys and the sound choice.
-- **Who sees names:** facilitators, on the admin page. The wall display and the Live display's files carry none. Anyone SharePoint lets read the lists
-  can read them directly: permissions are the real boundary.
-- **The PIN** only gates the admin page's screens. `PMSAdminUsers` must be unreadable to participant accounts.
-- **No external calls:** the pages talk only to their own SharePoint site. Fonts, libraries and pictures are inside the pages or the site.
-- Lock the iPads on the day (Guided Access or a kiosk profile) so no address can be typed.
+## Glossary
+
+The screens, the code and the lists use different words for some things.
+
+| On screen | In the code | List | Meaning |
+|---|---|---|---|
+| Client | `clients` | PMSClients | An organisation you visit, with its look, content and team |
+| Session | `sessions` | PMSClientSessions | One planned run for a client, with a date and a start time |
+| Activity | `sections` | PMSActivities | A set of questions guests answer together |
+| Visit | `tracks` | PMSParticipants | One person on one device in one session |
+| Answers | `responses` | PMSParticipantAnswers | One visit's answers |
+| Guest list | `visitorroster` | PMSGuestList | Named guests of a session |
+| Guest QR code | `qrtokens` | PMSGuestQRCodes | A single-use code that signs a guest in |
+| Visit log | `uservisitlogs` | PMSVisitLog | One row per browser tab, used to name staff in Results |
+| Live | `activeSessionId` | PMSAppSettings | The one session guests see now |
+| Wall | | | The full-screen results view for the projector, with no names |
+| Pack | | | The summary pack: PDF and PowerPoint made from the Live display |
+| Period | | | The fiscal period a session's date falls in, from the fiscal-year start month |
+| Confidence index | | | How confident the room is, before and after, shown on the Leadership dashboard |
+
+---
+
+## Working on the code
+
+Read [CLAUDE.md](CLAUDE.md) first: the commands, where things are, the rules that must not break, and how to make a common change. In short:
+
+- Work on a branch, never on `main`. Write the failing test first. Run `npm run check:svelte` and `npm test` before every commit.
+- Never `git add -A`: untracked brand and local files stay untracked.
+- No new dependency and nothing loaded from an external address without asking.
+- Documents state only what the code does: `npm run docs:check` fails on a dead path, link, anchor, script or list title.
+
+```text
+migration/            the app: HTML shells, Vite and Playwright configs, tsconfig
+  src/                entries (main.ts, admin-main.ts, setup-main.ts) and the three apps
+    lib/              the modules, in folders (see above)
+    admin/            admin screens; admin/charts the hand-drawn Results charts; admin/ui shared pieces
+    routes/ pager/    participant screens; one question per screen
+    components/       participant building blocks
+    setup/ dev/       Setup's cards; the styleguide (dev only)
+    styles/ assets/   tokens, fonts, palette; inlined fonts and sample pictures
+server/               the local stand-in for SharePoint (Express + JSON, data/ is seed data)
+scripts/              node tests, the mocked SharePoint, oracle, baselines, generators, packager
+  migration-tests/    the Playwright specs
+  local-site/         the local PCOE site and screenshot harness
+public/assets/        the local server's pictures, and the brand files
+docs/                 the documents (history/ is the record)
+CLAUDE.md, AGENTS.md  for coding agents
+QA-TESTING.md         what only a real site, iPad, projector or printer can show
+```
+
+## Documents
+
+| Document | Read it for |
+|---|---|
+| [CLAUDE.md](CLAUDE.md) | The commands, where things are, the rules not to break, how to make a common change |
+| [docs/RULES.md](docs/RULES.md) | The rule book, by part and phase |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | What binds, and what enforces it |
+| [docs/DATA-FLOW.md](docs/DATA-FLOW.md) | How data moves: a page starts, a guest answers, going live, results |
+| [docs/SHAREPOINT.md](docs/SHAREPOINT.md) | Setting up, the settings file, who may do what, what SharePoint does, deploying |
+| [SHAREPOINT-LISTS.md](SHAREPOINT-LISTS.md) | Every list and column (generated) |
+| [docs/ONBOARDING.md](docs/ONBOARDING.md) | Adding, changing and removing people |
+| [docs/MODULES.md](docs/MODULES.md) | The module map (generated) |
+| [docs/TESTING.md](docs/TESTING.md) | What each gate proves and how to run one |
+| [docs/LOCAL-SITE.md](docs/LOCAL-SITE.md) | The local copy of the real site |
+| [docs/DEVTOOLS-NETWORK.md](docs/DEVTOOLS-NETWORK.md) | Watching the calls in a browser |
+| [docs/HISTORY.md](docs/HISTORY.md) | How the project got here |
+| [QA-TESTING.md](QA-TESTING.md) | What only a real site, iPad, projector or printer can show |
+
+---
+
+## Wish list
+
+Proposals, not features: nothing below exists yet. Size: S (days), M (a week or two), L (more). ◆ needs a decision from the owner.
+
+**Content and authoring**
+- Import activities from a spreadsheet (CSV or Excel), with a preview before anything is saved. M
+- Session templates: a set of activities to start a client from. M
+- Follow-up questions and an activity's purpose in the content. M ◆
+- A "reveal" line after "Guess the brand". M ◆
+
+**Participant experience**
+- Multi-language content and screens. L ◆
+- An offline queue for flaky iPad Wi-Fi beyond today's in-tab retry. M
+- A motion profile per activity, and a "personality" per client beside the Animations switch. M ◆
+
+**Facilitation and live**
+- A pace panel: who is on which question, and who is stuck. M
+- A read-only leadership link to a session's results. M ◆
+
+**Admin and governance**
+- SharePoint groups only, instead of the PIN. M ◆
+- A stored audit trail of what Setup deleted (a new list, so a new schema version). M ◆
+- Retention rules that archive or delete old sessions on a schedule. M ◆
+
+**Data and platform**
+- Power Automate or Teams messages (a session went live, a report is ready). M ◆
+- A smaller admin page: jsPDF, PptxGenJS and their parts are a large share of its size. M
+
+**Quality and operations**
+- Run the browser suite in Firefox on Windows (it will not start there today). S
+- Real-device checks as a routine: iPad Safari, the projector, printing. S
+- A CI run of the gates on every push. M ◆
+
+---
 
 ## Licence and notices
 
 The repository is private (`"private": true`) and carries no licence file: it is for internal Deloitte use. The open-source libraries in the pages are
 listed with their licences in `THIRD-PARTY-NOTICES.txt` of each release package (`npm run build:notices`); Open Sans is under the Apache License 2.0
-(its text is beside the inlined fonts, in `migration/src/assets/fonts/`). Deloitte's brand files and logos in `public/assets/` are Deloitte's, under its brand terms; client logos are supplied for this internal
-app only and must not be redrawn or reused; the dummy pictures of the local site are never committed.
-
-## Contributing
-
-Read [CLAUDE.md](CLAUDE.md) first: the commands, where things are, the rules that must not break, and how to make a common change. Work on a branch,
-never on `main`; write the failing test first; run `npm run check:svelte` and `npm test` before every commit.
+(its text is beside the inlined fonts, in `migration/src/assets/fonts/`). Deloitte's brand files and logos in `public/assets/` are Deloitte's, under its
+brand terms; client logos are supplied for this internal app only and must not be redrawn or reused; the dummy pictures of the local site are never committed.
