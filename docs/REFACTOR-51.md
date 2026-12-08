@@ -85,7 +85,7 @@ Not run here: WebKit and the long browser suite (both at the end of the work). P
 
 - [x] **A** Baselines: the pages' bytes, the tests, the request baselines, the pictures, what was red. No code changed.
 - [x] **B** Code moved down to the layer that needs it, the old path passing it on: two of the five moves kept, three measured and left (below).
-- [ ] **C** One loader for the admin's reads: a state machine in plain JS, its reactive wrapper, and one panel that draws its faces.
+- [x] **C** One loader for the admin's reads: a state machine in plain JS, its reactive wrapper, and one panel that draws its faces. All eleven screens moved.
 - [ ] **D** Thin screens: `AdminToday`, `AdminResults`, `LiveDisplay`, `AdminClients`.
 - [ ] **E** The long JS modules, where the seam is clear.
 - [ ] **F** The giant test files split by theme; `MatrixRating`'s sheet measured.
@@ -158,3 +158,80 @@ Possible move grows the page, so it stays out either way.
 - `scripts/test-participant-storage.js`, "recording never waits for the network ...", asserts that six recordings take under 50 ms by the
   clock. It failed once in `npm test` while the machine was busy, then passed three times out of three alone and in the next full run (Prompt 50
   noted the same flake). It is left as it is: it guards live behaviour.
+
+723,874 B
+
+Three new pieces, and the eleven screens moved onto them one at a time, smallest first, a commit each (`51C-1` to `51C-11`):
+
+- `lib/admin/loader-core.js`: the state machine in plain JS (idle, loading, ready, refreshing, error; `settled`; the error's words). It holds
+  Prompt 26's held read (`key`: drawn at once, read again behind), Prompt 48's rule for every screen that says what an empty answer is
+  (`isEmpty`: read once more after a pause, never held), a stop signal that drops a late answer, and refreshes that collapse into one read
+  unless a write was sent meanwhile. Its options, each added test first: `words` as a function (a screen's own wording), `quiet` (a first read
+  that fails behind held rows says nothing: Content), `again()` (whether an empty answer is read once more: not for a role that reaches only
+  some clients). `scripts/test-loader-core.js`, 20 tests.
+- `lib/admin/loader.svelte.ts`: `createLoader()`, the core as Svelte state, started and stopped with the screen. The pause before the one more
+  read is one wait on the page's own timer (`shortWait`, lib/common/page-watch.ts): a hidden tab waits until it is shown, as Clients' did.
+- `admin/ui/AsyncPanel.svelte`: the four faces (skeleton, error, empty, content), drawn with the classes and words the screens already used.
+  It adds no element, so each screen's sheet and `aria-busy` stay where they were. Its faces are in the admin styleguide.
+
+`scripts/test-loader-use.js` scans `migration/src/admin/`: no screen keeps a `let loading = $state(...)` of its own, and a screen on the loader
+draws its faces with `AsyncPanel`. Its list of screens waiting shrank screen by screen and is empty.
+
+| Screen | Commit | What it reads | `isEmpty` (Prompt 48, owner decision 4) | Admin gzip -9 after |
+|---|---|---|---|---|
+| Reporting settings | 51C-1 (with the loader) | the settings item | none: one item, not a list | 722,028 B (+879 B over Phase B: the loader itself) |
+| The QR sheet | 51C-2 | builds the sheet | none: not a list | 722,087 B |
+| History of changes | 51C-3 | the audit rows | no rows | 722,117 B |
+| People | 51C-4 | the people index | no people | 722,060 B |
+| An activity's questions | 51C-5 | the section and its questions | no questions | 723,870 B (see below) |
+| A client's Session and team | 51C-6 | settings and sessions, people, roles | no sessions | 723,872 B |
+| Guests & QR | 51C-7 | the session, roster and codes | none: the timer reads again | 723,878 B |
+| Leadership dashboard | 51C-8 | the summaries | no summaries | 723,874 B |
+| Results | 51C-9 | the sessions, then the cards opened | none: the timer reads again within 15 s | 723,931 B |
+| Content | 51C-10 | settings, clients, activities (or Clients' rows) | no clients, global role only | measured with Clients |
+| Clients | 51C-11 | settings, clients, sessions, activities | no clients, global role only (`readsEmptyAgain`) | 724,149 B |
+
+What each screen kept:
+- **Polled screens keep their timer.** Guests & QR keeps its `setInterval`; Results keeps its page watcher and its choice of read (the live
+  session alone, or everything). The loader does the first read and the reads asked for. Results' reads are each one of their own (`writes` is
+  the read's number): an action's read waits for the timer's on its way and then reads, so the requests are the same.
+- **Results' skeleton waits for the first read only** (`settled`): after an error the error stays drawn until a read comes back, as before.
+- **Clients carries Prompt 48's fix in the loader.** `readClientsAgain` is gone from `lib/admin/list-cache.js`; `readsEmptyAgain(reach)` says
+  for whom the empty answer is read again, and `scripts/test-admin-clients-read.js` asks the same cases of the loader with Clients' options.
+  The console warning (the evidence Prompt 48 asked for) and the `clients` key are unchanged; `fresh` is the loader's `settled`.
+- **Errors after a write** still reach the screen's toast: a refresh that fails rejects and leaves what is drawn; `fail()` shows the error face
+  where the screen showed it (Session and team, People, Results).
+
+After Phase C:
+
+| Measure | Phase A | After C |
+|---|---|---|
+| Admin screens on the loader | 0 of 11 | 11 of 11 |
+| Participant `index.html` | sha-256 `984d769f...` | the same bytes |
+| Admin page (gzip -9) | 721,143 B | 724,149 B (+3,006 B; budget 730,000 B: 5,851 B left) |
+| Setup page | 854,367 B | the same bytes |
+| `npm test` | 2,563 tests | 2,587 tests, all passing |
+| `check:svelte` | 565 files | 570 files, 0 errors, 0 warnings |
+| Request baselines; `test:baseline`; `test:bundle` | 20 files | unchanged; 38 of 38; 70 of 70 |
+| Pictures | 31 | 31 of 31, no difference |
+| Browser specs (Chromium and WebKit), by screen as it moved | | every screen's specs, its request counts and the pictures; for the last three, 175 and 163 passed. The failures below fail the same way on the Phase A pages |
+
+**Why the admin page did not end smaller.** The loader, its wrapper and the panel cost about 880 B of gzip on their own (51C-1), and each
+screen's own flags and faces were only a few lines, so taking them out gave little back. In 51C-5 the source got 13 B smaller, yet gzip grew by
+1.8 KB with the raw bytes unchanged. The minifier gave Svelte's internal flags new short names across the whole page, because one more file now
+used them. The page ends 3,006 B over Phase A, within the budget. Phase D (thin screens) is where it can get smaller.
+
+**Chosen otherwise than the brief.** The brief says polled screens keep their poll. Guests & QR keeps its `setInterval` as it was; it is not moved
+to the page watcher, since that would change when it reads. Content and Clients needed two options the brief does not name: `quiet`, because
+Content's read behind its held rows never said it failed, and `again()`, because Prompt 48 never read again for a role that reaches only some
+clients. `aria-busy` stays on each screen's own section: the panel adds no element.
+
+**Found, not changed (Phase C).** These fail the same way on the Phase A pages (the pages kept in `test-results/refactor51-pages-before/`, copied
+into `build-svelte/release/` and run again):
+- `admin-calm.spec.ts:64` in WebKit: the focused field ends at 582.56 px, and the bar's top is 576.
+- `clients-empty-read.spec.ts`, its three tests, in WebKit: no warning is counted (2 expected, 0 received), and the list is not found. They pass
+  in Chromium.
+- `results-charts-greyscale.spec.ts:62` in Chromium: in greyscale, a choice chart's correct answer against the tint measures 1.01:1, and the spec
+  wants 1.5:1.
+- `sharepoint.spec.ts:41` and `:83` (the participant's first visit and first QR scan, counted) in Chromium, and `:41` in WebKit: the requests
+  after the screen is up are not seen. The participant page is the same bytes as in Phase A, so this is the machine or the spec, not this work.
