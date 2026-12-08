@@ -10,10 +10,8 @@ import path from 'node:path';
 const ROOT = path.join(import.meta.dirname, '..');
 const ADMIN = path.join(ROOT, 'migration', 'src', 'admin');
 
-/** The screens that still declare their own loading flag, and why. */
-export const WAITING = {
-  'AdminClients.svelte': 'not moved yet (Phase C goes smallest first)',
-};
+/** The screens that still declare their own loading flag, and why: none since Phase C moved the last (AdminClients). */
+export const WAITING = {};
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => {
   const full = path.join(dir, name);

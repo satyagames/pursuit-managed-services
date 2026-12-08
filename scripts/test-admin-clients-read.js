@@ -1,8 +1,11 @@
 // Prompt 48: Clients does not settle on an empty list from one empty read. Run: node --test scripts/test-admin-clients-read.js (also part of npm test).
-// The rules are in migration/src/lib/admin/list-cache.js; the screen itself is in scripts/migration-tests/clients-empty-read.spec.ts.
+// The rules are in migration/src/lib/admin/list-cache.js, read through the admin's one loader since Prompt 51 (lib/admin/loader-core.js, with Clients'
+// options: an empty answer is one with no clients, read once more where readsEmptyAgain(reach)); the screen itself is in
+// scripts/migration-tests/clients-empty-read.spec.ts.
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import * as cache from '../migration/src/lib/admin/list-cache.js';
+import { createLoaderCore } from '../migration/src/lib/admin/loader-core.js';
 import { readQueries, reachOf } from '../migration/src/lib/access/scope.js';
 
 const two = [{ id: 'c-kroger' }, { id: 'c-dominos' }];
@@ -16,6 +19,17 @@ function reads(...lists) {
     wait: async () => { seen.pauses += 1; },
   };
 }
+/** Clients' first read through the loader, with Clients' options: what is drawn. */
+async function readClientsAgain(read, reach, wait) {
+  let drawn = null;
+  const core = createLoaderCore({
+    read, adopt: (rows) => { drawn = rows; }, key: 'clients', words: 'Could not load clients.', pause: wait,
+    isEmpty: ([, clients]) => clients.length === 0, again: () => cache.readsEmptyAgain(reach),
+  });
+  await core.load();
+  assert.equal(core.error, '');
+  return drawn;
+}
 const global = { all: true, clientIds: new Set(), sessionIds: new Set(), sessionClients: new Set(), periods: [] };
 
 describe('a first read of no clients', () => {
@@ -24,20 +38,20 @@ describe('a first read of no clients', () => {
   for (const [label, reach] of [['a global role', global], ['a page with no access to go by', null]]) {
     it(`is asked once more for ${label}, and the second answer is the one kept`, async () => {
       const { read, wait, seen } = reads([], two);
-      assert.deepEqual((await cache.readClientsAgain(read, reach, wait))[1], two);
+      assert.deepEqual((await readClientsAgain(read, reach, wait))[1], two);
       assert.deepEqual(seen, { reads: 2, pauses: 1 });
     });
   }
 
   it('of a site that has none ends empty after one retry, no more', async () => {
     const { read, wait, seen } = reads([]);
-    assert.deepEqual((await cache.readClientsAgain(read, global, wait))[1], []);
+    assert.deepEqual((await readClientsAgain(read, global, wait))[1], []);
     assert.deepEqual(seen, { reads: 2, pauses: 1 });
   });
 
   it('is not asked again where the first read has clients', async () => {
     const { read, wait, seen } = reads(two);
-    await cache.readClientsAgain(read, global, wait);
+    await readClientsAgain(read, global, wait);
     assert.deepEqual(seen, { reads: 1, pauses: 0 });
   });
 
@@ -47,11 +61,25 @@ describe('a first read of no clients', () => {
     assert.equal(reach.all, false);
     assert.deepEqual(readQueries(reach, 'clients'), []);
     const { read, wait, seen } = reads([]);
-    await cache.readClientsAgain(read, reach, wait);
+    await readClientsAgain(read, reach, wait);
     assert.deepEqual(seen, { reads: 1, pauses: 0 });
   });
 
-  it('is not held, so the next visit does not draw an empty list', () => {
+  it('is not held, so the next visit does not draw an empty list, also after its one more read', async () => {
+    const { read, wait } = reads([]);
+    await readClientsAgain(read, global, wait);
+    assert.equal(cache.heldRead('clients', 0), null);
+  });
+
+  it('is not held for a role that reaches only some clients either', async () => {
+    const reach = { ...global, all: false };
+    const { read, wait, seen } = reads([]);
+    await readClientsAgain(read, reach, wait);
+    assert.deepEqual(seen, { reads: 1, pauses: 0 });
+    assert.equal(cache.heldRead('clients', 0), null);
+  });
+
+  it('holdRead with keep false: not held, and to be drawn', () => {
     assert.equal(cache.holdRead('clients', answer([]), 0, false), true, 'draw it');
     assert.equal(cache.heldRead('clients', 0), null);
   });

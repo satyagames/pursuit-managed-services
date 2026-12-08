@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { errorText } from '../lib/admin/session-notice.js';
-  import { onMount, tick, untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { PER_PAGE, hashWithPage, pageOfHash, pageRows, pagerState } from '../lib/common/paging.js';
   import { focusHeading } from '../lib/common/focus.js';
-  import { heldRead, holdRead, readClientsAgain, watchForBatch } from '../lib/admin/list-cache.js';
-  import { createPageWatcher } from '../lib/common/page-watch.js';
+  import { readsEmptyAgain, watchForBatch } from '../lib/admin/list-cache.js';
+  import { createLoader, shortWait } from '../lib/admin/loader.svelte.js';
   import Pager from './ui/Pager.svelte';
   import Icon from './Icon.svelte';
   import PageHead from './ui/PageHead.svelte';
+  import AsyncPanel from './ui/AsyncPanel.svelte';
   import MoreMenu from './MoreMenu.svelte';
   import Breadcrumb from './ui/Breadcrumb.svelte';
   import AdminContent from './AdminContent.svelte';
@@ -63,13 +63,9 @@
   let liveClientId = $state<string | null>(null);
   /** AppSettings as last read: handed to Content with the clients and the activities when Brand opens a client there. */
   let settingsRows = $state<unknown[]>([]);
-  let loading = $state(true);
-  /** This visit's own read has come back (or failed): not only the one held from earlier. */
-  let fresh = $state(false);
   /** Brand holds unsaved changes (its tab card says so while another tab shows). */
   let brandUnsaved = $state(false);
   let busy = $state(false);
-  let error = $state('');
   let editorOpen = $state(false);
   let editing = $state<Client | null>(null);
   let name = $state('');
@@ -118,8 +114,8 @@
   // the read held from earlier may name a client that is no longer live.
   $effect(() => {
     const hash = address;
-    const read = fresh;
-    if (loading) return;
+    const read = loader.settled;
+    if (loader.loading) return;
     const key = workspaceOfHash(hash)?.key;
     if (read || (key !== LAST && key !== LIVE)) untrack(() => void follow(hash));
   });
@@ -188,51 +184,47 @@
   const slugText = $derived(slugProblem(slug, { api: dataService, clients, editingId: editing?.id ?? null }));
   const problems = $derived(clientProblems({ name, slug, eventTitle, eventSubtitle, welcomeLine }, { api: dataService, clients, editingId: editing?.id ?? null }));
 
-  onMount(() => {
-    let active = true;
-    void refresh().catch((cause) => { if (active) error = errorText(cause, 'Could not load clients.'); })
-      .finally(() => { if (active) { loading = false; fresh = true; } });
-    return () => { active = false; };
-  });
-
-  /** One short wait on the page's own kind of timer (a hidden tab waits until it is shown). */
-  const shortWait = () => new Promise<void>((done) => {
-    const timer = createPageWatcher({ wait: () => 600, check: async () => { timer.stop(); done(); } });
-    timer.start();
-  });
+  /** The signed-in person's reach as it is now (a role may change while the page is open). */
+  const reachNow = () => (access ? reachOf(access) : null);
+  /** Whether the last read went out in a $batch (Prompt 48's warning). */
+  let batched: boolean | undefined;
 
   /** One batch on SharePoint: the clients, who is live, and what the derived columns are made from. */
-  async function refresh() {
-    // (Prompt 26: drawn at once from what this page last read, while the read goes on behind; lib/admin/list-cache.js. A write this page sent means it is not held.)
-    const held = heldRead('clients', dataService.writesSent() as number);
-    if (held && (held as ClientRead)[1].length) { adopt(held as ClientRead); loading = false; }
+  async function readOnce(): Promise<ClientRead> {
     // (Each client's counts come from these two grouped reads, never one read a client. The sessions are an index since Prompt 26.)
     // (Prompt 45: a role that holds some clients reads those clients, their sessions and their activities, as Content did; a global role the four.)
-    const reach = access ? reachOf(access) : null;
+    const reach = reachNow();
     const columns = ['clientId', 'date', 'status', 'endedAt'];
     const parts = reach && !reach.all
       ? [readQueries(reach, 'clients'), readQueries(reach, 'sessions').map((query) => ({ ...query, columns })), readQueries(reach, 'sections')]
       : [[{ list: 'clients' }], [{ list: 'sessions', columns }], [{ list: 'sections' }]];
-    let batched: boolean | undefined;
-    const readOnce = async () => {
-      const wasBatched = watchForBatch();
-      try {
-        const answers = await dataService.readLists([{ list: 'appsettings' }, ...parts.flat()] as never) as unknown as unknown[][];
-        let at = 1;
-        return [answers[0], ...parts.map((part) => answers.slice(at, (at += part.length)).flat())] as unknown as ClientRead;
-      } finally {
-        const sent = wasBatched();
-        batched ??= sent;
-      }
-    };
-    // (Prompt 48: one empty read does not make the list empty. The warning is the evidence of it; the skeleton stays meanwhile.)
-    const read = await readClientsAgain(readOnce, reach, () => {
-      console.warn('PMS clients read: 0 clients', { reach: reach ? 'global' : 'unknown', batched, retry: 1 });
-      return shortWait();
-    });
-    if (holdRead('clients', read, dataService.writesSent() as number, read[1].length > 0)) adopt(read);
-    error = '';
+    const wasBatched = watchForBatch();
+    try {
+      const answers = await dataService.readLists([{ list: 'appsettings' }, ...parts.flat()] as never) as unknown as unknown[][];
+      let at = 1;
+      return [answers[0], ...parts.map((part) => answers.slice(at, (at += part.length)).flat())] as unknown as ClientRead;
+    } finally {
+      batched = wasBatched();
+    }
   }
+
+  // Through the one loader (Prompt 51, lib/admin/loader.svelte.ts). (Prompt 26: drawn at once from what this page last read, while the read goes on
+  // behind; lib/admin/list-cache.js. A write this page sent means it is not held.) (Prompt 48: one empty read does not make the list empty, for a
+  // role that reaches every client: it is read once more after a short wait, and never held. The warning is the evidence of it; the skeleton stays
+  // meanwhile.)
+  const loader = createLoader({
+    read: readOnce,
+    adopt,
+    key: 'clients',
+    writes: () => dataService.writesSent() as number,
+    isEmpty: ([, clientRows]) => clientRows.length === 0,
+    again: () => readsEmptyAgain(reachNow()),
+    pause: () => {
+      console.warn('PMS clients read: 0 clients', { reach: reachNow() ? 'global' : 'unknown', batched, retry: 1 });
+      return shortWait();
+    },
+    words: 'Could not load clients.',
+  });
 
   function adopt([settingRows, clientRowsRead, sessionRows, sectionRows]: ClientRead) {
     clients = clientRowsRead;
@@ -251,7 +243,7 @@
     busy = true;
     try {
       await confirmSampleClient(client.id, adminName);
-      await refresh();
+      await loader.refresh();
       onToast(`${client.name}: sample content confirmed`, 'success');
     } catch (cause) {
       onToast(cause instanceof Error ? cause.message : 'Could not record the confirmation.', 'error');
@@ -301,7 +293,7 @@
       else await createClientRecord(dataService, form);
       editorOpen = false;
       onToast(`Saved ${form.name}`, 'success');
-      await refresh();
+      await loader.refresh();
       if (workspace) workspace = clients.find((each) => each.id === workspace?.id) ?? workspace;
       // (Prompt 38: a new client opens on its own page, where its sessions, team and QR check-in are the next steps.)
       else if (added) { const made = clients.find((each) => each.slug === form.slug); if (made) openClient(made); }
@@ -319,7 +311,7 @@
     try {
       await setClientStatus(dataService, client, status);
       onToast(status === 'archived' ? `${client.name} archived` : `${client.name} restored`, 'success');
-      await refresh();
+      await loader.refresh();
     } catch (cause) {
       onToast(cause instanceof Error ? cause.message : 'Could not change this client.', 'error');
     } finally {
@@ -352,7 +344,7 @@
       if (!window.confirm(`Delete ${client.name}?`)) return;
       await dataService.deleteClient(client.id);
       onToast('Client deleted', 'success');
-      await refresh();
+      await loader.refresh();
     } catch (cause) {
       onToast(cause instanceof Error ? cause.message : 'Could not delete this client.', 'error');
     } finally {
@@ -371,7 +363,6 @@
 
   async function generateQr(client: Client) {
     busy = true;
-    error = '';
     try {
       qrClient = client;
       if (!await isClientLive(dataService, client.id)) {
@@ -512,11 +503,10 @@
     {#snippet actions()}{#if tabAllowedHere}<button class="btn btn--primary" type="button" onclick={() => openEditor(null)} disabled={busy}>Add client</button>{/if}{/snippet}
   </PageHead>
 {#if notice}<p class="adm-message" role="status">{notice}</p>{/if}
-<section class="panel clients-panel" aria-busy={loading || busy} aria-label="Clients">
-  {#if loading}<div class="adm-card adm-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p class="sr-only" role="status">Loading clients...</p>
-  {:else if error}<p class="error" role="alert">{error}</p>
-  {:else if rows.length === 0}<div class="adm-card adm-empty"><h3>No clients yet</h3><p>Add the first client you visit, then plan its sessions and team.</p>{#if tabAllowedHere}<button class="btn btn--primary" type="button" onclick={() => openEditor(null)} disabled={busy}>Add client</button>{/if}</div>
-  {:else}
+<section class="panel clients-panel" aria-busy={loader.loading || busy} aria-label="Clients">
+  <AsyncPanel {loader} label="Loading clients..." none={rows.length === 0}>
+  {#snippet empty()}<div class="adm-card adm-empty"><h3>No clients yet</h3><p>Add the first client you visit, then plan its sessions and team.</p>{#if tabAllowedHere}<button class="btn btn--primary" type="button" onclick={() => openEditor(null)} disabled={busy}>Add client</button>{/if}</div>{/snippet}
+  {#snippet content()}
     <ul class="clients__cards">
       {#each shownRows as row (row.client.id)}
         {@const client = row.client}
@@ -549,7 +539,8 @@
       {/each}
     </ul>
     <Pager state={where} label="Pages of clients" onPage={goToPage} />
-  {/if}
+  {/snippet}
+  </AsyncPanel>
 
   {#if editorOpen && !inWorkspace}{@render clientEditor()}{/if}
 

@@ -20,16 +20,11 @@ export function holdRead(key, rows, writes, keep = true) {
 }
 
 /**
- * (Prompt 48) Clients' read, [settings, clients, sessions, activities]. No clients for a role that reaches every client (or with no access to go by) is
- * not believed at once: `wait()`, then read once more, and that answer stands.
- * @template {unknown[][]} T @param {() => Promise<T>} read @param {{ all: boolean } | null} reach @param {() => Promise<void>} wait @returns {Promise<T>}
+ * (Prompt 48) Whether Clients reads no clients once more before it believes them (lib/admin/loader-core.js, `again`): for a role that reaches every
+ * client, or with no access to go by; not for a role that reaches only some, as it may truly hold none.
+ * @param {{ all: boolean } | null} reach
  */
-export async function readClientsAgain(read, reach, wait) {
-  const first = await read();
-  if (first[1].length || (reach && !reach.all)) return first;
-  await wait();
-  return read();
-}
+export const readsEmptyAgain = (reach) => !reach || reach.all;
 
 /** (Prompt 48, for the warning) Watches the browser's own list of requests; call the answer to stop, and learn whether a $batch went out meanwhile. */
 export function watchForBatch() {
