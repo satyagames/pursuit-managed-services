@@ -25,6 +25,10 @@ type Options<T> = {
   writes?: () => number;
   /** An answer that is not believed from one read (Prompt 48). */
   isEmpty?: (data: T) => boolean;
+  /** False: an empty answer is believed from one read (it is still not held); asked at each read. */
+  again?: () => boolean;
+  /** A first read that fails behind held rows keeps them and says nothing. */
+  quiet?: boolean;
   /** The pause before that one more read; shortWait() unless given. */
   pause?: () => Promise<void>;
   /** After the first read of the visit, right or wrong (a screen focuses its heading); not after a later load(). */

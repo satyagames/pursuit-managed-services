@@ -12,7 +12,6 @@ const ADMIN = path.join(ROOT, 'migration', 'src', 'admin');
 
 /** The screens that still declare their own loading flag, and why. */
 export const WAITING = {
-  'AdminContent.svelte': 'not moved yet (Phase C goes smallest first)',
   'AdminClients.svelte': 'not moved yet (Phase C goes smallest first)',
 };
 

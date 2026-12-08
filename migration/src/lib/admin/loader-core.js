@@ -6,10 +6,12 @@
 //   a refresh: ready -> refreshing -> ready; an error on the first visit: -> error (whatever was drawn stays drawn)
 //
 // `settled` is whether a read of this visit (not a held one) has come back, right or wrong. The rule of Prompt 48, for every screen that says what an
-// empty answer is (`isEmpty`): an empty answer is not believed from one read; after `pause()` it is read once more and that answer stands, and an
-// empty answer is never held. A refresh that fails rejects and leaves the screen as it was (the screen says why, as it did); fail() shows the error
-// face. A screen may word its errors itself (`words` a function). Two refreshes at once are one read, unless a write was sent after that read began. After stop() nothing is drawn and nothing more is read: the
-// read on its way is told to stop (its AbortSignal) and a late answer is dropped.
+// empty answer is (`isEmpty`): an empty answer is not believed from one read; after `pause()` it is read once more and that answer stands (not where
+// `again()` is false: Clients, for a role that reaches only some clients), and an empty answer is never held. A refresh that fails rejects and leaves the
+// screen as it was (the screen says why, as it did); fail() shows the error face. A screen may word its errors itself (`words` a function); with
+// `quiet`, a first read that fails behind held rows keeps them and says nothing (the next read says what is wrong). Two refreshes at once are one
+// read, unless a write was sent after that read began. After stop() nothing is drawn and nothing more is read: the read on its way is told to stop
+// (its AbortSignal) and a late answer is dropped.
 
 import { heldRead, holdRead } from './list-cache.js';
 import { errorText } from './session-notice.js';
@@ -24,10 +26,12 @@ import { errorText } from './session-notice.js';
  *   writes?: () => number,
  *   isEmpty?: (data: T) => boolean,
  *   pause?: () => Promise<void>,
+ *   quiet?: boolean,
+ *   again?: () => boolean,
  *   onChange?: (core: { state: string, settled: boolean, error: string }) => void,
  * }} options
  */
-export function createLoaderCore({ read, adopt, words, key, writes = () => 0, isEmpty, pause = async () => {}, onChange }) {
+export function createLoaderCore({ read, adopt, words, key, writes = () => 0, isEmpty, pause = async () => {}, quiet = false, again = () => true, onChange }) {
   const controller = new AbortController();
   const self = { state: 'idle', settled: false, error: '' };
   /** @type {Promise<void> | null} */
@@ -42,7 +46,7 @@ export function createLoaderCore({ read, adopt, words, key, writes = () => 0, is
   /** One read, and once more after a pause when it is empty; then held (unless empty) and drawn (unless the same as held). */
   async function readFresh() {
     let data = await read(controller.signal);
-    if (!stopped() && isEmpty?.(data)) { await pause(); if (!stopped()) data = await read(controller.signal); }
+    if (!stopped() && isEmpty?.(data) && again()) { await pause(); if (!stopped()) data = await read(controller.signal); }
     if (stopped()) return;
     if (!key || holdRead(key, data, writes(), !isEmpty?.(data))) adopt(data);
     had = true;
@@ -68,7 +72,8 @@ export function createLoaderCore({ read, adopt, words, key, writes = () => 0, is
         await run();
         set('ready', '');
       } catch (cause) {
-        set('error', say(cause));
+        if (quiet && held) set('ready', '');
+        else set('error', say(cause));
       } finally {
         if (!stopped()) self.settled = true;
       }

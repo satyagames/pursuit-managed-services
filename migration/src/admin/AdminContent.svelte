@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { errorText } from '../lib/admin/session-notice.js';
-  import { onMount, tick, untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
-  import { heldRead, holdRead } from '../lib/admin/list-cache.js';
+  import { createLoader } from '../lib/admin/loader.svelte.js';
+  import AsyncPanel from './ui/AsyncPanel.svelte';
   import { activitiesOfClient, defaultClientId, lastClientId, rememberClient } from '../lib/admin/admin-content.js';
   import { CONTENT_VIEWS, DEFAULT_VIEW, lookWord, viewById } from '../lib/admin/admin-content-views.js';
   import { focusHeading } from '../lib/common/focus.js';
@@ -47,8 +47,6 @@
   let sections = $state<Section[]>([]);
   let liveClientId = $state<string | null>(null);
   let clientId = $state('');
-  let loading = $state(true);
-  let loadError = $state('');
   /** The Activities view is changing something: the picker waits. */
   let busy = $state(false);
   /** Brand holds unsaved changes (its strip tab says so while another view shows). */
@@ -77,43 +75,36 @@
     if (!untrack(() => opened).includes(current)) opened = [...untrack(() => opened), current];
   });
 
-  onMount(() => {
-    let active = true;
-    void load().catch((cause) => { if (active) loadError = errorText(cause, 'Could not load content.'); })
-      .finally(() => { if (active) loading = false; });
-    return () => { active = false; };
-  });
-
   type ContentRead = [Settings[], Client[], Section[]];
 
+  // (Phase 4: a role that holds some clients reads those clients and their activities; a global role sends the three plain reads, as always.)
+  const given = untrack(() => rows);
+  const reach = untrack(() => (access ? reachOf(access) : null));
+  const scoped = Boolean(reach && !reach.all);
+
   /** One batch on SharePoint: who is live, the clients, and every activity (or the same three as Clients has just read them). */
-  async function load() {
-    const given = untrack(() => rows);
-    // (Phase 4: a role that holds some clients reads those clients and their activities; a global role sends the three plain reads, as always.)
-    const reach = untrack(() => (access ? reachOf(access) : null));
-    const wanted = reach && !reach.all ? [{ list: 'clients' }, { list: 'sections' }].map(({ list }) => readQueries(reach, list as 'clients' | 'sections')) : null;
-    let settingRows: Settings[]; let clientRows: Client[]; let sectionRows: Section[];
-    if (given) [settingRows, clientRows, sectionRows] = [given.settings, given.clients, given.sections] as unknown as [Settings[], Client[], Section[]];
-    else if (wanted) {
+  async function read(): Promise<ContentRead> {
+    if (given) return [given.settings, given.clients, given.sections] as unknown as ContentRead;
+    if (scoped) {
+      const wanted = [{ list: 'clients' }, { list: 'sections' }].map(({ list }) => readQueries(reach!, list as 'clients' | 'sections'));
       const answers = await dataService.readLists([{ list: 'appsettings' }, ...wanted.flat()]) as unknown as unknown[][];
-      settingRows = answers[0] as Settings[];
-      clientRows = answers.slice(1, 1 + wanted[0].length).flat() as Client[];
-      sectionRows = answers.slice(1 + wanted[0].length).flat() as Section[];
-    } else {
-      // (Prompt 26: a global role's three reads are drawn at once from what this page last read, and read again behind: lib/admin/list-cache.js.)
-      const held = heldRead('content', dataService.writesSent() as number) as ContentRead | null;
-      if (held) {
-        adoptRows(held);
-        void (dataService.readLists([{ list: 'appsettings' }, { list: 'clients' }, { list: 'sections' }]) as unknown as Promise<ContentRead>).then((read) => {
-          if (holdRead('content', read, dataService.writesSent() as number)) adoptRows(read);
-        }).catch(() => { /* what is held stands; the next read says what is wrong */ });
-        return;
-      }
-      [settingRows, clientRows, sectionRows] = await dataService.readLists([{ list: 'appsettings' }, { list: 'clients' }, { list: 'sections' }]) as unknown as ContentRead;
-      holdRead('content', [settingRows, clientRows, sectionRows], dataService.writesSent() as number);
+      return [answers[0], answers.slice(1, 1 + wanted[0].length).flat(), answers.slice(1 + wanted[0].length).flat()] as unknown as ContentRead;
     }
-    adoptRows([settingRows, clientRows, sectionRows]);
+    return dataService.readLists([{ list: 'appsettings' }, { list: 'clients' }, { list: 'sections' }]) as unknown as Promise<ContentRead>;
   }
+
+  // Through the one loader (Prompt 51, lib/admin/loader.svelte.ts). (Prompt 26: a global role's three reads are drawn at once from what this page
+  // last read, and read again behind, lib/admin/list-cache.js; a read behind them that fails says nothing, as what is held stands. Prompt 48: no
+  // clients, for a global role, is read once more before it is believed.)
+  const loader = createLoader({
+    read,
+    adopt: adoptRows,
+    key: given || scoped ? undefined : 'content',
+    writes: () => dataService.writesSent() as number,
+    quiet: true,
+    isEmpty: given || scoped ? undefined : ([, clientRows]) => clientRows.length === 0,
+    words: 'Could not load content.',
+  });
 
   function adoptRows([settingRows, clientRows, sectionRows]: ContentRead) {
     const settings = settingRows.find((row) => row.id === 'default');
@@ -156,14 +147,11 @@
   }
 </script>
 
-<section class="content-panel" aria-busy={loading || busy}>
-  {#if loading}
-    <div class="adm-card adm-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p class="sr-only" role="status">Loading content...</p>
-  {:else if loadError}
-    <div class="panel-error" role="alert"><h2>Could not load content</h2><p class="muted">{loadError}</p></div>
-  {:else if !client}
-    <p class="muted">There are no clients yet. Add one on Clients.</p>
-  {:else}
+<section class="content-panel" aria-busy={loader.loading || busy}>
+  <AsyncPanel {loader} label="Loading content..." none={!client}>
+  {#snippet failed(words)}<div class="panel-error" role="alert"><h2>Could not load content</h2><p class="muted">{words}</p></div>{/snippet}
+  {#snippet empty()}<p class="muted">There are no clients yet. Add one on Clients.</p>{/snippet}
+  {#snippet content()}{#if client}
     {#key clientId}
       {#each CONTENT_VIEWS as entry (entry.id)}
         <ContentView id={panelId(entry.id)} labelledBy={`ws-tab-${entry.id}`} shown={view === entry.id} onReveal={() => reveal(entry.id)}>
@@ -198,7 +186,8 @@
         </ContentView>
       {/each}
     {/key}
-  {/if}
+  {/if}{/snippet}
+  </AsyncPanel>
 
   {#if bridgePreview && client}
     <ActivityPreview section={bridgePreview} {client} onClose={() => { bridgePreview = null; }} {onToast}

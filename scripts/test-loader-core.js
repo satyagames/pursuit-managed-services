@@ -129,6 +129,30 @@ describe('the loader core', () => {
     assert.deepEqual(heldRead('list', 0), ['old']);
   });
 
+  it('again() false: an empty answer is believed from one read (a role that reaches only some clients), and still not held', async () => {
+    const { core, seen } = harness([[], ['a']], { key: 'list', isEmpty, again: () => false });
+    await core.load();
+    assert.equal(seen.reads, 1);
+    assert.equal(seen.pauses, 0);
+    assert.deepEqual(seen.adopted, [[]]);
+    assert.equal(heldRead('list', 0), null, 'an empty answer is never held');
+  });
+
+  it('quiet: an error behind held rows keeps them and says nothing (Content); with nothing held it is said', async () => {
+    holdRead('list', ['old'], 0);
+    const { core, seen } = harness([new Error('Offline.')], { key: 'list', quiet: true });
+    await core.load();
+    assert.equal(core.state, 'ready');
+    assert.equal(core.error, '');
+    assert.equal(core.settled, true);
+    assert.deepEqual(seen.adopted, [['old']]);
+    forgetReads();
+    const bare = harness([new Error('Offline.')], { key: 'list', quiet: true });
+    await bare.core.load();
+    assert.equal(bare.core.state, 'error');
+    assert.equal(bare.core.error, 'Offline.');
+  });
+
   it('a refresh that fails rejects and leaves the screen as it was; fail() shows the error face', async () => {
     const { core } = harness([['a'], new Error('Busy.')]);
     await core.load();
