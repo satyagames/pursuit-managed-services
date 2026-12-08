@@ -228,10 +228,10 @@ test('the seed-file import leaves the file\'s admins out, and says so', async ({
 test('the Setup page reads as the steps of a new site: settings, lists, admins, then the optional ones, and moving content last', async ({ page }) => {
   await openSetup(page, newFake());
   // (Prompt 50: the rail replaced the numbers, as the owner's brief asked; on a ready site the Overview comes first. The order of the steps is as it was;
-  // Phase B's Manage group follows them, with Phase C's Clients and Cleanup.)
+  // Phase B's Manage group follows them, with Phase C's Clients and Cleanup and Phase D's Backup and PIN list.)
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'Overview', 'This copy of the app', 'Lists', 'Admins', 'Sample clients (optional)', 'SharePoint self-test (optional)', 'Where the lists are', 'Moving content made on another copy',
-    'Sessions', 'Clients', 'Cleanup',
+    'Sessions', 'Clients', 'Cleanup', 'Backup', 'PIN list',
   ]);
   await expect(lists(page).getByRole('heading', { level: 3 })).toHaveText(['Show the plan', 'Create', 'Check Lists', 'Mark the site as ready']);
 });

@@ -6,7 +6,7 @@
 // (decision 3), and the Activity record of what this page did (decision 4). In memory only: a reload starts again. Only the Setup page imports it.
 
 import {
-  checkSharePointSchema, listAdminNames, markSiteReady, readLiveNames, readOwner, readSiteSettings, readSizes, type LiveSettings, type ReadyResult,
+  checkSharePointSchema, listAdminRows, markSiteReady, readLiveNames, readOwner, readSiteSettings, readSizes, type LiveSettings, type ReadyResult,
   type SchemaList,
 } from './setupData.js';
 import { manageGate } from './destructive.js';
@@ -26,6 +26,7 @@ export const page = $state({
   status: 'Not checked',
   readied: null as ReadyResult | null,
   admins: null as string[] | null,
+  adminRows: null as { id: string; name: string }[] | null,
   adminStatus: '',
   selfTest: null as 'passed' | 'failed' | null,
   sizes: null as Sizes | null,
@@ -62,9 +63,12 @@ export const message = (cause: unknown) => (cause instanceof Error ? cause.messa
 /** The check's counts for the Overview and the rail, once it has run. */
 export const checkFacts = () => (page.checked ? checkCounts(page.checks) : null);
 
-/** The admins' names (one read). */
+/** The admins' names, and (Prompt 50, Phase D) their ids for Manage → PIN list: one read. */
 export async function loadAdmins() {
-  try { page.admins = await listAdminNames(); } catch (cause) { page.admins = null; page.adminStatus = message(cause); }
+  try {
+    page.adminRows = await listAdminRows();
+    page.admins = page.adminRows.map((row) => row.name);
+  } catch (cause) { page.admins = null; page.adminRows = null; page.adminStatus = message(cause); }
 }
 
 /** Reads the version again (and the live session with it): as the page opens, once Mark the site as ready has run, and on Refresh. */

@@ -111,6 +111,8 @@
       "scripts/test-setup-sessions.js",
       "scripts/test-setup-clients.js",
       "scripts/test-setup-orphans.js",
+      "scripts/test-setup-pins.js",
+      "scripts/test-setup-backup.js",
       "scripts/test-text-limits.js",
       "scripts/test-site-access-words.js",
       "scripts/test-site-access.js",

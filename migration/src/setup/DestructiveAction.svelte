@@ -92,6 +92,15 @@
 
   function stop() { stopping = true; stopper?.abort(); }
 
+  /** The backup line leads to Backup: its heading takes the focus, as the rail's links do. */
+  function toBackup(event: MouseEvent) {
+    const heading = document.getElementById('backup-heading');
+    if (!heading) return;
+    event.preventDefault();
+    heading.scrollIntoView({ block: 'start' });
+    heading.focus();
+  }
+
   untrack(() => { if (auto) void look(); });
 </script>
 
@@ -112,7 +121,7 @@
       <p class="setup-status setup-status--error" role="status">{found.refused}</p>
     {:else if found.count > 0}
       {#if needs !== 'none'}
-        <p class="setup-backup" class:setup-backup--required={needs === 'required'} data-testid="{testid}-backup">{needs === 'required' ? DANGER.required : DANGER.nudge}</p>
+        <p class="setup-backup" class:setup-backup--required={needs === 'required'} data-testid="{testid}-backup"><a href="#backup-heading" onclick={toBackup}>{DANGER.nudge}</a>{needs === 'required' ? DANGER.required.slice(DANGER.nudge.length) : ''}</p>
       {/if}
       {#if asked}
         <label class="setup-phrase" for="{uid}-phrase">Type <strong class="setup-phrase__words">{asked}</strong> to confirm.</label>

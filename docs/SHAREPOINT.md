@@ -208,6 +208,16 @@ session's items never are). **Delete orphans...** scans again, refuses a scan th
 site's list prefix is typed (`DELETE ORPHANS` where the lists have none); a guest's picture goes before the guest's row. The rules are
 `migration/src/lib/setup/orphans.js`; the access lists, the audit list and the settings item are never scanned.
 
+**Backup** (Phase D) reads the clients, activities, questions, answer options and sessions (and, with **Include answers**, on by default, the
+iPads) in one `$batch`, then each session's answer items by its indexed `SessionId`, one read a session. It reads the file back (it must parse and
+hold as many records of each list as were read) before it says "Backup ready" and downloads `pms-backup-<site>-<yyyy-mm-dd-hhmm>.json`. The file
+is the seed file `npm run export:sharepoint` makes, `{ "version": 1, "data": ... }`, so **Moving content made on another copy** imports it: the
+content lists where they are missing, nothing else. It holds no admin and no PIN hash, and no picture file. A backup taken in this visit (the page
+remembers it until it is closed) is what a client delete, and a delete of more than one session, need. The **PIN list** shows the admins by name;
+**Change PIN** writes a new item with the new hash and then deletes the old one, so the admin is never without a PIN that works; **Remove** asks for
+the admin's exact name and refuses the last admin. Neither touches the access lists. **This copy of the app** has **Copy as pms-config.txt**: the
+settings the file or the build gave, in the file's own format, shown and copied; the file is never written from the page.
+
 The Set up steps, in order:
 
 1. **This copy of the app**: what the pages use and where each value came from (the file, the build, the address): site, lists, picture library,

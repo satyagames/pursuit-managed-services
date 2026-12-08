@@ -1,4 +1,5 @@
-// Setup's "Add an admin" (Phase 10c-3): the first facilitator of a new site, and any after. Plain JS with JSDoc and no DOM, and ONLY the Setup page
+// Setup's "Add an admin" (Phase 10c-3): the first facilitator of a new site, and any after; and Manage → Admins' Change PIN and Remove (Prompt 50,
+// Phase D), below. Plain JS with JSDoc and no DOM, and ONLY the Setup page
 // imports it (`npm run test:bundle` holds that).
 //
 // Before this phase an admin reached a SharePoint site only through the seed-file import, which carried the demo admin with PIN 1234; the import now
@@ -56,4 +57,72 @@ export async function addAdmin(dataService, input, { hash = hashPin } = {}) {
   const name = input.name.trim();
   await dataService.addAdminUser({ id: `admin-${crypto.randomUUID().slice(0, 8)}`, name, pin: pinHash });
   return { name };
+}
+
+// ---- Manage → Admins (Prompt 50, Phase D): the PIN list only. Who may do what (Admin → People) is not touched. Composed from the data service's own
+// calls (listAdminUsers, addAdminUser, listItemKeys, deleteByKey), so no data-layer name is added and the participant page does not change.
+
+/** The words when the last admin would go. */
+export const LAST_ADMIN = 'At least one admin is needed, or nobody can open the admin page by PIN.';
+const GONE = 'That admin is not on this site any more.';
+
+/** Each admin as Manage → Admins lists them: the id and the name, nothing of the PIN. @param {any} dataService */
+export const adminRows = async (dataService) => (await admins(dataService)).map((user) => ({ id: String(user.id), name: String(user.name) }));
+
+/** Deletes one admin's item, by its id (an item already gone counts as deleted). @param {any} dataService @param {string} id */
+async function deleteAdminItem(dataService, id) {
+  for (const item of await dataService.listItemKeys('adminusers', { id })) await dataService.deleteByKey('adminusers', item.key);
+}
+
+/**
+ * Change PIN: the new PIN typed twice, hashed as Add an admin hashes it, refused when another admin has it. The admin list has no write of a PIN in the
+ * data layer, so the change is the new item (the same name, a new id) and then the old item deleted: the new PIN works before the old one stops, and an
+ * admin is never left with neither. Resolves to { name }: nothing of the PIN comes back.
+ * @param {any} dataService @param {{ id: string, pin: string, again: string }} input @param {{ hash?: (pin: string) => Promise<string> }} [options]
+ */
+export async function changeAdminPin(dataService, { id, pin, again }, { hash = hashPin } = {}) {
+  const everyone = await admins(dataService);
+  const target = everyone.find((user) => String(user.id) === id);
+  if (!target) throw new Error(GONE);
+  const problem = newAdminProblem({ name: target.name, pin, again });
+  if (problem) throw new Error(problem);
+  const pinHash = await hash(pin);
+  if (everyone.some((user) => user !== target && user.pin === pinHash)) throw new Error('Another admin already has that PIN: choose another.');
+  const name = String(target.name);
+  await dataService.addAdminUser({ id: `admin-${crypto.randomUUID().slice(0, 8)}`, name, pin: pinHash });
+  try {
+    await deleteAdminItem(dataService, id);
+  } catch (cause) {
+    throw new Error(`The new PIN works, but the old one could not be taken away: ${cause instanceof Error ? cause.message : String(cause)}. Remove the older ${name} below.`);
+  }
+  return { name };
+}
+
+/**
+ * What Remove would do, read now: the admin's name, how many admins there are, and the refusal of the last one.
+ * @param {any} dataService @param {string} id
+ */
+export async function previewAdminRemoval(dataService, id) {
+  const everyone = await admins(dataService);
+  const target = everyone.find((user) => String(user.id) === id);
+  if (!target) return { id, name: '', count: 0, admins: everyone.length, words: GONE, refused: '' };
+  const refused = everyone.length <= 1 ? LAST_ADMIN : '';
+  return {
+    id, name: String(target.name), count: 1, admins: everyone.length, refused,
+    words: `${target.name}, one of ${everyone.length} admins. They can no longer unlock the admin page with their PIN.`,
+  };
+}
+
+/**
+ * Removes the admin of a preview, after reading the list again: the last admin is refused (also when another was removed meanwhile).
+ * @param {any} dataService @param {Awaited<ReturnType<typeof previewAdminRemoval>>} preview
+ * @returns {Promise<{ state: 'done' | 'refused' | 'changed', words: string }>}
+ */
+export async function removeAdmin(dataService, preview) {
+  const now = await previewAdminRemoval(dataService, preview.id);
+  if (now.refused) return { state: 'refused', words: now.refused };
+  if (now.count === 0) return { state: 'changed', words: GONE };
+  await deleteAdminItem(dataService, preview.id);
+  const left = now.admins - 1;
+  return { state: 'done', words: `Removed ${now.name}. ${left} ${left === 1 ? 'admin is' : 'admins are'} left.` };
 }

@@ -116,7 +116,7 @@ const ADDED_48 = ['scripts/test-admin-clients-read.js'];
 /** Prompt 49: editing a session. */
 const ADDED_49 = ['scripts/test-session-edit.js'];
 // Prompt 50, Phase A: Setup's Overview and rail rules.
-const ADDED_50 = ['scripts/test-setup-overview.js', 'scripts/test-setup-destructive.js', 'scripts/test-setup-sessions.js', 'scripts/test-setup-clients.js', 'scripts/test-setup-orphans.js'];
+const ADDED_50 = ['scripts/test-setup-overview.js', 'scripts/test-setup-destructive.js', 'scripts/test-setup-sessions.js', 'scripts/test-setup-clients.js', 'scripts/test-setup-orphans.js', 'scripts/test-setup-pins.js', 'scripts/test-setup-backup.js'];
 
 describe('the test manifest (scripts/tests.manifest.json)', async () => {
   const { allFiles, filesFor, readManifest } = await import('./run-tests.js');

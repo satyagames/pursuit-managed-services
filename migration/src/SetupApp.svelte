@@ -7,7 +7,7 @@
   import { listTitles, readResource } from './lib/setup/setupData.js';
   import { problem } from './lib/settings/deploy-problems.js';
   import { spelledOut } from './lib/settings/deploy-rules.js';
-  import { copyRows, listRows, readListAddresses, sameListByAddress, waysToFix } from './lib/setup/setup-deployment.js';
+  import { configText, copyRows, listRows, readListAddresses, sameListByAddress, waysToFix } from './lib/setup/setup-deployment.js';
   import { settingsRead, type Deployment } from './lib/settings/start.js';
   import { areaStatuses, nextSteps, opensOnSetup } from './lib/setup/overview.js';
   import { checkFacts, goTo, loadAdmins, message, page, readVersion } from './lib/setup/setup-state.svelte.js';
@@ -24,6 +24,8 @@
   import SessionsCard from './setup/SessionsCard.svelte';
   import ClientsCard from './setup/ClientsCard.svelte';
   import CleanupCard from './setup/CleanupCard.svelte';
+  import BackupCard from './setup/BackupCard.svelte';
+  import PinListCard from './setup/PinListCard.svelte';
   import { manageGate } from './lib/setup/destructive.js';
   import SessionBanner from './admin/SessionBanner.svelte';
 
@@ -70,7 +72,7 @@
   const facts = $derived({
     local, blocked, version: page.version.state, check: checkFacts(), admins: page.admins ? page.admins.length : null,
     sizes: page.sizes?.lists ?? null, selfTest: page.selfTest,
-    manage: { allowed: !blocked && manageGate({ local, owner: page.owner }).allowed, read: sessionsRead, clients: clientsRead, orphans },
+    manage: { allowed: !blocked && manageGate({ local, owner: page.owner }).allowed, read: sessionsRead, clients: clientsRead, orphans, backup: page.backupAt !== null },
   });
   const statuses = $derived(areaStatuses(facts));
   const steps = $derived(nextSteps(facts));
@@ -120,7 +122,7 @@
 
       <div class="setup-group" role="group" aria-labelledby="group-setup">
         <p id="group-setup" class="setup-group__label">Set up</p>
-        <CopyPanel rows={copy} {trouble} {ways} />
+        <CopyPanel rows={copy} {trouble} {ways} config={local || !found.known ? null : configText(found)} />
         <ListsCard {local} {blocked} {titles} />
         <AdminsCard {local} {blocked} folder={folderPath} />
         <SampleClientsCard siteUrl={found.settings?.siteUrl ? String(found.settings.siteUrl) : null} />
@@ -145,6 +147,8 @@
         <SessionsCard {local} {blocked} onRead={() => { sessionsRead = true; }} />
         <ClientsCard {local} {blocked} onRead={() => { clientsRead = true; }} />
         <CleanupCard {local} {blocked} prefix={typeof found.known?.listPrefix === 'string' ? found.known.listPrefix : ''} onScanned={(count) => { orphans = count; }} />
+        <BackupCard {local} {blocked} siteUrl={found.settings?.siteUrl ? String(found.settings.siteUrl) : null} />
+        <PinListCard {local} {blocked} />
       </div>
     </main>
   </div>

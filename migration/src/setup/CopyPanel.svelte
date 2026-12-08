@@ -1,17 +1,35 @@
 <script lang="ts">
   import SetupCard from './SetupCard.svelte';
+  import SetupStatus from './SetupStatus.svelte';
   import type { Problem } from '../lib/settings/deploy-problems.js';
 
   // "This copy of the app": the first thing on Setup, read-only (Phase 10b). The rows are lib/setup/setup-deployment.js copyRows(), made
   // from what the page really worked out as it started, each with where it came from. When the page could not tell which lists are
-  // its own, the problem is here in full, with the two ways to put it right. Only Setup loads this.
-  let { rows, trouble = null, ways = [] }: {
+  // its own, the problem is here in full, with the two ways to put it right. Only Setup loads this. (Prompt 50, Phase D) Copy as pms-config.txt
+  // shows and copies the settings in use as the file's text (lib/setup/setup-deployment.js configText); the file itself is never written from here.
+  let { rows, trouble = null, ways = [], config = null }: {
     rows: { label: string; value: string; source: string }[];
     /** The problem in its six parts, when there is one. */
     trouble?: Problem | null;
     /** The two ways to name this copy's lists: shown with a problem. */
     ways?: string[];
+    /** The settings in use as pms-config.txt's text; null on the local server, which has no settings file. */
+    config?: string | null;
   } = $props();
+
+  let shown = $state(false);
+  let copied = $state('');
+
+  async function copyConfig() {
+    if (config === null) return;
+    shown = true;
+    try {
+      await navigator.clipboard.writeText(config);
+      copied = 'Copied. Paste it into pms-config.txt beside the pages to keep these settings.';
+    } catch {
+      copied = 'Could not copy: select the text below and copy it.';
+    }
+  }
 </script>
 
 <SetupCard id="copy-heading" title="This copy of the app" extra="copy">
@@ -41,6 +59,12 @@
       </div>
     {/each}
   </dl>
+  <div class="setup-actions">
+    <button class="btn" type="button" onclick={() => void copyConfig()} disabled={config === null} data-testid="copy-config">Copy as pms-config.txt</button>
+  </div>
+  {#if config === null}<p class="copy-small">Not available on the local server: it has no settings file.</p>{/if}
+  {#if copied}<SetupStatus text={copied} kind={copied.startsWith('Copied') ? 'success' : 'error'} testid="copy-config-status" />{/if}
+  {#if shown && config !== null}<pre class="copy-config" data-testid="copy-config-text">{config}</pre>{/if}
 </SetupCard>
 
 <style>
@@ -63,6 +87,7 @@
   .copy-small { font-size: 1rem; }
 
   .copy-rows { margin: 0; }
+  .copy-config { margin: 0.75rem 0 0; padding: 0.75rem 1rem; background: var(--adm-surface-2); border-radius: 8px; white-space: pre-wrap; font-size: 1rem; }
 
   .copy-row {
     display: flex;

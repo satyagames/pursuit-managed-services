@@ -8,7 +8,7 @@ import { readListSizes, schemaSpecs, selfTestProbes } from './setup-checks.js';
 import { sessionLabel } from '../access/people.js';
 import { problem } from '../settings/deploy-problems.js';
 import { create, makePlan, markReady, showPlan, siteApi } from './provision.js';
-import { addAdmin, adminNames } from './setup-admins.js';
+import { addAdmin, adminRows, changeAdminPin, previewAdminRemoval, removeAdmin } from './setup-admins.js';
 import { applyPermissions, permissionPlan, readPermissionState, removalPlan, removeSiteGroups, setSiteGroupsSync } from './list-permissions.js';
 import { adminsInSeed, importSeed } from './setup-import.js';
 import { evidenceLine } from '../data/session.js';
@@ -132,4 +132,8 @@ export const removeSiteGroupsNow = (plan: PermissionPlan, onProgress: (line: str
 /** Add an admin (Phase 10c-3,lib/setup/setup-admins.js): a name and the hash of a PIN in PMSAdminUsers, as the admin page compares it. Resolves to { name }. */
 export const addAnAdmin = (input: { name: string; pin: string; again: string }) => addAdmin(dataService as never, input);
 /** The admins' names, and nothing else of them. */
-export const listAdminNames = () => adminNames(dataService as never) as Promise<string[]>;
+/** (Prompt 50, Phase D) Manage → PIN list: each admin's id and name (the one read the page makes for the names), Change PIN and Remove. */
+export const listAdminRows = () => adminRows(dataService) as Promise<{ id: string; name: string }[]>;
+export const changePin = (input: { id: string; pin: string; again: string }) => changeAdminPin(dataService, input) as Promise<{ name: string }>;
+export const previewRemoval = (id: string) => previewAdminRemoval(dataService, id);
+export const removeAnAdmin = (preview: Awaited<ReturnType<typeof previewAdminRemoval>>) => removeAdmin(dataService, preview);
