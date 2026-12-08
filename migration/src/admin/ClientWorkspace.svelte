@@ -6,9 +6,10 @@
   // session on Today. The data layer asks the same before every write. Prompt 22: About this client (ClientAbout.svelte), its Industry and Region,
   // shown as labels under its name. Prompt 45: the Session and team tab of the client's workspace (AdminClients.svelte draws its header, tab
   // cards and way back): Industry and region, the one-live note, Sessions, Team.
-  import { onMount, type Snippet } from 'svelte';
+  import type { Snippet } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
-  import { errorText } from '../lib/admin/session-notice.js';
+  import { createLoader } from '../lib/admin/loader.svelte.js';
+  import AsyncPanel from './ui/AsyncPanel.svelte';
   import { DEFAULT_FISCAL_START, ONE_LIVE_LIMIT } from '../lib/admin/session-plan.js';
   import ClientAbout from './ClientAbout.svelte';
   import ClientSessions from './ClientSessions.svelte';
@@ -37,8 +38,6 @@
   let sessions = $state<any[]>([]);
   let users = $state<any[]>([]);
   let assignments = $state<any[]>([]);
-  let loading = $state(true);
-  let error = $state('');
   /** A session just planned with its own team: the team panel opens on it. */
   let teamFor = $state<string | null>(null);
   /** (Prompt 33) Whether Add session or Add team member is open. */
@@ -50,31 +49,29 @@
 
   const fiscalStartMonth = $derived(settings?.fiscalYearStartMonth ?? DEFAULT_FISCAL_START);
 
-  async function load() {
-    const [[settingRows, sessionRows], people, roles] = await Promise.all([
+  const loader = createLoader({
+    read: () => Promise.all([
       dataService.readLists([{ list: 'appsettings' }, { list: 'sessions', where: { clientId: client.id } }]),
       dataService.listAccessRecords('users'),
       dataService.listAccessRecords('roleassignments'),
-    ]);
-    settings = (settingRows as any[]).find((row) => row.id === 'default') ?? null;
-    sessions = sessionRows as any[];
-    users = [...(people as any[])].sort((a, b) => String(a.fullName || a.email || a.id).localeCompare(String(b.fullName || b.email || b.id)));
-    assignments = roles as any[];
-    error = '';
-  }
-
-  onMount(() => {
-    void load().catch((cause) => { error = errorText(cause, 'Could not load this client\'s sessions and team.'); })
-      .finally(() => { loading = false; });
+    ]),
+    adopt: ([[settingRows, sessionRows], people, roles]) => {
+      settings = (settingRows as any[]).find((row) => row.id === 'default') ?? null;
+      sessions = sessionRows as any[];
+      users = [...(people as any[])].sort((a, b) => String(a.fullName || a.email || a.id).localeCompare(String(b.fullName || b.email || b.id)));
+      assignments = roles as any[];
+    },
+    isEmpty: ([[, sessionRows]]) => (sessionRows as any[]).length === 0,
+    words: 'Could not load this client\'s sessions and team.',
   });
 
   /** After a change: read again, then say what was done. */
   async function changed(words: string) {
     try {
-      await load();
+      await loader.refresh();
       onToast(words, 'success');
     } catch (cause) {
-      error = errorText(cause, 'Could not read this client again.');
+      loader.fail(cause, 'Could not read this client again.');
     }
   }
 
@@ -84,17 +81,18 @@
   }
 </script>
 
-<section class="workspace" aria-label="Session and team" aria-busy={loading}>
-  {#if loading}<p class="muted" role="status">Loading sessions and team...</p>
-  {:else if error}<p class="error" role="alert">{error}</p>
-  {:else}
+<section class="workspace" aria-label="Session and team" aria-busy={loader.loading}>
+  <AsyncPanel {loader}>
+  {#snippet skeleton()}<p class="muted" role="status">Loading sessions and team...</p>{/snippet}
+  {#snippet content()}
     <ClientAbout client={shown} {clients} {access} onSaved={(saved) => { tags = saved; onTags?.(saved); }} {onToast} {onEdit} />
     {@render editor?.()}
     <p class="adm-message" data-testid="one-live-limit">{ONE_LIVE_LIMIT}</p>
     <ClientSessions {client} {access} {sessions} {settings} {users} {assignments} {fiscalStartMonth} bind:open={planning} onPlanned={(words, id, ownTeam) => void planned(words, id, ownTeam)}
-      onSaved={changed} onStale={load} onEditing={onEditingSession} {onReveal} {onToast} />
+      onSaved={changed} onStale={loader.refresh} onEditing={onEditingSession} {onReveal} {onToast} />
     <ClientTeam {client} {access} {sessions} {users} {assignments} preset={teamFor} bind:open={teaming} onChanged={(words) => void changed(words)} {onToast} />
-  {/if}
+  {/snippet}
+  </AsyncPanel>
 </section>
 
 <style>
