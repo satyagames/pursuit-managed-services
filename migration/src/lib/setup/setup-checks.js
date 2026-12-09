@@ -242,3 +242,28 @@ export const selfTestProbes = (probe, titles = null) => [
   ...(titles ? [{ name: PROBE_SIZES, run: () => listSizes(probe, titles) }] : []),
   ...(titles ? [{ name: PROBE_LEFT_OUT, run: () => columnsLeftOut(probe, titles) }, { name: PROBE_REFUSED, run: () => columnsRefused(probe, titles) }] : []),
 ];
+
+// ---- Sessions without their own activities (Prompt 52, Phase 3) ----------------------------------------------------------------------------------------
+// Since version 10 each session owns its activities (the owner's decision 3). A session of a site that came from version 9, or one planned before
+// its client had any activity, owns none: it still shows the rows it names, and Setup's tool (Manage: Sessions' own activities) gives it its copy. This is the
+// health check over that tool's dry run (lib/setup/own-activities.js planOwnActivities: it reads, and this reads nothing): the sessions that have
+// not ended, have no answers and own nothing. An ended session, or one with answers, keeps the rows it names and is not counted: nothing is to do.
+
+export const CHECK_OWN_ACTIVITIES = 'Sessions without their own activities';
+
+/**
+ * @param {{ rows: { name: string, action: string }[] }} plan the dry run
+ * @returns {{ ok: boolean, count: number, names: string[], words: string, todo: string }}
+ */
+export function sessionsWithout(plan) {
+  const copy = plan.rows.filter((row) => row.action === 'copy');
+  const none = plan.rows.filter((row) => row.action === 'none');
+  const names = [...copy, ...none].map((row) => row.name);
+  const sessions = (/** @type {number} */ count) => `${count} session${count === 1 ? '' : 's'}`;
+  if (!names.length) return { ok: true, count: 0, names, words: 'None: every session that has not ended has its own activities.', todo: '' };
+  const todo = [
+    copy.length ? `Take a backup, then run Sessions' own activities (Manage) for ${sessions(copy.length)}.` : '',
+    none.length ? `${sessions(none.length)}'${none.length === 1 ? 's client has' : ' clients have'} no activities: add them on the client's Activities page, then run it again.` : '',
+  ].filter(Boolean).join(' ');
+  return { ok: false, count: names.length, names, words: `${sessions(names.length)}: ${names.join('; ')}.`, todo };
+}

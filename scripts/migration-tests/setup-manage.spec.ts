@@ -93,7 +93,8 @@ test('a row\'s Delete data...: what would go, the nudge, the exact phrase, then 
   await expect(card(page).getByTestId('sessions-status')).toContainText('Read 2 sessions.');
   const writes = fake.requests.filter((entry) => !isRead(entry) && entry.list);
   expect(writes.length).toBeGreaterThan(0);
-  expect(writes.every((entry) => SESSION_OWNED.some(({ list }) => list === entry.list)), 'only a session\'s lists are written to').toBe(true);
+  // (Prompt 52, Phase 3: a session owns its copy of the activities, so their questions and options go with it.)
+  expect(writes.every((entry) => ['questions', 'options'].includes(String(entry.list)) || SESSION_OWNED.some(({ list }) => list === entry.list)), 'only a session\'s lists are written to').toBe(true);
   expect(rowsOf(fake, 'sessions').map((row) => row.AppId).sort()).toEqual([DOMINOS_LIVE, KROGER].sort());
 });
 
@@ -135,7 +136,7 @@ test('Stop ends a run part way and says what is left; Run again deletes only tha
   await page.getByTestId('sessions-delete-phrase').fill('DELETE 1 SESSION');
   await page.getByTestId('sessions-delete-run').click();
   const bar = page.getByTestId('setup-running');
-  await expect(bar.getByTestId('setup-progress')).toHaveText(/^\d+ of 25$/);
+  await expect(bar.getByTestId('setup-progress')).toHaveText(/^\d+ of 27$/); // (25 until Prompt 52, Phase 3: and the session's two own activities)
   await bar.getByRole('button', { name: 'Stop' }).click();
   await expect(page.getByTestId('sessions-delete-report')).toContainText(/^Stopped: \d+ items? (is|are) left\. 1 session stays in Sessions: press Run again to delete what is left\./);
   expect(rowsOf(fake, 'sessions').some((row) => row.AppId === DOMINOS_OLD), 'the session item is the last to go').toBe(true);

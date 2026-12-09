@@ -61,7 +61,8 @@ export function sizeRows(sizes) {
  * @typedef {{ local: boolean, blocked: boolean, version: 'reading' | 'ok' | 'problem' | 'error',
  *   check: { lists: number, problems: number, listsWithProblems: number } | null, admins: number | null,
  *   sizes: { key: string, title: string, count: number | null }[] | null, selfTest: 'passed' | 'failed' | null,
- *   manage?: { allowed: boolean, read: boolean, clients?: boolean, orphans?: number | null, backup?: boolean, activity?: number } }} Facts
+ *   manage?: { allowed: boolean, read: boolean, clients?: boolean, orphans?: number | null, backup?: boolean, activity?: number, without?: number | null } }} Facts
+ *   (`without`: how many sessions have no activities of their own, once Sessions' own activities has checked: Prompt 52, Phase 3)
  */
 
 const word = (state) => ({ state, word: STATUS_WORDS[state] });
@@ -88,7 +89,7 @@ export function areaStatuses(facts) {
     samples: word('optional'),
     selftest: word(facts.selfTest === 'passed' ? 'ready' : facts.selfTest === 'failed' ? 'attention' : 'optional'),
     move: word('optional'),
-    sessions: word(facts.manage?.allowed === false ? 'optional' : facts.manage?.read ? 'ready' : 'unchecked'),
+    sessions: word(facts.manage?.allowed === false ? 'optional' : facts.manage?.without ? 'attention' : facts.manage?.read ? 'ready' : 'unchecked'),
     clients: word(facts.manage?.allowed === false ? 'optional' : facts.manage?.clients ? 'ready' : 'unchecked'),
     cleanup: word(facts.manage?.allowed === false ? 'optional' : facts.manage?.orphans == null ? 'unchecked' : facts.manage.orphans > 0 ? 'attention' : 'ready'),
     backup: word(facts.manage?.backup ? 'ready' : 'optional'),
@@ -114,6 +115,7 @@ export function nextSteps(facts) {
   if (!facts.check && (facts.version === 'ok' || facts.local)) steps.push({ text: 'Run Check Lists.', target: 'lists-heading' });
   for (const size of worst(facts.sizes, 'limit')) steps.push({ text: `${size.title} is near its limit: clean up old sessions.`, target: 'sessions-heading' });
   for (const size of worst(facts.sizes, 'full')) steps.push({ text: `${size.title} is getting full.`, target: 'overview-heading' });
+  if (facts.manage?.without) steps.push({ text: `${facts.manage.without} session${facts.manage.without === 1 ? ' has' : 's have'} no activities of ${facts.manage.without === 1 ? 'its' : 'their'} own: check Sessions' own activities.`, target: 'own-activities-heading' });
   return steps.slice(0, 2);
 }
 
@@ -146,3 +148,9 @@ export function liveLine(settings, names = null, timeZone = undefined) {
     : '';
   return `${names.client}, ${names.session}${since}`;
 }
+
+/**
+ * The Overview's line for the health check "Sessions without their own activities" (lib/setup/setup-checks.js sessionsWithout), or how to read it.
+ * @param {{ words: string, todo: string } | null} found
+ */
+export const ownActivitiesLine = (found) => (found ? [found.words, found.todo].filter(Boolean).join(' ') : 'Not read yet: press Check under Sessions\' own activities.');

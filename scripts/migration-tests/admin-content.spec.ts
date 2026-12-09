@@ -262,6 +262,10 @@ test('Layout and option pictures round-trip through the editor, and the particip
   // Switch it on; the participant page draws tiles: two pictures and one text tile.
   await activityRow(page, section.id).locator('label.switch').click();
   await expect.poll(async () => (await ds.getSection(section.id)).enabled).toBe(true);
+  // (Prompt 52, Phase 3, the owner's decision 3: a session has its own activities, and Go live no longer adds the client's to it. Content still
+  // edits the client's template, so this session is made to list the template's rows, as a session from before version 10 does: what the editor
+  // writes is then what the pager draws.)
+  await ds.updateSession(session.id, { sectionIds: (await ds.listClientSections('c-dominos')).map((entry: { id: string }) => entry.id) });
   const guest = await participantHub(browser);
   await guest.page.route('https://img.test/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: logoSvg('x', '#0B648F') }));
   await guest.page.getByRole('button', { name: 'Which logo?' }).click();

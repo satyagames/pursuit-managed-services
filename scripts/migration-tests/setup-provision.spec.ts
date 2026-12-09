@@ -38,7 +38,7 @@ test('Show the plan on a site with nothing on it: every list, column and setting
   const activities = page.locator('[data-testid="plan"] [data-list="sections"]');
   await expect(activities.getByRole('heading', { name: 'PMSActivities (new)' })).toBeVisible();
   await expect(activities).toContainText('Create the list PMSActivities.');
-  await expect(activities).toContainText('Create 8 columns: AppId, SortOrder, Enabled, IndustryTags, QuestionIds, ClientId, Description, Kind.');
+  await expect(activities).toContainText('Create 9 columns: AppId, SortOrder, Enabled, IndustryTags, QuestionIds, ClientId, Description, Kind, SessionId.');
   await expect(activities).toContainText('Turn attachments off, content approval off.');
   // The internal names and definitions are there, folded away.
   await activities.getByText('Technical details').click();
@@ -231,7 +231,7 @@ test('the Setup page reads as the steps of a new site: settings, lists, admins, 
   // Phase B's Manage group follows them, with Phase C's Clients and Cleanup and Phase D's Backup and PIN list.)
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'Overview', 'This copy of the app', 'Lists', 'Admins', 'Sample clients (optional)', 'SharePoint self-test (optional)', 'Where the lists are', 'Moving content made on another copy',
-    'Sessions', 'Clients', 'Cleanup', 'Backup', 'PIN list', 'Activity',
+    'Sessions', 'Sessions\' own activities', 'Clients', 'Cleanup', 'Backup', 'PIN list', 'Activity',
   ]);
   await expect(lists(page).getByRole('heading', { level: 3 })).toHaveText(['Show the plan', 'Create', 'Check Lists', 'Mark the site as ready']);
 });

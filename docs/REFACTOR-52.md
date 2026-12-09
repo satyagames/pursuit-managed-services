@@ -313,3 +313,125 @@ Run on 8 Dec 2026 with Node 22 (`.local/node22`), the sandbox off; the outputs a
   `admin-wide`, `brand-smoke`, `brand-studio-sharepoint`, `brand-studio`, `client-sessions`, `clients-empty-read`, `design-compare`,
   `motion-switch`, `participant`, `refactor-baseline`, `reporting-settings`, `review-9b`, `role-scoping`, `sample-pictures`,
   `session-keepalive`, `session` (`.spec.ts` each).
+
+## 15. Phase 3, as built (schema 10; each session owns its activities)
+
+Branch `pms-52-phase-3`, from `pms-52-figma-admin-v2` at `de60e54`. Three commits, each a step with its tests: `52-3a` (schema 10; a session's
+delete takes its own activities), `52-3b` (the copy, the end time, the guests' tags), `52-3c` (Setup's upgrade and health check, the documents).
+The decisions are in [DECISIONS.md](DECISIONS.md#schema-10-and-per-session-activities-prompt-52-phase-3), the rules in
+[RULES.md](RULES.md#rules-from-prompt-52-phase-3-schema-10-each-session-owns-its-activities-keep-them-holding).
+
+### What was done
+
+- **Schema 10** (`lib/schema/pms-schema.js`, `pms-schema-meta.js`): `PMSClientSessions.EndTime`, `PMSActivities.SessionId` (indexed),
+  `PMSGuestList.Industry` and `Region`. Nothing retired. `INDUSTRIES` is `lib/schema/industries.js`; `lib/admin/client-tags.js` passes it on.
+- **A session's end** (`lib/data/planning.js`): `planSession` and `updateSessionPlan` keep `endTime`; an end at or before the start is refused
+  with "The end time must be after the start time." and nothing is written. No screen offers the field yet (Phase 4 draws it).
+- **A guest's industry and region** (`lib/data/guests.js`, `lib/admin/admin-guests.js`): written when given; the paste reads them after the
+  group (`Name | group | industry | region`, bars or tabs); the guest CSV's header is `Name,Code status,Joined,Industry,Region`.
+- **Each session owns its activities** (`lib/data/today.js` `fillNewSession`, `lib/data/content-copy.js`): planning a session, and Go live when
+  it makes the session, create the session listing nothing, copy the client's template (options, then questions, then the activity; three
+  writes at a time with Setup's pause between), and write `SectionIds` and the confidence check last. A copy that fails deletes what it made
+  and the session, and throws `copy-failed` ("The session's activities could not be copied. Try again.") with `leftovers` naming any row it
+  could not remove. Go live and Start add nothing to a session that exists.
+- **The session's calls** (`lib/admin/session-activities.js`, handed the data layer): `copyTemplateToSession`, `addSessionActivity`,
+  `saveSessionAsTemplate` (it answers `rows`, how many it wrote, for the screen's toast), and the two rules the screens share (`templateOf`,
+  `activitiesOf`). Content's existing calls (`updateSection`, `createQuestion`, `duplicateActivity`, `deleteActivity` and the rest) change only
+  the row they are handed; a duplicate stays with its owner, and a delete takes the activity off its owner's list.
+- **Template only:** the Clients count (`lib/admin/admin-clients.js`), Content's lists (`lib/admin/admin-content.js`) and Copy activities
+  (`copyActivities`), which copies into the target client's template and touches no session.
+- **Setup** (`lib/setup/own-activities.js`, `setup/OwnActivitiesCard.svelte`, `lib/setup/setup-checks.js`, `lib/setup/overview.js`): Lists
+  adds the four columns and raises the version, as for every version before. Manage has a new card, Sessions' own activities: Check (the dry
+  run: one `$batch`, and one small read of the answers for each session that has not ended and owns nothing), Run (off until a backup was
+  downloaded in this visit), and the health check "Sessions without their own activities" on the Overview, with the count, the sessions' names
+  and what to do, and a next step that leads to the card.
+- **One public name left the data layer** (`addSectionsToLiveSession`: 131 names became 130, in `scripts/data-surface.json` and DECISIONS.md
+  together); `getClientActivities` takes the session as its second argument. No part of `lib/data/` is over 600 lines.
+
+### Requests, before and after
+
+Counted on the mocked SharePoint with the sample pack (`gapMs: 0`; contextinfo left out), at `de60e54` and now.
+
+| What | Before | Now |
+|---|---|---|
+| Planning a session (Kroger: 2 activities, 30 questions and options) | 3 requests, 1 write | 39 requests, 34 writes: the session, the 32 rows of its copy, the session's list |
+| Go live with no session yet (Domino's: 43 rows to copy) | 9 requests, 2 writes | 55 requests, 45 writes |
+| Go live, or Start, on a session that exists | 7 requests, 1 write | 6 requests, 1 write (the client's activities are no longer read) |
+| Opening Activities (the read of one client's activities) | 1 request | 1 request; it now returns the sessions' copies too (4 rows for Kroger's 2), which the screen leaves out |
+| A participant's first screen, the hub's read, the watch | unchanged | unchanged: the same requests, by `ClientId` (`scripts/test-participant-waits.js`, `scripts/test-participant-storage.js`) |
+
+The rule of thumb: planning costs one write for each activity, question and option of the template, and two for the session. On SharePoint
+the writes go three at a time with 120 ms between a lane's writes, so the 130 rows of section 8's example are about 45 rounds: how many
+seconds that is on PCOE is item 470 of [QA-TESTING.md](../QA-TESTING.md).
+
+### What it costs, and what is not done yet
+
+- **Content still edits the client's template only.** Until the Activities screens are redrawn for a session (Phase 5), an edit in Content, or
+  a switch of an activity to live, does not reach a session that was already planned or is live. A session planned before its client had any
+  activity lists nothing; Today's readiness says so, and Setup's Sessions' own activities (or `copyTemplateToSession`) gives it its copy.
+  The toast "New sessions ask it; switch it on for today on Today." in `ContentActivities.svelte` was left as it reads.
+- **The participant's reads bring more rows.** They are by `ClientId`, so they return the template and every session's copies of that client,
+  and the page keeps the session's. The reply grows with the client's sessions (a client with 20 sessions of 5 activities returns 105
+  activity rows where it returned 5); the questions and options are still read by id, for the session's rows only. The watch's stamp moves
+  when any of the client's activity rows changes, so an edit to the template makes each iPad of that client read once more.
+- **An Admin's failed copy can leave an empty session.** The copy removes its rows as the person who made them, but only a Super admin may
+  delete a session (`results.delete`). When an Admin's copy fails, the session is named in `leftovers`, lists nothing, and shows in the
+  health check; a Super admin deletes it on Results or in Setup.
+- **Two people pressing Go live for the same client at the same moment:** one makes the session and its copy; the other may read the session
+  before its list is written and see it list nothing for that moment.
+- **The live session and the upgrade:** Sessions' own activities treats the live session as any other (no answers yet: it gets its copy;
+  answers: it keeps its rows). It reads the answers again just before each copy. Run it when nothing is live.
+
+### The gates
+
+Run on this branch at its last commit, in the cloud container (Linux, Node 22, Chromium only).
+
+| Gate | Result |
+|---|---|
+| `npm run check:svelte` | 589 files, 0 errors, 0 warnings |
+| `npm test` | 2,707 tests: 2,706 pass, 0 fail, 1 skipped |
+| `npm run docs:check` | "The documents name only what is there."; unused exports 37, each listed |
+| `npm run test:bundle` | 71 of 71. Participant 194,782 B gzip: +586 B on the 194,196 B it stood at, inside `PHASE_52`'s 600 B. Admin 808,188 B of its 830,000 B. Setup 923,910 B. |
+| `npm run oracle -- --seeds 500` | 500 sessions, 5,620 participants, 0 differences |
+| `npm run test:report` | 168 of 168 |
+| `npm run test:schema` | 65 of 65 |
+| `npm run test:baseline` | 38 of 38, with eight baselines amended (`--amend --code`) |
+| Chromium specs `admin-content results setup` | 117 tests: 114 pass, 3 fail. The three fail the same way on `pms-52-figma-admin-v2` at `de60e54` (built and run there to see): `results-charts-greyscale.spec.ts` (the correct answer against the tint, 1.01:1), `setup-deployment.spec.ts` (the label of this copy in the admin bar) and `setup-provision.spec.ts` ("a new site from nothing", which drives Today's old client picker: one of Phase 8's). None is of this phase, and none was changed. |
+
+Six specs pinned what this phase changes on purpose and were changed, each with a note naming it: `admin-content.spec.ts` (an activity made in
+Content while its client is live no longer joins the live session: decision 3), `setup-manage.spec.ts` (a session's delete takes its own
+activities: two expectations), `setup-overview.spec.ts` and `setup-provision.spec.ts` (the new card's heading; the activities' ninth column).
+
+The brief's Playwright command needs `--project=chromium` (with a space, this Playwright reads the spec names as projects). The container's
+Chromium is one build older than the one the pinned Playwright asks for; the specs ran on it.
+
+### For the owner to test on the real site
+
+Items 466 to 474 of [QA-TESTING.md](../QA-TESTING.md): the upgrade on a copy of the live site, Sessions' own activities checked and run
+there, old sessions' Results compared before and after, how long planning and Go live take, the paced writes under throttling, an Admin
+planning and a copy cut off, Today and Content after the upgrade, and the new columns in the lists and in Excel.
+
+### Every place touched outside the brief's list
+
+The brief's list: `lib/data/`, `lib/schema/`, Setup, Content's calls, the Clients count, the Copy activities dialog, Results' reads.
+
+| Place | What, and why |
+|---|---|
+| `lib/participant/activity-content.js`, `lib/participant/experience.svelte.ts` | The hub's read keeps the rows the session names (it is handed the live session). Without it an iPad would show the template and every session's copies. Asked before it was touched, and approved (9 Dec 2026). |
+| `lib/admin/admin-today.js` | Readiness counts the selected session's activities (`activitiesOf`), two places. |
+| `lib/admin/adminData.ts` | Guests reads the session's activities, and a guest's type gains `industry` and `region`. |
+| `lib/admin/admin-guests.js` | The paste and the CSV carry Industry and Region. |
+| `lib/admin/session-delete.js` | A session's delete takes its own activities, and `DELETE_SESSION.kept` says so. |
+| `lib/admin/session-activities.js` (new) | The session's calls live here and not in `lib/data/`: in the data layer they added 1,628 B gzip to the participant page, over the 600 B allowed. |
+| `lib/admin/admin-clients.js`, `lib/admin/admin-content.js` | The count and Content's lists take the template (in the list: the Clients count, Content's calls; named here because they are `lib/admin/`). |
+| `migration/src/admin/ContentActivities.svelte` | Two calls of `addSectionsToLiveSession` removed, because the name is gone. Nothing else in `migration/src/admin/` changed. |
+| `lib/access/access-matrix.js` | `clients.manage` may create activities, questions and options (asked before it was touched, and approved, 9 Dec 2026): planning makes the copy, and an Admin plans. |
+| `lib/data/common.js`, `scripts/sharepoint-fake.js` | `sharePoint.writeGapMs`, a seam for the tests only (the mocked site sets 0, so that a copy's 120 ms pauses do not slow every suite); it is not a key of `pms-config.txt`. |
+| `migration/src/SetupApp.svelte`, `setup/OverviewCard.svelte`, `lib/setup/setup-state.svelte.ts` | The new card is mounted, and the Overview shows the health check (Setup, in the list; named for completeness). |
+| `scripts/test-package-scripts.js`, `scripts/tests.manifest.json`, `scripts/test-boundaries.js` | The three new suites are listed; `lib/data/planning.js` no longer reads the confidence check's module. |
+| Tests that pinned the old rule, changed and naming decision 3 | `scripts/test-admin-content.js`, `scripts/test-sessions-plan.js`, `scripts/admin-today/*`, `scripts/test-participant-waits.js`, `scripts/participant-storage/*`, `scripts/test-session-delete.js`, `scripts/test-confidence-check.js`, `scripts/test-fewer-calls.js`, `scripts/test-named-reads.js`, `scripts/test-setup-clients.js`, `scripts/test-setup-sessions.js`, `scripts/test-scope.js`, and `live-display.spec.ts`, `live-display-smoke.spec.ts`. |
+| Request baselines | Eight amended with `--amend --code`, never re-recorded; `52-3b`'s message says why each request changed. |
+
+Added beyond the brief, and why: before a row becomes an ended session's own, Setup leaves a copy of it in the client's template. Marking
+alone would leave a client whose only session has ended with no activities, a Clients row saying "0 activities", and nothing for its next
+session to copy.

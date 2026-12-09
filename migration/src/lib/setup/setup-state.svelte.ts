@@ -36,6 +36,8 @@ export const page = $state({
   owner: null as boolean | null,
   /** When a backup was downloaded in this visit (Backup), or null. */
   backupAt: null as string | null,
+  /** The health check "Sessions without their own activities", once Sessions' own activities has checked (Prompt 52, Phase 3), or null. */
+  ownActivities: null as { ok: boolean; count: number; names: string[]; words: string; todo: string } | null,
   /** What this page did in this visit, newest first (lib/setup/activity.js). */
   activity: [] as Entry[],
 });

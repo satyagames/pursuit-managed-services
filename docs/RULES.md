@@ -110,9 +110,9 @@ and the brand files (the Open Sans TTFs the font generators read among them).
   or not at all; a failed write deletes what that activity had written, and a re-run skips what is whole and writes the rest (a
   record whose id is taken is written over). An activity is skipped when the client has one with that title, or one copied from it
   before (it may have been renamed). `deleteActivity` (the activity record first, so participants stop
-  seeing it at once; recorded answers are never touched) and `addSectionsToLiveSession` (results are counted over
-  `session.sectionIds`, which Go live fills: an activity made, copied or assigned while its client is live joins the live session
-  here, and a delete leaves it) keep Results honest. `addGuests` and `provisionGuestCodes` check the session once (live, not ended,
+  seeing it at once; recorded answers are never touched) keeps Results honest: the session that owns the activity stops listing it. (Until Prompt 52, Phase 3,
+  `addSectionsToLiveSession` added an activity made while its client was live to the live session; a session now has its own rows, and
+  the call is gone: see "Rules from Prompt 52, Phase 3".) `addGuests` and `provisionGuestCodes` check the session once (live, not ended,
   guests scan a personal QR) where `provisionQrToken` checks per guest, and make a code only for an enabled guest with no code that
   has not expired: pressing it twice, or after a failure, makes only what is missing. `guestNameKey` is the roster's comparison
   (`lib/admin/admin-content.js` `guestKey` must agree; a test says so). No new SharePoint column.
@@ -1542,7 +1542,7 @@ has met SharePoint Online**: QA-TESTING.md items 229 to 236. Boards 5 and 6 of t
   `PMSAppSettings` names; Planned otherwise, a session that was visited and is no longer the live one included (ASSUMED).
 - **The Admin plans, the Producer starts.** Making a session is `clients.manage`'s alone (`LIST_WRITES.sessions.create`, no longer `events.run`).
   Today offers the client's sessions of the day when one was planned (`daySessionsOf`, `sessionChoiceWords`) and its Go live is the data layer's
-  `startSession` (`startPlannedSession`): the activities added since planning join it, the codes nobody scanned for the session it replaces stop
+  `startSession` (`startPlannedSession`): the session keeps the activities it was planned with (until Prompt 52, Phase 3, the ones added since joined it), the codes nobody scanned for the session it replaces stop
   working, and the settings item names it. It is the only thing that makes a planned session live, and only a person with `events.run` may press it
   (a Producer, a Super admin, the PIN's legacy admin): an Admin is told who may. With nothing planned for the client that day, a person who may plan
   as well as run goes live as before (`activateClient`, the day's session `<slug>-<date>`), so that an existing admin's day does not change until
@@ -2271,6 +2271,30 @@ Setup.
 - **Today is a day at a time, and moving a day reads nothing** (`lib/admin/today-day.js`): the schedule filters the sessions Today read as it
   opened; readiness is read only for today's session before it goes live, and only its row shows Blocked, Warning or Ready. Session settings
   are the selected session's and lock while it is live (D1 reversed by the owner): the writes refuse a locked session, not only the markup.
+
+## Rules from Prompt 52, Phase 3 (schema 10; each session owns its activities; keep them holding)
+
+The decisions are in [DECISIONS.md](DECISIONS.md#schema-10-and-per-session-activities-prompt-52-phase-3); the record is
+[REFACTOR-52.md](REFACTOR-52.md), section 15.
+
+- **An activity has one owner.** `PMSActivities.SessionId` empty: the client's template. Set: that session's own row. A session's copy keeps
+  its `ClientId`. Questions and options have no column for it: they belong to their activity. Never write a row that two sessions own.
+- **A session's `SectionIds` is written last.** A copy writes options, then questions, then the activity, activity by activity, paced
+  (`runPaced`), and only then the session's list. A copy that fails removes what it made (and the session it was for, when that was new) or
+  names what is left (`leftovers`); it never lists a half-made activity.
+- **Go live and Start never add activities to a session that exists.** Only planning a session, Go live when it makes the session, and
+  Setup's Sessions' own activities give a session its copy. A test that pins the old rule is wrong, not the code.
+- **The template is what Clients counts, what Content lists and what Copy activities copies into.** A reader that wants "the client's
+  activities" takes `templateOf()`; one that wants a session's takes the rows its `SectionIds` names (`activitiesOf()`,
+  `lib/admin/session-activities.js`). Never count a client's rows without one of the two: the list holds every session's copies.
+- **The participant page's reads do not change.** They are by `ClientId`, and the page shows the rows the session names. A new join, or a
+  read by `SessionId`, is a new request on every iPad: do not add one.
+- **Session calls that the participant page never runs live in `lib/admin/`**, handed the data layer (`data`), as
+  `lib/admin/session-delete.js` is: the participant page carries every byte of `lib/data/`.
+- **An ended session, or one with answers, keeps its rows.** Its answers name those questions; nothing copies or replaces them, in the
+  app or in Setup.
+- **A session's end is after its start**, and the data layer refuses the other order whatever the form allowed.
+- **Guest CSV:** Industry and Region are the two last columns, and every cell goes through `csvCell`.
 
 ## Architecture (Prompt 44; keep it holding)
 

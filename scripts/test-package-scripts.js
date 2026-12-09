@@ -123,7 +123,7 @@ const ADDED_50 = ['scripts/test-setup-overview.js', 'scripts/test-setup-destruct
 // Prompt 52, Phase 1: the Figma admin v2 set's tokens, Inter and type scale.
 const ADDED_52 = ['scripts/test-admin-v2.js', 'scripts/test-today-day.js', 'scripts/test-clients-list.js'];
 // Prompt 52, Phase 3: schema version 10, and each session's own activities.
-const ADDED_52_3 = ['scripts/test-schema-10.js', 'scripts/test-session-activities.js'];
+const ADDED_52_3 = ['scripts/test-schema-10.js', 'scripts/test-session-activities.js', 'scripts/test-setup-own-activities.js'];
 
 describe('the test manifest (scripts/tests.manifest.json)', async () => {
   const { allFiles, filesFor, readManifest } = await import('./run-tests.js');
