@@ -20,6 +20,9 @@ import { ROOT, DAY, client, section, question, option, goodInput, byId } from '.
 
 // ---- The rules --------------------------------------------------------------------------------------
 
+// (Prompt 52, Phase 3, the owner's decision 3: a session has its own activities, the ones it lists. The sessions of these tests list the fixture's two.)
+const OWN = { sectionIds: ['sec-1', 'sec-2'] };
+
 describe('dates', () => {
   it("today is the browser's local calendar day, not the UTC one", () => {
     // 02:00 UTC on the 12th is still the evening of the 11th in New York.
@@ -85,7 +88,7 @@ describe('readiness', () => {
     const sentence = "Staff mode: every person needs their own sign-in. iPads that share one sign-in must use Personal QR code, or two people's answers will be mixed.";
     assert.equal(STAFF_MODE_WARNING, sentence);
     // Staff mode set on the session, set by default (no value stored), and a session that does not exist yet (Go live makes it staff).
-    for (const target of [{ id: 'x', clientId: 'c-a', participationMode: 'staff' }, { id: 'x', clientId: 'c-a' }, null]) {
+    for (const target of [{ id: 'x', clientId: 'c-a', participationMode: 'staff', ...OWN }, { id: 'x', clientId: 'c-a', ...OWN }, null]) {
       const rows = evaluateReadiness(goodInput({ target }));
       const row = byId(rows)['staff-signin'];
       assert.equal(row?.level, 'warning', JSON.stringify(target));
@@ -95,7 +98,7 @@ describe('readiness', () => {
       assert.equal(blockedReason(rows), null, 'a warning never blocks Go live');
     }
     // Guest mode: the sentence is not on the screen at all.
-    const guest = evaluateReadiness(goodInput({ target: { id: 'x', clientId: 'c-a', participationMode: 'client-visit' }, roster: [{ id: 'v1', enabled: true }] }));
+    const guest = evaluateReadiness(goodInput({ target: { id: 'x', clientId: 'c-a', participationMode: 'client-visit', ...OWN }, roster: [{ id: 'v1', enabled: true }] }));
     assert.equal(byId(guest)['staff-signin'], undefined);
     assert.ok(!JSON.stringify(guest).includes('own sign-in'));
   });
@@ -137,7 +140,7 @@ describe('readiness', () => {
   });
 
   it('blocks: the session for that date has ended, and offers to reopen it', () => {
-    const rows = byId(evaluateReadiness(goodInput({ target: { id: 'alpha-2026-10-11', clientId: 'c-a', status: 'completed' } })));
+    const rows = byId(evaluateReadiness(goodInput({ target: { id: 'alpha-2026-10-11', clientId: 'c-a', status: 'completed', ...OWN } })));
     assert.equal(rows['session-ended'].level, 'blocker');
     assert.equal(rows['session-ended'].go.action, 'reopen');
   });
@@ -159,7 +162,7 @@ describe('readiness', () => {
     const rows = byId(evaluateReadiness(goodInput({
       client: client({ logoUrl: '' }),
       sections: [section()],
-      target: { id: 'alpha-2026-10-12', clientId: 'c-a', status: 'not-started', participationMode: 'client-visit' },
+      target: { id: 'alpha-2026-10-12', clientId: 'c-a', status: 'not-started', participationMode: 'client-visit', ...OWN },
       roster: [],
       date: '2026-10-12',
       sessions: [{ id: 'beta-2026-10-12', clientId: 'c-b', date: '2026-10-12', status: 'in-progress' }],
@@ -170,7 +173,7 @@ describe('readiness', () => {
     assert.match(rows.date.detail, /not today \(2026-10-11\)/);
     assert.equal(blockedReason(Object.values(rows)), null, 'warnings never block');
     // A guest who is added, or a hero image, takes the warning away.
-    const fixed = byId(evaluateReadiness(goodInput({ client: client({ logoUrl: '', theme: { assets: { hero: '/hero.png' } } }), target: { id: 'x', participationMode: 'client-visit' }, roster: [{ id: 'v1', enabled: true }] })));
+    const fixed = byId(evaluateReadiness(goodInput({ client: client({ logoUrl: '', theme: { assets: { hero: '/hero.png' } } }), target: { id: 'x', participationMode: 'client-visit', ...OWN }, roster: [{ id: 'v1', enabled: true }] })));
     assert.equal(fixed.logo, undefined);
     assert.equal(fixed.guests, undefined);
   });

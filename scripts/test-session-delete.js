@@ -133,7 +133,8 @@ async function holding(sessionId) {
 /** Every item of the content lists, by key: what a delete must never change. */
 async function content() {
   const out = {};
-  for (const list of CONTENT) out[list] = (await ds.readLists([{ list }]))[0].map((row) => JSON.stringify(row)).sort();
+  // (Prompt 52, Phase 3: less the copies a session owns, whose ids end in `~<session id>`; those go with their session.)
+  for (const list of CONTENT) out[list] = (await ds.readLists([{ list }]))[0].filter((row) => !String(row.id).includes('~')).map((row) => JSON.stringify(row)).sort();
   return out;
 }
 /** The data service with one list's deletes failing (`status`), as a part-way stop. */
@@ -152,7 +153,10 @@ function behaves(name, setUp) {
     it('removes every item keyed by the session in every list it owns, and nothing else', async () => {
       await site.fresh();
       await scene();
-      assert.deepEqual(await holding(KROGER), { responses: 2, uservisitlogs: 2, tracks: 3, visitorroster: 1, qrtokens: 1, sessionsummary: 1, sections: 0, sessions: 1 }); // (sections: this session owns no activity; scripts/test-session-activities.js holds one that does)
+      // (Prompt 52, Phase 3, owner's decision 3: the session owns a copy of each of its client's activities, made when it went live.)
+      const own = (await ds.getSession(KROGER)).sectionIds.length;
+      assert.ok(own > 0);
+      assert.deepEqual(await holding(KROGER), { responses: 2, uservisitlogs: 2, tracks: 3, visitorroster: 1, qrtokens: 1, sessionsummary: 1, sections: own, sessions: 1 });
       const before = await content();
       const other = await holding(DOMINOS);
       const plan = await planSessionDelete(KROGER);
@@ -160,15 +164,16 @@ function behaves(name, setUp) {
       assert.equal(plan.live, false);
       const steps = [];
       const result = await deleteSessionData(KROGER, { expected: plan.counts, onProgress: (step) => steps.push(step), ...FAST });
-      assert.deepEqual(result.deleted, { responses: 2, uservisitlogs: 2, tracks: 3, visitorroster: 1, qrtokens: 1, sessionsummary: 1, sessions: 1 });
-      assert.equal(result.total, 11); // (10 until Prompt 21, Phase 5: the summary)
+      assert.deepEqual(result.deleted, { responses: 2, uservisitlogs: 2, tracks: 3, visitorroster: 1, qrtokens: 1, sessionsummary: 1, sections: own, sessions: 1 });
+      assert.equal(result.total, 11 + own); // (10 until Prompt 21, Phase 5: the summary; Prompt 52, Phase 3: and the session's own activities)
       assert.equal(result.left, 0);
       assert.deepEqual(result.leftovers, []);
-      assert.deepEqual(steps[0], { done: 0, total: 11 });
-      assert.deepEqual(steps.at(-1), { done: 11, total: 11 });
+      assert.deepEqual(steps[0], { done: 0, total: 11 + own });
+      assert.deepEqual(steps.at(-1), { done: 11 + own, total: 11 + own });
       assert.deepEqual(await holding(KROGER), empty);
       assert.equal(await ds.getSession(KROGER), null);
-      assert.deepEqual(await content(), before, 'the client, activities, questions, options, admins and settings are untouched');
+      assert.deepEqual(await content(), before, 'the client, its template activities, questions, options, admins and settings are untouched');
+      for (const list of ['sections', 'questions', 'options']) assert.equal((await ds.readLists([{ list }]))[0].filter((row) => String(row.id).endsWith(`~${KROGER}`)).length, 0, `the session's own ${list} are gone`);
       assert.deepEqual(await holding(DOMINOS), other, "the other session's data is untouched");
     });
 
@@ -211,7 +216,7 @@ function behaves(name, setUp) {
       await scene();
       await deleteSessionData(KROGER, FAST);
       await ds.activateClient('c-kroger', DAY); // (the same id: kroger-<day>)
-      assert.deepEqual(await holding(KROGER), { ...empty, sessions: 1 });
+      assert.deepEqual(await holding(KROGER), { ...empty, sections: (await ds.getSession(KROGER)).sectionIds.length, sessions: 1 }); // (its own copies, made anew: Prompt 52, Phase 3)
       assert.deepEqual((await ds.readSessionResponses(KROGER)), []);
       assert.deepEqual(await ds.listClientTracks(KROGER), []);
       // ...and it is the live one now, so it is refused.

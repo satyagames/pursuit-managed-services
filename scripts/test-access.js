@@ -267,6 +267,22 @@ describe('AccessDenied and the write guard', () => {
     assert.throws(() => guard('POST', `${at('sections')}/items`, {}, { ClientId: 'c-other' }), AccessDenied);
   });
 
+  it('whoever may plan a session may create the rows of its copy of the activities, and nothing more of them (Prompt 52, Phase 3)', () => {
+    // (The owner, 9 Dec 2026: planning a session writes the session's own copy of the client's template, so an Admin, who plans and has no
+    // content.edit, may CREATE activities, questions and options. Changing and deleting them stays content.edit's.)
+    for (const list of ['sections', 'questions', 'options']) {
+      assert.deepEqual(LIST_WRITES[list], { create: ['content.edit', 'clients.manage'], update: ['content.edit'], delete: ['content.edit'] }, list);
+    }
+    const guard = writeGuard(accessOf([grant('Admin', 'global')]), titles, { now: () => NOW });
+    assert.doesNotThrow(() => guard('POST', `${at('sections')}/items`, {}, { AppId: 'sec-a~s1', ClientId: 'c-kroger', SessionId: 's1' }));
+    assert.doesNotThrow(() => guard('POST', `${at('questions')}/items`, {}, { AppId: 'q-a~s1', SectionId: 'sec-a~s1' }));
+    assert.doesNotThrow(() => guard('POST', `${at('options')}/items`, {}, { AppId: 'o-a~s1', QuestionId: 'q-a~s1' }));
+    assert.throws(() => guard('POST', `${at('sections')}/items(4)`, { 'X-HTTP-Method': 'MERGE' }, { Title: 'Renamed' }), AccessDenied, 'an Admin does not edit an activity');
+    assert.throws(() => guard('POST', `${at('questions')}/items(4)`, { 'X-HTTP-Method': 'DELETE' }, undefined), AccessDenied, 'nor delete a question');
+    const leader = writeGuard(accessOf([grant('Leadership', 'global')]), titles, { now: () => NOW });
+    assert.throws(() => leader('POST', `${at('sections')}/items`, {}, { ClientId: 'c-kroger' }), AccessDenied, 'a role that neither plans nor edits creates none');
+  });
+
   it('reads the change from a request to the local server the same way', () => {
     const designer = accessOf([grant('Designer', 'global')]);
     const guard = writeGuard(designer, titles, { now: () => NOW });

@@ -32,7 +32,7 @@ async function liveKroger(): Promise<Live> {
       { prompt: 'What would you change?', type: 'open-text-feedback', options: [] },
     ],
   });
-  await ds.addSectionsToLiveSession('c-kroger', [extraId]);
+  await ds.updateSession(session.id, { sectionIds: [...(session.sectionIds ?? []), extraId] }); // (Prompt 52, Phase 3: a session lists its own activities; nothing joins it by itself)
   const tracks = [];
   for (let index = 0; index < 3; index += 1) tracks.push(await ds.beginVisit(crypto.randomUUID(), session.id, 'c-kroger'));
   const give = (trackId: string, picks: Record<string, unknown>) => ds.saveParticipantResponses({
@@ -345,7 +345,7 @@ test('a question too long for the room is made smaller until the card is whole, 
       { prompt: 'True or false: the harbour opened in 1887.', type: 'true-false', options: [['True', true], ['False', false]] },
     ],
   });
-  await ds.addSectionsToLiveSession('c-kroger', [extraId]);
+  await ds.updateSession(session.id, { sectionIds: [...(session.sectionIds ?? []), extraId] }); // (Prompt 52, Phase 3: a session lists its own activities; nothing joins it by itself)
   // Forty people with a written answer each (more than a card can show), a pick on the scale, any number of channels, and true or false.
   for (let index = 0; index < 40; index += 1) {
     const track = await ds.beginVisit(crypto.randomUUID(), session.id, 'c-kroger');

@@ -425,12 +425,13 @@ describe('the hub and the activities (part E)', () => {
     const boot = await bootParticipant(page, { path: '/', content });
     await afterFirstScreen(page, boot, content); // (the visit log, which also fetches the write token a $batch needs, and the content read)
     fake.reset();
-    return { fake, session, page, content, sections: boot.experience.sections };
+    // (Prompt 52, Phase 3, owner's decision 3: the session's own rows; the hub's read is handed the session, which names them.)
+    return { fake, session: boot.experience.session, page, content, sections: boot.experience.sections };
   }
 
   it('the hub\'s read is ONE request where the site can batch: the client\'s activities, and the enabled ones\' questions and options', async () => {
-    const { fake, content, sections } = await holding();
-    const refreshed = await measure(fake, () => content.refreshWith(KROGER, sections));
+    const { fake, content, sections, session } = await holding();
+    const refreshed = await measure(fake, () => content.refreshWith(KROGER, sections, session));
     assert.deepEqual([refreshed.rounds, refreshed.requests], [1, 1]);
     const [batch] = fake.requests;
     assert.ok(batch.path.endsWith('/$batch'));
@@ -440,41 +441,43 @@ describe('the hub and the activities (part E)', () => {
   });
 
   it('where the site cannot batch it is the same reads side by side: one round', async () => {
-    const { fake, content, sections } = await holding({ batch: false });
-    const refreshed = await measure(fake, () => content.refreshWith(KROGER, sections));
+    const { fake, content, sections, session } = await holding({ batch: false });
+    const refreshed = await measure(fake, () => content.refreshWith(KROGER, sections, session));
     assert.deepEqual([refreshed.rounds, refreshed.requests], [1, 3]);
     assert.deepEqual(fake.requests.map((entry) => entry.list).sort(), ['options', 'questions', 'sections']);
   });
 
   it('an edit to a question in Content reaches the participant at the next activity they open after the hub; the one already open keeps its own', async () => {
-    const { content, sections } = await holding();
+    const { content, sections, session } = await holding();
     const open = await content.questionsOf(sections[0], sections);
     const before = open[0].prompt;
-    await ds.updateQuestion('q-trivia-1', { prompt: 'Which year did the first store open?' });
-    await ds.updateOption('o-trivia-1-a', { label: 'Long ago' });
+    const own = open[0]; // (the session's own question: an edit to the client's template does not reach a session already made)
+    await ds.updateQuestion(own.id, { prompt: 'Which year did the first store open?' });
+    await ds.updateOption(own.options[0].id, { label: 'Long ago' });
     assert.equal((await content.questionsOf(sections[0], sections))[0].prompt, before, 'not yet: no hub between');
-    await content.refreshWith(KROGER, sections);
+    await content.refreshWith(KROGER, sections, session);
     const next = await content.questionsOf(sections[0], sections);
     assert.equal(next[0].prompt, 'Which year did the first store open?');
-    assert.equal(next[0].options.find((option) => option.id === 'o-trivia-1-a').label, 'Long ago');
+    assert.equal(next[0].options.find((option) => option.id === own.options[0].id).label, 'Long ago');
     assert.equal(open[0].prompt, before, 'the activity that was open keeps what it opened with');
   });
 
   it('an activity switched off, or removed, drops out after the hub\'s read; its content is not read again', async () => {
-    const { fake, content, sections } = await holding();
-    await ds.updateSection('sec-guess-the-brand', { enabled: false });
+    const { fake, content, sections, session } = await holding();
+    const brand = sections.find((section) => section.id.startsWith('sec-guess-the-brand')).id;
+    await ds.updateSection(brand, { enabled: false });
     fake.reset();
-    const off = await content.refreshWith(KROGER, sections);
-    assert.equal(off.find((section) => section.id === 'sec-guess-the-brand').enabled, false);
-    await ds.deleteActivity('sec-guess-the-brand');
-    const gone = await content.refreshWith(KROGER, off);
-    assert.deepEqual(gone.map((section) => section.id), ['sec-trivia']);
+    const off = await content.refreshWith(KROGER, sections, session);
+    assert.equal(off.find((section) => section.id === brand).enabled, false);
+    await ds.deleteActivity(brand);
+    const gone = await content.refreshWith(KROGER, off, await ds.getSession(session.id)); // (the delete took it off the session's list)
+    assert.deepEqual(gone.map((section) => section.id), sections.map((section) => section.id).filter((id) => id !== brand));
     assert.doesNotMatch(fake.requests.at(-1).parts.find((part) => part.list === 'questions').query, /q-brand-1/, 'a switched-off activity\'s questions are not read');
   });
 
   it('once every activity is done, the hub\'s read is of the activities alone: there is none left to open', async () => {
-    const { fake, content } = await holding({ batch: false });
-    const refreshed = await measure(fake, () => content.refreshWith(KROGER, []));
+    const { fake, content, session } = await holding({ batch: false });
+    const refreshed = await measure(fake, () => content.refreshWith(KROGER, [], session));
     assert.deepEqual([refreshed.rounds, refreshed.requests], [1, 1]);
     assert.deepEqual(fake.requests.map((entry) => entry.list), ['sections']);
     const agenda = await readFile(path.join(ROOT, 'migration', 'src', 'routes', 'Agenda.svelte'), 'utf8');
@@ -482,10 +485,10 @@ describe('the hub and the activities (part E)', () => {
   });
 
   it('a read that fails leaves what is held as it was, for the hub to keep showing', async () => {
-    const { fake, content, sections } = await holding();
+    const { fake, content, sections, session } = await holding();
     fake.failNext({ status: 500, times: 1, when: (entry) => entry.path.endsWith('/$batch') });
     fake.failNext({ status: 500, times: 3, when: (entry) => entry.list === 'sections' });
-    await assert.rejects(content.refreshWith(KROGER, sections));
+    await assert.rejects(content.refreshWith(KROGER, sections, session));
     fake.reset();
     assert.equal((await content.questionsOf(sections[1], sections)).length, 1);
     assert.equal(fake.count(), 0, 'the held content still opens the activity');
@@ -500,7 +503,7 @@ describe('the hub and the activities (part E)', () => {
     assert.match(pager, /\{#if phase === 'loading'\}\s*\{#if slow\}/);
     for (const source of [agenda, pager]) assert.match(source, /setTimeout\(\(\) => \{ slow = true; \}, LOADING_DELAY_MS\)/);
     const experienceSource = await readFile(path.join(ROOT, 'migration', 'src', 'lib', 'participant', 'experience.svelte.ts'), 'utf8');
-    assert.match(experienceSource, /activityContent\.hubRead\(experience\.clientId, withContent \? activities : \[\]\)/); // (Prompt 26: read only when what is held has aged or changed)
+    assert.match(experienceSource, /activityContent\.hubRead\(experience\.clientId, withContent \? activities : \[\], liveSession\)/); // (Prompt 26: read only when what is held has aged or changed)
     const { LOADING_DELAY_MS } = (await contentModule) ?? {};
     assert.equal(LOADING_DELAY_MS, 300);
   });
@@ -637,7 +640,7 @@ describe('the first screen (part D)', () => {
     assert.equal(first.length, experience.sections[0].questionIds.length, 'the failed read is read again, at the opening');
     assert.equal(readsOf(fake, 'questions'), 1);
     fake.reset();
-    const added = { ...experience.sections[1], questionIds: [...experience.sections[1].questionIds, 'q-trivia-1'] };
+    const added = { ...experience.sections[1], questionIds: [...experience.sections[1].questionIds, experience.sections[0].questionIds[0]] }; // (a question the page holds: the session's own, Prompt 52, Phase 3)
     await content.questionsOf(added, experience.sections);
     assert.equal(readsOf(fake, 'questions'), 0, 'held already, from the other activity');
     const fresh = { id: 'sec-new', enabled: true, questionIds: ['q-new-1'] };

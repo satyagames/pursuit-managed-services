@@ -31,10 +31,10 @@ async function guestSession(sessionId) {
  * parser trims, collapses and caps them); names already on the roster, or repeated in `names`, are
  * skipped here too, against a roster read just now, so adding the same list twice adds nobody. A
  * run that fails part way keeps the guests it added and can simply be run again. A guest may come with a group (Prompt 21, Phase 4: `{ name, group }`);
- * one with none is written exactly as before. Resolves to
+ * one with none is written exactly as before. So with an industry and a region (Prompt 52, Phase 3: `{ name, industry, region }`, free text). Resolves to
  * { added: [visitor], skipped: [name], failed: [{ name, error }], notAttempted: [name], stopped }.
  * @param {string} sessionId
- * @param {(string | { name: string, group?: string })[]} names
+ * @param {(string | { name: string, group?: string, industry?: string, region?: string })[]} names
  * @param {PaceOptions & { onProgress?: (step: { done: number, total: number }) => void }} [options]
  */
 export async function addGuests(sessionId, names, { concurrency = PACE.concurrency, gapMs = null, onProgress = () => {}, signal = null } = {}) {
@@ -48,11 +48,14 @@ export async function addGuests(sessionId, names, { concurrency = PACE.concurren
     const key = guestNameKey(name);
     if (!key || have.has(key)) { skipped.push(name); continue; }
     have.add(key);
-    fresh.push({ name, group: typeof guest === 'string' ? '' : String(guest.group ?? '').trim() });
+    const said = (key) => String(guest[key] ?? '').trim(); // (a guest given as a bare name has none of them)
+    fresh.push({ name, group: said('group'), industry: said('industry'), region: said('region') });
   }
   let done = 0;
-  const { results, stopped } = await runPaced(fresh, async ({ name, group }) => {
-    const visitor = await createItem('visitorroster', { sessionId: session.id, displayName: name, enabled: true, ...(group ? { guestGroup: group } : {}) });
+  const { results, stopped } = await runPaced(fresh, async ({ name, group, industry, region }) => {
+    const visitor = await createItem('visitorroster', {
+      sessionId: session.id, displayName: name, enabled: true, ...(group ? { guestGroup: group } : {}), ...(industry ? { industry } : {}), ...(region ? { region } : {}),
+    });
     done += 1;
     onProgress({ done, total: fresh.length });
     return visitor;

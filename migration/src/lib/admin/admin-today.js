@@ -19,6 +19,7 @@
 // Where the site cannot batch, the same reads go one by one: more requests, never a failed screen.
 
 import { isCheckActivity } from '../participant/confidence-check.js';
+import { activitiesOf } from './session-activities.js';
 import { withoutRetiredLogo } from '../brand/retired-logos.js';
 import { daySessionPick } from './session-plan.js';
 import { reachOf, scopedReader } from '../access/scope.js';
@@ -124,9 +125,10 @@ export function startingClientId(clients, wanted, liveId, { keepWanted = false }
  * @param {{ list: string, where?: Record<string, any> }[]} [extra]
  */
 export async function loadReadinessInputs(api, { client, date, sections, sessions, sessionId = null, access = null }, extra = []) {
-  const live = sections.filter((section) => section.clientId === client.id && section.enabled === true);
-  const questionIds = unique(live.flatMap((section) => section.questionIds ?? []));
   const target = daySessionPick(sessions, client.id, date, sessionId);
+  // (Prompt 52, Phase 3: the activities of the session that would go live, which are its own; with none yet, the client's template, which Go live copies.)
+  const live = activitiesOf(sections, target, client.id).filter((section) => section.enabled === true);
+  const questionIds = unique(live.flatMap((section) => section.questionIds ?? []));
   const guests = target?.participationMode === 'client-visit';
   const pages = Math.ceil(questionIds.length / CHUNK);
   const asked = [
@@ -378,7 +380,8 @@ export function evaluateReadiness({ client, date, today, sections, questions, op
 
   // -- the activities --------------------------------------------------------------------------
   // (The client's confidence check is not one of its activities: Phase 20.)
-  const owned = sections.filter((section) => section.clientId === client.id && !isCheckActivity(section));
+  // (Prompt 52, Phase 3: the session's own activities; with no session yet, the client's template.)
+  const owned = activitiesOf(sections, target, client.id).filter((section) => !isCheckActivity(section));
   const live = owned.filter((section) => section.enabled === true);
   if (live.length === 0) {
     add({ id: 'activities', level: 'blocker', title: 'Live activities',

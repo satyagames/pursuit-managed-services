@@ -63,7 +63,7 @@ export const tidyGroup = (value) => Array.from(collapse(value)).slice(0, MAX_GUE
  * ("Jordan Lee | Finance", or two columns pasted from a sheet); every name of that line is in it. A line that names none takes `group`, the
  * form's own (empty for none).
  * @param {string} text @param {{ existing?: string[], maxLength?: number, group?: string }} [options]
- * @returns {{ guests: { name: string, group: string }[], duplicates: { name: string, reason: 'on-roster' | 'in-paste' }[], blankLines: number, shortened: string[] }}
+ * @returns {{ guests: { name: string, group: string, industry?: string, region?: string }[], duplicates: { name: string, reason: 'on-roster' | 'in-paste' }[], blankLines: number, shortened: string[] }}
  */
 export function parseGuestList(text, { existing = [], maxLength = MAX_GUEST_NAME, group = '' } = {}) {
   const seen = new Set(existing.map(guestKey));
@@ -76,7 +76,8 @@ export function parseGuestList(text, { existing = [], maxLength = MAX_GUEST_NAME
     if (!collapse(line)) { blankLines += 1; continue; }
     const cut = line.search(/[|\t]/);
     const names = cut === -1 ? line : line.slice(0, cut);
-    const given = cut === -1 ? '' : tidyGroup(line.slice(cut + 1));
+    // (Prompt 52, Phase 3: after the group, the guest's industry and region, each after another bar or tab.)
+    const [given, industry, region] = (cut === -1 ? '' : line.slice(cut + 1)).split(/[|\t]/).map(tidyGroup);
     for (const piece of names.split(/[,;]/)) {
       let name = collapse(piece);
       if (!name) continue;
@@ -89,7 +90,7 @@ export function parseGuestList(text, { existing = [], maxLength = MAX_GUEST_NAME
       if (inPaste.has(key)) { duplicates.push({ name, reason: 'in-paste' }); continue; }
       inPaste.add(key);
       if (seen.has(key)) { duplicates.push({ name, reason: 'on-roster' }); continue; }
-      guests.push({ name, group: given || tidyGroup(group) });
+      guests.push({ name, group: given || tidyGroup(group), ...(industry ? { industry } : {}), ...(region ? { region } : {}) });
     }
   }
   return { guests, duplicates, blankLines, shortened };
@@ -191,12 +192,15 @@ export function csvCell(value) {
 }
 
 /**
- * The guest list as CSV: name, code status, joined or not. A byte-order mark leads, so a spreadsheet
+ * The guest list as CSV: name, code status, joined or not, then the guest's industry and region (Prompt 52, Phase 3). A byte-order mark leads, so a spreadsheet
  * reads accented names as UTF-8, and lines end CRLF.
  * @param {ReturnType<typeof guestRows>} rows
  */
 export function guestsCsv(rows) {
-  const lines = [['Name', 'Code status', 'Joined'], ...rows.map((row) => [row.visitor.displayName, row.label, row.joined ? 'Yes' : 'No'])];
+  const lines = [['Name', 'Code status', 'Joined', 'Industry', 'Region'], ...rows.map((row) => {
+    const guest = /** @type {{ displayName: string, industry?: string | null, region?: string | null }} */ (row.visitor);
+    return [guest.displayName, row.label, row.joined ? 'Yes' : 'No', guest.industry ?? '', guest.region ?? ''];
+  })];
   return `﻿${lines.map((line) => line.map(csvCell).join(',')).join('\r\n')}\r\n`;
 }
 

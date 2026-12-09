@@ -17,7 +17,7 @@ test('smoke: the Live display shows the tally, goes full screen and leaves it, a
     { prompt: 'Rank these', type: 'ranked-voting', options: [['A', null], ['B', null], ['C', null]] },
     { prompt: 'Say something', type: 'open-text-feedback', options: [] },
   ] });
-  await ds.addSectionsToLiveSession('c-kroger', [extra]);
+  await ds.updateSession(session.id, { sectionIds: [...(session.sectionIds ?? []), extra] }); // (Prompt 52, Phase 3: a session lists its own activities; nothing joins it by itself)
   const track = await ds.beginVisit(crypto.randomUUID(), session.id, 'c-kroger');
   await ds.saveParticipantResponses({ trackId: track.id, sessionId: session.id, clientId: 'c-kroger', responses: [
     { questionId: 'q-trivia-1', answer: 'o-trivia-1-b', firstAnswer: 'o-trivia-1-b', attempts: 1, correct: true, answeredAt: new Date().toISOString() },

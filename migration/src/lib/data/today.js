@@ -6,9 +6,10 @@
 import { ID } from '../schema/pms-schema.js';
 import { READ_CHUNK, chunked, indexById, pick, spEncode } from './encoding.js';
 import {
-  createItem, getItem, getItems, queryItems, request, sharePoint, spFind, spHttp, spListPath, spRefs, updateItem,
+  createItem, deleteItem, getItem, getItems, queryItems, request, sharePoint, spFind, spHttp, spListPath, spRefs, updateItem,
 } from './core.js';
 import { failure, getAppSettings, recordUserVisit, unscanned, updateAppSettings } from './records.js';
+import { copyActivities, deleteActivity, templateOf } from './content-copy.js';
 import { isCheckActivity } from '../participant/confidence-check.js';
 
 // ============================================================================
@@ -24,19 +25,49 @@ export const slugify = (text) => String(text ?? '').normalize('NFKD').replace(/[
 
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
 
-/** A client's activities in order, enabled or not. One query on the indexed ClientId. */
-export const listClientSections = async (clientId) => (await queryItems('sections', { clientId })).sort(byOrder);
+/**
+ * A client's template in order, enabled or not: its activities that no session owns (Prompt 52, Phase 3). One query on the indexed ClientId,
+ * which also brings its sessions' own copies; they are left out here.
+ */
+export const listClientSections = async (clientId) => templateOf(await queryItems('sections', { clientId })).sort(byOrder);
+
+/**
+ * (Prompt 52, Phase 3, the owner's decision 3) A session just made, which lists nothing yet, takes its own copy of its client's template
+ * (content-copy.js: each activity, its questions and their options under ids made from the session's, carrying its SessionId) and then lists
+ * the copies, with the confidence check when the client has one with a question (Phase 20). That list is the last thing written. If the copy
+ * or that write fails, the copies and the session are removed again, and the error (code 'copy-failed') names in `leftovers` the rows that
+ * could not be ([] when nothing is left; Setup's health check lists a session that was left with no activities of its own).
+ * Resolves to the session as written.
+ */
+export async function fillNewSession(session, pace = {}) {
+  let made = [];
+  try {
+    const done = await copyActivities({ ...pace, toClientId: session.clientId, toSessionId: session.id, whole: true });
+    made = done.copied.map((item) => item.section).sort(byOrder);
+    if (done.failed.length || done.stopped) throw done.failed[0]?.error;
+    if (!made.length) return session;
+    return await updateItem('sessions', session.id, {
+      sectionIds: made.map((section) => section.id), confidenceCheck: made.some((section) => isCheckActivity(section) && section.questionIds.length > 0),
+    });
+  } catch (cause) {
+    const leftovers = [];
+    for (const { id } of made) leftovers.push(...(await deleteActivity(id, { ...pace, unlist: false }).catch(() => ({ leftovers: [{ list: 'sections', id }] }))).leftovers);
+    await deleteItem('sessions', session.id).catch(() => leftovers.push({ list: 'sessions', id: session.id }));
+    throw Object.assign(failure('copy-failed', 'The session\'s activities could not be copied. Try again.'), { leftovers, cause });
+  }
+}
 
 /** The id of a client's session for a day: `<slug>-<yyyy-mm-dd>`. The same for every admin, so it can't be created twice. */
 export const sessionIdFor = (client, date) => `${slugify(client.slug) || slugify(client.name) || slugify(client.id)}-${date}`;
 
 /**
  * Admin "Go live": makes `clientId` today's client. Finds that client's session for `dateString`
- * (YYYY-MM-DD) or creates it, then points AppSettings at it. The session's id is derived from the
+ * (YYYY-MM-DD) or creates it with its own copy of the client's template (Prompt 52, Phase 3: fillNewSession), then points AppSettings at it.
+ * A session that exists keeps the activities it has: nothing the template gained since joins it (the owner's decision 3). The session's id is derived from the
  * client's slug and the date, and AppId is unique, so two admins pressing the button together end
  * up with the same single session. Resolves to { session, client, settings }.
  */
-export async function activateClient(clientId, dateString) {
+export async function activateClient(clientId, dateString, pace = {}) {
   const date = String(dateString ?? '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
     throw failure('date-invalid', 'Give the date as YYYY-MM-DD.');
@@ -47,21 +78,21 @@ export async function activateClient(clientId, dateString) {
   if (!client) throw failure('client-missing', 'That client no longer exists.');
   if (client.status === 'archived') throw failure('client-archived', `${client.name} is archived. Restore it before going live.`);
   const sessionId = sessionIdFor(client, date);
-  const owned = await listClientSections(clientId);
-  const sectionIds = owned.map((section) => section.id);
   let session = await getItem('sessions', sessionId);
   if (!session) {
+    let made = null;
     try {
-      // (Phase 20: a new session asks the confidence check when its client has one with a question; the facilitator can switch it off.)
-      session = await createItem('sessions', {
-        id: sessionId, clientId, date, sectionIds, activeSectionId: null, status: 'not-started', endedAt: null,
-        participationMode: 'staff', activityFlow: 'sequential', confidenceCheck: owned.some((section) => isCheckActivity(section) && (section.questionIds ?? []).length > 0),
+      // (The session is written first, listing nothing, which claims its id; its copy of the template follows, and it lists the copy last.)
+      made = await createItem('sessions', {
+        id: sessionId, clientId, date, sectionIds: [], activeSectionId: null, status: 'not-started', endedAt: null,
+        participationMode: 'staff', activityFlow: 'sequential', confidenceCheck: false,
       });
     } catch (error) {
       if (error.status !== 409) throw error;
-      session = await getItem('sessions', sessionId); // another admin created it in the same moment
+      session = await getItem('sessions', sessionId); // another admin created it in the same moment (and is copying its activities)
       if (!session) throw error;
     }
+    if (made) session = await fillNewSession(made, pace);
   }
   if (session.clientId !== clientId) {
     throw failure('client-session-mismatch', `The session ${sessionId} belongs to a different client. Give ${client.name} its own slug.`);
@@ -69,9 +100,6 @@ export async function activateClient(clientId, dateString) {
   if (session.status === 'completed') {
     throw failure('session-ended', `${client.name}'s session for ${date} has ended. Reopen it before going live.`);
   }
-  // Results are tallied over session.sectionIds, so an activity added since the session was made joins it.
-  const added = sectionIds.filter((id) => !(session.sectionIds ?? []).includes(id));
-  if (added.length) session = await updateItem('sessions', sessionId, { sectionIds: [...(session.sectionIds ?? []), ...added] });
   if (before?.activeSessionId && before.activeSessionId !== sessionId) {
     // Codes nobody scanned for the session being replaced stop working.
     const stale = unscanned(await queryItems('qrtokens', { sessionId: before.activeSessionId }));
@@ -83,10 +111,11 @@ export async function activateClient(clientId, dateString) {
 }
 
 /**
- * The activities a participant sees are the client's own (Sections.ClientId), in order. `owned` is that read. Every activity belongs
- * to a client: one that names none is shown to nobody. (Until Phase 10c-2a such an activity followed the session that listed it.)
+ * The activities a participant sees are the ones their session lists (SectionIds), among its client's rows, in the activities' order
+ * (Prompt 52, Phase 3, the owner's decision 3: a session has its own, and the client's template and its other sessions' are not shown).
+ * `owned` is the read of the client's rows, which every reader already makes: no new request. An activity of another client is shown to nobody.
  */
-const inOrder = (owned) => [...owned].sort(byOrder);
+const inOrder = (owned, session) => owned.filter((section) => (session?.sectionIds ?? []).includes(section.id)).sort(byOrder);
 
 /**
  * What a participant page needs to show today's experience, in as few requests as it can be done:
@@ -120,17 +149,17 @@ async function liveExperienceOf(settings, client, session, owned) {
   if (session.status === 'completed') return off('session-ended');
   if (!client || session.clientId !== client.id) return off('client-missing');
   if (client.status === 'archived') return off('client-archived');
-  return { status: 'live', reason: null, settings, client, session, sections: inOrder(owned) };
+  return { status: 'live', reason: null, settings, client, session, sections: inOrder(owned, session) };
 }
 
 /** The hub's fuller refresh: the session (its flow and status) and the client's activities, side by side. Resolves to { session, sections }. */
 export async function getSessionActivities(sessionId, clientId) {
   const [session, owned] = await Promise.all([getItem('sessions', sessionId), queryItems('sections', { clientId })]);
-  return { session, sections: session ? inOrder(owned) : [] };
+  return { session, sections: inOrder(owned, session) };
 }
 
-/** The hub's usual refresh: the client's activities alone, for a caller that already holds the session record. One request. */
-export const getClientActivities = (clientId) => listClientSections(clientId);
+/** The hub's usual refresh: the session's activities alone, for a caller that already holds the session record. One request. */
+export const getClientActivities = async (clientId, session) => inOrder(await queryItems('sections', { clientId }), session);
 
 /**
  * recordUserVisit() for the participant page, which sends it once the screen is up. The row and

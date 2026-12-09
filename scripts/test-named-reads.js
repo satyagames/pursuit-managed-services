@@ -145,7 +145,8 @@ describe('on the site as it was seen (ClientId left out of a read that names no 
     const first = await goLive(ds, { clientId: 'c-kroger', date: DAY });
     assert.equal(first.verified, true);
     assert.equal(first.session.clientId, 'c-kroger', 'the session as the create returned it');
-    assert.deepEqual(first.session.sectionIds, KROGER);
+    // (Prompt 52, Phase 3, the owner's decision 3: the session holds its own copy of both activities, under ids made from the session's.)
+    assert.deepEqual(first.session.sectionIds, KROGER.map((id) => ds.copyIdFor(id, `kroger-${DAY}`)));
     assert.equal(fake.item('sessions', `kroger-${DAY}`).ClientId, 'c-kroger');
     const again = await goLive(ds, { clientId: 'c-kroger', date: DAY });
     assert.equal(again.verified, true, 'the session read back is Kroger\'s');
@@ -160,7 +161,7 @@ describe('on the site as it was seen (ClientId left out of a read that names no 
     await ds.beginVisit(crypto.randomUUID(), `kroger-${DAY}`, 'c-kroger');
     const results = await readSessionResults(`kroger-${DAY}`);
     assert.equal(results.session.clientId, 'c-kroger');
-    assert.deepEqual(results.sections.map((section) => section.id), KROGER);
+    assert.deepEqual(results.sections.map((section) => section.id), KROGER.map((id) => ds.copyIdFor(id, `kroger-${DAY}`)), 'the session\'s own copies (Prompt 52, Phase 3)');
     assert.deepEqual((await ds.listSessions()).map((session) => [session.id, session.clientId]), [[`kroger-${DAY}`, 'c-kroger']]);
     assert.deepEqual((await ds.listClientTracks(`kroger-${DAY}`)).map((track) => track.clientId), ['c-kroger']);
   });

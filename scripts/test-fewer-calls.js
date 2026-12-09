@@ -149,7 +149,8 @@ describe('on a site with content', () => {
 
     it('a change to an activity is seen by the next look, whoever wrote it, and the look after carries it, each in one request', async () => {
       const held = await ds.readParticipantWatch({ sessionId: session.id, clientId: KROGER, activitiesStamp: '' });
-      await ds.updateSection(sections[0].id, { title: 'A new title' });
+      // (Prompt 52, Phase 3: the session's own activity; a change to the client's template is not shown to a session that has its copy.)
+      await ds.updateSection(held.sections[0].id, { title: 'A new title' });
       fake.reset();
       const moved = await ds.readParticipantWatch({ sessionId: session.id, clientId: KROGER, activitiesStamp: held.activitiesStamp });
       assert.equal(moved.sections, null);

@@ -205,7 +205,7 @@ describe('guest status, from real data', () => {
     const rows = guestRows({ visitors: [{ id: 'a', displayName: 'Lee, Jordan "JJ"' }, { id: 'b', displayName: '=HYPERLINK("x")' }, { id: 'c', displayName: 'Zoë' }], tokens: [{ id: 't', visitorId: 'a', used: true }], tracks: [{ id: 'tr', visitorId: 'a' }] });
     const csv = guestsCsv(rows);
     assert.equal(csv.charCodeAt(0), 0xfeff, 'a byte-order mark, so accents survive a spreadsheet');
-    assert.deepEqual(csv.slice(1).split('\r\n'), ['Name,Code status,Joined', `'=HYPERLINK("x")`.replace(/^'/, "\"'=").slice(0, 0) + '"\'=HYPERLINK(""x"")",No code,No', '"Lee, Jordan ""JJ""",Joined,Yes', 'Zoë,No code,No', '']);
+    assert.deepEqual(csv.slice(1).split('\r\n'), ['Name,Code status,Joined,Industry,Region', `'=HYPERLINK("x")`.replace(/^'/, "\"'=").slice(0, 0) + '"\'=HYPERLINK(""x"")",No code,No,,', '"Lee, Jordan ""JJ""",Joined,Yes,,', 'Zoë,No code,No,,', '']); // (Prompt 52, Phase 3, the owner's decision 2: Industry and Region are its two last columns)
     assert.equal(csvCell('+1'), "'+1");
     assert.equal(csvCell('a\nb'), '"a\nb"');
     assert.equal(csvFileName({ clientName: "Domino's Pizza", date: DAY }), 'guests-dominos-pizza-2026-10-11.csv');
@@ -461,15 +461,19 @@ describe('on SharePoint (mocked)', () => {
     assert.deepEqual(result.notAttempted.map((entry) => entry.id), ['sec-trivia', 'sec-guess-the-brand']);
   });
 
-  it('a copy made for the live client joins the live session, so its results count it; another client\'s does not', async () => {
+  // (Prompt 52, Phase 3, the owner's decision 3. Until then: "a copy made for the live client joins the live session, so its results count it".
+  // Each session owns its activities now: a copy lands in the client's template, and the live session, which has its own rows, lists nothing new.)
+  it('a copy made for the live client lands in its template and does not join the live session; nor does another client\'s', async () => {
     fake = await site();
     await ds.createClient(acme());
     const { session } = await ds.activateClient('c-dominos', DAY);
     const page = await freshPage({ sharePoint: fake.settings });
     const result = await page.copyActivities({ toClientId: 'c-dominos', sectionIds: ['sec-trivia'], retitle: true, ids: 'random', gapMs: 0 });
-    assert.equal(result.liveSessionSynced, true);
+    assert.equal(result.liveSessionSynced, null, 'no session is touched');
+    assert.ok(!fake.item('sections', result.copied[0].section.id).SessionId, 'the copy is one of the template');
     const live = await ds.getSession(session.id);
-    assert.ok(live.sectionIds.includes(result.copied[0].section.id));
+    assert.deepEqual(live.sectionIds, session.sectionIds, 'the live session lists what it listed');
+    assert.ok(!live.sectionIds.includes(result.copied[0].section.id));
     const other = await page.copyActivities({ toClientId: 'c-acme', sectionIds: ['sec-trivia'], gapMs: 0 });
     assert.equal(other.liveSessionSynced, null);
     assert.ok(!(await ds.getSession(session.id)).sectionIds.includes('sec-trivia~c-acme'));
@@ -567,7 +571,10 @@ describe('guests in bulk, on SharePoint (mocked)', () => {
     const byName = Object.fromEntries(roster.map((visitor) => [visitor.displayName, visitor]));
     await ds.provisionQrToken('c-kroger', session.id, { visitorId: byName['Guest 01'].id }); // one already has a code
     await ds.setVisitorEnabled(byName['Guest 02'].id, false); // one is switched off
-    const page = await freshPage({ sharePoint: fake.settings });
+    // (The mocked site's settings switch the pace's gap off for every suite, Prompt 52, Phase 3; this test is of the pace, so its page has the
+    // settings a real site has, with no such switch.)
+    const { writeGapMs: _noGap, ...asOnASite } = fake.settings;
+    const page = await freshPage({ sharePoint: asOnASite });
     const watch = watchConcurrency();
     fake.reset();
     const progress = [];

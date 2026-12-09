@@ -1,6 +1,8 @@
 // Content per client and copying activities (dataService.js section 6; Phase 17 cut it out unchanged): an activity's questions and
-// options in the fewest reads, the plan of a copy, copying, duplicating and deleting activities, and adding activities to the live
-// session. Reads and writes activities, questions and options, paced (common.js runPaced).
+// options in the fewest reads, the plan of a copy, copying, duplicating and deleting activities. Reads and writes activities, questions
+// and options, paced (common.js runPaced). Since Prompt 52, Phase 3 an activity has one owner: the client's template (no SessionId) or
+// one session (its SessionId); a copy between clients lands in the template, and `whole` with `toSessionId` is the copy a session takes
+// of its client's template (today.js fillNewSession; lib/admin/session-activities.js holds what only the admin page and Setup do with it).
 
 import { READ_CHUNK, chunked, distinct } from './encoding.js';
 import { createItem, deleteItem, getItem, getItems, queryItems, updateItem } from './core.js';
@@ -53,7 +55,7 @@ export async function readActivityContent(sections) {
 
 /** What joins an id to the client it was copied for: `sec-trivia~c-dominos`. A copy of a copy starts again from the original's id. */
 export const COPY_SEPARATOR = '~';
-/** The id a copy of `sourceId` gets in `toClientId`. The same every time, so copying twice cannot make two. */
+/** The id a copy of `sourceId` gets in `toClientId` (or, for a session's own copy, in that session). The same every time, so copying twice cannot make two. */
 export const copyIdFor = (sourceId, toClientId) => `${String(sourceId).split(COPY_SEPARATOR)[0]}${COPY_SEPARATOR}${toClientId}`;
 
 const titleKey = (title) => String(title ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -79,14 +81,18 @@ export function copyTitle(title, taken) {
  *                   have been renamed since).
  *   ids: 'random'   a duplicate: new ids, and `retitle` gives it the title `X (copy)`.
  *
- * Copies start NOT live, are appended after the client's last activity in the order given, and keep
+ *   whole: true     (Prompt 52, Phase 3) the copy a session takes of the template, or the template takes of a session: every activity
+ *                   as it is (live or not, its order, its kind, an Art of the Possible list as its own), none skipped for its title.
+ *   toSessionId     the session the copies are for: they carry it, and derived ids are made from it. Empty: the client's template.
+ *
+ * Otherwise copies start NOT live, are appended after the client's last activity in the order given, and keep
  * their questions in the order they had. A question's layout, an option's picture and an activity's
  * description travel only when they have a value, so a site whose list lacks that column is never asked
  * to store one. Resolves to { items, skipped, totals }, where an item is
  * { source, section, questions, options } holding the records to create.
- * @param {ActivityContent & { toClientId: string, targetSections?: SectionRecord[], ids?: 'derived' | 'random', retitle?: boolean, makeId?: () => string, fromClientName?: string, toClientName?: string }} plan
+ * @param {ActivityContent & { toClientId: string, toSessionId?: string, whole?: boolean, targetSections?: SectionRecord[], ids?: 'derived' | 'random', retitle?: boolean, makeId?: () => string, fromClientName?: string, toClientName?: string }} plan
  */
-export function planCopy({ sections, questions, options, toClientId, targetSections = [], ids = 'derived', retitle = false, makeId = () => crypto.randomUUID(), fromClientName = '', toClientName = '' }) {
+export function planCopy({ sections, questions, options, toClientId, toSessionId = '', whole = false, targetSections = [], ids = 'derived', retitle = false, makeId = () => crypto.randomUUID(), fromClientName = '', toClientName = '' }) {
   const questionIndex = new Map(questions.map((question) => [question.id, question]));
   const optionsOf = new Map();
   for (const option of options) optionsOf.set(option.questionId, [...(optionsOf.get(option.questionId) ?? []), option]);
@@ -96,12 +102,13 @@ export function planCopy({ sections, questions, options, toClientId, targetSecti
   const items = [];
   const skipped = [];
   const notices = new Set();
-  const newId = (sourceId) => (ids === 'random' ? makeId() : copyIdFor(sourceId, toClientId));
+  const newId = (sourceId) => (ids === 'random' ? makeId() : copyIdFor(sourceId, toSessionId || toClientId));
+  const marked = !whole && ids === 'derived'; // an Art of the Possible list copied to another client says whose it is
 
   for (const source of sections) {
     const sectionId = newId(source.id);
     const title = retitle ? copyTitle(source.title, [...takenTitles]) : source.title;
-    if (!retitle && takenTitles.has(titleKey(title))) {
+    if (!retitle && !whole && takenTitles.has(titleKey(title))) {
       skipped.push({ source, reason: 'title-exists', message: `"${source.title}" is already one of this client's activities.` });
       continue;
     }
@@ -135,15 +142,17 @@ export function planCopy({ sections, questions, options, toClientId, targetSecti
         // (Prompt 23: an Art of the Possible question's criteria travel, and so do its rows, which are its options, so the Designer starts from something. Rows copied to
         // another client are that client's only once they are saved there: the copy's Layout, which this type has no other use for, says whose they are until then.)
         ...(Array.isArray(question.criteria) && question.criteria.length ? { criteria: question.criteria } : {}),
-        ...(question.type === 'art-of-the-possible' && ids === 'derived' ? { layout: `${COPIED_FROM}${String(fromClientName).slice(0, 200)}` } : {}),
+        ...(question.type === 'art-of-the-possible' && marked ? { layout: `${COPIED_FROM}${String(fromClientName).slice(0, 200)}` } : {}),
       });
-      if (question.type === 'art-of-the-possible' && ids === 'derived') notices.add(`This list is ${fromClientName || 'another client'}'s. Replace the sub-processes before using it${toClientName ? ` for ${toClientName}` : ''}.`);
+      if (question.type === 'art-of-the-possible' && marked) notices.add(`This list is ${fromClientName || 'another client'}'s. Replace the sub-processes before using it${toClientName ? ` for ${toClientName}` : ''}.`);
     }
     items.push({
       source,
       section: {
-        id: sectionId, title, order, enabled: false, industryTags: [...(source.industryTags ?? [])], questionIds: copiedQuestions.map((question) => question.id),
-        clientId: toClientId,
+        id: sectionId, title, order: whole ? source.order ?? order : order, enabled: whole ? source.enabled === true : false, industryTags: [...(source.industryTags ?? [])],
+        questionIds: copiedQuestions.map((question) => question.id), clientId: toClientId,
+        ...(toSessionId ? { sessionId: toSessionId } : {}),
+        ...(whole && /** @type {any} */ (source).kind ? { kind: /** @type {any} */ (source).kind } : {}),
         ...(typeof source.description === 'string' && source.description.trim() ? { description: source.description } : {}),
       },
       questions: copiedQuestions,
@@ -173,20 +182,8 @@ async function createOrOverwrite(list, record) {
   }
 }
 
-/**
- * Makes the activities of a client part of the live session's tally. Results are counted over
- * session.sectionIds, which Go live fills; an activity made while its client is already live would
- * otherwise show no results. Does nothing when another client (or none) is live. Resolves to the
- * session, or null.
- */
-export async function addSectionsToLiveSession(clientId, sectionIds) {
-  const settings = await getAppSettings();
-  if (!settings?.activeSessionId) return null;
-  const session = await getItem('sessions', settings.activeSessionId);
-  if (!session || session.clientId !== clientId || session.status === 'completed') return null;
-  const missing = sectionIds.filter((id) => !(session.sectionIds ?? []).includes(id));
-  return missing.length ? updateItem('sessions', session.id, { sectionIds: [...(session.sectionIds ?? []), ...missing] }) : session;
-}
+/** A client's template among its rows: the activities no session owns (Prompt 52, Phase 3). */
+export const templateOf = (sections) => sections.filter((section) => !section.sessionId);
 
 /**
  * Admin: copies activities, with their questions and options, to `toClientId`. See planCopy() for
@@ -201,27 +198,34 @@ export async function addSectionsToLiveSession(clientId, sectionIds) {
  * Pass `content` ({ sections, questions, options }, as the screen showed it) to copy exactly that;
  * otherwise `sectionIds` are read. `onProgress({ written, total, activity, activityIndex, activities })`
  * is called after each record.
- * @param {{ toClientId: string, sectionIds?: string[], content?: ActivityContent | null, ids?: 'derived' | 'random', retitle?: boolean, fromClientName?: string, onProgress?: (step: { written: number, total: number, activity: string, activityIndex: number, activities: number }) => void } & PaceOptions} options
+ * @param {{ toClientId: string, toSessionId?: string, whole?: boolean, sectionIds?: string[], content?: ActivityContent | null, ids?: 'derived' | 'random', retitle?: boolean, fromClientName?: string, onProgress?: (step: { written: number, total: number, activity: string, activityIndex: number, activities: number }) => void } & PaceOptions} options
  * Resolves to
  *   { client, copied: [{ source, section, questions, options }], skipped, failed: [{ source, error }],
- *     notAttempted: [source], totals, stopped, liveSessionSynced }, where liveSessionSynced is true when the
- * client is live and its session now counts the copies, null when there was nothing to do (it is not live), and
- * false when the session could not be updated.
+ *     notAttempted: [source], totals, stopped, liveSessionSynced }.
+ *
+ * (Prompt 52, Phase 3, the owner's decision 3) The copies land in the client's TEMPLATE (no SessionId), after the template's last
+ * activity, and a title is taken only by the template's own activities. No session is touched, live or not: a session has its own
+ * rows, which only its own edits change. liveSessionSynced is therefore always null (the screen's "its results may not count" note
+ * is never due); it stays in the answer because the screen reads it. With `toSessionId` (duplicateActivity, for a session's own
+ * activity) the copies are that session's, compared with its rows. With `whole` the copy is planCopy()'s whole copy; `whole` with
+ * `toSessionId` and no source named is the copy a session takes of its client's template. Neither writes a session's list of
+ * activities: the caller lists the copies last, in the activities' order.
  */
 export async function copyActivities({
-  toClientId, sectionIds = [], content = null, ids = 'derived', retitle = false, fromClientName = '',
+  toClientId, toSessionId = '', whole = false, sectionIds = [], content = null, ids = 'derived', retitle = false, fromClientName = '',
   concurrency = PACE.concurrency, gapMs = null, onProgress = () => {}, signal = null,
 } = {}) {
   const client = await getItem('clients', toClientId);
   if (!client) throw failure('client-missing', 'That client no longer exists.');
-  if (client.status === 'archived') throw failure('client-archived', `${client.name} is archived. Restore it before adding activities.`);
+  if (client.status === 'archived' && !whole) throw failure('client-archived', `${client.name} is archived. Restore it before adding activities.`);
+  const all = await queryItems('sections', { clientId: toClientId });
   let source = content;
-  if (!source) {
-    const sections = await getItems('sections', sectionIds);
+  if (!source?.questions) {
+    const sections = source?.sections ?? (whole && toSessionId ? templateOf(all) : await getItems('sections', sectionIds));
     source = { sections, ...(await readActivityContent(sections)) };
   }
-  const targetSections = await queryItems('sections', { clientId: toClientId });
-  const plan = planCopy({ ...source, toClientId, targetSections, ids, retitle, fromClientName, toClientName: client.name });
+  const targetSections = toSessionId ? all.filter((section) => section.sessionId === toSessionId) : templateOf(all);
+  const plan = planCopy({ ...source, toClientId, toSessionId, whole, targetSections, ids, retitle, fromClientName, toClientName: client.name });
   const copied = [];
   const failed = [];
   let stopped = null;
@@ -269,15 +273,12 @@ export async function copyActivities({
   const attempted = new Set([...copied, ...failed].map((entry) => entry.source.id));
   const notAttempted = plan.items.map((item) => item.source).filter((entry) => !attempted.has(entry.id)
     && !plan.skipped.some((skip) => skip.source.id === entry.id));
-  let liveSessionSynced = null;
-  if (copied.length) {
-    try { liveSessionSynced = (await addSectionsToLiveSession(toClientId, copied.map((item) => item.section.id))) ? true : null; } catch { liveSessionSynced = false; }
-  }
-  return { client, copied, skipped: plan.skipped, failed, notAttempted, totals: plan.totals, stopped, liveSessionSynced };
+  return { client, copied, skipped: plan.skipped, failed, notAttempted, totals: plan.totals, stopped, liveSessionSynced: null };
 }
 
 /**
- * Admin: a copy of one of a client's activities in the same client, titled `X (copy)` and not live. Resolves like copyActivities().
+ * Admin: a copy of an activity beside it, titled `X (copy)` and not live. It stays with its owner (Prompt 52, Phase 3): the copy of one of a
+ * session's activities is that session's, and the session lists it last; the copy of a template activity is in the template. Resolves like copyActivities().
  * @param {string} sectionId
  * @param {PaceOptions & { onProgress?: (step: { written: number, total: number, activity: string, activityIndex: number, activities: number }) => void }} [options]
  */
@@ -285,7 +286,10 @@ export async function duplicateActivity(sectionId, options = {}) {
   const section = await getItem('sections', sectionId);
   if (!section) throw failure('activity-missing', 'That activity no longer exists.');
   if (!section.clientId) throw failure('activity-unassigned', 'Give this activity a client before duplicating it.');
-  return copyActivities({ ...options, toClientId: section.clientId, sectionIds: [sectionId], ids: 'random', retitle: true });
+  const result = await copyActivities({ ...options, toClientId: section.clientId, toSessionId: section.sessionId || '', sectionIds: [sectionId], ids: 'random', retitle: true });
+  const session = section.sessionId && result.copied.length ? await getItem('sessions', section.sessionId) : null;
+  if (session) await updateItem('sessions', session.id, { sectionIds: [...(session.sectionIds ?? []), ...result.copied.map((item) => item.section.id)] });
+  return result;
 }
 
 /**
@@ -315,9 +319,10 @@ export async function deleteActivity(sectionId, { content = null, unlist = true,
     });
   }
   if (section.clientId && unlist) {
-    // The live session no longer counts it.
-    const settings = await getAppSettings();
-    const session = settings?.activeSessionId ? await getItem('sessions', settings.activeSessionId) : null;
+    // The session that owns it no longer lists it (Prompt 52, Phase 3). A row no session owns may still be listed by the live session of a
+    // site from before version 10: that session no longer counts it, as before.
+    const ownerId = section.sessionId || (await getAppSettings())?.activeSessionId;
+    const session = ownerId ? await getItem('sessions', ownerId) : null;
     if (session?.clientId === section.clientId && (session.sectionIds ?? []).includes(sectionId)) {
       await updateItem('sessions', session.id, { sectionIds: session.sectionIds.filter((id) => id !== sectionId) }).catch(() => {});
     }

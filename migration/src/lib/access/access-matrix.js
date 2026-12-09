@@ -109,9 +109,12 @@ export const LIST_WRITES = Object.freeze({
   // (Phase 3: an Admin plans a session, a Producer starts it, so making one is clients.manage's alone: Today's Go live makes the day's session only
   // for a person who may plan as well as run. Starting tops up its activities, Content adds activities to the live session; Delete session removes it last.)
   sessions: ops(['clients.manage'], ['clients.manage', 'events.run', 'content.edit'], ['results.delete']),
-  sections: ops(['content.edit']),
-  questions: ops(['content.edit']),
-  options: ops(['content.edit']),
+  // (Prompt 52, Phase 3, the owner, 9 Dec 2026: planning a session writes the session's own copy of the client's activities, so whoever may make a
+  // session, clients.manage, may CREATE an activity, a question and an option. Changing and deleting them stays content.edit's; no screen shows an
+  // Admin the activities.)
+  sections: ops(['content.edit', 'clients.manage'], ['content.edit'], ['content.edit']),
+  questions: ops(['content.edit', 'clients.manage'], ['content.edit'], ['content.edit']),
+  options: ops(['content.edit', 'clients.manage'], ['content.edit'], ['content.edit']),
   // (A visit is restarted or removed from Results; Delete session removes the rest.)
   tracks: ops(['events.run'], ['events.run'], ['events.run', 'results.delete']),
   qrtokens: ops(['qr.manage', 'events.run'], ['qr.manage', 'events.run'], ['qr.manage', 'results.delete']),

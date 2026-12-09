@@ -482,7 +482,9 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
     lists.set(key, []);
   }
   /** What dataService.configure({ sharePoint }) takes for this site. */
-  const settings = { siteUrl, listPrefix: prefix, ...(Object.keys(named).length ? { lists: named } : {}), ...(logoLibrary ? { logoLibrary } : {}) };
+  // (`writeGapMs: 0`: paced writes do not wait between items here. Since Prompt 52, Phase 3 Go live and planning a session copy the client's
+  // template, paced; a suite that goes live would otherwise wait 120 ms a row. A test of the pace itself passes its own gapMs.)
+  const settings = { siteUrl, listPrefix: prefix, ...(Object.keys(named).length ? { lists: named } : {}), ...(logoLibrary ? { logoLibrary } : {}), writeGapMs: 0 };
   /** The title of each of the test's own lists as the site spells it, by key. */
   const titleOf = (key) => [...titles].find(([, entry]) => entry.key === knownKey(key) && entry.own)?.[0];
   const requests = [];

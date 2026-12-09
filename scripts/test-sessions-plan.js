@@ -176,14 +176,18 @@ describe('two sessions on one day', () => {
     assert.equal((await ds.getQrToken(krogerCode.id)).used, true);
   });
 
-  it('starting a planned session takes in activities added since it was planned, as Go live always did', async () => {
+  // (Prompt 52, Phase 3, the owner's decision 3. Until then: "starting a planned session takes in activities added since it was planned, as Go live
+  // always did". A session owns its activities now: it has its copy of the template from the moment it was planned, and Start adds nothing.)
+  it('starting a planned session does not take in activities added to the client since it was planned: its activities are its own', async () => {
     const { ds } = await siteWith();
     guarded(ds, SUPER);
     const client = await ds.getClient('c-kroger');
     const planned = await ds.planSession(planSessionFor(ds, client, { date: DAY, startTime: '10:00', title: '' }, { sessions: [], now: NOW }));
     const added = await ds.createSection({ id: 'kroger-late', title: 'Added later', order: 99, enabled: true, industryTags: [], questionIds: [], clientId: 'c-kroger', description: '' });
     const { session, settings } = await ds.startSession(planned.id);
-    assert.ok(session.sectionIds.includes(added.id));
+    assert.ok(!session.sectionIds.includes(added.id));
+    assert.deepEqual(session.sectionIds, planned.sectionIds, 'the session lists what it was planned with');
+    assert.ok(planned.sectionIds.length > 0 && planned.sectionIds.every((id) => id.endsWith(`~${planned.id}`)), 'its own copies');
     assert.equal(settings.activeSessionId, planned.id);
     assert.equal(settings.activeClientId, 'c-kroger');
   });

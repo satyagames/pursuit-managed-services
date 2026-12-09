@@ -7,7 +7,7 @@ import * as ds from '../../migration/src/lib/data/dataService.js';
 import { nextDelay } from '../../migration/src/lib/common/poll-schedule.js';
 import { createSharePointFake } from '../sharepoint-fake.js';
 import {
-  DAY, measured, liveSharePoint, testStore, pageBoot, newVisit, visitOf, answer, writes, shape, settle, sorted, visitorCodes,
+  DAY, measured, mine, liveSharePoint, testStore, pageBoot, newVisit, visitOf, answer, writes, shape, settle, sorted, visitorCodes,
 } from './fixtures.js';
 
 // ---- (b) Request budgets ---------------------------------------------------------------------------
@@ -45,16 +45,16 @@ describe('boot: at most 8 requests to the first screen a participant can act on'
   it('a returning visit (?t=) reads its track and its own answers alongside, and lands in its activity within 8', async () => {
     const { fake, session } = await liveSharePoint();
     const track = await newVisit(session.id);
-    await ds.saveParticipantResponses({ trackId: track.id, sessionId: session.id, clientId: 'c-kroger', responses: [answer('q-trivia-1', 'o-trivia-1-b', { correct: true })] });
+    await ds.saveParticipantResponses({ trackId: track.id, sessionId: session.id, clientId: 'c-kroger', responses: [answer(mine('q-trivia-1'), mine('o-trivia-1-b'), { correct: true })] });
     fake.reset();
-    const boot = await pageBoot(ds, { trackId: track.id, path: '/quiz/sec-trivia' });
+    const boot = await pageBoot(ds, { trackId: track.id, path: `/quiz/${mine('sec-trivia')}` });
     assert.equal(boot.track.id, track.id);
     assert.equal(boot.own.responses.length, 1, 'one indexed read restored the saved answer');
     assert.equal(boot.destination, null, 'it stays on the activity it was opened on');
     assert.deepEqual(fake.requests.map(shape), ['GET appsettings', 'GET tracks', 'GET responses', 'GET clients', 'GET sessions', 'GET sections']);
     assert.match(fake.select({ list: 'responses' })[0].query, /TrackId eq '/, 'the answers are read by the indexed TrackId');
     // What the pager then needs to show the question: the activity's questions and options, read (Phase 10j) with every other enabled activity's.
-    const questions = await boot.held.questionsOf(boot.experience.sections.find((section) => section.id === 'sec-trivia'), boot.experience.sections);
+    const questions = await boot.held.questionsOf(boot.experience.sections.find((section) => section.id === mine('sec-trivia')), boot.experience.sections);
     assert.equal(questions.length, 5);
     assert.ok(fake.count() <= 8);
     measured.push(['boot, reload inside an activity (?t=): the question is answerable', fake.count(), 8]);
@@ -188,7 +188,7 @@ describe('a first QR scan: 8 requests to the first screen, and 9 for the device 
     // What the page holds afterwards is what the 21-request path gave it.
     assert.equal(boot.experience.status, 'live');
     assert.equal(boot.experience.client.id, 'c-kroger');
-    assert.deepEqual(boot.experience.sections.map((section) => section.id), ['sec-trivia', 'sec-guess-the-brand']);
+    assert.deepEqual(boot.experience.sections.map((section) => section.id), [mine('sec-trivia'), mine('sec-guess-the-brand')]);
     // (Phase 10j: every enabled activity's questions and options, read beside the track and held; each opens with no request.)
     const before = fake.count();
     const trivia = await boot.held.questionsOf(boot.experience.sections[0], boot.experience.sections);

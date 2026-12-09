@@ -55,7 +55,8 @@ const PACE = { concurrency: 3, sharePointGapMs: 120 };
  * @returns {Promise<{ results: ({ ok: true, value: any } | { ok: false, error: any } | undefined)[], stopped: 'failures' | 'aborted' | null }>}
  */
 export async function runPaced(items, worker, { concurrency = PACE.concurrency, gapMs = null, stopAfterFailures = 3, signal = null } = {}) {
-  const gap = gapMs ?? (sharePoint ? PACE.sharePointGapMs : 0);
+  // (`writeGapMs` is not a setting of the settings file: the mocked site of the tests sets it to 0, so a suite that goes live does not wait out the pace.)
+  const gap = gapMs ?? (sharePoint ? sharePoint.writeGapMs ?? PACE.sharePointGapMs : 0);
   const results = Array.from({ length: items.length }, () => undefined); // not a sparse array: some() and find() must see the gaps
   let next = 0;
   let streak = 0;

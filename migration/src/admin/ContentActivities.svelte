@@ -137,8 +137,7 @@
         }) as Section;
         sections = [...sections, created];
         selectedId = created.id;
-        // Results count a session's activities from its own list, which Go live fills: join the live session now.
-        await dataService.addSectionsToLiveSession(clientId, [created.id]).catch(() => {});
+        // (Prompt 52, Phase 3: the activity is one of the client's template. A session has its own copy, made when it was planned, and is not given this one.)
         onToast(`Added "${created.title}". It is not live yet.`, 'success');
       } else {
         const target = form.section;
@@ -184,8 +183,7 @@
       const saved = await dataService.updateSection(section.id, { questionIds: [question.id] }) as Section;
       sections = [...sections, { ...section, ...saved, questionIds: [question.id] }];
       selectedId = section.id;
-      // Go live lists every activity of the client in its session; a session already made learns of the check now, as of a new activity.
-      await dataService.addSectionsToLiveSession(clientId, [section.id]).catch(() => {});
+      // (Prompt 52, Phase 3: the check is the template's; the sessions planned from now on copy it. A session already made is not given it.)
       onToast('Added the confidence check. New sessions ask it; switch it on for today on Today.', 'success');
     } catch (cause) {
       for (const item of made.reverse()) {

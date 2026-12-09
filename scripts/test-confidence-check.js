@@ -566,7 +566,9 @@ describe('Part 1: the sample check, and a new session\'s switch', () => {
         const { session } = await ds.activateClient('c-kroger', DAY);
         assert.equal(session.confidenceCheck, expected);
         assert.equal((await ds.getSession(session.id)).confidenceCheck, expected, 'and it is stored');
-        assert.equal(session.sectionIds.includes('sec-kroger-check'), withCheck, 'the check is one of the session\'s activities, as every activity of the client is');
+        // (Prompt 52, Phase 3, the owner's decision 3: the session has its own copy of the check, as of every activity of the client's template.)
+        assert.equal(session.sectionIds.includes(ds.copyIdFor('sec-kroger-check', session.id)), withCheck, 'the session\'s own copy of the check is one of its activities');
+        assert.ok(!session.sectionIds.includes('sec-kroger-check'), 'the template\'s check is not');
       } finally {
         restore();
       }
@@ -577,8 +579,11 @@ describe('Part 1: the sample check, and a new session\'s switch', () => {
 describe('Part 3: a returning guest resumes on the right step (lib/participant/boot.js)', async () => {
   const { bootParticipant } = await import('../migration/src/lib/participant/boot.js');
 
-  /** Kroger live with (or without) its check, a visit, and these answers saved. */
-  async function resumed({ withCheck = true, switchedOn = true, answers = [] } = {}) {
+  /**
+   * Kroger live with (or without) its check, a visit, and these answers saved. (Prompt 52, Phase 3: the session asks its own copy of the check, so
+   * `answers` is given `own`, which makes the session's id of a template's.)
+   */
+  async function resumed({ withCheck = true, switchedOn = true, answers: answersFor = () => [] } = {}) {
     const fake = createSharePointFake();
     const restore = fake.install();
     ds.configure({ sharePoint: fake.settings });
@@ -586,6 +591,7 @@ describe('Part 3: a returning guest resumes on the right step (lib/participant/b
     const { session } = await ds.activateClient('c-kroger', DAY);
     if (!switchedOn) await ds.updateSession(session.id, { confidenceCheck: false });
     const track = await ds.beginVisit(crypto.randomUUID(), session.id, 'c-kroger');
+    const answers = answersFor((id) => ds.copyIdFor(id, session.id));
     if (answers.length) await ds.saveParticipantResponses({ trackId: track.id, sessionId: session.id, clientId: 'c-kroger', responses: answers });
     try {
       return await bootParticipant(ds, { trackId: track.id, path: '/' });
@@ -599,8 +605,8 @@ describe('Part 3: a returning guest resumes on the right step (lib/participant/b
   });
 
   it('Before given: the hub; After given too: Thank you', async () => {
-    assert.equal((await resumed({ answers: [record(beforeId('q-kroger-check'), 'o-kroger-check-2')] })).destination, '/agenda');
-    assert.equal((await resumed({ answers: [record(beforeId('q-kroger-check'), 'o-kroger-check-2'), record(afterId('q-kroger-check'), 'o-kroger-check-4')] })).destination, '/thank-you');
+    assert.equal((await resumed({ answers: (own) => [record(beforeId(own('q-kroger-check')), own('o-kroger-check-2'))] })).destination, '/agenda');
+    assert.equal((await resumed({ answers: (own) => [record(beforeId(own('q-kroger-check')), own('o-kroger-check-2')), record(afterId(own('q-kroger-check')), own('o-kroger-check-4'))] })).destination, '/thank-you');
   });
 
   it('a client without a check, or a session with it switched off: the hub, as always', async () => {

@@ -65,18 +65,18 @@ const byOrder = (a, b) => (Number(a.order) || 0) - (Number(b.order) || 0) || Str
 
 /**
  * One client's own activities, in order. (Every activity belongs to a client; the Content screen shows one client's at a time.)
- * @template {{ id: string, title?: string, order?: number, clientId?: string | null }} S
+ * @template {{ id: string, title?: string, order?: number, clientId?: string | null, sessionId?: string | null }} S
  * @param {S[]} sections @param {string} clientId
  * @returns {S[]}
  */
-export const activitiesOfClient = (sections, clientId) => sections.filter((section) => section.clientId === clientId && !isCheckActivity(section)).sort(byOrder);
+export const activitiesOfClient = (sections, clientId) => sections.filter((section) => section.clientId === clientId && !section.sessionId && !isCheckActivity(section)).sort(byOrder);
 
 /**
  * The client's confidence check (Phase 20): its activity of Kind confidence-check, or null. It is not one of the client's activities
  * (activitiesOfClient leaves it out): Content shows it as a row of its own above them, it is never reordered among them, and it is not copied.
- * @param {{ id: string, clientId?: string | null, kind?: unknown, order?: number }[]} sections @param {string} clientId
+ * @param {{ id: string, clientId?: string | null, sessionId?: string | null, kind?: unknown, order?: number }[]} sections @param {string} clientId
  */
-export const checkOfClient = (sections, clientId) => sections.filter((section) => section.clientId === clientId && isCheckActivity(section)).sort(byOrder)[0] ?? null;
+export const checkOfClient = (sections, clientId) => sections.filter((section) => section.clientId === clientId && !section.sessionId && isCheckActivity(section)).sort(byOrder)[0] ?? null;
 
 /**
  * Why the client's check may not be deleted now, or '' when it may: a session of the client that is open (not ended) and asks it. Since Prompt 21,

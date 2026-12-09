@@ -12,48 +12,47 @@
 # Amended in Prompt 26, Part 2: a write body names no item type (odata=nometadata), so no request asks for a list's ListItemEntityTypeFullName, alone or carried in a batch (scripts/schema-baseline/format-baselines.js).
 # Amended in Prompt 26, Part 3: the schema check names the properties it reads of every list's columns (it read every property of every field), so each such read ends `/fields?$select=InternalName,...,DisplayFormat`.
 # Amended in Prompt 52, Phase 3: schema version 10 adds PMSClientSessions.EndTime, PMSActivities.SessionId (indexed) and PMSGuestList.Industry and Region, so each read of those three lists names its new columns at the end of its `$select` (encoded too, in a mock's `__next` link); requests that make, index or read back the four columns are new, and so is a session delete's read of the session's own activities by SessionId; by scripts/schema-baseline/session-activities-baselines.js, which proves nothing else changed.
-18 x POST /sites/cec/_api/contextinfo
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
-52 x POST /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$filter=AppId eq 'sec-trivia'&$top=2&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$filter=(ClientId eq 'c-dominos')&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
-14 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$filter=(ClientId eq 'c-kroger')&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
-15 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
-182 x POST /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items
-15 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items?$top=200&$select=Id,AppId,SectionId,QuestionType,Prompt,OptionIds,SortOrder,Layout,Criteria
-2 x GET /sites/cec/_api/web/lists/getbytitle('PMSAdminUsers')/items?$top=200&$select=Id,AppId,PinHash,Name
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
-728 x POST /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items
-15 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$top=200&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
-27 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items(100000)
-178 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items?$filter=AppId eq 'default'&$top=2&$select=Id,AppId,ActiveSessionId,ActiveClientId,ActivatedAt,SchemaVersion,FiscalYearStartMonth,MinSample
-2 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items?$top=200&$select=Id,AppId,ActiveSessionId,ActiveClientId,ActivatedAt,SchemaVersion,FiscalYearStartMonth,MinSample
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
-27 x POST /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items
+# Amended (109 entries) for the tests matching /deleting a session's data, on the mocked SharePoint \(Phase 1/, compared with the last commit's whole tree (its code and helpers, not only its suite): Prompt 52, Phase 3 (owner's decision 3): Go live and planning give the session its own copy of the client's activities, so each of these tests' set-up writes the copy's rows and its reads name the copies' ids. Nothing else was changed (scripts/request-baseline.js, amendment()).
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items(103)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items(109)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items(100)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items(101)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items(102)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items(108)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items(98)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items(99)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(104)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(105)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(106)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(107)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(78)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(79)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(80)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(81)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(82)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(83)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(84)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(85)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(86)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(87)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(88)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(89)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(90)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(91)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(92)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(93)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(94)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(95)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(96)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items(97)
 5 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items(1)
 12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items(77)
-26 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items(77)
-13 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items(88)
-26 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId eq 'dominos-2026-10-15'&$top=2&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime
-107 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId eq 'kroger-2026-10-15'&$top=2&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime
-5 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$top=200&$filter=(AppId eq 'big-2026-10-15')&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime
-5 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$top=200&$filter=(AppId eq 'dominos-2026-10-15')&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime
-46 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$top=200&$filter=(AppId eq 'kroger-2026-10-15')&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSClients')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
-26 x POST /sites/cec/_api/web/lists/getbytitle('PMSClients')/items
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSClients')/items?$filter=AppId eq 'c-dominos'&$top=2&$select=Id,AppId,Name,LogoUrl,PrimaryColor,SecondaryColor,CreatedAt,Slug,ThemeJson,ThemeVersion,Status,Industry,Region
-27 x GET /sites/cec/_api/web/lists/getbytitle('PMSClients')/items?$filter=AppId eq 'c-kroger'&$top=2&$select=Id,AppId,Name,LogoUrl,PrimaryColor,SecondaryColor,CreatedAt,Slug,ThemeJson,ThemeVersion,Status,Industry,Region
-15 x GET /sites/cec/_api/web/lists/getbytitle('PMSClients')/items?$top=200&$select=Id,AppId,Name,LogoUrl,PrimaryColor,SecondaryColor,CreatedAt,Slug,ThemeJson,ThemeVersion,Status,Industry,Region
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
-13 x POST /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(10)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(100)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(1000)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(105)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(110)
-3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(115)
+15 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(115)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(120)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(125)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(130)
@@ -211,7 +210,6 @@
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(815)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(820)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(825)
-12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(83)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(830)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(835)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(840)
@@ -249,18 +247,12 @@
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(985)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(990)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items(995)
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items?$filter=AppId eq '<uuid>'&$top=2&$select=Id,AppId,SessionId,GuestName,Enabled,GuestGroup,PictureUrl,Industry,Region
-5 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items?$top=200&$filter=(SessionId eq 'big-2026-10-15')&$select=Id,AppId,SessionId,GuestName,Enabled,GuestGroup,PictureUrl,Industry,Region
-5 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items?$top=200&$filter=(SessionId eq 'dominos-2026-10-15')&$select=Id,AppId,SessionId,GuestName,Enabled,GuestGroup,PictureUrl,Industry,Region
-46 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items?$top=200&$filter=(SessionId eq 'kroger-2026-10-15')&$select=Id,AppId,SessionId,GuestName,Enabled,GuestGroup,PictureUrl,Industry,Region
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
-13 x POST /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(1001)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(101)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(106)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(11)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(111)
-3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(116)
+15 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(116)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(121)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(126)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(131)
@@ -420,8 +412,6 @@
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(826)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(831)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(836)
-12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(84)
-13 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(84)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(841)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(846)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(851)
@@ -457,14 +447,10 @@
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(986)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(991)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(996)
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items?$filter=AppId eq '<uuid>'&$top=2&$select=Id,AppId,ClientId,SessionId,VisitorId,Used,CreatedAt,UsedAt,ExpiredAt,ClientTrackId
-5 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items?$top=200&$filter=(SessionId eq 'big-2026-10-15')&$select=Id,AppId,ClientId,SessionId,VisitorId,Used,CreatedAt,UsedAt,ExpiredAt,ClientTrackId
-6 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items?$top=200&$filter=(SessionId eq 'dominos-2026-10-15')&$select=Id,AppId,ClientId,SessionId,VisitorId,Used,CreatedAt,UsedAt,ExpiredAt,ClientTrackId
-59 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items?$top=200&$filter=(SessionId eq 'kroger-2026-10-15')&$select=Id,AppId,ClientId,SessionId,VisitorId,Used,CreatedAt,UsedAt,ExpiredAt,ClientTrackId
-27 x POST /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(103)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(108)
-3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(113)
+16 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(113)
+13 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(114)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(118)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(123)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(128)
@@ -476,6 +462,7 @@
 2 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(153)
 2 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(158)
 2 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(163)
+1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(165)
 2 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(168)
 2 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(173)
 2 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(178)
@@ -620,10 +607,8 @@
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(8)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(803)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(808)
-13 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(81)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(813)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(818)
-13 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(82)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(823)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(828)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(83)
@@ -644,7 +629,6 @@
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(898)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(903)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(908)
-1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(91)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(913)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(918)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(923)
@@ -665,17 +649,11 @@
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(988)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(993)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items(998)
-5 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items?$filter=SessionId eq 'big-2026-10-15'&$select=Id,AppId,SessionId,ClientId,TrackId,ResponsesJson&$top=200
-1 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items?$filter=SessionId eq 'dominos-2026-10-15'&$select=Id,AppId,SessionId,ClientId,TrackId,ResponsesJson&$top=200
-27 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items?$filter=SessionId eq 'kroger-2026-10-15'&$select=Id,AppId,SessionId,ClientId,TrackId,ResponsesJson&$top=200
-5 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items?$top=200&$filter=(SessionId eq 'big-2026-10-15')&$select=Id,AppId,SessionId,ResponsesJson,TrackId,ClientId
-5 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items?$top=200&$filter=(SessionId eq 'dominos-2026-10-15')&$select=Id,AppId,SessionId,ResponsesJson,TrackId,ClientId
-46 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items?$top=200&$filter=(SessionId eq 'kroger-2026-10-15')&$select=Id,AppId,SessionId,ResponsesJson,TrackId,ClientId
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
-52 x POST /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(102)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(107)
-3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(112)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(110)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(111)
+15 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(112)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(117)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(12)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(122)
@@ -687,6 +665,7 @@
 2 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(152)
 2 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(157)
 2 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(162)
+2 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(163)
 2 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(167)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(17)
 2 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(172)
@@ -825,13 +804,10 @@
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(77)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(772)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(777)
-12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(78)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(782)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(787)
-12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(79)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(792)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(797)
-12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(80)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(802)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(807)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(812)
@@ -852,7 +828,6 @@
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(877)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(882)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(887)
-2 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(89)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(892)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(897)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(902)
@@ -877,25 +852,17 @@
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(987)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(992)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(997)
-5 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items?$top=200&$filter=(SessionId eq 'big-2026-10-15')&$select=Id,AppId,SessionId,ClientId,JoinedVia,QrTokenId,VisitorId,ParticipantName,SharePointUserId,CreatedAt,ResumeCount,LastResumedAt,RestartedAt,RestartSectionId
-7 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items?$top=200&$filter=(SessionId eq 'dominos-2026-10-15')&$select=Id,AppId,SessionId,ClientId,JoinedVia,QrTokenId,VisitorId,ParticipantName,SharePointUserId,CreatedAt,ResumeCount,LastResumedAt,RestartedAt,RestartSectionId
-47 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items?$top=200&$filter=(SessionId eq 'kroger-2026-10-15')&$select=Id,AppId,SessionId,ClientId,JoinedVia,QrTokenId,VisitorId,ParticipantName,SharePointUserId,CreatedAt,ResumeCount,LastResumedAt,RestartedAt,RestartSectionId
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
-26 x POST /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items(1002)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items(119)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items(152)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items(2)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items(302)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items(7)
-12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items(87)
-5 x GET /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items?$top=200&$filter=(AppId eq 'big-2026-10-15')&$select=Id,AppId,ClientId,Period,SessionDate,Guests,Answers,Completed,BeforeCount,AfterCount,PairedCount,MeanBefore,MeanAfter,SummaryJson
-5 x GET /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items?$top=200&$filter=(AppId eq 'dominos-2026-10-15')&$select=Id,AppId,ClientId,Period,SessionDate,Guests,Answers,Completed,BeforeCount,AfterCount,PairedCount,MeanBefore,MeanAfter,SummaryJson
-46 x GET /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items?$top=200&$filter=(AppId eq 'kroger-2026-10-15')&$select=Id,AppId,ClientId,Period,SessionDate,Guests,Answers,Completed,BeforeCount,AfterCount,PairedCount,MeanBefore,MeanAfter,SummaryJson
-13 x GET /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
-26 x POST /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(104)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(109)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(114)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(117)
+12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(118)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(119)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(124)
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(129)
@@ -1059,10 +1026,8 @@
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(84)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(844)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(849)
-12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(85)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(854)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(859)
-12 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(86)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(864)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(869)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(874)
@@ -1095,10 +1060,117 @@
 3 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(99)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(994)
 1 x DELETE /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items(999)
+13 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
+24 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$filter=AppId eq 'sec-guess-the-brand~kroger-2026-10-15'&$top=2&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
+37 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$filter=AppId eq 'sec-trivia~kroger-2026-10-15'&$top=2&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
+13 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$filter=(ClientId eq 'c-dominos')&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
+14 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$filter=(ClientId eq 'c-kroger')&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
+5 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$filter=(SessionId eq 'big-2026-10-15')&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
+5 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$filter=(SessionId eq 'dominos-2026-10-15')&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
+46 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$filter=(SessionId eq 'kroger-2026-10-15')&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
+16 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
+13 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items?$filter=AppId eq 'q-brand-1~kroger-2026-10-15'&$top=2&$select=Id,AppId,SectionId,QuestionType,Prompt,OptionIds,SortOrder,Layout,Criteria
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items?$filter=AppId eq 'q-trivia-1~kroger-2026-10-15'&$top=2&$select=Id,AppId,SectionId,QuestionType,Prompt,OptionIds,SortOrder,Layout,Criteria
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items?$filter=AppId eq 'q-trivia-2~kroger-2026-10-15'&$top=2&$select=Id,AppId,SectionId,QuestionType,Prompt,OptionIds,SortOrder,Layout,Criteria
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items?$filter=AppId eq 'q-trivia-3~kroger-2026-10-15'&$top=2&$select=Id,AppId,SectionId,QuestionType,Prompt,OptionIds,SortOrder,Layout,Criteria
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items?$filter=AppId eq 'q-trivia-4~kroger-2026-10-15'&$top=2&$select=Id,AppId,SectionId,QuestionType,Prompt,OptionIds,SortOrder,Layout,Criteria
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items?$filter=AppId eq 'q-trivia-5~kroger-2026-10-15'&$top=2&$select=Id,AppId,SectionId,QuestionType,Prompt,OptionIds,SortOrder,Layout,Criteria
+16 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items?$top=200&$select=Id,AppId,SectionId,QuestionType,Prompt,OptionIds,SortOrder,Layout,Criteria
+2 x GET /sites/cec/_api/web/lists/getbytitle('PMSAdminUsers')/items?$top=200&$select=Id,AppId,PinHash,Name
+13 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-brand-1-a~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-brand-1-b~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-brand-1-c~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-brand-1-d~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-1-a~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-1-b~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-1-c~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-1-d~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-2-a~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-2-b~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-2-c~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-2-d~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-3-a~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-3-b~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-3-c~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-3-d~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-4-a~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-4-b~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-4-c~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-4-d~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-5-a~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-5-b~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-5-c~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$filter=AppId eq 'o-trivia-5-d~kroger-2026-10-15'&$top=2&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+16 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$top=200&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+13 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
+178 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items?$filter=AppId eq 'default'&$top=2&$select=Id,AppId,ActiveSessionId,ActiveClientId,ActivatedAt,SchemaVersion,FiscalYearStartMonth,MinSample
+2 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items?$top=200&$select=Id,AppId,ActiveSessionId,ActiveClientId,ActivatedAt,SchemaVersion,FiscalYearStartMonth,MinSample
+13 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
+39 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId eq 'dominos-2026-10-15'&$top=2&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime
+123 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId eq 'kroger-2026-10-15'&$top=2&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime
+5 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$top=200&$filter=(AppId eq 'big-2026-10-15')&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime
+5 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$top=200&$filter=(AppId eq 'dominos-2026-10-15')&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime
+46 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$top=200&$filter=(AppId eq 'kroger-2026-10-15')&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime
+13 x GET /sites/cec/_api/web/lists/getbytitle('PMSClients')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
+26 x GET /sites/cec/_api/web/lists/getbytitle('PMSClients')/items?$filter=AppId eq 'c-dominos'&$top=2&$select=Id,AppId,Name,LogoUrl,PrimaryColor,SecondaryColor,CreatedAt,Slug,ThemeJson,ThemeVersion,Status,Industry,Region
+41 x GET /sites/cec/_api/web/lists/getbytitle('PMSClients')/items?$filter=AppId eq 'c-kroger'&$top=2&$select=Id,AppId,Name,LogoUrl,PrimaryColor,SecondaryColor,CreatedAt,Slug,ThemeJson,ThemeVersion,Status,Industry,Region
+15 x GET /sites/cec/_api/web/lists/getbytitle('PMSClients')/items?$top=200&$select=Id,AppId,Name,LogoUrl,PrimaryColor,SecondaryColor,CreatedAt,Slug,ThemeJson,ThemeVersion,Status,Industry,Region
+13 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
+13 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items?$filter=AppId eq '<uuid>'&$top=2&$select=Id,AppId,SessionId,GuestName,Enabled,GuestGroup,PictureUrl,Industry,Region
+5 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items?$top=200&$filter=(SessionId eq 'big-2026-10-15')&$select=Id,AppId,SessionId,GuestName,Enabled,GuestGroup,PictureUrl,Industry,Region
+5 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items?$top=200&$filter=(SessionId eq 'dominos-2026-10-15')&$select=Id,AppId,SessionId,GuestName,Enabled,GuestGroup,PictureUrl,Industry,Region
+46 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items?$top=200&$filter=(SessionId eq 'kroger-2026-10-15')&$select=Id,AppId,SessionId,GuestName,Enabled,GuestGroup,PictureUrl,Industry,Region
+13 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
+13 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items?$filter=AppId eq '<uuid>'&$top=2&$select=Id,AppId,ClientId,SessionId,VisitorId,Used,CreatedAt,UsedAt,ExpiredAt,ClientTrackId
+5 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items?$top=200&$filter=(SessionId eq 'big-2026-10-15')&$select=Id,AppId,ClientId,SessionId,VisitorId,Used,CreatedAt,UsedAt,ExpiredAt,ClientTrackId
+6 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items?$top=200&$filter=(SessionId eq 'dominos-2026-10-15')&$select=Id,AppId,ClientId,SessionId,VisitorId,Used,CreatedAt,UsedAt,ExpiredAt,ClientTrackId
+59 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items?$top=200&$filter=(SessionId eq 'kroger-2026-10-15')&$select=Id,AppId,ClientId,SessionId,VisitorId,Used,CreatedAt,UsedAt,ExpiredAt,ClientTrackId
+5 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items?$filter=SessionId eq 'big-2026-10-15'&$select=Id,AppId,SessionId,ClientId,TrackId,ResponsesJson&$top=200
+1 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items?$filter=SessionId eq 'dominos-2026-10-15'&$select=Id,AppId,SessionId,ClientId,TrackId,ResponsesJson&$top=200
+27 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items?$filter=SessionId eq 'kroger-2026-10-15'&$select=Id,AppId,SessionId,ClientId,TrackId,ResponsesJson&$top=200
+5 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items?$top=200&$filter=(SessionId eq 'big-2026-10-15')&$select=Id,AppId,SessionId,ResponsesJson,TrackId,ClientId
+5 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items?$top=200&$filter=(SessionId eq 'dominos-2026-10-15')&$select=Id,AppId,SessionId,ResponsesJson,TrackId,ClientId
+46 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items?$top=200&$filter=(SessionId eq 'kroger-2026-10-15')&$select=Id,AppId,SessionId,ResponsesJson,TrackId,ClientId
+13 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
+5 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items?$top=200&$filter=(SessionId eq 'big-2026-10-15')&$select=Id,AppId,SessionId,ClientId,JoinedVia,QrTokenId,VisitorId,ParticipantName,SharePointUserId,CreatedAt,ResumeCount,LastResumedAt,RestartedAt,RestartSectionId
+7 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items?$top=200&$filter=(SessionId eq 'dominos-2026-10-15')&$select=Id,AppId,SessionId,ClientId,JoinedVia,QrTokenId,VisitorId,ParticipantName,SharePointUserId,CreatedAt,ResumeCount,LastResumedAt,RestartedAt,RestartSectionId
+47 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items?$top=200&$filter=(SessionId eq 'kroger-2026-10-15')&$select=Id,AppId,SessionId,ClientId,JoinedVia,QrTokenId,VisitorId,ParticipantName,SharePointUserId,CreatedAt,ResumeCount,LastResumedAt,RestartedAt,RestartSectionId
+13 x GET /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
+5 x GET /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items?$top=200&$filter=(AppId eq 'big-2026-10-15')&$select=Id,AppId,ClientId,Period,SessionDate,Guests,Answers,Completed,BeforeCount,AfterCount,PairedCount,MeanBefore,MeanAfter,SummaryJson
+5 x GET /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items?$top=200&$filter=(AppId eq 'dominos-2026-10-15')&$select=Id,AppId,ClientId,Period,SessionDate,Guests,Answers,Completed,BeforeCount,AfterCount,PairedCount,MeanBefore,MeanAfter,SummaryJson
+46 x GET /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items?$top=200&$filter=(AppId eq 'kroger-2026-10-15')&$select=Id,AppId,ClientId,Period,SessionDate,Guests,Answers,Completed,BeforeCount,AfterCount,PairedCount,MeanBefore,MeanAfter,SummaryJson
+13 x GET /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
 5 x GET /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items?$top=200&$filter=(SessionId eq 'big-2026-10-15')&$select=Id,AppId,SessionId,ClientId,Page,EntryMode,SharePointUserId,SignedInName,VisitorId,VisitorName,TrackId,VisitedAt
 5 x GET /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items?$top=200&$filter=(SessionId eq 'dominos-2026-10-15')&$select=Id,AppId,SessionId,ClientId,Page,EntryMode,SharePointUserId,SignedInName,VisitorId,VisitorName,TrackId,VisitedAt
 46 x GET /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items?$top=200&$filter=(SessionId eq 'kroger-2026-10-15')&$select=Id,AppId,SessionId,ClientId,Page,EntryMode,SharePointUserId,SignedInName,VisitorId,VisitorName,TrackId,VisitedAt
-
-46 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$filter=(SessionId eq 'kroger-2026-10-15')&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
-5 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$filter=(SessionId eq 'dominos-2026-10-15')&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
-5 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$filter=(SessionId eq 'big-2026-10-15')&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
+27 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items(100000)
+26 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items(120)
+1 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items(165)
+39 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items(77)
+13 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(116)
+12 x POST /sites/cec/_api/$batch
+    carries GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items?$top=200&$filter=(AppId%20eq%20%27q-brand-1~kroger-2026-10-15%27)&$select=Id,AppId,SectionId,QuestionType,Prompt,OptionIds,SortOrder,Layout,Criteria
+    carries GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$top=200&$filter=(QuestionId%20eq%20%27q-brand-1~kroger-2026-10-15%27)&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+13 x POST /sites/cec/_api/$batch
+    carries GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items?$top=200&$filter=(AppId%20eq%20%27q-dominos-history-1%27%20or%20AppId%20eq%20%27q-dominos-history-2%27%20or%20AppId%20eq%20%27q-dominos-history-3%27%20or%20AppId%20eq%20%27q-dominos-history-4%27%20or%20AppId%20eq%20%27q-dominos-history-5%27%20or%20AppId%20eq%20%27q-dominos-innovation-1%27%20or%20AppId%20eq%20%27q-dominos-innovation-2%27%20or%20AppId%20eq%20%27q-dominos-innovation-3%27)&$select=Id,AppId,SectionId,QuestionType,Prompt,OptionIds,SortOrder,Layout,Criteria
+    carries GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$top=200&$filter=(QuestionId%20eq%20%27q-dominos-history-1%27%20or%20QuestionId%20eq%20%27q-dominos-history-2%27%20or%20QuestionId%20eq%20%27q-dominos-history-3%27%20or%20QuestionId%20eq%20%27q-dominos-history-4%27%20or%20QuestionId%20eq%20%27q-dominos-history-5%27%20or%20QuestionId%20eq%20%27q-dominos-innovation-1%27%20or%20QuestionId%20eq%20%27q-dominos-innovation-2%27%20or%20QuestionId%20eq%20%27q-dominos-innovation-3%27)&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+14 x POST /sites/cec/_api/$batch
+    carries GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items?$top=200&$filter=(AppId%20eq%20%27q-trivia-1%27%20or%20AppId%20eq%20%27q-trivia-2%27%20or%20AppId%20eq%20%27q-trivia-3%27%20or%20AppId%20eq%20%27q-trivia-4%27%20or%20AppId%20eq%20%27q-trivia-5%27%20or%20AppId%20eq%20%27q-brand-1%27)&$select=Id,AppId,SectionId,QuestionType,Prompt,OptionIds,SortOrder,Layout,Criteria
+    carries GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$top=200&$filter=(QuestionId%20eq%20%27q-trivia-1%27%20or%20QuestionId%20eq%20%27q-trivia-2%27%20or%20QuestionId%20eq%20%27q-trivia-3%27%20or%20QuestionId%20eq%20%27q-trivia-4%27%20or%20QuestionId%20eq%20%27q-trivia-5%27%20or%20QuestionId%20eq%20%27q-brand-1%27)&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+12 x POST /sites/cec/_api/$batch
+    carries GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items?$top=200&$filter=(AppId%20eq%20%27q-trivia-1~kroger-2026-10-15%27%20or%20AppId%20eq%20%27q-trivia-2~kroger-2026-10-15%27%20or%20AppId%20eq%20%27q-trivia-3~kroger-2026-10-15%27%20or%20AppId%20eq%20%27q-trivia-4~kroger-2026-10-15%27%20or%20AppId%20eq%20%27q-trivia-5~kroger-2026-10-15%27)&$select=Id,AppId,SectionId,QuestionType,Prompt,OptionIds,SortOrder,Layout,Criteria
+    carries GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$top=200&$filter=(QuestionId%20eq%20%27q-trivia-1~kroger-2026-10-15%27%20or%20QuestionId%20eq%20%27q-trivia-2~kroger-2026-10-15%27%20or%20QuestionId%20eq%20%27q-trivia-3~kroger-2026-10-15%27%20or%20QuestionId%20eq%20%27q-trivia-4~kroger-2026-10-15%27%20or%20QuestionId%20eq%20%27q-trivia-5~kroger-2026-10-15%27)&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
+18 x POST /sites/cec/_api/contextinfo
+106 x POST /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items
+370 x POST /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items
+1480 x POST /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items
+27 x POST /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items
+26 x POST /sites/cec/_api/web/lists/getbytitle('PMSClients')/items
+13 x POST /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items
+13 x POST /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items
+27 x POST /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items
+52 x POST /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items
+26 x POST /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items
+26 x POST /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items

@@ -206,7 +206,9 @@ const WRITE_OF = {
   'events.run': ['PATCH', '/tracks/t1', {}, { sessionId: 'acme-1', clientId: 'acme' }],
   'guests.manage': ['POST', '/visitorroster', {}, { id: 'v1', sessionId: 'acme-1', clientId: 'acme' }],
   'qr.manage': ['POST', '/qrtokens', {}, { id: 'q1', sessionId: 'acme-1', clientId: 'acme' }],
-  'content.edit': ['POST', '/sections', {}, { id: 'sec1', clientId: 'acme' }],
+  // (Prompt 52, Phase 3: CREATING an activity is also clients.manage's, for the copy a planned session takes (the owner, 9 Dec 2026). The write that is
+  // content.edit's alone is a change to one.)
+  'content.edit': ['PATCH', '/sections/sec1', {}, { clientId: 'acme', title: 'Renamed' }],
   'brand.edit': ['PATCH', '/clients/acme', {}, { clientId: 'acme', theme: {} }],
   'results.delete': ['DELETE', '/sessions/acme-1', {}, undefined],
 };

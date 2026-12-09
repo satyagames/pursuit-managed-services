@@ -110,23 +110,26 @@ export function createActivityContent({ api, now = () => Date.now() }) {
      * CONTENT_MAX_AGE_MS passes; then, or with nothing held, it is refreshWith(). Resolves to the activities when it read them, null when it did not.
      * @param {string} clientId
      * @param {any[]} sections
+     * @param {{ sectionIds?: string[] } | null} [session]
      */
-    async hubRead(clientId, sections) {
+    async hubRead(clientId, sections, session) {
       const fresh = !changed && readAt !== null && now() - readAt < CONTENT_MAX_AGE_MS;
       const holdsAll = sections.length > 0 && questionIdsOf(openable(sections)).every(known);
       if (fresh && holdsAll) return null;
-      return this.refreshWith(clientId, sections);
+      return this.refreshWith(clientId, sections, session);
     },
 
     /**
      * The hub's read (Phase 10j, part E): the client's activities, and the questions and options of the enabled ones of `sections` (what the
      * page holds), read afresh together: ONE request where the site can batch (the data layer's readLists), side by side where it cannot. What
-     * comes back replaces what is held, for the next opening. Resolves to the client's activities, in order; rejects as the read does, and then
-     * what is held is as it was.
+     * comes back replaces what is held, for the next opening. Resolves to the activities in order: with `session`, the ones that session lists
+     * among its client's (Prompt 52, Phase 3: a session has its own, and the same read brings the client's template and its other sessions'
+     * copies, which no participant is shown); rejects as the read does, and then what is held is as it was.
      * @param {string} clientId
      * @param {any[]} sections
+     * @param {{ sectionIds?: string[] } | null} [session]
      */
-    async refreshWith(clientId, sections) {
+    async refreshWith(clientId, sections, session) {
       const ids = questionIdsOf(openable(sections));
       const groups = groupsOf(ids, PER_READ);
       const [owned, ...rest] = await /** @type {NonNullable<typeof api.readLists>} */ (api.readLists)([
@@ -142,7 +145,7 @@ export function createActivityContent({ api, now = () => Date.now() }) {
       adopt(questions, ids);
       readAt = now();
       changed = false;
-      return [...owned].sort((left, right) => (left.order ?? 0) - (right.order ?? 0));
+      return owned.filter((section) => !session || (session.sectionIds ?? []).includes(section.id)).sort((left, right) => (left.order ?? 0) - (right.order ?? 0));
     },
   };
 }

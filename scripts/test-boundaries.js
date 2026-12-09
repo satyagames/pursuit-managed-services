@@ -51,9 +51,8 @@ export const DATA_DOORS = ['lib/data/dataService.js', 'lib/data/read-groups.js',
  */
 export const ALLOWED = [
   ['lib/data/pictures.js', 'lib/brand/asset-names.js', 'the data layer names an uploaded picture by the brand\'s naming rule (sha-256 and slot); the rule has no state and no other import but asset-specs.js'],
-  ['lib/data/planning.js', 'lib/participant/confidence-check.js', 'a planned session carries the confidence check; the check\'s record ids (@before, @after) are defined with its flow'],
   ['lib/data/responses.js', 'lib/participant/confidence-check.js', 'the answer readers tell a check\'s records (@before, @after) from an activity\'s'],
-  ['lib/data/today.js', 'lib/participant/confidence-check.js', 'Go live adds the client\'s confidence check to the session'],
+  ['lib/data/today.js', 'lib/participant/confidence-check.js', 'a session made at Go live or planned carries the confidence check when its own activities hold one'],
   ['lib/data/responses.js', 'lib/participant/aop-answer.js', 'the answer readers decode an Art of the Possible answer by the format the pager stores'],
   ['lib/setup/setupData.ts', 'setup/sample-picture-data.ts', 'the sample pictures are data (generated), kept beside Setup\'s screens by Phase 10f'],
   ['App.svelte', 'dev/Styleguide.svelte', 'the styleguide is a development page: App.svelte imports it only under import.meta.env.DEV, so no build carries it'],
