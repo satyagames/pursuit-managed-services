@@ -159,7 +159,7 @@
     }
   ],
   "sharePoint": {
-    "schemaVersion": 9,
+    "schemaVersion": 10,
     "lists": [
       {
         "key": "clients",

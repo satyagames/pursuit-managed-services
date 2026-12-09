@@ -249,7 +249,7 @@ describe('every item read the data layer and Setup can send names its columns', 
   });
 
   it('selectOf names SharePoint\'s Id, AppId and every column of the list, once, and nothing else', () => {
-    assert.equal(selectOf('sections'), '$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind'); // (Kind: Phase 20)
+    assert.equal(selectOf('sections'), '$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId'); // (Kind: Phase 20; SessionId: Prompt 52, Phase 3)
     assert.equal(selectOf('responses'), '$select=Id,AppId,SessionId,ResponsesJson,TrackId,ClientId');
     for (const key of Object.keys(LISTS)) {
       const named = selectOf(key).slice('$select='.length).split(',');
@@ -259,7 +259,7 @@ describe('every item read the data layer and Setup can send names its columns', 
     }
   });
 
-  it('the longest addresses, on the real site\'s address: naming the columns adds the same to every read of a list (at most 171 characters since Prompt 21 Phase 3; 164 before); printed', async () => {
+  it('the longest addresses, on the real site\'s address: naming the columns adds the same to every read of a list (at most 179 characters since Prompt 52 Phase 3, which added EndTime; 171 since Prompt 21 Phase 3; 164 before); printed', async () => {
     const fake = await site({ siteUrl: 'https://internal.global.deloitteonline.com/sites/PCOE' });
     // The reads that carry the most ids (lib/data/read-groups.js, admin-clients.js, admin-results.js), each id as long as it can be: a session id is a slug of
     // 40, a date, a start time and the last try of a duplicate (Prompt 21, Phase 3: <slug>-<yyyy-mm-dd>-<hhmm>-9, 58 characters; 51 before), a question id a
@@ -284,7 +284,7 @@ describe('every item read the data layer and Setup can send names its columns', 
     // (Prompt 21, Phase 3: a session's five columns of version 6 make PMSClientSessions the list that names the most; until then it was the visits'.)
     assert.ok(Object.keys(LISTS).every((key) => selectOf(key).length <= selectOf('sessions').length), 'the sessions name the most columns');
     assert.equal(selectOf('tracks').length + 1, 164);
-    assert.equal(selectOf('sessions').length + 1, 171);
+    assert.equal(selectOf('sessions').length + 1, 179);
   });
 });
 

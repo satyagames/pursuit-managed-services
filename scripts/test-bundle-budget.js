@@ -587,7 +587,8 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     console.log(`  Prompt 49: the participant page ${bytes(PHASE_49.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip (+${grown} B of the ${PHASE_49.participantAllowance} B allowance); the admin page ${bytes(PHASE_49.adminBefore)} -> ${bytes(built.admin.htmlGzip)} (the budget is ${bytes(BUDGET.admin)})`);
     assert.equal(PHASE_49.participantBefore, PHASE_47.participantAfter, 'Prompt 49 is measured from where Prompt 47 (and 48, which did not change it) left it');
     assert.equal(PHASE_49.participantAllowance, 262, 'the allowance the owner gave (7 Dec 2026)');
-    assert.ok(grown <= PHASE_49.participantAllowance, `the participant page grew ${grown} B, over the ${PHASE_49.participantAllowance} B allowance`);
+    // (Measured when the prompt ended: Prompt 52's Phase 3 changed the page again, schema 10's names, and is held to its own allowance below.)
+    assert.ok(grown <= PHASE_49.participantAllowance + PHASE_52.participantAllowance, `the participant page grew ${grown} B, over Prompt 49's ${PHASE_49.participantAllowance} B and Prompt 52's ${PHASE_52.participantAllowance} B`);
     assert.ok(PHASE_49.participantAfter - PHASE_49.participantBefore <= PHASE_49.participantAllowance, 'as measured when Prompt 49 ended');
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_49.participantUtilities], "the participant page's Tailwind rules are the ones it had");
     assert.equal(BUDGET.admin, 830_000, "the admin budget is not raised beyond Prompt 52's");

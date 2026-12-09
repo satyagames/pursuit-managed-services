@@ -9,7 +9,7 @@ SharePoint lists: no server to run, nothing to install on the devices, nothing l
 | **What it is** | A tool for running a hosted workshop or client visit: planned sessions, guided activities, live results, exports |
 | **Who uses it** | Guests, producers (facilitators), admins, designers, leadership, and the developer who owns the SharePoint site |
 | **Where it runs** | Three single-file pages (`index.html`, `admin.html`, `setup.html`) in a SharePoint document folder, using each person's own SharePoint sign-in |
-| **Where data lives** | Sixteen SharePoint lists and one picture library on the same site (schema version 9) |
+| **Where data lives** | Sixteen SharePoint lists and one picture library on the same site (schema version 10) |
 | **Built with** | Svelte 5, TypeScript, Vite, Tailwind CSS 4; tested with Node's test runner, Playwright and axe |
 
 ## How to read this document
@@ -361,7 +361,7 @@ The full list and the reasons: [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/
 
 ## SharePoint at a glance
 
-Sixteen lists and one picture library, schema version 9. Every column is described in [SHAREPOINT-LISTS.md](SHAREPOINT-LISTS.md) (generated from the
+Sixteen lists and one picture library, schema version 10. Every column is described in [SHAREPOINT-LISTS.md](SHAREPOINT-LISTS.md) (generated from the
 schema); setting up, the settings file and what SharePoint does are in [docs/SHAREPOINT.md](docs/SHAREPOINT.md).
 
 | List | Holds |

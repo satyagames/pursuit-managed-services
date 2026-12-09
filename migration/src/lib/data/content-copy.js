@@ -292,12 +292,13 @@ export async function duplicateActivity(sectionId, options = {}) {
  * Admin: deletes an activity, its questions and their options. The activity record goes first, so
  * participants stop seeing it at once; the questions and options follow. Anything that could not be
  * deleted is reported in `leftovers` (nothing refers to it, and it does no harm). Recorded answers
- * are not touched. Pass `content` ({ questions, options }) when the screen already holds it.
+ * are not touched. Pass `content` ({ questions, options }) when the screen already holds it; `unlist: false` when the session that lists it is
+ * being deleted too (lib/admin/session-delete.js), so that its list of activities is not read and written for nothing.
  * Resolves to { deleted: { questions, options }, leftovers: [{ list, id }] }.
  * @param {string} sectionId
- * @param {{ content?: { questions: QuestionRecord[], options: OptionRecord[] } | null } & PaceOptions} [options]
+ * @param {{ content?: { questions: QuestionRecord[], options: OptionRecord[] } | null, unlist?: boolean } & PaceOptions} [options]
  */
-export async function deleteActivity(sectionId, { content = null, concurrency = PACE.concurrency, gapMs = null } = {}) {
+export async function deleteActivity(sectionId, { content = null, unlist = true, concurrency = PACE.concurrency, gapMs = null } = {}) {
   const section = await getItem('sections', sectionId);
   if (!section) return { deleted: { questions: 0, options: 0 }, leftovers: [] };
   const held = content ?? await readActivityContent([section]);
@@ -313,7 +314,7 @@ export async function deleteActivity(sectionId, { content = null, concurrency = 
       else leftovers.push({ list, id: record.id });
     });
   }
-  if (section.clientId) {
+  if (section.clientId && unlist) {
     // The live session no longer counts it.
     const settings = await getAppSettings();
     const session = settings?.activeSessionId ? await getItem('sessions', settings.activeSessionId) : null;

@@ -12,6 +12,7 @@
       "scripts/test-shown-names.js",
       "scripts/test-column-names.js",
       "scripts/test-schema-upgrade.js",
+      "scripts/test-schema-10.js",
       "scripts/test-list-namespace.js"
     ],
     "data": [
@@ -25,6 +26,7 @@
       "scripts/test-session.js",
       "scripts/test-data-surface.js",
       "scripts/test-data-modules.js",
+      "scripts/test-session-activities.js",
       "scripts/test-request-baseline.js",
       "scripts/test-polling.js",
       "scripts/test-page-watch.js",
