@@ -2289,6 +2289,14 @@ Setup.
   and no others. Nothing is written while the dialog is open.
 - **Save to client template only after its dialog, and only through `saveSessionAsTemplate`**: the new template is written first, the old one
   removed after; an old row a session still lists becomes that session's.
+- **Guests & QR still works on the live session only** (Phase 7, `lib/admin/guests-view.js`): Add and Edit guest are a drawer that writes the
+  name, the group and the guest's Industry (one of `INDUSTRIES`, or a word already stored) and Region through `createVisitor` and
+  `updateVisitor`; Add writes only the fields given, Edit only the fields that changed (`guestFields`, `guestChanges`), and a name already on
+  the list is refused whatever its case (`guestProblems`).
+- **Delete QR code keeps the guest and the row** (`deleteGuestCode`): it marks the guest's unscanned code used and expired, as Replace code and
+  Disable do, so the code and its link stop working; a scanned code is refused. No QR code row is ever removed from the list.
+- **The chips' words are the design's** (`chipWord`): No code yet, Unused, Scanned, Completed, Disabled; the status filter's Scanned holds the
+  joined and the finished. A colour is never the only sign: each chip has its icon.
 
 ## Rules from Prompt 52, Phase 3 (schema 10; each session owns its activities; keep them holding)
 

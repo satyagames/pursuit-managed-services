@@ -45,6 +45,7 @@
       "scripts/test-session-end.js",
       "scripts/test-team-access.js",
       "scripts/test-activities-view.js",
+      "scripts/test-guests-view.js",
       "scripts/test-today-sessions.js",
       "scripts/test-text-wrap.js",
       "scripts/test-admin-content.js",

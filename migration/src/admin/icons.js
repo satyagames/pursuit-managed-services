@@ -57,6 +57,7 @@ export const PATHS = Object.freeze({
   // Files and pictures.
   printer: 'M6 9V3h12v6M6 18H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-2M6 14h12v7H6z',
   download: 'M12 4v11M7 10.5l5 5l5-5M5 20h14',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8',
   upload: 'M12 16V5M7 9.5l5-5l5 5M5 20h14',
   file: 'M14 3H5v18h14V8zM14 3v5h5M9 13h6M9 17h6',
   sheet: 'M3 5h18v14H3zM3 10h18M3 15h18M9 5v14',

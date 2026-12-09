@@ -528,3 +528,46 @@ session to copy.
   `admin-related`, `admin-today`, `brand-smoke`, `brand-studio`, `brand-studio-sharepoint`, `confidence-check`, `content-brand`,
   `content-edit-in-place`, `contrast`, `design-compare`, `end-session`, `motion-switch`, `participant` and `sample-pictures` (`.spec.ts`
   each; some only open Activities on the way), checked again when Phase 8 runs them.
+
+## 18. Phase 7: Guests & QR (the record)
+
+- **What it is now** (design pages 38 to 44): the head "Guests & QR" with Paste a list and Add guest; the live banner (Live session, the client
+  and the day, "Only the live session is available on participant devices.", Export CSV and Print QR sheet once there are guests); four
+  counts (Guests, QR codes ready, Need a code amber above 0, Scanned); then, with no guest, "Add your first guest" with Add guest, Paste a list
+  and "How guests and QR codes work", or the Guest list card: "N guests still need a code.", the pictures line, Refresh and "Generate N
+  missing codes", a search (a name or a group) and the status filter (All QR statuses, No code yet, Unused, Scanned, Disabled), the rows
+  (Guest, Group, QR status, Actions: Show QR, Generate QR or New visit code, Edit guest and "···"), rows with no code tinted amber, and
+  "Showing 1–6 of 6 guests" with the pager. Recent app entries stays under it.
+- **The rules** are `lib/admin/guests-view.js` (new: `chipWord`, `STATUS_FILTERS`, `filterGuests`, `needWords`, `generateWords`,
+  `showingWords`, `liveWords`, `qrLine`, `deleteCodeLead`, `guestProblems`, `guestFields`, `guestChanges`, `deleteGuestCode`), with
+  `scripts/test-guests-view.js` (written first and seen failing: 13 tests, two on the mocked SharePoint).
+- **Drawers and dialogs:** Add and Edit guest are one drawer (Guest name, Group as a choice of the session's groups or "New group...",
+  Industry of Deloitte's six, Region, the profile picture through the existing picture dialog, and the design's note). Paste a list is a
+  drawer of its own. The QR code is a dialog (the code, "Unused · 7 Dec 2026 session", the link, Copy link, Download PNG, Print, Close, and
+  "This code can be used once."). Delete QR code is a dialog with the design's sentence. "How guests and QR codes work" is a short dialog.
+  Focus goes back to the row's button after each (the opener is disabled while the page is busy, so the dialogs' own return found nothing).
+- **The "···" menu** holds Copy link, Download PNG, Print, Replace code, Disable or Enable, and Delete QR code (red); the first four and the
+  last only for a code nobody has scanned. Print opens the one code in a window of its own; Print QR sheet is unchanged.
+- **Seen in a browser** (local server, 1360 px): the empty state; Add guest's check (an empty name), then a guest with a new group, Industry
+  and Region (all four written); Paste a list of five; Generate 6 missing codes; the "···" menu; Delete QR code (the code expired, the guest
+  kept, the counts and the button following); the QR dialog, and Escape back to its Show QR; Edit guest (group and region changed, focus
+  back on Edit guest); the filter and the search, and the row that says nothing matches. No console errors.
+- **An icon added:** `search` (a lens), for the search field; `admin/icon-meanings.js` says "Search a list".
+- **Requests:** none new. Edit guest is one PATCH of the fields that changed; Delete QR code one PATCH of the code.
+- **Bundle:** participant 194,782 B (unchanged); admin 820,725 B of 830,000 B (+4,554 B on Phase 5's 816,171 B, after removing the old Guests
+  rules from `styles/admin/guests.css` and `explains.css`; 9,275 B left for Phases 6 and 8).
+- **Where it differs from the design, and why:**
+  - Paste a list is kept (a drawer, beside Add guest and in the empty card); so are Replace code, New visit code for a scanned guest, Disable
+    and Enable, Refresh and Recent app entries. The design draws none of them; nothing the page did is lost.
+  - Delete QR code expires the code rather than removing its row: the codes are the record of who joined.
+  - The "···" menu has no heading with the guest's name: the shared menu has none; its button's name says whose it is.
+  - The list keeps 20 guests a page; the design's six rows show five.
+  - The picture is chosen in the existing picture dialog (Choose file opens it), which makes it small before saving; the drawer does not say
+    "up to 10 MB".
+  - A guest who has finished says Completed and one switched off says Disabled, beside the design's three words.
+  - An ended live session says "Ended session" in the banner, and no new code can be made.
+- **Browser specs to amend in Phase 8,** besides §13 to §17's: every spec that drives the old Guests & QR (the side-by-side Add guest card,
+  "Group and picture", "Add many at once", "Make QR codes", the old chip words "No code" and "Not scanned", the QR panel under the list,
+  "Add picture" and "Replace picture" on the row, `.guests-grid` and `.guests-stats`): `admin-calm`, `admin-content-sharepoint`,
+  `admin-explains`, `admin-guests`, `admin-review`, `admin-today`, `admin-wide`, `art-of-the-possible`, `design-compare` and `participant`
+  (`.spec.ts` each), checked again when Phase 8 runs them.

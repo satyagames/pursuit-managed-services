@@ -50,6 +50,7 @@ export const MEANING = Object.freeze({
   sliders: 'Filters',
   printer: 'Print',
   download: 'Download',
+  search: 'Search a list',
   upload: 'Upload',
   file: 'a PDF file',
   sheet: 'a CSV sheet',
