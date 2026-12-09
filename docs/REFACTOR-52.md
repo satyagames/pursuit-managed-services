@@ -194,8 +194,8 @@ included (their Results then show the new words against old answers).
    their activity, which belongs to its session.
 2. Planning a session copies the template activities, their questions and options, under new ids with `SessionId` set, and the session's
    `SectionIds` lists the copies in order. Go live and Start no longer add the client's activities (owner decision 3 replaces that rule).
-3. The Activities page edits the selected session's copies only. The template is not edited there; "Save to client template" is not drawn, so
-   it is not built (question 5).
+3. The Activities page edits the selected session's copies only. The template is not edited there; "Save to client template" (not drawn) writes
+   the session's activities over it: the owner wants it (answer 5).
 4. Results and the participant page need no change of join: they follow the session's `SectionIds` and answers name the session's own question
    ids. The counting rules are untouched.
 5. **Existing sessions (Setup upgrade to 10):** a backup first, a dry run that lists each session and what it would copy, then, for each
@@ -262,4 +262,4 @@ Run on 8 Dec 2026 with Node 22 (`.local/node22`), the sandbox off; the outputs a
 | 6 | Clients' count and Copy activities | **Go ahead.** Also: the Sessions table keeps the session's **Edit** as a column of its own, in the design's language (an outline button, as Edit access). |
 | 7 | Admin budget | **Go ahead**: the rise is measured and stated in PHASE_52. |
 | 8 | Participant growth from schema 10 | **Allowed** as PHASE_52 (the column names in `pms-schema.js`). |
-| 9 | Model for Phase 3 | The owner has neither Fable model. A colleague with a Max or Ultra plan runs Phase 3: the owner pushes this branch (never `main`) to GitHub after Phase 2, the colleague works from the Phase 3 brief (PROMPT-52-PHASE-3 in `docs/`, a self-contained brief written after Phase 2 is committed) on a branch of their own, and the owner shares the link back. Phases 4, 5 and 7 (End time, the session selector, Industry and Region on guests) wait for it to land; Phase 6 (Brand) does not depend on it. |
+| 9 | Model for Phase 3 | The owner has neither Fable model. A colleague with a Max or Ultra plan runs Phase 3: the owner pushes this branch (never `main`) to GitHub after Phase 2, the colleague works from the Phase 3 brief, [PROMPT-52-PHASE-3.md](PROMPT-52-PHASE-3.md) (written after Phase 1, so Phase 3 runs beside Phase 2: they touch different files) on a branch of their own, and the owner shares the link back. Phases 4, 5 and 7 (End time, the session selector, Industry and Region on guests) wait for it to land; Phase 6 (Brand) does not depend on it. |
