@@ -47,6 +47,15 @@ export const RUNTIME_DEPENDENCIES = [
     fontFile: 'public/assets/Font/open-sans/OpenSans-Regular.ttf',
     where: 'participant page and admin page (all faces), and inside each leader report PDF',
   },
+  {
+    name: 'Inter',
+    font: true,
+    files: ['migration/src/assets/fonts/LICENSE-Inter-OFL-1.1.txt'],
+    licenceName: 'OFL-1.1',
+    version: 'font files of rsms/inter v4.1 (subset to WOFF2 for the pages)',
+    fontFile: 'public/assets/Font/inter/Inter-Regular.ttf',
+    where: 'admin page and Setup (four faces, Prompt 52)',
+  },
   { name: 'tailwindcss', where: 'all three pages, as generated CSS (its reset and the utilities used)' },
 ];
 

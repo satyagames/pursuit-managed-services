@@ -11,6 +11,7 @@
   import { PRINT_HASH, hashOfTab, liveHash, liveOfHash, openingScreen, tabKeyTarget, tabOfHash } from './lib/admin/router.js';
   import { LIVE, redirectHash, tabAddress } from './lib/admin/workspace.js';
   import DeloitteWordmark from './components/DeloitteWordmark.svelte';
+  import Toast from './admin/ui/Toast.svelte';
   import Icon from './admin/Icon.svelte';
   import AdminClients from './admin/AdminClients.svelte';
   import ResultsTab from './admin/ResultsTab.svelte';
@@ -49,6 +50,7 @@
   let busy = $state(false);
   let toastMessage = $state('');
   let toastKind = $state<'info' | 'success' | 'error'>('info');
+  let toastDetail = $state('');
   let toastTimer: number | undefined;
   let printing = $state(false);
   /** The Live display is a view of Results (the tab stays Results; Back returns to its list). null: not showing; '': the session that is live now; else a session id. */
@@ -214,9 +216,11 @@
     } else document.getElementById('admin-panel')?.focus({ preventScroll: true });
   }
 
-  function showToast(message: string, kind: 'info' | 'success' | 'error' = 'info') {
+  // (Prompt 52: the design's toast takes an optional line under the message.)
+  function showToast(message: string, kind: 'info' | 'success' | 'error' = 'info', detail = '') {
     toastMessage = message;
     toastKind = kind;
+    toastDetail = detail;
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => { toastMessage = ''; }, kind === 'error' ? 6000 : 2500);
   }
@@ -384,6 +388,6 @@
         {/if}
       {/if}
     </div>
-    {#if toastMessage}<div class="toast toast--{toastKind} toast--show" role="status">{toastMessage}</div>{/if}
+    {#if toastMessage}<Toast message={toastMessage} detail={toastDetail} kind={toastKind} />{/if}
   </div>
 {/if}

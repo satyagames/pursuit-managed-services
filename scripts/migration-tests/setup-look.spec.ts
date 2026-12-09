@@ -5,7 +5,7 @@ import { newFake, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
 
 // Phase 10h, part C: Setup's buttons can be seen. On the real site (PCOE, 14 Oct 2026) the deployer pressed Create, Add an admin and Seed sample
 // clients with the keyboard: the primary buttons were white words on no background, the others looked like plain text, and the page was in a serif
-// face. setup-main.ts had never imported the token files admin-main.ts imports (tokens.css, fonts-admin.css, admin-tokens.css), so every rule of
+// face. setup-main.ts had never imported the token files admin-main.ts imports (tokens.css, fonts-admin.css, admin-tokens.css, now styles/admin/tokens.css), so every rule of
 // admin.css that reads a token read nothing. The other specs press buttons by their names, so none of them failed, and axe passes a button that is
 // switched off (as the primary ones are when the page opens). This looks at every button the way a person does: each has an edge (a background that
 // is not the page's, or a border), and each that can be pressed has words of 4.5:1 or better against what is really behind them. In all three engines.
@@ -89,7 +89,7 @@ test('every button on Setup can be seen, and every one that can be pressed reads
   expect(found.length).toBeGreaterThanOrEqual(8);
   expect(unseen(found)).toEqual([]);
   expect(found.filter((button) => button.name === 'Add an admin' || button.name === 'Seed sample clients').every((button) => button.ratio >= 4.5)).toBe(true);
-  expect(found[0].face, 'the page is in Open Sans, as the admin page is').toMatch(/^"?Open Sans"?/);
+  expect(found[0].face, 'the page is in Inter, as the admin page is (Prompt 52, D2 resolved)').toMatch(/^"?Inter"?/);
   await page.screenshot({ path: `${shots}look-ready-${info.project.name}.png`, fullPage: true });
 });
 

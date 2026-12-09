@@ -1,13 +1,13 @@
 /* Prompt 44: the look (Prompt 38), its first part: the type and the page's bar. What was src/admin-look.css lines 1 to 371, unchanged. */
 /* Prompt 38: the admin page, calm and premium. Loaded by admin-main.ts only, after admin.css, so it wins over it and over the legacy sheet; the
- * participant page and Setup never load it. It reads the tokens of styles/admin-tokens.css and nothing else: no colour of its own, spacing from the
+ * participant page and Setup never load it. It reads the tokens of styles/admin/tokens.css and nothing else: no colour of its own, spacing from the
  * scale (4, 8, 12, 16, 24, 32, 48) only. scripts/test-admin-look.js holds both. */
 
-/* ---- Type: Open Sans; running text 16 px ---------------------------------------------------- */
+/* ---- Type: Inter (Prompt 52); running text 14 px, the design's (D7) ---------------------------- */
 body.admin {
   font-size: var(--adm-fs-body);
-  /* A ratio, not --adm-lh-body (24 px): a length is inherited as it is, so the wall's 28 px and larger type would get 24 px lines. 1.5 of 16 px is 24 px. */
-  line-height: 1.5;
+  /* A ratio, not --adm-lh-body: a length is inherited as it is, so the wall's 28 px and larger type would get 20 px lines. 1.43 of 14 px is 20 px. */
+  line-height: 1.43;
   background: var(--adm-bg);
   color: var(--adm-ink);
 }
@@ -72,11 +72,11 @@ body.admin :is(h2, h3, h4):where(.panel__head h2, .shell__body h3:not(.adm-label
   color: var(--adm-ink-2);
 }
 
-/* ---- The page and its bar (Prompt 45, design page 1) --------------------------------------------------------------------------------------
+/* ---- The page and its bar (Prompt 52, v2 design pages 3 and 11) ---------------------------------------------------------------------------
  * One container for the bar and every page: max 1,440 px centred, 32 px at each side (16 px on a phone), the page colour across the window.
- * One 64 px black bar: "Deloitte." and "PMS Admin" left, the four tabs centred (no icons, no dividers; never a scrollbar from 1,024 px), the
- * person's pill right. The active tab is white with the accent's 2 px underline under its word; the rest are --adm-bar-text-2. Below 1,024 px
- * the tabs fold into Menu. */
+ * One 64 px bar in the design's deep green: "Deloitte." and "PMS Admin" left, the four tabs 48 px after them (no icons, no dividers; never a
+ * scrollbar from 1,024 px), the person's pill right. A tab is 13 px words in a 36 px pill, 16 px at each side; the active tab's pill is
+ * --adm-bar-pill with its words --adm-bar-text-active, the rest are --adm-bar-text-2 on the bar. Below 1,024 px the tabs fold into Menu. */
 .shell {
   --adm-inset: max(var(--adm-page-pad), calc((100% - var(--adm-page-max)) / 2 + var(--adm-page-pad)));
   --shell-gutter: var(--adm-inset);
@@ -91,9 +91,9 @@ html {
   top: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--adm-s4);
+  gap: var(--adm-s7);
   box-sizing: border-box;
   height: var(--adm-bar-h);
   padding: 0 var(--adm-inset);
@@ -126,7 +126,7 @@ html {
 
 .shell__title {
   color: var(--adm-bar-text-2);
-  font-size: 1.125rem;
+  font-size: var(--adm-fs-small);
   font-weight: var(--fw-regular, 400);
   white-space: nowrap;
 }
@@ -172,7 +172,7 @@ html {
   position: relative;
   display: flex;
   align-self: stretch;
-  justify-content: center;
+  justify-content: flex-start;
   min-width: 0;
   background: transparent;
   border: 0;
@@ -180,7 +180,7 @@ html {
 
 .shell__nav .tabs {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: var(--adm-s2);
   height: 100%;
   margin: 0;
@@ -193,46 +193,32 @@ html {
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
-  height: 100%;
-  min-height: var(--target-min);
-  padding: 0 var(--adm-s3);
+  height: var(--adm-control-h);
+  padding: 0 var(--adm-s4);
   border: 0;
-  border-radius: 0;
+  border-radius: var(--adm-radius-sm);
   background: transparent;
   color: var(--adm-bar-text-2);
-  font-weight: var(--fw-regular, 400);
+  font-size: var(--adm-fs-small);
+  font-weight: 500;
   white-space: nowrap;
 }
 
-/* The underline: 2 px under the word (inside the tab's padding), not the bar's edge. */
-.shell__nav .tab::after {
-  content: '';
-  position: absolute;
-  inset-inline: var(--adm-s3);
-  bottom: 16px;
-  height: 2px;
-  border-radius: 1px;
-}
-
 .shell__nav .tab:hover {
+  background: var(--adm-bar-pill);
   color: var(--adm-bar-text);
   text-decoration: none;
 }
 
 .shell__nav .tab[aria-selected='true'] {
-  border-bottom-color: var(--adm-accent);
-  color: var(--adm-bar-text);
+  background: var(--adm-bar-pill);
+  color: var(--adm-bar-text-active);
   font-weight: var(--fw-semibold);
 }
 
-.shell__nav .tab[aria-selected='true']::after {
-  background: var(--adm-accent);
-}
-
 .shell__nav .tab:focus-visible {
-  outline-color: var(--adm-bar-text);
-  outline-offset: -6px;
-  box-shadow: inset 0 0 0 8px var(--adm-accent-glow);
+  outline: 2px solid var(--adm-bar-text);
+  outline-offset: 2px;
 }
 
 /* Menu: below 1,024 px only. */
@@ -345,4 +331,14 @@ html {
   .shell__title {
     display: none;
   }
+}
+
+/* Prompt 52 (v2 design pages 3, 12): a screen's eyebrow over its title, small capitals in the primary. */
+body.admin .page-eyebrow {
+  margin: 0 0 var(--adm-s2);
+  color: var(--adm-primary);
+  font-size: var(--adm-fs-head);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }

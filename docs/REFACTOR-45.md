@@ -38,7 +38,7 @@ Its pages are rendered with `node scripts/render-pdf-pages.js docs/design/PMS-Ad
   straight away."; not live: "Nothing is live yet."; and "Changes are saved as you make them."
 - **D2, font.** Open Sans kept, through one token, `--font-admin`. The PDF's outlined text looks like Inter; a change of face is that one line
   plus a subset font inlined and measured against the bundle ceiling.
-- **D3, palette.** The design's: #00593E primary on a black bar (values in `styles/admin-tokens.css`). The graph colours #0097A9, #00A3E0 and
+- **D3, palette.** The design's: #00593E primary on a black bar (values in `styles/admin/tokens.css`). The graph colours #0097A9, #00A3E0 and
   #75787B stay for the chart kinds the design does not show.
 - **D4, Content and Guests and QR leave the bar.** They are tabs inside a client (Activities, Brand, Guests & QR). Old addresses redirect.
 - **D5, copy errors in the PDF, not copied.** "Lorem ipsum dolar amet" (written "Dates, sessions and team"); the Guests & QR subtitle

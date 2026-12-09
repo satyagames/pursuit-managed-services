@@ -1,8 +1,9 @@
-/* Setup's look (Prompt 50): the admin page's shell (its black bar, the page #F4F4F2, white cards edged #D9D9D6, Open Sans), a rail of the areas beside
- * the cards on a laptop and above them on a narrow window, and the cards themselves. Tokens only (styles/admin-tokens.css): no colour is written here. */
+/* Setup's look (Prompt 50): the admin page's shell (its bar, its page, white cards edged with its line, and since Prompt 52 its face, Inter), a rail of the areas beside
+ * the cards on a laptop and above them on a narrow window, and the cards themselves. Tokens only (styles/admin/tokens.css): no colour is written here. */
 
 .setup-page {
   min-height: 100vh;
+  font-family: var(--font-admin);
   background: var(--adm-bg);
   color: var(--adm-ink);
 }

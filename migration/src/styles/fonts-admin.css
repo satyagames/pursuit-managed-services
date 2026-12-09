@@ -29,3 +29,42 @@
   font-display: swap;
   src: url('../assets/fonts/open-sans-700.woff2') format('woff2');
 }
+
+/*!
+ * Inter for the admin page and Setup (Prompt 52, D2 resolved): Regular, Medium, SemiBold and Bold, the four weights the design draws, subset to
+ * Latin WOFF2 (assets/fonts, built by scripts/build-fonts-inter.py from the static TTFs of rsms/inter v4.1).
+ * Copyright (c) 2016 The Inter Project Authors; SIL Open Font License 1.1 (assets/fonts/LICENSE-Inter-OFL-1.1.txt). --font-admin names it first;
+ * Open Sans above stays for the participant page's previews the admin shows (Brand, Activities) and as the fallback.
+ */
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/inter-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../assets/fonts/inter-500.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../assets/fonts/inter-600.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../assets/fonts/inter-700.woff2') format('woff2');
+}

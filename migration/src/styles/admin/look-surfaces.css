@@ -181,8 +181,24 @@ body.admin a:not(.btn) {
 .chip--outline { background: var(--adm-surface); box-shadow: inset 0 0 0 1px var(--adm-ink); }
 .chip--amber { background: var(--adm-warn-wash); box-shadow: inset 0 0 0 1px var(--adm-warn); color: var(--adm-warn-ink); }
 .chip--live { background: var(--adm-primary-wash-2); color: var(--adm-primary); text-transform: uppercase; }
-.chip[data-kind='upcoming'] { background: var(--adm-surface); box-shadow: inset 0 0 0 1px var(--adm-warn); color: var(--adm-warn-ink); }
-.chip[data-kind='live'] { background: var(--adm-primary-wash-2); box-shadow: inset 0 0 0 1px var(--adm-primary); color: var(--adm-primary); }
+/* A status chip (Prompt 52, v2 design pages 3 to 5, 8, 10, 13): a dot and its word, each kind its own wash. The word says it, never the colour
+   alone. Live is the primary's edge on white; Upcoming and Ended are grey; Blocked red; Warning amber; Ready green. */
+.chip[data-kind]::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chip[data-kind='live'] { background: var(--adm-surface); box-shadow: inset 0 0 0 1px var(--adm-primary); color: var(--adm-primary); }
+.chip[data-kind='upcoming'],
+.chip[data-kind='ended'] { background: var(--adm-chip); color: var(--adm-neutral-strong); }
+.chip[data-kind='blocked'] { background: var(--adm-danger-wash); color: var(--adm-danger); }
+.chip[data-kind='warning'] { background: var(--adm-warn-chip); color: var(--adm-warn-ink); }
+.chip[data-kind='ready'] { background: var(--adm-primary-wash); color: var(--adm-primary); }
+.chip[data-kind='ready']:has(> .icon)::before { display: none; }
 
 /* In a row (a question's type), a chip is as tall as its words. */
 .row__main .chip {
@@ -299,24 +315,37 @@ body.admin a:not(.btn) {
   cursor: default;
 }
 
-/* A switch (design pages 1, 7): a pill that says On or Off, filled with the primary when on, so never told by colour alone. It is 44 px high
-   (the design draws 32): a target is at least 44 px. */
+/* A switch (Prompt 52, v2 design pages 4 and 22): a small pill that says On or Off with its knob, filled with the primary when on, so never
+   told by colour alone. The design draws 38 by 20; it is 48 by 24 here, the least a target may be (axe's target size, D7). */
 .adm-switch {
+  position: relative;
   display: inline-flex;
+  flex: none;
   align-items: center;
-  justify-content: center;
-  min-width: 56px;
-  min-height: 44px;
-  padding: 0 var(--adm-s4);
+  justify-content: space-between;
+  gap: var(--adm-s1);
+  box-sizing: border-box;
+  min-width: 48px;
+  height: 24px;
+  padding: 0 var(--adm-s1);
   border: 1px solid var(--adm-line-strong);
   border-radius: 999px;
   background: var(--adm-surface);
   color: var(--adm-text-2);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--adm-fs-head);
+  line-height: 1;
   font-weight: var(--fw-semibold);
   cursor: pointer;
-  position: relative;
+}
+
+.adm-switch::before {
+  content: '';
+  order: -1;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--adm-line-strong);
 }
 
 .adm-switch[aria-checked='true'] {
@@ -325,9 +354,28 @@ body.admin a:not(.btn) {
   color: var(--adm-on-primary);
 }
 
+.adm-switch[aria-checked='true']::before {
+  order: 1;
+  background: var(--adm-on-primary);
+}
+
 .adm-switch:disabled {
   cursor: default;
   opacity: 0.6;
+}
+
+/* A setting read, not changed (a locked or another day's session): its word in a small grey pill. */
+.adm-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--adm-s2);
+  border-radius: 999px;
+  background: var(--adm-chip);
+  color: var(--adm-neutral-strong);
+  font-size: var(--adm-fs-head);
+  font-weight: var(--fw-semibold);
 }
 
 /* A setting on one row: its name and one line on the left, its switch on the right. */

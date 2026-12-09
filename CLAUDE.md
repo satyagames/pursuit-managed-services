@@ -71,8 +71,9 @@ On the Windows checkout the system Node is 20: run Node 22 from `.local/node22/n
    switch (decision B) numbers everyone "Guest 1", "Guest 2" through `withNamesHidden` (`lib/results/participant-names.js`) on every Results surface and export.
 8. **The counting rules are fixed** (`COUNTING_RULES` in `lib/exports/leader-report.js`, first answers only). Every number a chart shows comes from
    `lib/results/results-chart-model.js`; every chart colour from `migration/src/styles/results-tokens.css`.
-9. **CSV cells never start a formula** (`csvCell`). Right and wrong are a mark and a word, never colour alone. Body text at least 16 px, targets 44 px,
-   axe finds nothing (`npm run test:a11y`).
+9. **CSV cells never start a formula** (`csvCell`). Right and wrong are a mark and a word, never colour alone. On the participant page body text is at
+   least 16 px and targets 44 px; the admin page and Setup follow the design's sizes (D7, Prompt 52: 12 to 14 px text, 32 to 36 px controls). Every
+   pair of words is 4.5:1 and axe finds nothing on every page (`npm run test:a11y`).
 10. **User-visible words** use `APP_NAME` for the product name and match the existing screens; a change to them is a change of behaviour.
 11. **Documents state only what the code does.** `scripts/check-docs.js` (in `npm test`) fails on a dead path, link, anchor, script or list title.
 

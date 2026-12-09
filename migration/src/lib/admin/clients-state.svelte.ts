@@ -22,6 +22,8 @@ import {
 } from './admin-clients.js';
 import { liveStatus } from './admin-today.js';
 import { copyText, participantPageUrl, qrImage } from './admin-links.js';
+import { filterRows } from './clients-list.js';
+import { cleanTag, saveClientTags } from './client-tags.js';
 
 export type Client = {
   id: string; name: string; slug?: string; status?: string; logoUrl?: string | null; primaryColor?: string; secondaryColor?: string; createdAt?: string;
@@ -75,6 +77,13 @@ export function createClients(props: ClientsProps) {
   let eventTitle = $state('');
   let eventSubtitle = $state('');
   let welcomeLine = $state('');
+  /** (Prompt 52) The drawer's Industry and Region, saved as the client's tags (lib/admin/client-tags.js, with its audit line). */
+  let industry = $state('');
+  let region = $state('');
+  /** (Prompt 52, design page 14) The list's search and its two filters, in the page only. */
+  let query = $state('');
+  let industryFilter = $state('');
+  let statusFilter = $state('');
   let slugTouched = $state(false);
   let titleTouched = $state(false);
   /** More details: open when editing, shut for a new client; after that the person decides (an expression here was re-applied on each key). */
@@ -173,8 +182,10 @@ export function createClients(props: ClientsProps) {
   const rows = $derived(clientRows({ clients, sessions, sections, liveClientId }));
   /** Whether the role adds, edits and archives clients (the old Clients tab's action); a Designer or a Producer opens their clients' workspaces only. */
   const tabAllowedHere = $derived(!access || tabAllowed(access, 'clients'));
-  const where = $derived(pagerState({ total: rows.length, pageSize: PER_PAGE.clients, page }));
-  const shownRows = $derived(pageRows(rows, where));
+  /** (Prompt 52) The rows the search and the filters leave; the pager pages them. */
+  const listRows = $derived(filterRows(rows, { query: query, industry: industryFilter, status: statusFilter }));
+  const where = $derived(pagerState({ total: listRows.length, pageSize: PER_PAGE.clients, page }));
+  const shownRows = $derived(pageRows(listRows, where));
   /** A change of page: kept in the address, so a reload comes back to it. */
   function goToPage(next: number) {
     page = next;
@@ -263,6 +274,8 @@ export function createClients(props: ClientsProps) {
     eventTitle = form.eventTitle || (client ? '' : defaultEventTitle(form.name));
     eventSubtitle = form.eventSubtitle;
     welcomeLine = form.welcomeLine;
+    industry = cleanTag(client?.industry);
+    region = cleanTag(client?.region);
     slugTouched = Boolean(client);
     titleTouched = Boolean(client);
     moreOpen = Boolean(client);
@@ -291,8 +304,10 @@ export function createClients(props: ClientsProps) {
     const form = { name, slug, eventTitle, eventSubtitle, welcomeLine };
     try {
       const added = !editing;
-      if (editing) await updateClientRecord(dataService, editing, form, { slugLocked });
-      else await createClientRecord(dataService, form);
+      const saved = editing ? (await updateClientRecord(dataService, editing, form, { slugLocked }), editing) : ((await createClientRecord(dataService, form)) as Client | null) ?? null;
+      // (Prompt 52: the drawer's Industry and Region are the client's tags, saved as ClientAbout saves them, with their audit line.)
+      const tags = { industry: cleanTag(industry), region: cleanTag(region) };
+      if (saved && (tags.industry !== cleanTag(saved.industry) || tags.region !== cleanTag(saved.region))) await saveClientTags(dataService, access, { id: saved.id, industry: saved.industry ?? undefined, region: saved.region ?? undefined }, tags);
       editorOpen = false;
       onToast(`Saved ${form.name}`, 'success');
       await loader.refresh();
@@ -430,6 +445,10 @@ export function createClients(props: ClientsProps) {
     get workspaceHeading() { return workspaceHeading; }, set workspaceHeading(value) { workspaceHeading = value; }, get notice() { return notice; },
     get inWorkspace() { return inWorkspace; }, get tabsOf() { return tabsOf; }, write, openClient, openTab, onTabKey, get rows() { return rows; },
     get tabAllowedHere() { return tabAllowedHere; }, get where() { return where; }, get shownRows() { return shownRows; }, goToPage,
+    get listRows() { return listRows; }, get query() { return query; }, set query(value) { query = value; page = 1; },
+    get industryFilter() { return industryFilter; }, set industryFilter(value) { industryFilter = value; page = 1; },
+    get statusFilter() { return statusFilter; }, set statusFilter(value) { statusFilter = value; page = 1; },
+    get industry() { return industry; }, set industry(value) { industry = value; }, get region() { return region; }, set region(value) { region = value; },
     get slugLocked() { return slugLocked; }, get slugText() { return slugText; }, get problems() { return problems; },
     get loader() { return loader; }, confirmSample, openEditor, nameChanged, saveClient, changeStatus, removeClient, generateQr, paintQr,
     createNewToken, copyQrLink, statusOf, get onToast() { return onToast; }, get adminName() { return adminName; }, get access() { return access; },

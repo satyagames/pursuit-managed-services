@@ -1,0 +1,211 @@
+// Prompt 52, Phase 2 (the v2 design, pages 3 to 10): Today a day at a time. The navigator's days and words, a session's time ("9:30–10:00 AM"
+// once schema 10 gives it an end), the day's schedule in its groups (Live now, Upcoming, Ended) with the strip's counts and Previous sessions,
+// the day the page opens on, the selected session's phase, the one readiness chip (the selected row's only: the owner, 9 Dec 2026) and the
+// Session settings' lock (locked while live, the owner reversing D1; read only on another day, as drawn). Prompt 47's rules stay
+// (lib/admin/today-sessions.js): Today chooses among sessions that exist, and `mayRun` is the page's can(access, 'events.run', target).
+// Plain JS, no DOM (scripts/test-today-day.js). Reads nothing and writes nothing.
+import { sessionStatus, timeWords } from './today-sessions.js';
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** The calendar day of a yyyy-mm-dd, at noon UTC so no time zone moves it. @param {string} iso */
+const dateOf = (iso) => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`);
+
+/** yyyy-mm-dd, `days` later (or earlier). @param {string} iso @param {number} days */
+export function shiftDay(iso, days) {
+  const date = dateOf(iso);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** "Tue, 8 December 2026": the navigator's button. @param {string} iso */
+export function navDay(iso) {
+  const date = dateOf(iso);
+  return `${DAYS[date.getUTCDay()].slice(0, 3)}, ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+}
+
+/** "Wednesday, 9 December": the page's title on another day. @param {string} iso */
+export function longDay(iso) {
+  const date = dateOf(iso);
+  return `${DAYS[date.getUTCDay()]}, ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+}
+
+/** "Tuesday, 8 December 2026". @param {string} iso */
+export const fullDay = (iso) => `${longDay(iso)} ${dateOf(iso).getUTCFullYear()}`;
+
+/** 'today', 'past' or 'future'. @param {string} day @param {string} today */
+export const dayKind = (day, today) => (day === today ? 'today' : day < today ? 'past' : 'future');
+
+/** The page's title and its line (another day with no sessions: design page 9). @param {string} day @param {string} today @param {number} [total] */
+export function pageLines(day, today, total = 1) {
+  const kind = dayKind(day, today);
+  if (kind === 'today') return { title: 'Today', line: 'View the day’s sessions and prepare each one to go live.' };
+  if (total === 0) return { title: longDay(day), line: 'View the schedule for the selected date.' };
+  return { title: longDay(day), line: kind === 'future' ? 'View and prepare the sessions scheduled for this date.' : 'Review sessions from this date.' };
+}
+
+/** The place's time zone in words ("India Standard Time"), for the line under the navigator; '' when the browser does not say. */
+export function zoneWords(now = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-US', { timeZoneName: 'long' }).formatToParts(now).find((part) => part.type === 'timeZoneName')?.value ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** The zone's short name ("CST", "IST") when it is letters; '' for a GMT offset. @param {Date} [now] @param {string} [timeZone] */
+export function zoneShort(now = new Date(), timeZone = undefined) {
+  try {
+    const short = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short', timeZone }).formatToParts(now).find((part) => part.type === 'timeZoneName')?.value ?? '';
+    return /^[A-Z]{2,5}$/.test(short) ? short : '';
+  } catch {
+    return '';
+  }
+}
+
+const half = (words) => /^(\S+) ([AP]M)$/.exec(words);
+
+/**
+ * "9:30–10:00 AM", "11:30 AM–1:00 PM" with an end (schema 10's EndTime), else "9:30 AM"; '' without a start.
+ * @param {{ startTime?: string, endTime?: string }} session
+ */
+export function timeRange(session) {
+  const start = timeWords(session?.startTime);
+  const end = timeWords(session?.endTime);
+  if (!start || !end) return start;
+  const [a, b] = [half(start), half(end)];
+  return a && b && a[2] === b[2] ? `${a[1]}–${end}` : `${start}–${end}`;
+}
+
+/** "to 10:00 AM" under a row's start, or ''. @param {{ endTime?: string }} session */
+export const toLine = (session) => (timeWords(session?.endTime) ? `to ${timeWords(session.endTime)}` : '');
+
+const byTime = (a, b) => `${a.startTime || '99:99'}|${String(a.sequence ?? 0).padStart(4, '0')}|${a.id}`
+  .localeCompare(`${b.startTime || '99:99'}|${String(b.sequence ?? 0).padStart(4, '0')}|${b.id}`);
+
+/**
+ * The day's sessions the person may run, by time, in groups. Today: Live now and Upcoming, the ended ones in `previous` (the Previous sessions
+ * card). Another day: Upcoming or Ended in the schedule itself, nothing in `previous`. `counts` is the strip's (for the client shown).
+ * @param {{ sessions: any[], nameOf: (id: string) => string, day: string, today: string, liveId: string | null, clientId: string,
+ *   mayRun: (target: object) => boolean }} input
+ */
+export function daySchedule({ sessions, nameOf, day, today, liveId, clientId, mayRun }) {
+  const items = sessions
+    .filter((session) => session.date === day && (!clientId || session.clientId === clientId)
+      && mayRun({ clientId: session.clientId, sessionId: session.id, date: session.date }))
+    .sort(byTime)
+    .map((session) => {
+      const status = sessionStatus(session, liveId);
+      const stage = status === 'live' ? 'live' : status === 'ended' || day < today ? 'ended' : 'upcoming';
+      return { session, clientName: nameOf(session.clientId), stage };
+    });
+  const of = (stage) => items.filter((item) => item.stage === stage);
+  const counts = { total: items.length, live: of('live').length, upcoming: of('upcoming').length, ended: of('ended').length };
+  const groups = [
+    { id: 'live', label: 'Live now', items: of('live') },
+    { id: 'upcoming', label: 'Upcoming', items: of('upcoming') },
+    ...(day === today ? [] : [{ id: 'ended', label: 'Ended', items: of('ended') }]),
+  ].filter((group) => group.items.length > 0);
+  return { groups, previous: day === today ? of('ended') : [], counts };
+}
+
+/** The schedule card's line. @param {string} kind dayKind() @param {{ total: number, upcoming: number, ended: number }} counts */
+export function scheduleLine(kind, counts) {
+  if (counts.total === 0) return 'No sessions on this date.';
+  if (kind === 'future' || (counts.upcoming === counts.total && kind !== 'past')) return kind === 'today' ? 'Live and upcoming sessions' : 'All sessions on this date are upcoming.';
+  if (counts.ended === counts.total) return 'All sessions on this date have ended.';
+  return 'Live and upcoming sessions';
+}
+
+/** The session a day opens on: its live one, else its first upcoming, else its first; null for an empty day. */
+export function firstOfDay(schedule) {
+  const all = [...schedule.groups.flatMap((group) => group.items), ...schedule.previous];
+  return (all.find((item) => item.stage === 'live') ?? all.find((item) => item.stage === 'upcoming') ?? all[0])?.session ?? null;
+}
+
+/**
+ * The day the page opens on and what is selected there. Prompt 47's pick (live, else the next upcoming, else the remembered one) is kept when it
+ * is today's; else today's own first session is selected; when today has none the pick stays and the page opens on its day.
+ * @param {{ sessions: any[], nameOf: (id: string) => string, today: string, liveId: string | null, mayRun: (target: object) => boolean,
+ *   pick: { clientId: string, sessionId: string } }} input
+ */
+export function openingPick({ sessions, nameOf, today, liveId, mayRun, pick }) {
+  const picked = sessions.find((session) => session.id === pick.sessionId);
+  if (picked?.date === today) return { day: today, pick };
+  const first = firstOfDay(daySchedule({ sessions, nameOf, day: today, today, liveId, clientId: '', mayRun }));
+  if (first) return { day: today, pick: { clientId: first.clientId, sessionId: first.id } };
+  return { day: picked?.date || today, pick };
+}
+
+/**
+ * The selected session's phase: 'live'; 'prepare' (today's, not started: readiness and Go live); 'future' (a later day: its scheduled start);
+ * 'ended'; 'missed' (an earlier day, never run); '' for none.
+ * @param {{ session: any, liveId: string | null, today: string }} input
+ */
+export function selectedPhase({ session, liveId, today }) {
+  if (!session) return '';
+  const status = sessionStatus(session, liveId);
+  if (status === 'live') return 'live';
+  if (status === 'ended') return 'ended';
+  if (session.date && session.date > today) return 'future';
+  if (session.date && session.date < today) return 'missed';
+  return 'prepare';
+}
+
+/** The selected row's chip from its checks, or null while they run. @param {{ inputsBusy: boolean, blockers: number, warnings: number }} counts */
+export function readinessChip({ inputsBusy, blockers, warnings }) {
+  if (inputsBusy) return null;
+  if (blockers > 0) return { kind: 'blocked', word: 'Blocked' };
+  if (warnings > 0) return { kind: 'warning', word: 'Warning' };
+  return { kind: 'ready', word: 'Ready' };
+}
+
+const SETTINGS_LINES = {
+  prepare: 'Changes save automatically. Settings lock when this session goes live.',
+  live: 'Settings are locked while this session is live.',
+  future: 'Review the settings for this upcoming session.',
+  ended: 'Settings used for this session.',
+  missed: 'Settings used for this session.',
+};
+
+/** Whether Session settings can be changed, and the card's line. @param {string} phase selectedPhase() @param {boolean} mayChange */
+export function settingsState(phase, mayChange) {
+  return { editable: phase === 'prepare' && mayChange, line: SETTINGS_LINES[phase] ?? '' };
+}
+
+const ISSUES = (count) => (count === 1 ? 'the blocking issue' : count === 2 ? 'both blocking issues' : `the ${count} blocking issues`);
+
+/**
+ * The readiness head of today's session before it goes live (design pages 4 and 5): its title, its line and its tone.
+ * @param {{ inputsBusy: boolean, blockers: number, warnings: number }} counts
+ */
+export function readyWords({ inputsBusy, blockers, warnings }) {
+  if (inputsBusy) return { title: 'Checking…', detail: 'Reading what the session needs.', tone: 'busy' };
+  if (blockers > 0) return { title: 'Launch blocked', detail: `Resolve ${ISSUES(blockers)}, then check again to enable Go live.`, tone: 'blocker' };
+  if (warnings > 0) {
+    return {
+      title: warnings === 1 ? 'Ready with a warning' : `Ready with ${warnings} warnings`,
+      detail: `No blockers. You can go live without resolving the warning${warnings === 1 ? '' : 's'}.`,
+      tone: 'warning',
+    };
+  }
+  return { title: 'Ready to go live', detail: 'Every check passed.', tone: 'pass' };
+}
+
+/** "5 of 6 passed". @param {number} passed @param {number} total */
+export const passedWords = (passed, total) => `${passed} of ${total} passed`;
+
+const zoned = (words, zone) => (words && zone ? `${words} ${zone}` : words);
+
+/** "Wednesday, 9 December at 9:30 AM CT" (a later day's session). @param {{ date?: string, startTime?: string }} session @param {string} zone */
+export function startWords(session, zone) {
+  const start = timeWords(session?.startTime);
+  return start ? `${longDay(String(session.date))} at ${zoned(start, zone)}` : longDay(String(session?.date));
+}
+
+/** "Scheduled for Monday, 7 December, 9:30–10:00 AM CT." @param {{ date?: string, startTime?: string, endTime?: string }} session @param {string} zone */
+export function scheduledWords(session, zone) {
+  const range = timeRange(session);
+  return `Scheduled for ${longDay(String(session?.date))}${range ? `, ${zoned(range, zone)}` : ''}.`;
+}

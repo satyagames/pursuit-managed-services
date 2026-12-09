@@ -3,7 +3,7 @@
 
   // A confirmation the facilitator reads before anything changes. A real <dialog> opened with
   // showModal(): the page behind is inert, Escape cancels, and focus starts on Cancel so that Enter
-  // never confirms by accident. Phase 16 (Delete session... on Results) added what an action with no undo needs, each optional so the
+  // never confirms by accident. Prompt 52: the v2 design's dialog look (Modal.svelte's), 520 px, the corners 12 px, the bar at 52% behind it. Phase 16 (Delete session... on Results) added what an action with no undo needs, each optional so the
   // other uses are as they were: `tone` 'danger' for the confirming button, `status` (progress, in a status region), `error` (in an alert),
   // and `children`, shown under the points (Results puts the leader report's buttons there). `confirmText`, when given, must be typed
   // before the confirming button works: more friction for an action with no undo, off unless a screen asks for it (DECISIONS.md).
@@ -57,32 +57,33 @@
 
 <style>
   .confirm {
-    width: min(34rem, calc(100vw - 2rem));
+    width: min(var(--adm-dialog-w), calc(100vw - 2rem));
     max-height: calc(100dvh - 2rem);
     padding: 0;
     overflow: auto;
     border: 0;
-    border-radius: 1rem;
+    border-radius: var(--adm-radius);
     color: var(--adm-ink);
     background: var(--adm-card);
     box-shadow: var(--adm-shadow-dialog);
   }
 
   .confirm::backdrop {
-    background: var(--adm-scrim);
+    background: var(--adm-scrim-dialog);
   }
 
   .confirm__body {
     display: grid;
-    gap: 0.9rem;
-    padding: 1.5rem;
+    gap: var(--adm-s4);
+    padding: var(--adm-s5);
   }
 
   h2 {
     margin: 0;
-    font-size: 1.35rem;
+    font-size: var(--adm-fs-title);
     font-weight: var(--fw-bold);
-    line-height: 1.25;
+    line-height: var(--adm-lh-title);
+    letter-spacing: -0.01em;
   }
 
   .confirm__lead {
@@ -124,7 +125,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 0.6rem;
-    margin-top: 0.4rem;
+    gap: var(--adm-s3);
+    margin-top: var(--adm-s2);
   }
 </style>

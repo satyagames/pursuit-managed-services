@@ -1,15 +1,20 @@
 <script lang="ts">
-  // Today (Prompt 45, design pages 1 and 2): where the day stands, the client and session to go live with, readiness, Previous sessions, Session
-  // settings and Share. Its state and actions are lib/admin/today-state.svelte.ts (Prompt 51, Phase D), its rules lib/admin/today-view.js,
+  // Today (Prompt 52, v2 design pages 3 to 10): a day at a time. The head (Session management, the day's title and line, the date navigator and
+  // the place's time zone), the stats strip (Total sessions, Live now, Upcoming, Ended), then the Day schedule (Live now, Upcoming, and on another
+  // day Ended; its rows select a session; only the selected one shows its readiness, the owner, 9 Dec 2026) with Previous sessions under it, and
+  // beside them the selected session (live, ready to prepare with its checks, scheduled, or ended), its Session settings (locked while live) and
+  // Share session. Prompt 47's choosing is kept: the client picker is the "All clients" filter and the session picker the schedule's rows, the same
+  // default selection and remembered pick (lib/admin/today-day.js openingPick); the date navigator filters what Today already read, so moving a day
+  // costs no request. Its state and actions are lib/admin/today-state.svelte.ts, its rules lib/admin/today-day.js, today-view.js,
   // today-sessions.js and admin-today.js; this file is its markup and its sheet.
   import Icon from './Icon.svelte';
   import { notLiveText } from '../lib/admin/admin-today.js';
-  import { NO_SESSIONS, sessionOptionLabel, statusWords } from '../lib/admin/today-sessions.js';
-  import { goLiveLabel, sinceText, todayLines } from '../lib/admin/today-view.js';
-  import { ADD, createToday, type Client, type Session, type TodayProps } from '../lib/admin/today-state.svelte.js';
+  import { NO_SESSIONS, sessionName } from '../lib/admin/today-sessions.js';
+  import { goLiveLabel, sinceText } from '../lib/admin/today-view.js';
+  import { dayKind, fullDay, navDay, passedWords, scheduleLine, scheduledWords, shiftDay, startWords, timeRange, toLine, zoneShort, zoneWords } from '../lib/admin/today-day.js';
+  import { createToday, type Client, type Session, type TodayProps } from '../lib/admin/today-state.svelte.js';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import TodayControls from './TodayControls.svelte';
-  import Lines from './ui/Lines.svelte';
   import TodayPicker from './TodayPicker.svelte';
   import TodayReadiness from './TodayReadiness.svelte';
   import TodaySessions from './TodaySessions.svelte';
@@ -23,49 +28,61 @@
   // (The props object itself, not a value read from it: the state reads access and the callbacks from it when it needs them.)
   // svelte-ignore state_referenced_locally
   const t = createToday(props);
+
+  const zone = zoneShort();
+  const zoneName = zoneWords();
+  const STAGE: Record<string, string> = { live: 'Live', upcoming: 'Upcoming', ended: 'Ended' };
+  const PHASE_CHIP: Record<string, { kind: string; word: string }> = {
+    live: { kind: 'live', word: 'Live' }, future: { kind: 'upcoming', word: 'Upcoming' }, ended: { kind: 'ended', word: 'Ended' },
+    missed: { kind: 'ended', word: 'Not run' },
+  };
+  const kind = $derived(dayKind(t.day, t.today));
+  const scheduleItems = $derived(t.schedule.groups.flatMap((group) => group.items));
+  let dateField = $state<HTMLInputElement>();
+
+  /** The calendar button opens the browser's own date picker (a real date field under it). */
+  function pickDate() {
+    try { dateField?.showPicker(); } catch { dateField?.focus(); }
+  }
+
+  /** In the schedule the arrows move between its rows (each a button; Enter or a click selects). */
+  function onRowsKey(event: KeyboardEvent) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const rows = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('button.slot')];
+    const at = rows.indexOf(document.activeElement as HTMLButtonElement);
+    if (at < 0) return;
+    event.preventDefault();
+    rows[(at + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]?.focus();
+  }
 </script>
 
 <section class="today" aria-busy={!t.loaded || t.busy}>
-  <!-- Prompt 45 (design pages 1 and 2): the head (Today, where the day stands, and the session to go live with its chip); then the readiness card
-       (Check again, Go live or End session), Previous sessions; beside them Session settings and Share. No bottom bar. -->
   <header class="today__head">
     <div class="today__title">
-      <h2>Today</h2>
-      <p class="muted page-desc" data-testid="today-line"><Lines lines={todayLines(t.status.live)} /></p>
-      {#if t.loaded && !t.loadError && !t.status.live && t.status.reason !== 'no-session'}<p class="muted small">{notLiveText(t.status)}</p>{/if}
+      <p class="today__eyebrow">Session management</p>
+      <h2 data-testid="today-title">{t.pageView.title}</h2>
+      <p class="muted page-desc" data-testid="today-line">{t.pageView.line}</p>
+      {#if t.loaded && !t.loadError && kind === 'today' && !t.status.live && t.status.reason !== 'no-session'}<p class="muted small">{notLiveText(t.status)}</p>{/if}
       {#if t.pollError}<p class="muted small" role="status">Could not refresh just now ({t.pollError}). Trying again in a few seconds.</p>{/if}
     </div>
-    {#if t.loaded && !t.loadError}
-      <section class="today__session" aria-labelledby="golive-heading">
-        <div class="session__top">
-          <h3 id="golive-heading" class="adm-label">Session</h3>
-          <!-- Prompt 47: the selected session's status (Upcoming, Live | N participants, In progress, Ended); none without a selection. -->
-          {#if t.pillKind}<span class="chip pill" data-kind={t.pillKind} role="status" data-testid="session-pill" title={t.pillKind === 'live' ? `Live since ${sinceText(t.status.since, t.today)}` : undefined}><span class="sr-only">Session status:</span> {statusWords(t.pillKind, t.participants)}</span>{/if}
-        </div>
-        {#if t.groups.length === 0}
-          <p class="muted">There are no active clients yet. <button class="link" type="button" onclick={() => props.onNavigate('clients')}>Add one on Clients</button>.</p>
-        {:else}
-          <div class="pickers">
-            <TodayPicker id="today-client" label="Client" value={t.clientId} text={t.client?.name ?? ''} placeholder="Choose a client" disabled={t.busy}
-              groups={t.groups.map((group) => ({ label: group.label, options: group.clients.map((entry) => ({ id: entry.id, label: entry.name, chip: entry.chip, kind: entry.chip === 'Live' ? 'live' : entry.chip ? 'upcoming' : '' })) }))}
-              onChoose={t.pickClient} />
-            <TodayPicker id="today-session" label="Session" value={t.sessionId} text={t.target && t.client ? sessionOptionLabel(t.target, t.client.name) : ''} placeholder={NO_SESSIONS.placeholder} disabled={t.busy || !t.client}
-              groups={[{ options: t.options.length ? t.options : [{ id: ADD, label: NO_SESSIONS.add }] }]} onChoose={t.pickSession} />
-          </div>
-          {#if t.why}<p class="why" id="go-live-why" role="status" data-testid="go-live-why">{t.why}</p>{/if}
-          {#if t.oneLive}<p class="why" data-testid="one-live">{t.oneLive}</p>{/if}
-          {#if t.linkNotice}<p class="why" role="status" data-testid="link-notice">{t.linkNotice}</p>{/if}
-          {#if t.verified}<p class="verified" role="status">{t.verified}</p>{/if}
-          {#if t.problem}<p class="error" role="alert">{t.problem}</p>{/if}
-        {/if}
-      </section>
-    {/if}
+    <div class="today__when">
+      <nav class="datenav" aria-label="Date">
+        <button class="btn datenav__step" type="button" aria-label="Previous day" title="Previous day" onclick={() => t.showDay(shiftDay(t.day, -1))} disabled={!t.loaded}><Icon name="chevron-left" size={16} /></button>
+        <span class="datenav__pick">
+          <button class="btn datenav__day" type="button" data-testid="today-date" aria-label={`Date: ${fullDay(t.day)}. Choose another date`} onclick={pickDate} disabled={!t.loaded}><Icon name="calendar" size={16} />{navDay(t.day)}</button>
+          <input bind:this={dateField} class="datenav__field" type="date" tabindex="-1" aria-hidden="true" value={t.day} onchange={(event) => { const value = (event.currentTarget as HTMLInputElement).value; if (value) t.showDay(value); }} />
+        </span>
+        <button class="btn datenav__step" type="button" aria-label="Next day" title="Next day" onclick={() => t.showDay(shiftDay(t.day, 1))} disabled={!t.loaded}><Icon name="chevron-right" size={16} /></button>
+        <button class="btn" type="button" data-testid="today-today" onclick={() => t.showDay(t.today)} disabled={!t.loaded} aria-pressed={kind === 'today'}>Today</button>
+      </nav>
+      {#if zoneName}<p class="muted small today__zone"><Icon name="clock" size={16} />{zoneName}</p>{/if}
+    </div>
   </header>
 
   {#if !t.loaded}
     <div class="today__grid" aria-hidden="true">
-      <div class="today__main"><div class="adm-card adm-skeleton"><span></span><span></span><span></span></div><div class="adm-card adm-skeleton"><span></span><span></span><span></span><span></span></div></div>
-      <div class="today__side"><div class="adm-card adm-skeleton"><span></span><span></span><span></span></div></div>
+      <div class="today__main"><div class="adm-card adm-skeleton"><span></span><span></span><span></span><span></span></div></div>
+      <div class="today__side" use:stickyIfFits><div class="adm-card adm-skeleton"><span></span><span></span><span></span></div></div>
     </div>
     <p class="sr-only" role="status">Loading Today...</p>
   {:else if t.loadError}
@@ -78,54 +95,162 @@
       </div>
     </div>
   {:else}
+    <dl class="stats" data-testid="today-stats">
+      <div><dt>Total sessions</dt><dd>{t.schedule.counts.total}</dd></div>
+      <div class="stats__live"><dt>Live now</dt><dd>{t.schedule.counts.live}</dd></div>
+      <div><dt>Upcoming</dt><dd>{t.schedule.counts.upcoming}</dd></div>
+      <div><dt>Ended</dt><dd>{t.schedule.counts.ended}</dd></div>
+    </dl>
+
     <div class="today__grid">
       <div class="today__main">
-        <section class="card-panel" aria-labelledby="ready-heading" data-live={t.status.live}>
-          <div class="ready__head">
-            <div data-testid="readiness-summary" data-tone={t.head.tone}>
-              <h3 id="ready-heading">{t.head.title}</h3>
-              <p class="muted">{t.head.detail}{t.client ? ` For ${t.client.name}.` : ''}</p>
+        <section class="card-panel schedule" aria-labelledby="schedule-heading">
+          <div class="tcard__head">
+            <div>
+              <h3 id="schedule-heading">Day schedule</h3>
+              {#if t.groups.length > 0 && (t.schedule.counts.total > 0 || t.clientFilter)}<p class="muted card-sub" data-testid="schedule-line">{scheduleLine(kind, t.schedule.counts)}</p>{/if}
             </div>
-            <div class="ready__actions">
-              <button class="btn" type="button" onclick={() => void t.recheckInputs({ everything: true })} disabled={t.busy || t.inputsBusy}>Check again</button>
-              {#if t.endable}<button class="btn btn--danger" type="button" data-testid="end-session" onclick={() => void t.endIt(t.endable!)} disabled={t.controlsBusy}>End session</button>{/if}
-              {#if !t.alreadyLive}
-                <button class="btn btn--primary" type="button" data-testid="go-live" onclick={() => void t.attempt(t.goLiveWanted())} disabled={!t.canGo} aria-describedby={t.why ? 'go-live-why' : undefined}>{goLiveLabel({ goingLive: t.goingLive, checking: t.checking, alreadyLive: t.alreadyLive })}</button>
-              {/if}
-            </div>
+            {#if t.filterClients.length > 1 && (t.schedule.counts.total > 0 || t.clientFilter)}
+              <div class="schedule__filter">
+                <TodayPicker id="today-client" label="Client" value={t.clientFilter} text={t.clientFilter ? t.nameOf(t.clientFilter) : 'All clients'} placeholder="All clients" disabled={t.busy}
+                  groups={[{ options: [{ id: '', label: 'All clients' }, ...t.filterClients.map((entry) => ({ id: entry.id, label: entry.name }))] }]}
+                  onChoose={t.filterClient} />
+              </div>
+            {/if}
           </div>
-          <TodayReadiness rows={t.rows} busy={t.busy} onRowAction={t.rowAction} />
+          {#if t.groups.length === 0}
+            <p class="muted">There are no active clients yet. <button class="link" type="button" onclick={() => props.onNavigate('clients')}>Add one on Clients</button>.</p>
+          {:else if scheduleItems.length === 0}
+            <div class="empty" data-testid="schedule-empty">
+              <span class="empty__mark"><Icon name="calendar" /></span>
+              <strong>{t.clientFilter ? `No sessions for ${t.nameOf(t.clientFilter)}` : kind === 'today' && t.schedule.previous.length ? 'Every session today has ended' : 'No sessions scheduled'}</strong>
+              <p class="muted small">Use the date controls above to view another day.</p>
+              {#if kind !== 'past'}<button class="link" type="button" onclick={() => props.onNavigate('clients')}>{NO_SESSIONS.add}</button>{/if}
+            </div>
+          {:else}
+            <div class="slots__head" aria-hidden="true"><span>Time{zone ? ` (${zone})` : ''}</span><span>Session / client</span><span>Status</span></div>
+            <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+            <div class="slots" role="group" aria-labelledby="schedule-heading" onkeydown={onRowsKey}>
+              {#each t.schedule.groups as group (group.id)}
+                <h4 class="slots__group" class:slots__group--live={group.id === 'live'} id="slots-{group.id}">{group.label}</h4>
+                <ul class="slots__list" aria-labelledby="slots-{group.id}">
+                  {#each group.items as item (item.session.id)}
+                    {@const selected = item.session.id === t.sessionId}
+                    {@const chip = selected && t.chip ? t.chip : { kind: item.stage, word: STAGE[item.stage] }}
+                    <li>
+                      <button class="slot" class:slot--selected={selected} type="button" aria-current={selected ? 'true' : undefined} data-session={item.session.id} data-stage={item.stage}
+                        onclick={() => { if (!selected) void t.select(item.session.clientId, item.session.id); }}>
+                        <span class="slot__time"><strong>{timeRange({ startTime: item.session.startTime }) || 'Any time'}</strong>{#if toLine(item.session)}<span class="small">{toLine(item.session)}</span>{/if}</span>
+                        <span class="slot__what"><strong>{sessionName(item.session, item.clientName)}</strong><span class="small">{item.clientName}</span></span>
+                        <span class="chip slot__chip" data-kind={chip.kind} data-testid={selected ? 'row-readiness' : undefined}>{chip.word}</span>
+                        <span class="slot__go" aria-hidden="true"><Icon name="chevron-right" size={16} /></span>
+                      </button>
+                    </li>
+                  {/each}
+                </ul>
+              {/each}
+            </div>
+          {/if}
         </section>
 
-        {#if t.otherSessions.length > 0}
-          <details class="card-panel others" open>
-            <summary>
-              <span><h3>Previous sessions</h3><span class="muted">Ended sessions can be reopened to view or run again.</span></span>
-              <span class="others__chevron"><Icon name="chevron-down" /></span>
-            </summary>
+        {#if t.schedule.previous.length > 0}
+          <section class="card-panel" aria-labelledby="previous-heading">
+            <div class="tcard__head">
+              <div>
+                <h3 id="previous-heading">Previous sessions</h3>
+                <p class="muted card-sub">Ended on {fullDay(t.day)}</p>
+              </div>
+              <span class="chip" data-kind="ended">{t.schedule.previous.length} ended</span>
+            </div>
             <TodaySessions
-              sessions={t.otherSessions} all={t.allSessions} busy={t.busy} nameOf={t.nameOf} canMakeLive={(session) => t.sessionWanted(session as Session) !== null}
+              items={t.schedule.previous} busy={t.busy} mayReopen={(session) => t.sessionWanted(session as Session) !== null}
+              onView={(session) => props.onLiveDisplay(session.id)} onToast={props.onToast}
               onReopen={(session) => void t.reopenIt(session as Session).then(() => t.select(session.clientId, session.id))}
-              onMakeLive={(session) => { void t.select(session.clientId, session.id); void t.attempt(t.sessionWanted(session as Session)); }} onShowAll={() => { t.allSessions = true; }}
             />
-          </details>
+          </section>
         {/if}
       </div>
 
-      <div class="today__side" use:stickyIfFits>
-        <section class="card-panel controls" aria-labelledby="controls-heading">
-          <TodayControls
-            controlSession={t.controlSession} controlClient={t.controlClient} owner={t.controlSession ? t.nameOf(t.controlSession.clientId) : ''} live={t.status.live} controlsBusy={t.controlsBusy}
-            mayChange={t.mayChange} saveError={t.saveError} onRetry={() => t.retrySetting()}
-            onSetMode={(mode) => void t.setMode(mode)} onSetFlow={(flow) => void t.setFlow(flow)} onSetCheck={(on) => void t.setCheck(on)}
-            onMotionSaved={(written) => { t.clients = t.clients.map((entry) => (entry.id === written.id ? { ...entry, theme: written.theme as Client['theme'] } : entry)); }} onToast={props.onToast}
-          />
-        </section>
+      <div class="today__side">
+        {#if !t.target}
+          <section class="card-panel side__empty" aria-labelledby="details-heading">
+            <h3 id="details-heading">Session details</h3>
+            <div class="empty">
+              <strong>No session selected</strong>
+              <p class="muted small">Session details appear here when you select a session.</p>
+            </div>
+            {#if t.linkNotice}<p class="why" role="status" data-testid="link-notice">{t.linkNotice}</p>{/if}
+          </section>
+        {:else}
+          <section class="card-panel selected" aria-labelledby="golive-heading" data-live={t.status.live} data-phase={t.phase}>
+            <div class="tcard__head">
+              <div>
+                <p class="today__eyebrow">Selected session</p>
+                <h3 id="golive-heading" class="selected__title">{sessionName(t.target, t.client?.name ?? '')}</h3>
+                <p class="muted card-sub">{[t.client?.name, [timeRange(t.target), zone].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</p>
+              </div>
+              <div class="selected__actions">
+                {#if t.phase === 'prepare'}
+                  <button class="btn" type="button" onclick={() => void t.recheckInputs({ everything: true })} disabled={t.busy || t.inputsBusy}><Icon name="refresh" size={16} />Check again</button>
+                  <button class="btn btn--primary" type="button" data-testid="go-live" onclick={() => void t.attempt(t.goLiveWanted())} disabled={!t.canGo} aria-describedby={t.why ? 'go-live-why' : undefined}>{goLiveLabel({ goingLive: t.goingLive, checking: t.checking, alreadyLive: t.alreadyLive })}</button>
+                {:else if PHASE_CHIP[t.phase]}
+                  <span class="chip pill" data-kind={PHASE_CHIP[t.phase].kind} role="status" data-testid="session-pill"><span class="sr-only">Session status:</span> {PHASE_CHIP[t.phase].word}</span>
+                {/if}
+                {#if t.endable && t.phase === 'live'}<button class="btn btn--danger" type="button" data-testid="end-session" onclick={() => void t.endIt(t.endable!)} disabled={t.controlsBusy}>End session</button>{/if}
+                {#if t.phase === 'ended' && t.sessionWanted(t.target) !== null}<button class="btn" type="button" onclick={() => void t.reopenIt(t.target!)} disabled={t.busy}><Icon name="refresh" size={16} />Reopen</button>{/if}
+              </div>
+            </div>
 
-        {#if t.status.live && t.status.session}
+            {#if t.phase === 'live'}
+              <div class="state state--live" data-testid="readiness-summary" data-tone="live">
+                <Icon name="check" size={18} />
+                <div><p class="state__label">In progress</p><strong>This session is live</strong>
+                  <p>Started at {sinceText(t.status.since, t.today)}{zone ? ` ${zone}` : ''} · {t.participants} participant{t.participants === 1 ? '' : 's'}. Share the participant link or open the room display below.</p></div>
+              </div>
+            {:else if t.phase === 'prepare'}
+              <div class="ready__head" data-testid="readiness-summary" data-tone={t.ready.tone}>
+                <div>
+                  <h4 id="ready-heading">{t.ready.title}</h4>
+                  <p class="muted small">{t.ready.detail}</p>
+                </div>
+                {#if !t.inputsBusy && t.rows.length}<span class="chip" data-kind="ready"><Icon name="check" size={16} />{passedWords(t.rows.filter((row) => row.level === 'pass').length, t.rows.length)}</span>{/if}
+              </div>
+              <TodayReadiness rows={t.rows} busy={t.busy} onRowAction={t.rowAction} />
+            {:else if t.phase === 'future'}
+              <div class="state">
+                <Icon name="clock" size={18} />
+                <div><p class="state__label">Scheduled start</p><strong>{startWords(t.target, zone)}</strong>
+                  <p>This session hasn’t started. Find the participant link in Share session below.</p></div>
+              </div>
+            {:else}
+              <div class="state">
+                <Icon name="clock" size={18} />
+                <div><p class="state__label">Session status</p><strong>{t.phase === 'ended' ? 'This session has ended' : 'This session did not go live'}</strong>
+                  <p>{scheduledWords(t.target, zone)}</p></div>
+              </div>
+            {/if}
+            {#if t.why && t.phase === 'prepare'}<p class="why" id="go-live-why" role="status" data-testid="go-live-why">{t.why}</p>{/if}
+            {#if t.oneLive && t.phase === 'prepare'}<p class="why" data-testid="one-live">{t.oneLive}</p>{/if}
+            {#if t.linkNotice}<p class="why" role="status" data-testid="link-notice">{t.linkNotice}</p>{/if}
+            {#if t.verified}<p class="verified" role="status">{t.verified}</p>{/if}
+            {#if t.problem}<p class="error" role="alert">{t.problem}</p>{/if}
+          </section>
+
+          <section class="card-panel controls" aria-labelledby="controls-heading">
+            <TodayControls
+              session={t.target} client={t.client} editable={t.settingsView.editable} line={t.settingsView.line} controlsBusy={t.controlsBusy}
+              saveError={t.saveError} onRetry={() => t.retrySetting()}
+              onSetMode={(mode) => void t.setMode(mode)} onSetFlow={(flow) => void t.setFlow(flow)} onSetCheck={(on) => void t.setCheck(on)}
+              onMotionSaved={(written) => { t.clients = t.clients.map((entry) => (entry.id === written.id ? { ...entry, theme: written.theme as Client['theme'] } : entry)); }} onToast={props.onToast}
+            />
+          </section>
+
           <section class="card-panel share" aria-labelledby="share-heading">
-            <h3 id="share-heading">Share</h3>
-            <TodayShare shareUrl={t.shareUrl} shareQr={t.shareQr} wallUrl={t.wallUrl} onLive={() => props.onLiveDisplay(t.status.session!.id)} onToast={props.onToast} />
+            <div>
+              <h3 id="share-heading">Share session</h3>
+              <p class="muted card-sub">These links are for {sessionName(t.target, t.client?.name ?? '')} only.</p>
+            </div>
+            <TodayShare sessionId={t.target.id} shareUrl={t.shareUrl} live={t.phase === 'live'} onLive={() => props.onLiveDisplay(t.target!.id)} onToast={props.onToast} />
           </section>
         {/if}
       </div>
@@ -151,17 +276,20 @@
     gap: var(--adm-s5);
   }
 
-  /* The head (design page 1): the title and its line on the left, the session picker on the right. */
+  /* The head (design pages 3, 8 to 10): the eyebrow, the day's title and its line on the left; the date navigator and the time zone on the right. */
   .today__head {
-    display: grid;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
     gap: var(--adm-s4) var(--adm-gutter);
-    align-items: start;
   }
 
   .today__title {
     display: grid;
     gap: var(--adm-s2);
     align-content: start;
+    min-width: 0;
   }
 
   .today__title h2 {
@@ -169,76 +297,125 @@
     font-size: var(--adm-fs-display);
     line-height: var(--adm-lh-display);
     font-weight: var(--fw-bold);
+    letter-spacing: -0.02em;
   }
 
   .today__title p {
     margin: 0;
   }
 
-  .today__session {
-    display: grid;
-    gap: var(--adm-s3);
-  }
-
-  .session__top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--adm-s3);
-  }
-
-  .session__top h3 {
+  .today__eyebrow {
     margin: 0;
-    font-size: var(--adm-fs-label);
-    line-height: var(--adm-lh-label);
+    color: var(--adm-primary);
+    font-size: var(--adm-fs-head);
+    font-weight: var(--fw-bold);
+    letter-spacing: 0.06em;
     text-transform: uppercase;
   }
 
-  .pill {
-    min-height: 32px;
-    font-size: 1rem;
-  }
-
-  .pickers {
+  .today__when {
     display: grid;
-    gap: var(--adm-s4);
+    gap: var(--adm-s2);
+    justify-items: end;
   }
 
-  @media (min-width: 1100px) {
-    .pickers {
-      grid-template-columns: 1fr 1fr;
-    }
+  .datenav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--adm-s2);
   }
 
-  .why {
+  /* (The design's 36 px buttons, D7; the rest of the admin page's take them in Phase 8's sweep.) */
+  .today :global(.btn) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--adm-s2);
+    min-height: var(--adm-control-h);
+    padding: 0 var(--adm-s4);
+    border-color: var(--adm-line);
+    font-size: var(--adm-fs-body);
+  }
+
+  .today :global(.btn--primary) {
+    border-color: var(--adm-primary);
+  }
+
+  .today :global(.btn--danger) {
+    border-color: var(--adm-danger);
+  }
+
+  .datenav .datenav__step {
+    width: var(--adm-control-h);
+    padding: 0;
+  }
+
+  .datenav__pick {
+    position: relative;
+    display: inline-flex;
+  }
+
+  /* (One width for every date, so the arrows do not move under the pointer.) */
+  .datenav .datenav__day {
+    min-width: 13.5rem;
+  }
+
+  /* (The browser's date field, under the calendar button: showPicker() opens it there; it is never seen or tabbed to.) */
+  .datenav__field {
+    position: absolute;
+    inset: auto 0 0;
+    width: 100%;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .today__zone {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--adm-s1);
     margin: 0;
-    color: var(--adm-muted);
   }
 
-  .verified,
-  .error {
+  /* The stats strip (design page 3): four figures in one card, a rule between them. */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
     margin: 0;
-    padding: 0.6rem 0.9rem;
-    border-radius: 0.6rem;
-    color: var(--adm-ok-ink);
-    background: var(--adm-ok-bg);
+    padding: var(--adm-s3) 0;
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius);
+    background: var(--adm-surface);
+  }
+
+  .stats > div {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    align-items: baseline;
+    gap: var(--adm-s3);
+    padding: 0 var(--adm-s4);
+  }
+
+  .stats > div + div {
+    border-left: 1px solid var(--adm-line);
+  }
+
+  .stats dt {
+    color: var(--adm-text-2);
+    font-size: var(--adm-fs-body);
     font-weight: var(--fw-semibold);
   }
 
-  .error {
-    color: var(--adm-bad-ink);
-    background: var(--adm-bad-bg);
-    font-weight: inherit;
+  .stats dd {
+    margin: 0;
+    font-size: var(--adm-fs-figure);
+    line-height: var(--adm-lh-figure);
+    font-weight: var(--fw-bold);
   }
 
-  .link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--adm-link);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
+  .stats__live dd {
+    color: var(--adm-primary);
   }
 
   .today__grid {
@@ -255,27 +432,10 @@
     min-width: 0;
   }
 
-  /* 7 + 5 of the page's 12 columns from 1,000 px (the design's two columns), one column under it. */
+  /* The design's two columns, 548 + 708 of 1,280 (about 3 : 4), from 1,000 px; one column under it. */
   @media (min-width: 1000px) {
-    .today__head,
     .today__grid {
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-    }
-
-    .today__main {
-      grid-column: span 7;
-    }
-
-    .today__side {
-      grid-column: span 5;
-    }
-
-    .today__title {
-      grid-column: span 5;
-    }
-
-    .today__session {
-      grid-column: span 7;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 4fr);
     }
 
     /* The side column stays under the bar as the page scrolls, only while all of it fits the window (lib/admin/sticky-fit.js). */
@@ -296,9 +456,230 @@
 
   h3 {
     margin: 0;
-    font-size: var(--adm-fs-title);
-    line-height: var(--adm-lh-title);
+    font-size: var(--adm-fs-h2);
+    line-height: 1.75rem;
     font-weight: var(--fw-bold);
+  }
+
+  .tcard__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--adm-s3);
+  }
+
+  .tcard__head > div:first-child {
+    flex: 1 1 14rem;
+    display: grid;
+    gap: var(--adm-s1);
+    min-width: 0;
+  }
+
+  .tcard__head p,
+  .card-sub {
+    margin: 0;
+  }
+
+  .schedule__filter :global(.field__label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* The schedule (design pages 3 to 5, 8, 10): its head row, the groups' labels, and a row per session: its time, its title and client, its chip
+     and a chevron. The selected row has the primary's edge on its wash. */
+  .slots__head {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+    gap: var(--adm-s3);
+    padding: var(--adm-s2) var(--adm-s3);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface-2);
+    color: var(--adm-text-2);
+    font-size: var(--adm-fs-head);
+    font-weight: var(--fw-bold);
+    text-transform: uppercase;
+  }
+
+  .slots {
+    display: grid;
+    gap: var(--adm-s2);
+  }
+
+  .slots__group {
+    margin: var(--adm-s2) 0 0;
+    color: var(--adm-text-2);
+    font-size: var(--adm-fs-head);
+    font-weight: var(--fw-bold);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .slots__group--live {
+    color: var(--adm-primary);
+  }
+
+  .slots__list {
+    display: grid;
+    gap: var(--adm-s2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .slot {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--adm-s3);
+    width: 100%;
+    padding: var(--adm-s3);
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface);
+    color: var(--adm-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .slot:hover {
+    border-color: var(--adm-line-strong);
+  }
+
+  .slot[data-stage='live'] {
+    background: var(--adm-primary-wash);
+  }
+
+  .slot--selected,
+  .slot--selected:hover {
+    border: 2px solid var(--adm-primary);
+    padding: calc(var(--adm-s3) - 1px);
+    background: var(--adm-primary-wash);
+  }
+
+  .slot__time,
+  .slot__what {
+    display: grid;
+    min-width: 0;
+  }
+
+  .slot__time .small,
+  .slot__what .small {
+    color: var(--adm-text-2);
+  }
+
+  .slot__what strong {
+    overflow-wrap: anywhere;
+  }
+
+  .slot__go {
+    display: flex;
+    color: var(--adm-text-2);
+  }
+
+  /* An empty day or panel (design page 9): a mark on the wash, then its words, in the middle. */
+  .empty {
+    display: grid;
+    justify-items: center;
+    gap: var(--adm-s1);
+    padding: var(--adm-s7) var(--adm-s4);
+    text-align: center;
+  }
+
+  .empty p {
+    margin: 0;
+  }
+
+  .empty strong {
+    font-size: var(--adm-fs-h2);
+  }
+
+  .empty__mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    margin-bottom: var(--adm-s3);
+    border-radius: var(--adm-radius);
+    background: var(--adm-primary-wash);
+    color: var(--adm-primary);
+  }
+
+  .side__empty h3 {
+    padding-bottom: var(--adm-s4);
+    border-bottom: 1px solid var(--adm-line);
+  }
+
+  /* The selected session (design pages 3 to 5, 8, 10): its eyebrow, title and when, its buttons or chip; a rule; then its state. */
+  .selected__title {
+    font-size: var(--adm-fs-title);
+    line-height: 2rem;
+  }
+
+  .selected > .tcard__head {
+    padding-bottom: var(--adm-s4);
+    border-bottom: 1px solid var(--adm-line);
+  }
+
+  .selected__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--adm-s2);
+  }
+
+  .pill {
+    min-height: 24px;
+  }
+
+  .state {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--adm-s3);
+    padding: var(--adm-s3) var(--adm-s4);
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface-2);
+  }
+
+  .state > :global(.icon) {
+    margin-top: 20px;
+    color: var(--adm-text-2);
+  }
+
+  .state--live {
+    border-color: var(--adm-primary-wash-2);
+    background: var(--adm-primary-wash);
+  }
+
+  .state--live > :global(.icon) {
+    color: var(--adm-primary);
+  }
+
+  .state p {
+    margin: 0;
+    font-size: var(--adm-fs-small);
+  }
+
+  .state__label {
+    color: var(--adm-primary);
+    font-weight: var(--fw-bold);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .state strong {
+    display: block;
+    font-size: var(--adm-fs-h3);
+  }
+
+  .state--live strong {
+    color: var(--adm-primary);
   }
 
   .ready__head {
@@ -309,58 +690,49 @@
     gap: var(--adm-s3);
   }
 
-  /* (Prompt 45 recheck, design pages 1 and 2: the buttons sit at the right of the title and its line, and go under them only when the card is
-     too narrow for both.) */
-  .ready__head > div:first-child {
-    flex: 1 1 16rem;
-    min-width: 0;
+  .ready__head h4 {
+    margin: 0;
+    font-size: var(--adm-fs-h2);
+    font-weight: var(--fw-bold);
   }
 
   .ready__head p {
     margin: var(--adm-s1) 0 0;
   }
 
-  .ready__actions {
-    flex: 0 1 auto;
-    min-width: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--adm-s2);
-  }
-
-  .ready__actions .btn {
-    min-width: 8rem;
-  }
-
-  .others {
-    display: block;
-  }
-
-  .others summary {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--adm-s3);
-    list-style: none;
-    cursor: pointer;
-  }
-
-  .others summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .others summary > span:first-child {
-    display: grid;
+  .ready__head .chip {
     gap: var(--adm-s1);
   }
 
-  .others__chevron {
-    display: flex;
-    transform: rotate(0deg);
+  .why {
+    margin: 0;
+    color: var(--adm-text-2);
   }
 
-  .others[open] .others__chevron {
-    transform: rotate(180deg);
+  .verified,
+  .error {
+    margin: 0;
+    padding: var(--adm-s2) var(--adm-s3);
+    border-radius: var(--adm-radius-sm);
+    color: var(--adm-ok-ink);
+    background: var(--adm-ok-bg);
+    font-weight: var(--fw-semibold);
+  }
+
+  .error {
+    color: var(--adm-bad-ink);
+    background: var(--adm-bad-bg);
+    font-weight: inherit;
+  }
+
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--adm-link);
+    font: inherit;
+    font-weight: var(--fw-semibold);
+    cursor: pointer;
   }
 
   .panel-error h2 {

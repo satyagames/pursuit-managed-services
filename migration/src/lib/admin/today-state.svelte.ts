@@ -22,9 +22,10 @@ import {
   readinessHead, rowGoal, settingUnchanged, upsertSession as upsert, verifiedText, wallAddress,
 } from './today-view.js';
 import { writeSummary } from './session-summaries.js';
+import { daySchedule, firstOfDay, openingPick, pageLines, readinessChip, readyWords, selectedPhase, settingsState } from './today-day.js';
 
 export type Client = { id: string; name: string; status?: string; logoUrl?: string | null; theme?: { assets?: { logo?: string | null; hero?: string | null } } | null };
-export type Session = { id: string; clientId: string; date?: string; startTime?: string; title?: string; status?: string; participationMode?: string; activityFlow?: string; confidenceCheck?: boolean | null };
+export type Session = { id: string; clientId: string; date?: string; startTime?: string; endTime?: string; sequence?: number; title?: string; status?: string; participationMode?: string; activityFlow?: string; confidenceCheck?: boolean | null };
 type Section = { id: string; title: string; enabled?: boolean; clientId?: string | null; questionIds?: string[] };
 type Settings = { id?: string; activeSessionId?: string | null; activeClientId?: string | null; activatedAt?: string | null };
 type Status = ReturnType<typeof liveStatus>;
@@ -68,6 +69,9 @@ export function createToday(props: TodayProps) {
   /** What an address asked for that could not be given (lib/admin/today-sessions.js linkPick), or ''. */
   let linkNotice = $state('');
   let inputsBusy = $state(false);
+  // Prompt 52 (v2 design pages 3 to 10): the day shown, and the client the schedule keeps to ('' for all clients).
+  let day = $state(today);
+  let clientFilter = $state('');
 
   // Actions.
   let checking = $state(false);
@@ -112,7 +116,8 @@ export function createToday(props: TodayProps) {
   /** The live session's client, for the Animations switch. */
   const controlClient = $derived(controlSession ? clients.find((entry) => entry.id === controlSession!.clientId) ?? null : null);
   /** Whether the person may change the live session's settings (Prompt 43): without events.run for it, they are plain chips. */
-  const mayChange = $derived(!access() || can(access(), 'events.run', { clientId: controlSession?.clientId }));
+  // (Prompt 52: the settings are the selected session's, so it is that session's client the person must be able to run.)
+  const mayChange = $derived(!access() || can(access(), 'events.run', { clientId: target?.clientId }));
   const rows = $derived(evaluateReadiness({
     client: client, date: date, today: today, sections: sections, questions: questions, options: answerOptions,
     sessions: sessions, clients: clients, target: target, roster: roster, schema: schema, mayPlan: mayPlan,
@@ -141,6 +146,17 @@ export function createToday(props: TodayProps) {
   const endable = $derived(alreadyLive && controlSession && controlSession.status !== 'completed' ? controlSession : null);
 
   const nameOf = (id: string) => clients.find((entry) => entry.id === id)?.name ?? id;
+  /** Prompt 52: the day's schedule (its groups, Previous sessions and the strip's counts), the selected session's phase, the settings' lock. */
+  const schedule = $derived(daySchedule({ sessions: sessions, nameOf: nameOf, day: day, today: today, liveId: liveId, clientId: clientFilter, mayRun: mayRunTarget }));
+  const phase = $derived(selectedPhase({ session: target, liveId: liveId, today: today }));
+  const pageView = $derived(pageLines(day, today, schedule.counts.total));
+  /** The readiness head before today's session goes live (design pages 4 and 5). */
+  const ready = $derived(readyWords({ inputsBusy: inputsBusy, blockers: counts.blockers, warnings: counts.warnings }));
+  const settingsView = $derived(settingsState(phase, mayChange));
+  /** The selected row's readiness chip (only the selected row shows one: the owner, 9 Dec 2026). */
+  const chip = $derived(phase === 'prepare' ? readinessChip({ inputsBusy: inputsBusy, blockers: counts.blockers, warnings: counts.warnings }) : null);
+  /** The client the schedule's filter offers: those with a session the person may run. */
+  const filterClients = $derived(clients.filter((entry) => sessions.some((session) => session.clientId === entry.id && mayRunTarget({ clientId: session.clientId, sessionId: session.id, date: session.date }))));
 
   onMount(() => {
     void reload();
@@ -206,9 +222,18 @@ export function createToday(props: TodayProps) {
     if (keep && clientId) {
       return keptPick({ clientId: clientId, sessionId: sessionId, sessions: held.sessions }, () => clientSessionDefault({ ...input, clientId: clientId }));
     }
-    const result = linkPick({ ...input, remembered: recallPick(pageStorage(), prefsKey), params: todayParams(window.location.hash) });
+    const params = todayParams(window.location.hash);
+    const result = linkPick({ ...input, remembered: recallPick(pageStorage(), prefsKey), params: params });
     linkNotice = result.notice;
-    return result.pick;
+    // (Prompt 52: an address that names a session or a client opens on its session's day; else the page opens on today, lib/admin/today-day.js.)
+    const asked = held.sessions.find((session) => session.id === result.pick.sessionId);
+    if ((params.session || params.client) && asked) {
+      day = asked.date || today;
+      return result.pick;
+    }
+    const opened = openingPick({ sessions: held.sessions, nameOf: (id) => held.clients.find((entry) => entry.id === id)?.name ?? id, today: today, liveId: input.liveId, mayRun: mayRunTarget, pick: result.pick });
+    day = opened.day;
+    return opened.pick;
   }
 
   /** Reads what readiness needs for the selected client and session (the questions and answers of its live activities). */
@@ -242,7 +267,24 @@ export function createToday(props: TodayProps) {
     verified = '';
     problem = '';
     rememberPick(pageStorage(), prefsKey, { clientId: clientId, sessionId: sessionId });
-    await recheckInputs();
+    // (Prompt 52: readiness is read for today's session before it goes live, the one phase that shows it: another day's session costs no request.)
+    if (phase === 'prepare') await recheckInputs();
+  }
+
+  /** Prompt 52: another day shown; its live session is selected, else its first upcoming, else its first; an empty day selects nothing. */
+  function showDay(next: string) {
+    day = next;
+    const first = firstOfDay(daySchedule({ sessions: sessions, nameOf: nameOf, day: next, today: today, liveId: liveId, clientId: clientFilter, mayRun: mayRunTarget }));
+    if (first) void select(first.clientId, first.id);
+    else { pickVersion += 1; clientId = ''; sessionId = ''; verified = ''; problem = ''; }
+  }
+
+  /** Prompt 52: the schedule kept to one client ('' for all); a selection it hides moves to the first it shows. */
+  function filterClient(id: string) {
+    clientFilter = id;
+    if (!id || target?.clientId === id) return;
+    const first = firstOfDay(daySchedule({ sessions: sessions, nameOf: nameOf, day: day, today: today, liveId: liveId, clientId: id, mayRun: mayRunTarget }));
+    if (first) void select(first.clientId, first.id);
   }
 
   /** A client chosen: its own default session (its live one, else its soonest upcoming). */
@@ -369,8 +411,8 @@ export function createToday(props: TodayProps) {
   }
 
   async function setMode(mode: 'client-visit' | 'staff') {
-    const session = controlSession;
-    if (!session || controlsBusy || settingUnchanged(session, 'participationMode', mode)) return;
+    const session = target;
+    if (!session || !settingsView.editable || controlsBusy || settingUnchanged(session, 'participationMode', mode)) return;
     if (mode === 'staff' && session.participationMode === 'client-visit' && !window.confirm(STAFF_SWITCH_CONFIRM)) return;
     controlsBusy = true;
     epoch += 1;
@@ -379,9 +421,9 @@ export function createToday(props: TodayProps) {
     try {
       const updated = await dataService.setSessionParticipationMode(session.id, mode) as Session;
       // (the live session as it is now, as the screen always read it after the write)
-      sessions = upsert(sessions, { ...controlSession, ...updated } as Session);
+      sessions = upsert(sessions, { ...session, ...updated } as Session);
       props.onToast(modeToast(mode), 'success');
-      if (client && targetId === controlSession!.id) await recheckInputs();
+      if (client) await recheckInputs();
     } catch (cause) {
       settingFailed(cause, 'Could not change how people are identified.', () => void setMode(mode));
     } finally {
@@ -391,15 +433,15 @@ export function createToday(props: TodayProps) {
   }
 
   async function setFlow(flow: string) {
-    const session = controlSession;
-    if (!session || controlsBusy || settingUnchanged(session, 'activityFlow', flow)) return;
+    const session = target;
+    if (!session || !settingsView.editable || controlsBusy || settingUnchanged(session, 'activityFlow', flow)) return;
     controlsBusy = true;
     epoch += 1;
     problem = '';
     saveError = '';
     try {
       const updated = await dataService.updateSession(session.id, { activityFlow: flow }) as Session;
-      sessions = upsert(sessions, { ...controlSession, ...updated, activityFlow: flow } as Session);
+      sessions = upsert(sessions, { ...session, ...updated, activityFlow: flow } as Session);
       props.onToast(`Activity flow is ${flow}`, 'success');
     } catch (cause) {
       settingFailed(cause, 'Could not change the activity flow.', () => void setFlow(flow));
@@ -411,15 +453,15 @@ export function createToday(props: TodayProps) {
 
   /** Phase 20: the live session's confidence check, on or off. */
   async function setCheck(on: boolean) {
-    const session = controlSession;
-    if (!session || controlsBusy || settingUnchanged(session, 'confidenceCheck', on)) return;
+    const session = target;
+    if (!session || !settingsView.editable || controlsBusy || settingUnchanged(session, 'confidenceCheck', on)) return;
     controlsBusy = true;
     epoch += 1;
     problem = '';
     saveError = '';
     try {
       const updated = await dataService.updateSession(session.id, { confidenceCheck: on }) as Session;
-      sessions = upsert(sessions, { ...controlSession, ...updated, confidenceCheck: on } as Session);
+      sessions = upsert(sessions, { ...session, ...updated, confidenceCheck: on } as Session);
       props.onToast(`The confidence check is ${on ? 'on' : 'off'}`, 'success');
     } catch (cause) {
       settingFailed(cause, 'Could not change the confidence check.', () => void setCheck(on));
@@ -513,6 +555,9 @@ export function createToday(props: TodayProps) {
     get rows() { return rows; }, get alreadyLive() { return alreadyLive; }, get busy() { return busy; }, get why() { return why; },
     get canGo() { return canGo; }, get oneLive() { return oneLive; }, get otherSessions() { return otherSessions; },
     get wallUrl() { return wallUrl; }, get head() { return head; }, get endable() { return endable; }, nameOf, reload, recheckInputs, select,
+    get day() { return day; }, get clientFilter() { return clientFilter; }, get schedule() { return schedule; }, get phase() { return phase; },
+    get settingsView() { return settingsView; }, get chip() { return chip; }, get filterClients() { return filterClients; }, showDay, filterClient,
+    get pageView() { return pageView; }, get ready() { return ready; }, get liveId() { return liveId; }, get counts() { return counts; },
     pickClient, pickSession, goLiveWanted, attempt, execute, setMode, setFlow, setCheck, endIt, reopenIt, sessionWanted, rowAction,
   };
 }

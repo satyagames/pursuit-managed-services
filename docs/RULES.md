@@ -339,7 +339,7 @@ in `migration/src/`, not by editing them, so that what the tests measure stays w
   (`#today`, `#clients`... keep the tab through a reload, after the PIN; the old `#sections` lands on Content; `#print-guests` is the
   QR sheet, a view of the page and not a tab; `#live-display` and `#live-display/<sessionId>` are the Live display, a view of Results; the
   page follows a `hashchange` too, so an address pasted into an open tab works). The page imports `styles/tokens.css`, `styles/fonts-admin.css`
-  (Open Sans 400, 600 and 700 only: all six faces would add 62 KB gzip, three add 31) and `styles/admin-tokens.css` (the light
+  (Open Sans 400, 600 and 700 only: all six faces would add 62 KB gzip, three add 31) and `styles/admin/tokens.css` (the light
   surfaces and status tints, every text pair held to 4.5:1 by `scripts/test-admin-today.js`) over
   `migration/src/styles/legacy/admin.css`, which was the legacy admin's sheet and is left as it is; `styles/admin/index.css` overrides it. The bar is navy because the
   Deloitte wordmark is white. Targets are 44px, focus is the green ring with a navy halo, no page scrolls sideways at 390 wide.
@@ -972,7 +972,7 @@ The real site (PCOE, `pms-969bf16`, steps 1 to 9 of the runbook on 14 Oct 2026) 
   `/duplicate|unique value/i`. Any other refusal keeps its status (a 500 is a 500, a 503 is never a duplicate). Every refusal carries `sharePointStatus`, what SharePoint said, and its
   message still begins `SharePoint (<status>):`. The mock refuses a duplicate with 500 and the site's words by default (`DUPLICATE_WORDS`); `duplicateStatus: 400` is the old answer;
   `duplicateCode: true` adds `DUPLICATE_CODE`, which is ASSUMED (QA item 142). Every caller of 409 is listed in RELEASE-10H.md 4.3.
-- **Setup carries the admin page's tokens** (`setup-main.ts` imports `tokens.css`, `fonts-admin.css` and `admin-tokens.css` in `admin-main.ts`'s order). A page that uses `admin.css`
+- **Setup carries the admin page's tokens** (`setup-main.ts` imports `tokens.css`, `fonts-admin.css` and `styles/admin/tokens.css` in `admin-main.ts`'s order). A page that uses `admin.css`
   must import them: every rule there reads a token. `setup-look.spec.ts` measures every button (an edge, and 4.5:1 when it can be pressed) because axe passes a switched-off button and
   calls words the colour of their background (1:1) "needs review"; on Setup `a11y.spec.ts` fails such an item.
 - **A page names a list by its title under this copy's settings, never by a spelled name** (`dataService.sharePointListTitles()`, Setup's `listTitles()`; `scripts/test-shown-names.js`).
@@ -1782,7 +1782,7 @@ Results is a leader's view as well (boards 9 and 12): `admin/LeaderDashboard.sve
 - **No container is capped.** The admin page runs edge to edge with the gutter `clamp(1rem, 2vw, 2rem)`; running text is at most 72ch. (Prompt 39: the bar is one 56 px bar at every width, in the look (`styles/admin/look.css`); see its rules.) `scroll-padding-top` clears the bar, with room for the 9 px ring.
 - **Each tab's columns start at 1,100 px**, by CSS grid, and below it the tab is as it was: Today's three zones (Controls sticky, End session always in view), People's person and Clients' client beside the list, Guests and QR's names and codes, Results' open sessions and the narrow list of the others, the dashboard's charts beside the By client rows. Content's two views were side by side already.
 - **A column moves nothing's order.** What a test or a screen reader reads first stays first: Results keeps the open (newest) session on the left, and the card after a delete is found by its session, not its place in the page.
-- **Colours only from `admin-tokens.css`**, each pair with its contrast test (`scripts/test-admin-today.js`). The participant page's bytes do not change (`npm run test:bundle`): a comment's word such as "table" in a new admin file can add a Tailwind rule to it.
+- **Colours only from `styles/admin/tokens.css`**, each pair with its contrast test (`scripts/test-admin-today.js`). The participant page's bytes do not change (`npm run test:bundle`): a comment's word such as "table" in a new admin file can add a Tailwind rule to it.
 - `scripts/migration-tests/admin-wide.spec.ts`, `people-wide.spec.ts` and `identity-chip.spec.ts` hold the sizes 1366 by 650, 1440 by 780, 1536 by 740, 1920 by 950 and 683 by 700.
 
 ## Rules from Prompt 33 (the admin page explains itself; keep them holding)
@@ -1818,7 +1818,7 @@ against them at 1366 by 650, 1920 by 950 and 683 by 700, and `admin-explains.spe
 - **Remove a client role, a team entry or a grant** with the round red minus (`IconButton`, `--danger` and the icon's own shape), labelled "Remove
   Producer for Kroger from Aedla, Rajeshwar"; the confirmation still comes first.
 - **The participant page does not change** (the same bytes: `npm run test:bundle`, `PHASE_33`); the Live display, the print sheet and the PDF do not
-  change. New colours only as pairs of `admin-tokens.css` with their contrast test (`scripts/test-admin-today.js`). (Prompt 34 lifted this for the
+  change. New colours only as pairs of `styles/admin/tokens.css` with their contrast test (`scripts/test-admin-today.js`). (Prompt 34 lifted this for the
   Live display, the wall, the summary pack and the leader report; the print sheet is still as it was.)
 
 ## Rules from Prompt 34 (Live results, the PDF and the PowerPoint in one look; keep them holding)
@@ -1959,7 +1959,7 @@ against them at 1366 by 650, 1920 by 950 and 683 by 700, and `admin-explains.spe
 The general alignment rules, for every admin screen:
 
 1. **One page container, one 12-column grid, 24 px gutters, page padding `clamp(16px, 2vw, 32px)`.** The container is the window's width
-   (`--adm-page-max` 1,920 px, centred only past it; `--adm-page-pad`; `admin-tokens.css`). The bar and every page share it: the bar's inner
+   (`--adm-page-max` 1,920 px, centred only past it; `--adm-page-pad`; `styles/admin/tokens.css`). The bar and every page share it: the bar's inner
    edges are `--adm-inset`, so the wordmark and the first card's edge line up, and the person's chip ends on the content's right edge. No other
    side margin, wrapper or gutter element. `.adm-grid` and `.adm-span-N` in the look (`styles/admin/look.css`) are the grid; a screen's own split uses
    `repeat(12, minmax(0, 1fr))` and spans.
@@ -2048,7 +2048,7 @@ And for the parts:
 
 ## Rules from Prompt 41 (the Deloitte green palette on the whole admin page; keep them holding)
 
-- **One place for every colour.** `migration/src/styles/admin-tokens.css` holds every colour of the admin page and Setup (the brief's
+- **One place for every colour.** `migration/src/styles/admin/tokens.css` holds every colour of the admin page and Setup (the brief's
   tokens file; it kept its name, which the tests and both pages' entries read). No admin style writes a hex, `rgb()` or `hsl()`
   of its own: `scripts/test-admin-palette.js` reads every `<style>`, `style=` and sheet of `migration/src/admin/`, `AdminApp.svelte`,
   `SetupApp.svelte`, `admin.css`, the look (`styles/admin/look.css`), `setup.css` and `dev/AdminStyleguide.svelte` and fails on one (the wordmark's
@@ -2097,7 +2097,7 @@ And for the parts:
   words and the primary wash on hover; danger buttons white with danger words and border, never green. Cards are white, 1 px line,
   `--adm-shadow` (`0 1px 2px rgb(34 34 34 / 0.05), 0 8px 24px rgb(34 34 34 / 0.06)`). Switches: on is the primary with a white knob; off keeps
   a #595959 edge (3:1 for the control's boundary; the brief's 20% line is 1.5:1).
-- **Charts on the admin page** draw with the three graph colours and their tints only (`--viz-*` re-pointed in `admin-tokens.css`, which loads
+- **Charts on the admin page** draw with the three graph colours and their tints only (`--viz-*` re-pointed in `styles/admin/tokens.css`, which loads
   after `results-tokens.css`). Every bar is `--viz-bar`, graph 1 from 45% to full, left to right, rounded 6 px at its end; the top choice and the
   correct answer keep the bar's colour and are told by their words (the "Correct" tick in the primary). A second series is graph 2, a third
   graph 3. Single-value meters, the dashboard's "Moved to confident" and its shift are graph 1, the baseline a 2 px ink line; "Not measured" is a
@@ -2254,6 +2254,24 @@ The record is [REFACTOR-47.md](REFACTOR-47.md); the design is pages 1 and 2 of [
 - `scripts/test-today-sessions.js` holds the rules; `scripts/migration-tests/today-pickers.spec.ts` the fields at 1280, 1440 and 1920 px, the
   empty state, the round trip through Clients, the links and the pill's contrast; `a11y.spec.ts` runs axe with each list open.
 
+## Rules from Prompt 52 (the Figma admin v2 set; keep them holding)
+
+The record is [REFACTOR-52.md](REFACTOR-52.md); the design is [PMS-Admin-v2-designs.pdf](design/PMS-Admin-v2-designs.pdf). Where an earlier
+section of this book holds the admin page to 16 px running text or 44 px controls (Prompts 38 to 45), this one replaces it for the admin page and
+Setup.
+
+- **D7: the admin follows the design's sizes; the participant page keeps the accessibility floors.** On the admin page and Setup, running text is
+  14 px, sub-lines 12 to 13 px, buttons 36 px, a segmented control 34 px, a drawer's field 44 px (`--adm-fs-*`, `--adm-control-h`,
+  `--adm-input-h`, `--adm-segment-h` in `styles/admin/tokens.css`). The participant page keeps 16 px body text and 44 px targets. axe runs on
+  every page and finds nothing; every pair of words is 4.5:1 (`scripts/test-admin-palette.js` prints each).
+- **Inter on the admin page and Setup, never on the participant page** (`styles/fonts-admin.css`, `--font-admin`). The faces are built by
+  `scripts/build-fonts-inter.py` and committed; builds never need Python.
+- **Every colour is a token of `styles/admin/tokens.css`**, as before: the file moved there from `styles/`, and it is the one file of
+  `styles/admin/` that writes colours.
+- **Today is a day at a time, and moving a day reads nothing** (`lib/admin/today-day.js`): the schedule filters the sessions Today read as it
+  opened; readiness is read only for today's session before it goes live, and only its row shows Blocked, Warning or Ready. Session settings
+  are the selected session's and lock while it is live (D1 reversed by the owner): the writes refuse a locked session, not only the markup.
+
 ## Architecture (Prompt 44; keep it holding)
 
 A refactor of structure only: the pages were compared with `pms-43`'s, picture by picture and byte by byte, after every step. The record is
@@ -2280,7 +2298,7 @@ A refactor of structure only: the pages were compared with `pms-43`'s, picture b
   every component's own styles are not in a layer and would beat every rule that is (Prompt 44 measured it: seven screens changed). A
   declaration that a later rule of the very same selector always overrides, on a selector Setup never draws, is not written. The one
   `!important` is print's `no-print`.
-- **Colour** is a token (`styles/admin-tokens.css`, `styles/results-tokens.css`); a hex value in the admin's code is a data colour, marked
+- **Colour** is a token (`styles/admin/tokens.css`, `styles/results-tokens.css`); a hex value in the admin's code is a data colour, marked
   `data colour:` where it is written and listed in `DATA_COLOURS` (`scripts/test-admin-palette.js`).
 - **File sizes**: a `.svelte` under 450 lines and a `.js` or `.ts` under 500 is the target. A module over it is split by moving whole
   declarations into parts and passing every name on from the old path (`export { ... } from`), so no import changes; a test that reads its

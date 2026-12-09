@@ -11,18 +11,18 @@ import { contrastRatio } from '../migration/src/lib/brand/theme.js';
 import { resolver } from './admin-token-values.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const tokens = () => readFile(path.join(ROOT, 'migration/src/styles/admin-tokens.css'), 'utf8');
+const tokens = () => readFile(path.join(ROOT, 'migration/src/styles/admin/tokens.css'), 'utf8');
 // (Prompt 44: what was src/admin-look.css is the three look-*.css of styles/admin/, in its order.)
 const look = async () => (await Promise.all(['look-type-bar.css', 'look-surfaces.css', 'look-menus.css'].map((file) => readFile(path.join(ROOT, 'migration/src/styles/admin', file), 'utf8')))).join(String.fromCharCode(10));
 // (Prompt 41: the names are aliases of the Deloitte green palette now, so a value follows its var() chain.)
 const valueIn = (css) => resolver(css);
 
-/** Prompt 38's names, on the designer's palette of Prompt 45, which replaced Prompt 41's (scripts/test-admin-palette.js holds the design's table). */
+/** Prompt 38's names, on the v2 set's palette (Prompt 52), which replaced Prompt 45's, which replaced Prompt 41's (scripts/test-admin-palette.js holds the design's table). */
 const PALETTE = {
-  'adm-bg': '#f4f4f2', 'adm-surface': '#ffffff', 'adm-surface-2': '#f4f4f2', 'adm-line': '#d9d9d6', 'adm-line-soft': '#e6e6e3',
-  'adm-ink': '#1a1a1a', 'adm-ink-2': '#5c5c5c', 'adm-subtle': '#7a7a7a', 'adm-primary': '#00593e', 'adm-primary-deep': '#00452f',
-  'adm-primary-wash': '#f1f7e8', 'adm-accent': '#86bc25', 'adm-info': '#0097a9', 'adm-warn': '#b87500', 'adm-danger': '#a4262c', 'adm-ok': '#00593e',
-  'adm-info-wash': '#e6f5f6', 'adm-warn-wash': '#fff4d6', 'adm-danger-wash': '#fcedee', 'adm-ok-wash': '#f1f7e8', 'adm-dark1': '#222222',
+  'adm-bg': '#f4f6f4', 'adm-surface': '#ffffff', 'adm-surface-2': '#f4f6f4', 'adm-line': '#dee6e0', 'adm-line-soft': '#e9efeb',
+  'adm-ink': '#192521', 'adm-ink-2': '#52635c', 'adm-subtle': '#7d8c85', 'adm-primary': '#12613f', 'adm-primary-deep': '#0c4a30',
+  'adm-primary-wash': '#e4f2e9', 'adm-accent': '#86bc25', 'adm-info': '#0097a9', 'adm-warn': '#b87500', 'adm-danger': '#a32930', 'adm-ok': '#12613f',
+  'adm-info-wash': '#e6f5f6', 'adm-warn-wash': '#fff5dc', 'adm-danger-wash': '#fbeaec', 'adm-ok-wash': '#e4f2e9', 'adm-dark1': '#222222',
 };
 
 /** Words on their grounds: 4.5:1. */

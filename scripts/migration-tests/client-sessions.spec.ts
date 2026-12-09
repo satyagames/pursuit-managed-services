@@ -190,7 +190,8 @@ test.describe('a client\'s page: editing a session', () => {
     await openKroger(page);
     await expect(page.getByTestId('client-sessions').getByRole('columnheader', { name: 'Actions' })).toBeAttached();
     const button = row(page, 'kroger-a').getByRole('button', { name: /^Edit session / });
-    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // (Prompt 52, D7: the admin follows the design's 36 px buttons; the participant page keeps 44 px.)
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(36);
     await button.click();
     const heading = page.getByRole('heading', { name: 'Edit session for Kroger' });
     await expect(heading).toBeFocused();

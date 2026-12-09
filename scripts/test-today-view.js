@@ -67,22 +67,24 @@ describe("the admin's Today screen, worked out before it draws (Phase 17)", () =
     assert.ok(settingsChips({}).slice(1).every((chip) => chip.warning === ''), 'only the Identification chip carries it');
   });
 
-  it('Prompt 45 (was Prompt 43): without events.run for the session shown, the settings are plain chips, with no controls and no fold; with it, the open card', async () => {
+  it('Prompt 52 (was Prompts 43 and 45): the settings are the selected session\'s; they are read, not changed, while it is live, on another day, or without events.run; else the controls', async () => {
     const read = (file) => readFile(path.join(ROOT, 'migration/src/admin', file), 'utf8');
     const [controls, today, state] = await Promise.all([read('TodayControls.svelte'), read('AdminToday.svelte'), readFile(path.join(ROOT, 'migration/src/lib/admin/today-state.svelte.ts'), 'utf8')]);
-    // (Prompt 51, Phase D: Today's state moved to lib/admin/today-state.svelte.ts; the same can() is asked there, and the screen passes it on.)
-    assert.match(state, /mayChange = \$derived\(!access\(\) \|\| can\(access\(\), 'events\.run', \{ clientId: controlSession\?\.clientId \}\)\)/, 'Today asks can() for the session shown');
-    assert.match(today, /<TodayControls[^]*?mayChange=\{t\.mayChange\}/, 'and AdminToday hands it to the card');
+    // (Prompt 52: the owner reversed decision D1 on 9 Dec 2026: Session settings lock while the session is live, as the v2 design draws them.)
+    assert.match(state, /mayChange = \$derived\(!access\(\) \|\| can\(access\(\), 'events\.run', \{ clientId: target\?\.clientId \}\)\)/, 'Today asks can() for the selected session');
+    assert.match(state, /settingsView = \$derived\(settingsState\(phase, mayChange\)\)/, 'and the lock is settingsState() (lib/admin/today-day.js)');
+    for (const write of ['setMode', 'setFlow', 'setCheck']) {
+      assert.match(state, new RegExp(`async function ${write}\\([^)]*\\) \\{\\s*const session = target;\\s*if \\(!session \\|\\| !settingsView\\.editable`), `${write} writes nothing while the settings are locked`);
+    }
+    assert.match(today, /<TodayControls[^]*?editable=\{t\.settingsView\.editable\}[^]*?line=\{t\.settingsView\.line\}/, 'AdminToday hands the lock and its line to the card');
     const markup = controls.slice(controls.indexOf('</script>'), controls.indexOf('<style>'));
-    assert.match(markup, /\{#if controlSession && mayChange\}\s*<button[^>]*data-testid="settings-toggle"/, 'the fold only for a person who may change them');
-    const plainAt = markup.indexOf('{#if !mayChange}');
-    const plain = markup.slice(plainAt, markup.indexOf('{:else}', plainAt));
-    assert.match(plain, /\{#each chips as chip/, 'without it: the chips');
-    assert.doesNotMatch(plain, /<button|onclick|type="radio"/, 'which open nothing and change nothing');
-    const panel = markup.slice(markup.indexOf('{:else}', plainAt));
-    assert.match(panel, /type="radio"[\s\S]*role="switch"/, 'with it: the segmented radios, then the confidence switch');
-    assert.match(markup, /Changes are saved as you make them\./, 'the design’s line under the title (decision D1: nothing locked)');
-    assert.doesNotMatch(markup, /locked/i, 'and no word of locking on the card');
+    const lockedAt = markup.indexOf('{:else if !editable}');
+    const locked = markup.slice(lockedAt, markup.indexOf('{:else}', lockedAt));
+    assert.ok(lockedAt > 0, 'a locked card');
+    assert.match(locked, /settings__value/, 'locked: each choice\'s word in a grey field');
+    assert.doesNotMatch(locked, /<button|onclick|type="radio"|<MotionSwitch/, 'which opens nothing and changes nothing');
+    const panel = markup.slice(markup.indexOf('{:else}', lockedAt));
+    assert.match(panel, /type="radio"[\s\S]*role="switch"[\s\S]*<MotionSwitch/, 'editable: the segmented radios, the confidence switch, Animations');
   });
 
   it('the readiness line: checking, blockers (and warnings), ready with warnings, ready', () => {
