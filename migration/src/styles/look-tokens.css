@@ -1,6 +1,6 @@
 /* The files' look (Prompt 34; moved here in Prompt 38): the colours the session pack (PDF and PowerPoint) and the leader report draw with, written
  * once as hex in lib/exports/report-look.js, which scripts/test-admin-today.js holds equal to these. No page loads this file: the admin page's own
- * colours are styles/admin-tokens.css. */
+ * colours are styles/admin/tokens.css. */
 
 :root {
   --look-page: #ffffff;

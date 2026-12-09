@@ -173,7 +173,7 @@ People and Setup keep their layout and take the tokens, the face and the shell.
 | 16 | Type sizes 11 to 15 px, controls 36 px | 16 px floor, 44 px targets (rule 9) | Owner decision 1: D7, admin and Setup follow the design; the participant page keeps its floors. |
 | 17 | Inter | Open Sans (`--font-admin`, D2) | Inter, embedded. **No Inter file is on this machine or in `node_modules`** (searched): question 4. |
 
-Records the prompt names but this repository does not have: `docs/REFACTOR-49.md` and `docs/REFACTOR-50.md` do not exist. Prompt 49's rules are
+Records the prompt names but this repository does not have: REFACTOR-49 and REFACTOR-50 (in `docs/`) do not exist. Prompt 49's rules are
 in [DECISIONS.md](DECISIONS.md#roles-and-access-prompt-21) (the Edit session row) and QA items 450 to 455; Prompt 50's in
 [DECISIONS.md](DECISIONS.md#setup-is-the-developers-control-room-prompt-50).
 
@@ -250,18 +250,16 @@ Run on 8 Dec 2026 with Node 22 (`.local/node22`), the sandbox off; the outputs a
 | admin page | 729,071 B of 730,000 B (929 B of room; 2,096,095 B raw) |
 | setup page | 852,597 B (no budget; 1,378,780 B raw) |
 
-## 12. Questions for the owner before Phase 1 goes further
+## 12. The owner's answers (9 Dec 2026)
 
-1. Today's upcoming rows: show Ready / Warning / Blocked for every row (one more batch read per load, the day's sessions' questions and options),
-   or the stage only, with readiness for the selected row (no new read)?
-2. Session settings while live: lock them as drawn (reverses decision D1), or keep them editable?
-3. The Industry list for clients and guests: which words? (A proposal: Deloitte's six, Consumer; Energy, Resources & Industrials; Financial
-   Services; Government & Public Services; Life Sciences & Health Care; Technology, Media & Telecommunications.)
-4. Inter: no copy is on this machine. May I download Inter from its official release (rsms/inter on GitHub, OFL licence, the woff2 files, a few
-   hundred KB) to make the embedded subset, or will you supply the font files?
-5. "Save to client template" for per-session activities: wanted? Without it, new sessions copy a template nobody edits.
-6. Per-session activities also change Clients' activity count and the client-to-client Copy activities dialog: go ahead?
-7. The admin budget: how much may it rise for Inter and the shell (estimate 80 to 120 KB)?
-8. The participant page: schema 10 makes it grow a few hundred bytes (column names in `pms-schema.js`, which every page carries). Allow it as
-   PHASE_52?
-9. The prompt asks for Claude Fable 5.1 for Phase 3; the models available here are Opus 5.5 and Fable 5.2. Switch to Fable 5.2 for that phase?
+| # | Question | Answer, and what follows |
+|---|---|---|
+| 1 | Readiness on every row | **Only the selected row shows its readiness.** The other rows show their stage (Upcoming, Live, Ended). The selected session's panel shows its warnings and blocking issues as drawn (pages 4 and 5). No new read. |
+| 2 | Session settings while live | **Lock as drawn.** Decision D1 is reversed: while the selected session is live, How people are identified and Activity order are read-only fields and the two switches read On or Off ("Settings are locked while this session is live."). |
+| 3 | Industry words | **Deloitte's six industries**: Consumer; Energy, Resources & Industrials; Financial Services; Government & Public Services; Life Sciences & Health Care; Technology, Media & Telecommunications. One list, for clients and guests. |
+| 4 | Inter | **Downloaded** from the official release (rsms/inter v4.1, `Inter-4.1.zip`, 33,707,794 B, SIL OFL 1.1) and subset to Latin WOFF2, as the Open Sans faces are. |
+| 5 | Save to client template | **Wanted**: on the Activities page, it writes the selected session's activities over the client's template (Phase 5, "extended from design", since it is not drawn). |
+| 6 | Clients' count and Copy activities | **Go ahead.** Also: the Sessions table keeps the session's **Edit** as a column of its own, in the design's language (an outline button, as Edit access). |
+| 7 | Admin budget | **Go ahead**: the rise is measured and stated in PHASE_52. |
+| 8 | Participant growth from schema 10 | **Allowed** as PHASE_52 (the column names in `pms-schema.js`). |
+| 9 | Model for Phase 3 | The owner has neither Fable model. A colleague with a Max or Ultra plan runs Phase 3: the owner pushes this branch (never `main`) to GitHub after Phase 2, the colleague works from the Phase 3 brief (PROMPT-52-PHASE-3 in `docs/`, a self-contained brief written after Phase 2 is committed) on a branch of their own, and the owner shares the link back. Phases 4, 5 and 7 (End time, the session selector, Industry and Region on guests) wait for it to land; Phase 6 (Brand) does not depend on it. |

@@ -1,9 +1,9 @@
 // Prompt 41: the Deloitte green palette for the whole admin page (and Setup, which shares its tokens). Three things are held here:
-//   1. The tokens exist with the brief's values (the six brand colours and what is derived from them), in styles/admin-tokens.css.
+//   1. The tokens exist with the brief's values (the six brand colours and what is derived from them), in styles/admin/tokens.css.
 //   2. Every pair of words is 4.5:1 and every mark (an icon, a graph mark, a selected edge) 3:1 on the grounds it sits on. Each pair is printed;
 //      the brand's own colours that fall under a floor are printed as REPORTED with the only way they may be used, and a rule of the sources
 //      holds them to it (the accent is never words or behind words; the 60% neutral and the info/warn colours are never words).
-//   3. No admin source writes a colour of its own: no hex, rgb() or hsl() in a style outside admin-tokens.css (the logo's [fill='#fff']
+//   3. No admin source writes a colour of its own: no hex, rgb() or hsl() in a style outside styles/admin/tokens.css (the logo's [fill='#fff']
 //      selectors excepted). A colour value a screen shows as data (a client's brand colour) is not a style, so only styles are read.
 // Run: node --test scripts/test-admin-palette.js (also part of npm test)
 
@@ -16,16 +16,17 @@ import { contrastRatio } from '../migration/src/lib/brand/theme.js';
 import { resolver } from './admin-token-values.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TOKENS = 'migration/src/styles/admin-tokens.css';
+const TOKENS = 'migration/src/styles/admin/tokens.css';
 const read = (file) => readFile(path.join(ROOT, file), 'utf8');
 
-/** The design's table (Prompt 45, docs/design/PMS-Admin-Updated-designs.pdf), by the admin's names (docs/REFACTOR-45.md). */
+/** The design's table (Prompt 52, docs/design/PMS-Admin-v2-designs.pdf, measured: docs/REFACTOR-52.md section 3), by the admin's names. It replaced
+ *  Prompt 45's (#000000 bar, #00593E primary); the accent and the graph colours stay for the charts and the wall. */
 const PALETTE = {
-  'adm-bar': '#000000', 'adm-bg': '#f4f4f2', 'adm-surface': '#ffffff', 'adm-line': '#d9d9d6', 'adm-line-soft': '#e6e6e3', 'adm-ink': '#1a1a1a',
-  'adm-text-2': '#3d3d3d', 'adm-neutral-strong': '#5c5c5c', 'adm-disabled-bg': '#e6e6e3', 'adm-disabled-text': '#949494', 'adm-primary': '#00593e',
-  'adm-primary-wash': '#f1f7e8', 'adm-primary-wash-2': '#e6f1d2', 'adm-avatar': '#2e5e00', 'adm-warn-wash': '#fff4d6', 'adm-warn-line': '#e5c78a',
-  'adm-warn': '#b87500', 'adm-warn-ink': '#6b4a00', 'adm-danger': '#a4262c', 'adm-bar-text': '#ffffff', 'adm-bar-text-2': '#c5c5c5',
-  'adm-accent': '#86bc25', 'adm-graph-1': '#0097a9', 'adm-graph-2': '#00a3e0', 'adm-graph-3': '#75787b', 'adm-ok': '#00593e', 'adm-info': '#0097a9',
+  'adm-bar': '#12251e', 'adm-bg': '#f4f6f4', 'adm-surface': '#ffffff', 'adm-line': '#dee6e0', 'adm-line-soft': '#e9efeb', 'adm-ink': '#192521',
+  'adm-text-2': '#52635c', 'adm-neutral-strong': '#52635c', 'adm-disabled-bg': '#e7eeea', 'adm-disabled-text': '#52635c', 'adm-primary': '#12613f',
+  'adm-primary-wash': '#e4f2e9', 'adm-primary-wash-2': '#d3eadb', 'adm-avatar': '#365744', 'adm-warn-wash': '#fff5dc', 'adm-warn-line': '#e5c78a',
+  'adm-warn': '#b87500', 'adm-warn-ink': '#754b12', 'adm-danger': '#a32930', 'adm-bar-text': '#ffffff', 'adm-bar-text-2': '#cddbd3',
+  'adm-accent': '#86bc25', 'adm-graph-1': '#0097a9', 'adm-graph-2': '#00a3e0', 'adm-graph-3': '#75787b', 'adm-ok': '#12613f', 'adm-info': '#0097a9',
 };
 
 /** Words on their grounds: 4.5:1. [ink, ground, where] */
@@ -42,6 +43,11 @@ export const TEXT = [
   ['adm-primary', 'adm-primary-wash', 'Active, Live, a pass row words'], ['adm-primary', 'adm-primary-wash-2', 'In progress'], ['adm-on-primary', 'adm-avatar', 'the initials disc'],
   ['adm-bar-text', 'adm-bar', 'the active tab'], ['adm-bar-text-2', 'adm-bar', 'the other tabs'], ['adm-ink', 'adm-primary-wash-2', 'a word on a Live or primary chip'], ['adm-danger', 'adm-danger-wash', 'a word in a danger chip'], ['adm-warn-ink', 'adm-warn-wash', 'a word in a warning chip'],
   ['adm-on-primary', 'adm-dark', 'words on the dark wall, a tooltip'],
+  // (Prompt 52: the design writes a disabled control's words in its muted, which passes; the v2 bar's pill and the role chips.)
+  ['adm-disabled-text', 'adm-disabled-bg', "a disabled control's words"], ['adm-bar-text-active', 'adm-bar-pill', 'the active tab on its pill'],
+  ['adm-bar-text-2', 'adm-bar-pill', 'a tab hovered'], ['adm-role-1-ink', 'adm-role-1-bg', 'the Designer chip, an avatar'], ['adm-role-2-ink', 'adm-role-2-bg', 'the Leadership chip, an avatar'],
+  ['adm-warn-ink', 'adm-warn-chip', 'the No code chip'], ['adm-ink', 'adm-warn-row', 'a row that needs attention'], ['adm-neutral-strong', 'adm-chip-idle', 'the Unused chip'],
+  ['adm-on-primary', 'adm-blue', 'words on Standard blue'], ['adm-ink', 'adm-blue-wash', 'words on the blue band'],
 ];
 /** Marks that carry meaning: 3:1. */
 export const MARKS = [
@@ -59,7 +65,6 @@ export const REPORTED = [
   ['adm-accent', 'adm-surface', 3, 'decoration only (underline, edge, dot, glow): never words, never behind words'],
   ['adm-accent', 'adm-bg', 3, 'decoration only'],
   ['adm-neutral', 'adm-surface', 4.5, 'icons, placeholders and large figures; words use --adm-neutral-strong'],
-  ['adm-disabled-text', 'adm-disabled-bg', 4.5, 'a disabled control only (WCAG 1.4.3 exempts it); each says why in words'],
   ['adm-warn', 'adm-surface', 4.5, 'an icon or an outline; words on amber are --adm-warn-ink'],
   ['adm-graph-2', 'adm-surface', 3, 'a bar\'s value is always written beside it in --adm-ink'],
   ['adm-on-primary', 'adm-graph-1', 4.5, 'no white words on a heat tile: they are ink'],
@@ -100,7 +105,8 @@ async function sources() {
   await walk('migration/src/styles/admin');
   files.push('migration/src/AdminApp.svelte', 'migration/src/SetupApp.svelte',
     'migration/src/setup.css', 'migration/src/dev/AdminStyleguide.svelte');
-  return files;
+  // (Prompt 52: the tokens moved into styles/admin/; the one file that writes colours is not a style source.)
+  return files.filter((file) => file !== TOKENS);
 }
 
 /** The style text of a file: a sheet whole, a component's <style> blocks and its style="" and style:x= values. Comments are dropped. */
@@ -161,9 +167,10 @@ describe('the designer palette (Prompt 45, on the tests of Prompt 41)', () => {
     }
   });
 
-  it('the old palettes are gone: no colour of Prompt 38 or Prompt 41 is left', async () => {
+  it('the old palettes are gone: no colour of Prompt 38, 41 or 45 is left', async () => {
     const css = (await read(TOKENS)).toLowerCase();
-    for (const old of ['#26890d', '#0df200', '#1f7009', '#eaf4e6', '#1f2a24', '#2f6b4f', '#a9cb6b', '#22513b', '#16231c', '#4b574f', '#3b7f8c', '#3f8f5a', '#e7ebe3', '#f6f7f3']) assert.ok(!css.includes(old), old);
+    // (Prompt 52: and Prompt 45's, which the v2 set replaced.)
+    for (const old of ['#00593e', '#f4f4f2', '#1a1a1a', '#2e5e00', '#a4262c', '#26890d', '#0df200', '#1f7009', '#eaf4e6', '#1f2a24', '#2f6b4f', '#a9cb6b', '#22513b', '#16231c', '#4b574f', '#3b7f8c', '#3f8f5a', '#e7ebe3', '#f6f7f3']) assert.ok(!css.includes(old), old);
   });
 
   it('the charts on the admin page draw with the three graph colours and their tints only', async () => {
@@ -175,11 +182,11 @@ describe('the designer palette (Prompt 45, on the tests of Prompt 41)', () => {
       assert.ok(allowed.has(value(name)), `--${name} is ${value(name)}, not a graph colour or its tint`);
     }
     assert.match(css, /--viz-bar: var\(--adm-grad-graph-1\);/);
-    assert.equal(value('viz-correct'), '#00593e', 'Correct is the tick in the primary, not a bar colour');
-    assert.equal(value('viz-heat-ink'), '#1a1a1a');
+    assert.equal(value('viz-correct'), '#12613f', 'Correct is the tick in the primary, not a bar colour');
+    assert.equal(value('viz-heat-ink'), '#192521');
     // results-tokens.css (the paper files' palette) is loaded first, so the admin's names win on the page.
     const main = await read('migration/src/admin-main.ts');
-    assert.ok(main.indexOf("'./styles/results-tokens.css'") < main.indexOf("'./styles/admin-tokens.css'"), 'admin-tokens.css after results-tokens.css');
+    assert.ok(main.indexOf("'./styles/results-tokens.css'") < main.indexOf("'./styles/admin/tokens.css'"), 'admin/tokens.css after results-tokens.css');
   });
 
   it('words are 4.5:1 and marks 3:1; the brand colours under a floor are reported with their use', async () => {
@@ -231,7 +238,7 @@ describe('the designer palette (Prompt 45, on the tests of Prompt 41)', () => {
       for (const value of codeColours(await read(file))) {
         const listed = DATA_COLOURS.find((entry) => entry.file === file && entry.value === value.toLowerCase());
         if (listed) seen.add(`${file} ${value.toLowerCase()}`);
-        else offences.push(`${file}: ${value} (a colour is a token of admin-tokens.css or results-tokens.css; a data colour is listed in DATA_COLOURS with why)`);
+        else offences.push(`${file}: ${value} (a colour is a token of styles/admin/tokens.css or results-tokens.css; a data colour is listed in DATA_COLOURS with why)`);
       }
     }
     assert.deepEqual(offences, []);
@@ -255,7 +262,7 @@ describe('the designer palette (Prompt 45, on the tests of Prompt 41)', () => {
     const ring = /:where\(a, button, input, select, textarea, summary, \[tabindex\]\):focus-visible \{([^}]*)\}/.exec(admin)?.[1] ?? '';
     assert.match(ring, /outline: 2px solid var\(--focus\);/);
     assert.match(ring, /box-shadow: 0 0 0 \d+px var\(--adm-accent-glow\);/);
-    assert.equal(resolver(await read(TOKENS))('focus'), '#00593e');
+    assert.equal(resolver(await read(TOKENS))('focus'), '#12613f');
     const look = (await Promise.all(['look-type-bar.css', 'look-surfaces.css', 'look-menus.css'].map((file) => read(`migration/src/styles/admin/${file}`)))).join(String.fromCharCode(10));
     assert.match(look, /border-bottom-color: var\(--adm-accent\);/);
   });

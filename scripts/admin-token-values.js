@@ -1,4 +1,4 @@
-// The admin tokens' values for the tests (Prompt 41): `resolver(css)` gives a token of styles/admin-tokens.css as a six-digit hex, following
+// The admin tokens' values for the tests (Prompt 41): `resolver(css)` gives a token of styles/admin/tokens.css as a six-digit hex, following
 // var() chains (the old names are aliases of the palette now), or undefined when it is not a solid colour.
 
 /** @param {string} css */

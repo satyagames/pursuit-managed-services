@@ -1,6 +1,6 @@
 /* Prompt 44: the look (Prompt 38), its first part: the type and the page's bar. What was src/admin-look.css lines 1 to 371, unchanged. */
 /* Prompt 38: the admin page, calm and premium. Loaded by admin-main.ts only, after admin.css, so it wins over it and over the legacy sheet; the
- * participant page and Setup never load it. It reads the tokens of styles/admin-tokens.css and nothing else: no colour of its own, spacing from the
+ * participant page and Setup never load it. It reads the tokens of styles/admin/tokens.css and nothing else: no colour of its own, spacing from the
  * scale (4, 8, 12, 16, 24, 32, 48) only. scripts/test-admin-look.js holds both. */
 
 /* ---- Type: Open Sans; running text 16 px ---------------------------------------------------- */

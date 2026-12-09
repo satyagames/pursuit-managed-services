@@ -1,11 +1,11 @@
 <script lang="ts">
   // The admin page's look in the dev styleguide (Prompt 38; its colours Prompt 41's Deloitte green palette): every colour token of
-  // styles/admin-tokens.css with its name, its value and its contrast on white with a pass or fail badge (a mark and a word, never colour
+  // styles/admin/tokens.css with its name, its value and its contrast on white with a pass or fail badge (a mark and a word, never colour
   // alone), a chart sample in the three graph colours, the states of a button, a chip, a tab and a card, the type scale, the spacing steps, the
   // bar gradients, and every icon of admin/icons.js with its one meaning. Dev only (Styleguide.svelte is imported only when
   // import.meta.env.DEV), and the token file is read as text, so no admin colour reaches the participant page or its styleguide. This file
   // writes no colour of its own: the samples take the tokens as custom properties set on the section from the file's own values.
-  import tokensCss from '../styles/admin-tokens.css?raw';
+  import tokensCss from '../styles/admin/tokens.css?raw';
   import { PATHS } from '../admin/icons.js';
   import { MEANING } from '../admin/icon-meanings.js';
   import { contrastRatio } from '../lib/brand/theme.js';

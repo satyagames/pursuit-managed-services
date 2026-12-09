@@ -8,7 +8,7 @@ import './styles/legacy/admin.css';
 import './styles/tokens.css';
 import './styles/fonts-admin.css';
 import './styles/fonts-fallback.css';
-import './styles/admin-tokens.css';
+import './styles/admin/tokens.css';
 import { mount } from 'svelte';
 import SetupApp from './SetupApp.svelte';
 import './styles/admin/index.css';

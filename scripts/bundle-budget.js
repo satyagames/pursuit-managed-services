@@ -19,8 +19,10 @@ export const BUDGET = Object.freeze({
    * the admin page stood at 698,147 B; the way size is measured is unchanged. Raised to 720,000 B by the site owner for Prompt 38 (9 Nov 2026:
    * the admin redesign), when the admin page stood at 714,365 B; the way size is measured is unchanged. Raised to 730,000 B by the site owner for
    * Prompt 47 (7 Dec 2026: Today's Client and Session listboxes), when the admin page stood at 722,668 B; the way size is measured is unchanged.
+   * Raised to 830,000 B by the site owner for Prompt 52 (9 Dec 2026: the Figma admin v2 set, with Inter embedded as the admin's and Setup's face),
+   * when the admin page stood at 729,071 B: Inter's four faces are about 67 KB of it (PHASE_52); the way size is measured is unchanged.
    */
-  admin: 730_000,
+  admin: 830_000,
 });
 
 /**
@@ -671,5 +673,18 @@ export const PHASE_47 = Object.freeze({
 export const PHASE_49 = Object.freeze({
   participantBefore: 193_942, adminBefore: 722_891, participantAllowance: 262,
   participantAfter: 194_196, adminAfter: 725_350,
+  participantUtilities: PHASE_11A.participantUtilities,
+});
+
+/**
+ * Prompt 52 (the Figma admin v2 set: Today and the Clients family, docs/REFACTOR-52.md), measured from where Prompt 51 left the pages (75111cd:
+ * participant 194,196 B, admin 729,071 B). The admin page gets Inter (four subset WOFF2 faces, about 67 KB gzip, alongside the Open Sans faces the
+ * participant previews still need) and the new look; the site owner raised its budget to 830,000 B. The participant page may grow by schema 10's
+ * new column names alone (End time, a guest's Industry and Region, an activity's session), which every page carries in lib/schema: the owner
+ * allowed "a few hundred bytes" (9 Dec 2026), held here at 600 B. Its Tailwind rules stay its own.
+ */
+export const PHASE_52 = Object.freeze({
+  participantBefore: 194_196, adminBefore: 729_071, participantAllowance: 600,
+  interFacesGzipMax: 70_000,
   participantUtilities: PHASE_11A.participantUtilities,
 });

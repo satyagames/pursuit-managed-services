@@ -41,8 +41,10 @@ test('every runtime dependency of the review is in the file, with the lock file\
     assert.ok(text.includes(`\n${name} ${version}\nLicence: `), `${name} ${version} has an entry`);
   }
   assert.ok(text.includes('\nOpen Sans\nLicence: Apache-2.0\n'), 'Open Sans has an entry');
-  assert.equal(result.entries.length, REVIEW_TABLE.length + 1, 'nothing else is in it');
-  assert.equal(RUNTIME_DEPENDENCIES.length, REVIEW_TABLE.length + 1, 'the script keeps exactly the review\'s list');
+  // (Prompt 52: Inter, the admin's and Setup's face, is the second font.)
+  assert.ok(text.includes('\nInter\nLicence: OFL-1.1\n'), 'Inter has an entry');
+  assert.equal(result.entries.length, REVIEW_TABLE.length + 2, 'nothing else is in it');
+  assert.equal(RUNTIME_DEPENDENCIES.length, REVIEW_TABLE.length + 2, 'the script keeps exactly the review\'s list');
 });
 
 test('the dependencies in package.json are each either in the file or named here as not in any page', async () => {
@@ -68,7 +70,8 @@ test('no dev-only tool is mentioned', () => {
 test('each entry carries its whole licence text, a copyright line and no placeholder', async () => {
   assert.deepEqual(result.missing, [], 'every package has a licence file here');
   assert.deepEqual(result.warnings, [], 'node_modules holds the versions of the lock file');
-  assert.ok(!/undefined|null|\[object/.test(result.text));
+  // (Prompt 52: the OFL's own words "becomes null and void" are licence text, not a placeholder.)
+  assert.ok(!/undefined|null(?! and void)|\[object/.test(result.text));
   for (const entry of result.entries) {
     assert.ok(entry.files.length > 0, `${entry.label} has a licence file`);
     for (const relative of entry.files) {

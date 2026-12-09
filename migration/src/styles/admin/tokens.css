@@ -1,50 +1,51 @@
 /* Colours, type, spacing and surfaces for the admin page and Setup. The participant page never loads this file, so nothing here reaches it.
- * The Phase 1 tokens (tokens.css) still give the targets; the focus ring's colour is re-pointed here (--focus).
+ * The Phase 1 tokens (tokens.css) still give the participant page's targets; the focus ring's colour is re-pointed here (--focus).
  *
- * Prompt 45: the designer's palette ("PMS Admin - Updated designs", docs/design/). Every colour of the admin page is written here and nowhere else
- * (scripts/test-admin-palette.js fails on a hex, rgb() or hsl() in an admin component). The design's names, with the admin's prefix (the bare
- * --line, --card, --danger, --accent are taken by the legacy sheets and the participant's tokens):
- *   --bar #000000 (--adm-bar), --page #F4F4F2 (--adm-bg), --card #FFFFFF (--adm-surface), --line #D9D9D6 (--adm-line),
- *   --line-soft #E6E6E3 (--adm-line-soft), --ink #1A1A1A (--adm-ink), --text-2 #3D3D3D (--adm-text-2), --muted #5C5C5C (--adm-neutral-strong),
- *   --disabled-bg / --disabled-text #E6E6E3 / #949494, --primary #00593E, --primary-wash #F1F7E8, --primary-wash-2 #E6F1D2, --avatar #2E5E00,
- *   --amber-wash / --amber-line / --amber-ink #FFF4D6 / #E5C78A / #B87500 (words on the wash #6B4A00), --danger #A4262C,
- *   --bar-text / --bar-text-2 #FFFFFF / #C5C5C5.
- * The accent is the design's tab underline, Deloitte green #86BC25: decoration only (2.2:1 on white), as Prompt 41's lime was. The graph colours
- * #0097A9, #00A3E0 and #75787B stay for the chart kinds the design does not show.
+ * Prompt 52: the Figma admin v2 set ("PMS Admin - Updated designs", docs/design/PMS-Admin-v2-designs.pdf). Every colour was measured from the
+ * PDF's pixels at 2:1 (docs/REFACTOR-52.md, section 3), since its text is drawn glyphs and carries no colour of its own. Every colour of the
+ * admin page is written here and nowhere else (scripts/test-admin-palette.js fails on a hex, rgb() or hsl() in an admin component). The design's
+ * colours, by the admin's names (the bare --line, --card, --danger, --accent are taken by the legacy sheets and the participant's tokens):
+ *   the bar #12251E with its active tab's pill #2B4739 (words #E4FBCF) and the other tabs' words #CDDBD3; the page #F4F6F4; a card #FFFFFF;
+ *   the ink #192521; the muted #52635C; the line #DEE6E0; the primary #12613F (buttons, a switch that is on, the toast); its wash #E4F2E9
+ *   (a selected row, Ready, Live); the avatar #365744; the disabled ground #E7EEEA; amber #FFF5DC with its words #754B12; red #FBEAEC with
+ *   #A32930; the role chips #E6EFF6 / #235B74 and #EEEAF8 / #52417D; the scrims are the bar at 38% (a drawer) and 52% (a dialog).
+ * Results, People and the wall are not in the design: they take these colours through the same names. The accent (Deloitte green #86BC25) and
+ * the graph colours #0097A9, #00A3E0 and #75787B stay for the charts and the wall.
  *
- * What the numbers forced (scripts/test-admin-palette.js prints every pair):
- *   - #86BC25 is 2.2:1 on white: the active tab's underline (9.6:1 on the black bar), a live dot, the focus glow. Never words.
- *   - #B87500 is 3.4:1 on white: an icon and an outline; words on the amber wash are #6B4A00.
- *   - --adm-neutral (#7A7A7A) is 4.29:1 on white: icons, placeholders and large figures only. Secondary words are --adm-neutral-strong (#5C5C5C).
- *   - #949494 (disabled words) is 2.5:1: WCAG exempts a disabled control, and each one also says why in words beside it or in its title. */
+ * What the numbers forced (scripts/test-admin-palette.js prints every pair): no colour the design writes words in is under 4.5:1.
+ *   - #86BC25 is 2.2:1 on white: a live dot, the focus glow, the wall's lines. Never words.
+ *   - #B87500 is 3.4:1 on white: an outline on the wall's charts; the design's warning icon and words are #754B12.
+ *   - --adm-neutral (#7D8C85) is under 4.5:1 on white: icons, placeholders and large figures only. Secondary words are --adm-neutral-strong. */
 
 :root {
   /* ---- 1. The palette ------------------------------------------------------------------- */
-  --adm-ink: #1a1a1a; /* headings, body text, values, an outline button's words and edge */
-  --adm-text-2: #3d3d3d; /* secondary text that is still reading text */
-  --adm-neutral: #7a7a7a; /* icons at rest, placeholders, large figures. Never words under 24 px. */
-  --adm-neutral-strong: #5c5c5c; /* the design's muted: hints, captions, meta lines */
-  --adm-line: #d9d9d6; /* card and input borders */
-  --adm-line-soft: #e6e6e3; /* table rules, dividers inside a card, a bar's track */
-  --adm-line-strong: #949494; /* the off switch's track edge; a field's edge is --adm-line */
-  --adm-bg: #f4f4f2; /* the page */
+  --adm-ink: #192521; /* headings, body text, values, an outline button's words and edge */
+  --adm-text-2: var(--adm-neutral-strong); /* the design draws two greys only: secondary reading text is its muted */
+  --adm-neutral: #7d8c85; /* icons at rest, placeholders, large figures. Never words under 24 px. */
+  --adm-neutral-strong: #52635c; /* the design's muted: hints, captions, meta lines */
+  --adm-line: #dee6e0; /* card and input borders */
+  --adm-line-soft: #e9efeb; /* table rules, dividers inside a card (a step lighter than the line; not drawn apart in the design) */
+  --adm-line-strong: #8a9a93; /* the off switch's track edge; a field's edge is --adm-line */
+  --adm-bg: #f4f6f4; /* the page */
   --adm-surface: #ffffff; /* cards, inputs */
-  --adm-surface-2: #f4f4f2; /* a table's head band, inset areas */
-  --adm-chip: #e6e6e3; /* a neutral chip ("Ended", a role) and the grey notice */
-  --adm-primary: #00593e; /* primary buttons, a selected segment, the selected tab card, a switch that is on, links, correct bars */
-  --adm-primary-hover: #00452f; /* hover and pressed */
-  --adm-primary-wash: #f1f7e8; /* pass rows, Active, the confidence note, Live */
-  --adm-primary-wash-2: #e6f1d2; /* In progress, a tab card's hover */
+  --adm-surface-2: #f4f6f4; /* a table's head band, inset areas */
+  --adm-chip: #eef1ef; /* a neutral chip ("Unused", "Ended"), the grey notice */
+  --adm-primary: #12613f; /* primary buttons, a selected segment, the selected tab card, a switch that is on, links, correct bars */
+  --adm-primary-hover: #0c4a30; /* hover and pressed */
+  --adm-primary-wash: #e4f2e9; /* the selected row, the selected sidebar item, Ready, Live */
+  --adm-primary-wash-2: #d3eadb; /* a hovered wash (not drawn in the design: a step deeper than the wash) */
   --adm-on-primary: #ffffff;
-  --adm-avatar: #2e5e00; /* the initials disc */
+  --adm-avatar: #365744; /* the initials disc */
   --adm-accent: #86bc25; /* decoration only: see above */
-  --adm-on-accent: #1a1a1a;
+  --adm-on-accent: #192521;
   --adm-accent-glow: rgb(134 188 37 / 0.35); /* the focus ring's outer glow */
-  --adm-bar: #000000; /* the top bar */
+  --adm-bar: #12251e; /* the top bar */
   --adm-bar-text: #ffffff; /* the bar's active tab and its words */
-  --adm-bar-text-2: #c5c5c5; /* the bar's other tabs */
-  --adm-disabled-bg: #e6e6e3;
-  --adm-disabled-text: #949494;
+  --adm-bar-text-2: #cddbd3;
+  --adm-bar-pill: #2b4739; /* the active tab's pill on the bar */
+  --adm-bar-text-active: #e4fbcf; /* the active tab's words, on the pill (12:1) */ /* the bar's other tabs */
+  --adm-disabled-bg: #e7eeea;
+  --adm-disabled-text: #52635c; /* the design writes a disabled control's words in its muted, 5.6:1 on the disabled ground */
   --adm-graph-1: #0097a9;
   --adm-graph-2: #00a3e0;
   --adm-graph-3: #75787b;
@@ -74,12 +75,23 @@
   --adm-info-wash: var(--adm-graph-1-10);
   --adm-info-ink: var(--adm-ink);
   --adm-warn: #b87500; /* alert-triangle and the amber outline, 3.4:1: never words */
-  --adm-warn-wash: #fff4d6;
+  --adm-warn-wash: #fff5dc;
   --adm-warn-line: #e5c78a; /* the decision box's edge */
-  --adm-warn-ink: #6b4a00; /* words on the amber wash (7.3:1) */
-  --adm-danger: #a4262c; /* Remove, Delete, errors, alert-octagon: 7.0:1 on white, so also its words */
-  --adm-danger-wash: #fcedee;
+  --adm-warn-ink: #754b12; /* words on the amber wash (7.0:1) and the warning icon */
+  --adm-danger: #a32930; /* Remove, Delete, errors, alert-octagon: 7.0:1 on white, so also its words */
+  --adm-danger-wash: #fbeaec;
   --adm-danger-ink: var(--adm-danger);
+  --adm-warn-row: #fffcf5; /* a table row that needs attention (No code) */
+  --adm-warn-chip: #fff0c9; /* the No code chip */
+  --adm-chip-idle: var(--adm-chip);
+  /* Roles and avatars (Session and team, Clients): two quiet washes with their words. */
+  --adm-role-1-bg: #e6eff6;
+  --adm-role-1-ink: #235b74;
+  --adm-role-2-bg: #eeeaf8;
+  --adm-role-2-ink: #52417d;
+  /* Brand's "Standard blue" default and its band (the client's colour when none is set: data shown, not the page's look). */
+  --adm-blue: #045bcc;
+  --adm-blue-wash: #e4eefa;
   --adm-danger-line: #e2b8ba; /* the danger colour at 35% */
   --adm-live: var(--adm-accent); /* the dot; the word "Live" is --adm-ink */
   --adm-disabled: var(--adm-disabled-text);
@@ -115,23 +127,31 @@
   --adm-paper-ink: #000000;
   --adm-dark-sample: #0b1f3a; /* Brand's "on a dark background" sample: a client's colour is shown on it, so it stays the client's dark */
 
-  /* D2 (Prompt 45): the admin's face in one token, so a change of face is one line (and a subset font measured against the bundle). */
-  --font-admin: var(--font-sans);
-  /* Type (Open Sans only). Running text keeps the repo's 16 px floor (CLAUDE.md rule 9), so Body and Small are 16 px, not the brief's 14 and 13. */
-  --adm-fs-display: 2rem; /* 32 / 40, 700 (design pages 1, 4, 5, 18, 20) */
-  --adm-lh-display: 2.5rem;
-  --adm-fs-title: 1.25rem; /* 20 / 28, 700 */
-  --adm-lh-title: 1.75rem;
-  --adm-fs-h2: 1.125rem; /* 18 / 26, 700 */
-  --adm-lh-h2: 1.625rem;
-  --adm-fs-h3: 1rem; /* 16 / 24, 600 */
+  /* D2 resolved (Prompt 52): Inter on the admin page and Setup (styles/fonts-admin.css), Open Sans and the system faces behind it. */
+  --font-admin: 'Inter', var(--font-sans);
+  /* Type, the design's (D7: the admin follows the design's sizes; the participant page keeps 16 px). Inter's sizes from the PDF's cap heights / 0.727. */
+  --adm-fs-display: 2.5rem; /* 40 / 48, 700: a page's title (Today, Clients) */
+  --adm-lh-display: 3rem;
+  --adm-fs-heading: 2rem; /* 32 / 40, 700: a client's name in its workspace */
+  --adm-lh-heading: 2.5rem;
+  --adm-fs-title: 1.5rem; /* 24 / 32, 700: a drawer's, a dialog's and the selected session's title */
+  --adm-lh-title: 2rem;
+  --adm-fs-h2: 1.25rem; /* 20 / 28, 700: a card's title */
+  --adm-lh-h2: 1.75rem;
+  --adm-fs-h3: 1rem; /* 16 / 24, 600: a client's name in a row */
   --adm-lh-h3: 1.5rem;
-  --adm-fs-body: 1rem; /* 16 / 24, 400 */
-  --adm-lh-body: 1.5rem;
-  --adm-fs-label: 0.8125rem; /* 13 / 16, 600, +2%, upper case: column heads and eyebrows only, never a sentence */
+  --adm-fs-row: 0.9375rem; /* 15 / 20, 600: a row's title, a page's subtitle */
+  --adm-lh-row: 1.25rem;
+  --adm-fs-body: 0.875rem; /* 14 / 20, 400: running text, a field's label (600), a field */
+  --adm-lh-body: 1.25rem;
+  --adm-fs-small: 0.8125rem; /* 13 / 18: a bar's tabs, sub-lines, a button's words */
+  --adm-lh-small: 1.125rem;
+  --adm-fs-label: 0.75rem; /* 12 / 16, 600: eyebrows, breadcrumbs, a chip's word */
   --adm-lh-label: 1rem;
-  --adm-fs-figure: 2rem; /* 32 / 40, 600, -1% */
-  --adm-lh-figure: 2.5rem;
+  --adm-fs-head: 0.6875rem; /* 11 / 16, 600, upper case: a table's column heads */
+  --adm-lh-head: 1rem;
+  --adm-fs-figure: 1.5rem; /* 24 / 32, 700: a stat's figure */
+  --adm-lh-figure: 2rem;
   --adm-measure: 68ch;
 
   /* Spacing: 4, 8, 12, 16, 24, 32, 48 only. */
@@ -146,6 +166,14 @@
   --adm-page-max: 1440px;
   --adm-page-pad: clamp(16px, 2.5vw, 32px);
   --adm-bar-h: 64px;
+  /* Prompt 52: the design's controls and surfaces. */
+  --adm-control-h: 36px; /* a button, a select in a toolbar */
+  --adm-input-h: 44px; /* a field in a drawer */
+  --adm-segment-h: 34px; /* a segmented control */
+  --adm-chip-h: 24px;
+  --adm-drawer-w: 490px;
+  --adm-dialog-w: 520px;
+  --adm-sidebar-w: 240px;
   --adm-gutter: 24px;
   /* Prompt 40: a header tab's 14 px at each side and the 9 px between two tabs (4 px, the 1 px divider, 4 px); a field label's inset, the
      field's 1 px border and its 12 px padding, so the label starts where the field's words do. */
@@ -160,7 +188,8 @@
   --adm-shadow: 0 1px 2px rgb(34 34 34 / 0.05), 0 8px 24px rgb(34 34 34 / 0.06);
   --adm-shadow-up: 0 -6px 20px rgb(34 34 34 / 0.07);
   --adm-shadow-dialog: 0 24px 64px rgb(34 34 34 / 0.18);
-  --adm-scrim: rgb(34 34 34 / 0.45);
+  --adm-scrim: rgb(18 37 30 / 0.38); /* behind a drawer: the bar at 38% */
+  --adm-scrim-dialog: rgb(18 37 30 / 0.52); /* behind a dialog: the bar at 52% */
   --adm-shadow-pop: 0 4px 16px rgb(34 34 34 / 0.15); /* a tooltip, a popover, a menu */
   --adm-shadow-lift: 0 2px 10px rgb(34 34 34 / 0.3); /* a control floating on the wall */
   --adm-bar-height: 64px;
