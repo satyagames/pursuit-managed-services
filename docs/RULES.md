@@ -2297,6 +2297,16 @@ Setup.
   Disable do, so the code and its link stop working; a scanned code is refused. No QR code row is ever removed from the list.
 - **The chips' words are the design's** (`chipWord`): No code yet, Unused, Scanned, Completed, Disabled; the status filter's Scanned holds the
   joined and the finished. A colour is never the only sign: each chip has its icon.
+- **Brand customization is two parts and a preview** (Phase 6, design pages 33 to 36): Assets (the three pictures as rows) and Appearance
+  (Colours, Logo plate, Contrast checks, Animations), chosen by two buttons that only show or hide; the participant preview beside them fits
+  its stage (`fitToBox` in `lib/brand/brand-devices.js`, 400 px tall at most). Nothing about saving changed: the same draft, `save()` and
+  StickyBar, Save brand and Revert to saved.
+- **A look of its own is `customLook`** (`lib/brand/brand-studio.js`): a primary other than standard blue, an accent or the dark plate,
+  exactly what Reset to standard blue changes; pictures do not count. Without one, Appearance says "No custom appearance yet", the plate
+  shows the standard blue swatch and Contrast checks says there is nothing to check; Reset is drawn only with one, and its focus moves to
+  Copy brand when it goes.
+- **The preview's caption and the bar's words are `previewCaption` and `barWords`** (`lib/admin/brand-studio-view.js`): the device, its size,
+  the screen and the colour's preset name (else its hex); Saving..., Unsaved changes, All changes saved (after a save) or No changes to save.
 
 ## Rules from Prompt 52, Phase 3 (schema 10; each session owns its activities; keep them holding)
 

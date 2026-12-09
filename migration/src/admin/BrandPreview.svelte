@@ -7,7 +7,7 @@
   import { setMotionEnabled } from '../lib/motion/motion.js';
   import type { Look } from '../lib/brand/brand-look.js';
   import { applyTheme, resetTheme } from '../lib/brand/theme.js';
-  import { fitToWidth, type Device } from '../lib/brand/brand-devices.js';
+  import { fitToBox, fitToWidth, type Device } from '../lib/brand/brand-devices.js';
   import BrandPreviewStage from './BrandPreviewStage.svelte';
 
   /**
@@ -23,13 +23,15 @@
    * sandboxed: WebKit refuses to run the page's own event handlers on elements inside a sandboxed frame, and
    * the only code that runs there is this page's, on content it built itself, never a stored or typed script.)
    */
-  let { look, tokens, device, label, onready }: {
+  let { look, tokens, device, label, maxHeight = 0, onready }: {
     look: Look;
     /** The resolved custom properties of the draft (deriveTheme), put on the frame's <html>. */
     tokens: Record<string, string>;
     device: Device;
     /** What the frame is called to a screen reader. */
     label: string;
+    /** (Prompt 52, Phase 6) The stage's height: the preview fits inside it as well as across. 0: the width alone. */
+    maxHeight?: number;
     onready?: () => void;
   } = $props();
 
@@ -39,7 +41,7 @@
   let frame = $state<HTMLIFrameElement>();
   let instance: ReturnType<typeof mount> | undefined;
   let ready = $state(false);
-  const fit = $derived(fitToWidth(device, Math.max(160, pane)));
+  const fit = $derived(maxHeight ? fitToBox(device, Math.max(160, pane), maxHeight) : fitToWidth(device, Math.max(160, pane)));
 
   const FRAME_DOCUMENT = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Preview</title></head><body></body></html>';
 

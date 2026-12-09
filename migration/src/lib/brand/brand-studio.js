@@ -80,6 +80,10 @@ const normalised = (draft) => ({
 /** The standard look, keeping the pictures. @param {Draft} draft @returns {Draft} */
 export const resetColours = (draft) => ({ ...draft, primary: DEFAULT_PRIMARY, accent: null, plate: 'light' });
 
+/** A look of its own (Prompt 52): what resetColours would change, a primary other than standard blue, an accent or the dark plate; pictures do
+ * not count. @param {Pick<Draft, 'primary' | 'accent' | 'plate'>} draft */
+export const customLook = (draft) => draft.primary.toUpperCase() !== DEFAULT_PRIMARY || draft.accent !== null || draft.plate === 'dark';
+
 /** Another client's colours and plate (never its pictures: a file belongs to one client). @param {Draft} draft @param {any} other @returns {Draft} */
 export function copyColoursFrom(draft, other) {
   const from = draftFromClient(other);

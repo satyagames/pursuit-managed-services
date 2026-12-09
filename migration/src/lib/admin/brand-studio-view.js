@@ -1,11 +1,15 @@
 // What Brand Studio works out for itself before it draws: the look its preview is given, a picture's address as the page shows it, the page
 // gradient of its colour strip, whether a typed colour is wrong, the word for each pairing of the contrast check, what each picture slot says,
-// the address that previews the saved look on a device, and what a save says. Plain JS with JSDoc and no DOM or Svelte
+// the address that previews the saved look on a device, and what a save says; and (Prompt 52, Phase 6, design pages 33 to 36) whether the
+// draft has pictures and a look of its own, each picture row's lines, the line under the buttons, the preview's caption and the save bar's
+// words (scripts/test-brand-view.js). Plain JS with JSDoc and no DOM or Svelte
 // (scripts/test-brand-studio-view.js). Phase 17 moved these out of BrandStudio.svelte unchanged; the rules of a look stay in
 // lib/brand/brand-studio.js, the saving in BrandStudio.svelte. Reads nothing and writes nothing.
 
 import { embeddedAssetUrl } from '../brand/assets.js';
-import { parseColour } from '../brand/brand-studio.js';
+import { PRESETS, parseColour } from '../brand/brand-studio.js';
+import { describeSpec } from '../brand/asset-specs.js';
+import { DEFAULT_PRIMARY } from '../brand/theme.js';
 
 /** A picture's address as the page shows it: the copy the page carries inline, if any, else the address; null for none. @param {string | null} url */
 export const displayUrl = (url) => (url ? embeddedAssetUrl(url) ?? url : null);
@@ -62,3 +66,29 @@ export const savedMessage = (kept) => ({
   message: kept > 0 ? `Saved. ${kept === 1 ? 'An old picture' : `${kept} old pictures`} could not be removed and can be deleted from the library by hand.` : 'Saved',
   kind: kept > 0 ? 'info' : 'success',
 });
+
+// ---- Prompt 52, Phase 6: the v2 design's words ---------------------------------------------------------
+
+/** Whether any picture slot holds a picture. @param {{ assets: Record<string, string | null> }} draft */
+export const hasAssets = (draft) => Object.values(draft.assets).some(Boolean);
+
+
+/** A picture row's two lines: "1200 × 1200 px · 1:1 square" and "Up to 300 KB". @param {any} spec */
+export function assetLines(spec) {
+  const lines = describeSpec(spec);
+  return { spec: `${lines.size} · ${lines.ratio.replace(/ \((\w+)\)$/, ' $1')}`, limit: lines.max };
+}
+
+/** The line under Reset and Copy. @param {{ custom: boolean }} state */
+export const footNote = ({ custom }) => (custom
+  ? `Standard blue is ${DEFAULT_PRIMARY}. Resetting changes the colours and the logo plate, not the pictures.`
+  : 'Copy another client’s colours and logo plate instead of choosing them here. Pictures are not copied.');
+
+/** A preset's name, else the colour itself. @param {string} hex */
+export const colourName = (hex) => PRESETS.find((preset) => preset.hex === hex.toUpperCase())?.name ?? hex;
+
+/** "iPhone · 390 × 844 px · Welcome · Standard blue". */
+export const previewCaption = ({ device, scene, primary }) => `${device.label} · ${device.width} × ${device.height} px · ${scene.label} · ${colourName(primary)}`;
+
+/** The save bar's words. @param {{ busy: boolean, dirty: boolean, saved: boolean }} state */
+export const barWords = ({ busy, dirty, saved }) => (busy ? 'Saving...' : dirty ? 'Unsaved changes' : saved ? 'All changes saved' : 'No changes to save');

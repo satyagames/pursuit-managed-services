@@ -25,6 +25,16 @@ export function fitToWidth(device, available) {
 }
 
 /**
+ * (Prompt 52, Phase 6) How big the preview is drawn so it fits a stage `available` across and `tall` high (never enlarged): a phone is held
+ * by the stage's height, a desktop by its width.
+ * @param {Device} device @param {number} available @param {number} tall
+ */
+export function fitToBox(device, available, tall) {
+  const scale = Math.min(1, Math.max(0.05, Math.min(available / device.width, tall / device.height)));
+  return { scale, width: Math.round(device.width * scale), height: Math.round(device.height * scale) };
+}
+
+/**
  * How much of a background picture a screen shows when the picture fills ("covers") the page: the share of
  * its width and of its height that is in view. A phone is tall and thin, so it shows the middle of the width;
  * a desktop is wide, so it shows the middle of the height. The area that every screen shows is the picture's

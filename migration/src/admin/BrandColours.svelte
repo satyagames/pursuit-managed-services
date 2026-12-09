@@ -2,13 +2,15 @@
   // The body of Brand Studio's Colours card, inside BrandStudio.svelte's section and under its heading: the primary and the accent (typed, picked
   // or a preset), the logo plate, the strip that shows what the colours do, the readability fix, the contrast of each pairing and the warnings
   // (Phase 17: moved out of BrandStudio.svelte unchanged, its markup and its styles). The draft and what is typed are BrandStudio's: this draws
-  // them and hands each change back.
+  // them and hands each change back. Prompt 52, Phase 6 (design pages 35 and 36): three sections under their own headings, Colours, Logo plate
+  // (with the strip, or the standard blue's swatch while the look is the standard one) and Contrast checks (a placeholder while there are no
+  // custom colours); an accent that is not drawn reads amber, not red, and the warnings are one amber note.
   import { PRESETS, parseColour, type Draft, type brandReport } from '../lib/brand/brand-studio.js';
   import { colourInvalid, contrastResult } from '../lib/admin/brand-studio-view.js';
   import Icon from './Icon.svelte';
 
   let {
-    draft, primaryTyped, accentTyped, report, gradient,
+    draft, primaryTyped, accentTyped, report, gradient, custom = true,
     onTypePrimary, onPrimaryBlur, onSetPrimary, onTypeAccent, onAccentBlur, onSetAccent, onPlate,
   }: {
     draft: Draft;
@@ -18,6 +20,8 @@
     report: ReturnType<typeof brandReport>;
     /** The page gradient for this primary (lib/admin/brand-studio-view.js pageGradient). */
     gradient: string;
+    /** Whether the draft has colours or a plate of its own (brand-studio.js customLook): if not, the swatch and no table. */
+    custom?: boolean;
     onTypePrimary: (value: string) => void;
     onPrimaryBlur: () => void;
     onSetPrimary: (hex: string) => void;
@@ -28,6 +32,8 @@
   } = $props();
 </script>
 
+<section class="bc__part" aria-labelledby="brand-colours">
+<h3 id="brand-colours">Colours</h3>
 <div class="field">
   <label class="field__label" for="brand-primary">Primary</label>
   <div class="brand__colour">
@@ -54,22 +60,33 @@
   <span id="brand-accent-help" class="small muted">Decoration only: a thin rule under titles and a ring on the logo plate. It never colours a button, and it only shows where it stands out enough.</span>
 </div>
 
+</section>
+
+<section class="bc__part" aria-labelledby="brand-plate">
+<h3 id="brand-plate">Logo plate</h3>
 <fieldset class="field brand__plate">
-  <legend class="field__label">Logo plate</legend>
+  <legend class="sr-only">Logo plate</legend>
+  <span class="muted bc__lead">Choose the background behind the logo on Welcome. Use a dark plate for a light or white logo.</span>
   <div class="brand__plates" role="radiogroup">
-    <label class="brand__radio"><input type="radio" name="plate" value="light" checked={draft.plate === 'light'} onchange={() => onPlate('light')} /> <span class="brand__chip brand__chip--light" aria-hidden="true"></span> Light plate</label>
-    <label class="brand__radio"><input type="radio" name="plate" value="dark" checked={draft.plate === 'dark'} onchange={() => onPlate('dark')} /> <span class="brand__chip brand__chip--dark" aria-hidden="true"></span> Dark plate</label>
+    <label class="brand__radio"><input type="radio" name="plate" value="light" checked={draft.plate === 'light'} onchange={() => onPlate('light')} /> Light plate</label>
+    <label class="brand__radio"><input type="radio" name="plate" value="dark" checked={draft.plate === 'dark'} onchange={() => onPlate('dark')} /> Dark plate</label>
   </div>
-  <span class="small muted">The plate behind the logo (or the name in type) on Welcome. Many logos are white on a transparent background and need the dark one.</span>
 </fieldset>
 
 <!-- What the colours do -->
+{#if !custom}
+  <div class="bc__standard" data-testid="brand-standard"><span class="bc__dot" style:background={draft.primary} aria-hidden="true"></span><strong>Standard blue</strong><span class="muted mono">{draft.primary}</span></div>
+{:else}
 <div class="brand__strip" style:background={gradient} aria-label="The page gradient for this primary" role="img">
   <span class="brand__strip-pill">Answer pill</span>
   <span class="brand__strip-button" style:background={report.theme.tokens['--action']}>Button</span>
   <span class="brand__strip-hex">{report.theme.tokens['--bg-top']} → {report.theme.tokens['--bg-mid']} → {report.theme.tokens['--bg-bottom']}</span>
 </div>
+{/if}
+</section>
 
+<section class="bc__part" aria-labelledby="brand-contrast">
+<h3 id="brand-contrast">Contrast checks</h3>
 {#if report.adjusted}
   <div class="brand__adjusted" role="status" data-testid="adjusted">
     <p><strong>Adjusted for readability.</strong> White words need a darker page than {report.adjusted.from}. Participants will see <span class="brand__swatch" style:background={report.adjusted.to} aria-hidden="true"></span><span class="mono">{report.adjusted.to}</span> instead of <span class="brand__swatch" style:background={report.adjusted.from} aria-hidden="true"></span><span class="mono">{report.adjusted.from}</span>.</p>
@@ -77,6 +94,9 @@
   </div>
 {/if}
 
+{#if !custom}
+  <div class="bc__none"><strong>No custom colours to check</strong><span class="muted">Contrast results for custom colours appear here. Standard blue passes every pairing.</span></div>
+{:else}
 <table class="brand__contrast">
   <caption class="small muted">Contrast of each pairing, as participants will see it. Words need 4.5:1; the accent needs 3:1 where it is drawn.</caption>
   <thead><tr><th scope="col">Pairing</th><th scope="col">Contrast</th><th scope="col">Needs</th><th scope="col">Result</th></tr></thead>
@@ -86,7 +106,7 @@
         <th scope="row"><span class="brand__sample" style:background={row.background} aria-hidden="true"><span class="brand__sample-ink" style:background={row.foreground}></span></span>{row.label}</th>
         <td>{row.ratio.toFixed(1)}:1</td>
         <td>{row.need}:1</td>
-        <td><span class="chip" class:chip--ok={row.pass} class:chip--danger={!row.pass}><Icon name={row.pass ? 'check-circle' : 'alert-triangle'} size={16} />{contrastResult(row).replace(/^[✓✕] /, '')}</span></td>
+        <td><span class="chip" class:chip--ok={row.pass} class:chip--warn={!row.pass && row.id.startsWith('accent')} class:chip--danger={!row.pass && !row.id.startsWith('accent')}><Icon name={row.pass ? 'check-circle' : 'alert-triangle'} size={16} />{contrastResult(row).replace(/^[✓✕] /, '')}</span></td>
       </tr>
     {/each}
   </tbody>
@@ -97,6 +117,8 @@
     {#each report.warnings as warning (warning.id)}<li data-warning={warning.id}><span aria-hidden="true">⚠</span> {warning.message}</li>{/each}
   </ul>
 {/if}
+{/if}
+</section>
 
 <style>
   .brand__colour {
@@ -147,34 +169,78 @@
     min-width: 0;
   }
 
+  .bc__part {
+    display: grid;
+    gap: var(--adm-s3);
+    padding: var(--adm-s5);
+    border-top: 1px solid var(--adm-line);
+  }
+
+  .bc__part h3 {
+    margin: 0;
+    font-size: var(--adm-fs-h3);
+  }
+
+  .bc__lead {
+    display: block;
+    margin-bottom: var(--adm-s2);
+  }
+
+  .bc__standard {
+    display: flex;
+    align-items: center;
+    gap: var(--adm-s3);
+    padding: var(--adm-s3) var(--adm-s4);
+    border-radius: var(--adm-radius);
+    background: var(--adm-info-wash);
+  }
+
+  .bc__dot {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: var(--adm-radius-sm);
+  }
+
+  .bc__none {
+    display: grid;
+    gap: var(--adm-s1);
+    padding: var(--adm-s3) var(--adm-s4);
+    border-radius: var(--adm-radius);
+    background: var(--adm-surface-2);
+  }
+
   .brand__plates {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 1.25rem;
+    gap: var(--adm-s2);
   }
 
+  /* (Design pages 35 and 36: each plate a chip; the chosen one on the primary's wash.) */
   .brand__radio {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    min-height: var(--target-min);
+    gap: var(--adm-s2);
+    min-height: 2.25rem;
+    padding: 0 var(--adm-s3);
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface);
+    font-weight: var(--fw-semibold);
+    cursor: pointer;
+  }
+
+  .brand__radio:has(input:checked) {
+    border-color: transparent;
+    background: var(--adm-primary-wash);
+    color: var(--adm-primary-deep);
   }
 
   .brand__radio input {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    accent-color: var(--adm-primary);
   }
-
-  .brand__chip {
-    display: inline-block;
-    width: 1.5rem;
-    height: 1.5rem;
-    border: 1px solid var(--adm-ink);
-    border-radius: 50%;
-  }
-
-  .brand__chip--light { background: var(--adm-surface); }
-  .brand__chip--dark { background: var(--adm-dark-sample); }
 
   .brand__strip {
     position: relative;
@@ -300,10 +366,11 @@
   }
 
   .brand__warnings li {
-    padding: 0.5rem 0.75rem;
+    padding: var(--adm-s3) var(--adm-s4);
+    border: 1px solid var(--adm-warn-line);
     color: var(--adm-warn-ink);
-    background: var(--adm-warn-bg);
-    border-radius: 0.5rem;
+    background: var(--adm-warn-wash);
+    border-radius: var(--adm-radius);
   }
 
   .mono {

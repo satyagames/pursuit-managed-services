@@ -2,7 +2,8 @@
 // under Content's level 2 ("Brand · <client>") and it has no Back button (the strip is the way out). Without it (Setup, or a test that mounts it
 // the old way) its markup must be what it was before Phase 18. The screen is rendered on the server (Svelte's own `render`, through Vite, so the
 // .svelte and .ts files compile as they do for the page) and compared with brand-studio-markup.html, recorded from BrandStudio.svelte as
-// Phase 17 left it (8e156b6). Two things are set aside: Svelte's scoping class (svelte-<hash of the file's styles>), which changes with any edit
+// Phase 17 left it (8e156b6), and recorded again in Prompt 52 Phase 6 for the v2 design (Assets and Appearance, the preview card; embedded,
+// the heading is the design's level 2 "Brand customization", as Guests & QR's is). Two things are set aside: Svelte's scoping class (svelte-<hash of the file's styles>), which changes with any edit
 // to the styles, and the comments its server render marks blocks with, which a page never shows. Run alone: node --test scripts/test-brand-studio-embedded.js; PMS_RECORD_MARKUP=1 writes the file again (only for a deliberate change).
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,7 +38,7 @@ describe('Brand Studio, embedded in Content or on its own (Phase 18)', () => {
   });
   after(async () => { await server?.close(); });
 
-  it('on its own, the markup is what it was before Phase 18', () => {
+  it('on its own, the markup is as recorded (Phase 17, then Prompt 52 Phase 6)', () => {
     const now = draw({});
     if (process.env.PMS_RECORD_MARKUP === '1') writeFileSync(RECORDED, now);
     assert.equal(normal(now), normal(readFileSync(RECORDED, 'utf8')));
@@ -45,11 +46,11 @@ describe('Brand Studio, embedded in Content or on its own (Phase 18)', () => {
     assert.match(now, />← Clients<\/button>/);
   });
 
-  it('embedded, a level 3 "Brand · <client>" and no Back button; the rest as on its own', () => {
+  it('embedded, a level 2 "Brand customization" and no Back button; the rest as on its own', () => {
     const now = draw({ embedded: true });
-    assert.match(now, /<h3 id="brand-title"[^>]*>Brand · Kroger<\/h3>/);
+    assert.match(now, /<h2 id="brand-title"[^>]*>Brand customization<\/h2>/);
     assert.doesNotMatch(now, /← Clients/);
-    assert.doesNotMatch(now, /<h2 id="brand-title"/);
+    assert.doesNotMatch(now, /Brand Studio · Kroger/);
     const body = (html) => normal(html).slice(normal(html).indexOf('<div class="brand__grid'));
     assert.equal(body(now), body(draw({})), 'everything under the header is the same');
   });

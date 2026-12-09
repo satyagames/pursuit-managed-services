@@ -7,6 +7,7 @@
   import { inspectFile } from '../lib/brand/image-sniff.js';
   import CropDialog from './CropDialog.svelte';
   import { nb } from '../lib/admin/text-wrap.js';
+  import { assetLines } from '../lib/admin/brand-studio-view.js';
 
   /**
    * The one way a picture gets chosen: Brand Studio's hero, logo and background, and an answer tile in Content.
@@ -16,7 +17,7 @@
    * picture that is never saved leaves no file behind and an old one is never removed before its replacement is in use).
    * All of it happens in the browser. `compact` is the short form (a button and one line) for Content.
    */
-  let { spec, url = null, status = '', disabled = false, compact = false, focus = null, onpick, onremove, onfocus }: {
+  let { spec, url = null, status = '', disabled = false, compact = false, row = false, focus = null, onpick, onremove, onfocus }: {
     spec: SlotSpec;
     /** The picture shown now: a saved address, or the object address of one just chosen. */
     url?: string | null;
@@ -24,6 +25,8 @@
     status?: string;
     disabled?: boolean;
     compact?: boolean;
+    /** (Prompt 52, Phase 6, design pages 33 and 34) Brand's row: a thumbnail, the title, its two lines, the status and the buttons. */
+    row?: boolean;
     /** The background's focal point, percentages. */
     focus?: { x: number; y: number } | null;
     onpick: (picked: Prepared) => void;
@@ -141,7 +144,34 @@
   <button bind:this={chooser} class="btn" type="button" data-choose={spec.id} aria-label={busy ? undefined : `${label.replace('...', '')} for the ${spec.title.toLowerCase()}`} disabled={disabled || Boolean(busy)} onclick={() => input?.click()}>{busy || label}</button>
 {/snippet}
 
-{#if compact}
+{#if row}
+  {@const said = assetLines(spec)}
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <section class="asset-row" class:asset--drag={dragging} data-slot={spec.id} aria-labelledby="{uid}-title"
+    ondragover={(event) => { if (!disabled) { event.preventDefault(); dragging = true; } }} ondragleave={() => { dragging = false; }} ondrop={dropped}>
+    <div class="asset-row__thumb" class:asset__frame--checker={spec.transparent && Boolean(url) && !broken} data-empty={!url || broken || undefined}>
+      {#if url && !broken}<img src={url} alt="Current {spec.title.toLowerCase()}" style:object-position={focus ? `${focus.x}% ${focus.y}%` : undefined} onerror={() => { broken = true; }} />
+      {:else}<span class="muted small">{broken ? 'Cannot show' : 'No image'}</span>{/if}
+    </div>
+    <div class="asset-row__body">
+      <h4 id="{uid}-title">{spec.title}</h4>
+      <p class="muted small" id="{uid}-spec">{said.spec}<br />{said.limit} · PNG, JPEG or WebP</p>
+      <div class="asset-row__actions">
+        {@render picker(url ? 'Replace picture...' : 'Upload picture...')}
+        {#if url && onremove}<button class="btn asset-row__remove" type="button" aria-label="Remove the {spec.title.toLowerCase()}" disabled={disabled || Boolean(busy)} onclick={onremove}>Remove</button>{/if}
+      </div>
+      {#if spec.focal && url && onfocus}
+        <div class="asset__numbers asset-row__focal">
+          <label class="field"><span class="field__label">Focal point across (%)</span><input class="input" type="number" min="0" max="100" step="1" value={focus?.x ?? 50} disabled={disabled} onchange={(event) => setFocus('x', event.currentTarget.value)} /></label>
+          <label class="field"><span class="field__label">Focal point down (%)</span><input class="input" type="number" min="0" max="100" step="1" value={focus?.y ?? 50} disabled={disabled} onchange={(event) => setFocus('y', event.currentTarget.value)} /></label>
+        </div>
+      {/if}
+      {#if message}<p class="asset__problem" role="alert">{message}</p>{/if}
+      {#if notice}<p class="asset__notice" role="status">{notice}</p>{/if}
+    </div>
+    {#if url && status}<span class="chip asset-row__status" class:chip--ok={status === 'Saved'} class:chip--warn={status !== 'Saved'} data-testid="{spec.id}-status">{status}</span>{/if}
+  </section>
+{:else if compact}
   <div class="asset asset--compact" data-slot={spec.id}>
     <div class="asset__row">
       {@render picker(url ? 'Replace picture...' : 'Upload picture...')}
@@ -431,5 +461,72 @@
     color: var(--adm-warn-ink);
     background: var(--adm-warn-bg);
     border-radius: 0.5rem;
+  }
+
+  /* ---- Prompt 52, Phase 6: Brand's row (design pages 33 and 34) ---- */
+  .asset-row {
+    display: grid;
+    grid-template-columns: 5.875rem minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--adm-s4);
+    padding: var(--adm-s5);
+    border-top: 1px solid var(--adm-line);
+  }
+
+  .asset-row__thumb {
+    display: grid;
+    place-items: center;
+    width: 5.875rem;
+    height: 4.875rem;
+    overflow: clip;
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface-2);
+  }
+
+  .asset-row__thumb[data-empty] {
+    border: 1px dashed var(--adm-line-strong, var(--adm-line));
+  }
+
+  .asset-row__thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .asset-row[data-slot='logo'] .asset-row__thumb img {
+    object-fit: contain;
+  }
+
+  .asset-row__body {
+    display: grid;
+    gap: var(--adm-s2);
+    min-width: 0;
+  }
+
+  .asset-row__body h4,
+  .asset-row__body p {
+    margin: 0;
+  }
+
+  .asset-row__body h4 {
+    font-size: var(--adm-fs-h3);
+  }
+
+  .asset-row__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--adm-s2);
+  }
+
+  .asset-row__remove {
+    color: var(--adm-bad-ink);
+  }
+
+  .asset-row__focal {
+    max-width: 22rem;
+  }
+
+  .asset-row__status {
+    align-self: center;
   }
 </style>

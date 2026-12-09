@@ -571,3 +571,46 @@ session to copy.
   "Add picture" and "Replace picture" on the row, `.guests-grid` and `.guests-stats`): `admin-calm`, `admin-content-sharepoint`,
   `admin-explains`, `admin-guests`, `admin-review`, `admin-today`, `admin-wide`, `art-of-the-possible`, `design-compare` and `participant`
   (`.spec.ts` each), checked again when Phase 8 runs them.
+
+## 19. Phase 6: Brand customization (the record)
+
+- **What it is now** (design pages 33 to 36): the head "Brand customization" and "Customize the participant experience and check it at each
+  device size."; two buttons, Assets and Appearance, that show one part or the other; Save stays the StickyBar at the foot (Revert to saved,
+  Save brand; its words Saving..., Unsaved changes, All changes saved or No changes to save). Assets is "No assets uploaded" when there is no
+  picture, then the hero badge, client logo and background as rows: the picture or "No image", its size and shape, its limit and "PNG, JPEG
+  or WebP", Upload or Replace picture..., Remove in red, the background's focal point, and a Saved or Unsaved chip. Appearance is "No custom
+  appearance yet" for the standard look, then Colours (primary, presets, accent), Logo plate (Light or Dark as chips, the page strip, or the
+  standard blue swatch), Contrast checks (the table, the warnings as amber boxes, or "No custom colours to check"), Animations, and Reset to
+  standard blue (only for a look of its own) with Copy brand from another client. The preview is a card, "Participant preview" with
+  Read-only, the device and screen chips, the frame on a grey stage fitted to 400 px tall, and "iPhone · 390 × 844 px · Welcome · Standard
+  blue. The real screen with sample content." The real-iPad card stays under it.
+- **The rules** are new in `lib/admin/brand-studio-view.js` (`hasAssets`, `assetLines`, `footNote`, `colourName`, `previewCaption`,
+  `barWords`), `lib/brand/brand-studio.js` (`customLook`, beside `resetColours`: `scripts/test-seeds.js` keeps the readers of a theme's
+  accent to the brand libraries) and `lib/brand/brand-devices.js` (`fitToBox`), with `scripts/test-brand-view.js` (written first and seen
+  failing: 8 tests).
+- **A test re-recorded:** `scripts/brand-studio-markup.html`, the stand-alone markup `scripts/test-brand-studio-embedded.js` compares with,
+  recorded again with `PMS_RECORD_MARKUP=1` for this deliberate change (it was Phase 17's). The stand-alone form is mounted nowhere in the
+  app; the test still holds that embedded differs only in its head. Embedded, the heading is now the design's level 2 "Brand customization"
+  (as Guests & QR's is), not the level 3 "Brand · <client>"; the test says so.
+- **Words changed:** the real-iPad card says "the saved look of Domino's", not "Domino's's saved look" (a name ending in s). The head's
+  status pill is gone; the StickyBar says the same, and a hidden copy keeps `data-testid="brand-status"` for `scripts/build-sample-pictures.js`.
+- **Seen in a browser** (local server, 1360 px): Assets for Domino's (three pictures, Saved), the preview fitted, Appearance with the contrast
+  table and three warnings; Reset to standard blue (the swatch, "No custom colours to check", Unsaved changes, the caption "Standard blue",
+  focus on Copy brand); Revert to saved (back to #0B648F, "Back to the saved look"); Kroger's standard look with its pictures. No console
+  errors from the page as loaded.
+- **Requests:** none new; saving is Phase 17's.
+- **Bundle:** participant 194,782 B (unchanged); admin 822,764 B of 830,000 B (+2,039 B on Phase 7's 820,725 B; 7,236 B left for Phase 8).
+- **Where it differs from the design, and why:**
+  - The primary and accent colours stay, in Appearance's Colours; the design draws only the plate and the checks, but without them there is no
+    way to set a look.
+  - Copy brand from another client copies the colours and the plate, never pictures (a file belongs to one client).
+  - The background's limit is 350 KB (the design says 1 MB): it keeps the participant page quick on a visit's Wi-Fi.
+  - The device sizes are the code's, the ones the participant page is checked at: iPad landscape is 1180 × 820 (the design's 1024 × 768).
+  - "Sample preview" is not drawn; the caption says the real screen with sample content.
+  - The real-iPad card and the Animations switch are kept; the StickyBar stays the full width of the page.
+  - The screen chips wrap Finale onto a second line at 1360 px.
+  - After Revert to saved the focus falls to the page, as it always has: the bar's buttons are switched off once nothing is unsaved.
+- **Browser specs to amend in Phase 8,** besides §13 to §18's: every spec that drives the old Brand Studio (the head pill `brand-status`, the
+  `.brand__devices` segmented control, "Choose picture for ...", the "Not set" chips, the Colours card, the caption "Welcome on iPhone: ...",
+  the level 3 "Brand · <client>"): `admin-today`, `brand-smoke`, `brand-studio-sharepoint`, `brand-studio`, `content-brand`, `line-endings`,
+  `motion-switch` (now inside Appearance), `participant`, `sample-pictures` and `session` (`.spec.ts` each), checked again when Phase 8 runs them.

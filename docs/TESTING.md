@@ -120,8 +120,8 @@ seven sizes.
   every view complete with one default, the address round trip, `#content`, `#sections` and unknown segments, no other tab's address claimed, the
   badges' words, the strip's keys, and the remembered view in memory with no browser storage touched. `node --test scripts/test-brand-studio-embedded.js`
   (also part of `npm test`) renders Brand Studio on the server through Vite and compares it on its own with `scripts/brand-studio-markup.html`
-  (recorded from Phase 17's file; `PMS_RECORD_MARKUP=1` records it again, for a deliberate change only), and embedded with its level 3 heading and no
-  Back button. The browser side is `content-brand.spec.ts` (the strip, the address, Clients' Brand, a switch that keeps both views, the guards from a
+  (recorded from Phase 17's file and again for Prompt 52's v2 design; `PMS_RECORD_MARKUP=1` records it again, for a deliberate change only), and
+  embedded with its level 2 "Brand customization" heading and no Back button. The browser side is `content-brand.spec.ts` (the strip, the address, Clients' Brand, a switch that keeps both views, the guards from a
   view out of sight, the bridge, the keyboard, requests, timers and memory, the sticky budget at 1366 by 768 and 1180 by 820, axe and reflow).
 - `node --test scripts/test-confidence-check.js` (also part of `npm test`, Prompt 20): Part 0's proof that `@before`/`@after` records survive the save,
   the merge, the store and both restarts, and leave every tally as it was; the arithmetic of `lib/results/confidence-shift.js` worked by hand
