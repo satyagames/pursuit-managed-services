@@ -1,36 +1,32 @@
 <script lang="ts">
-  // The body of Today's Session settings card, inside AdminToday.svelte's section (Prompt 45, design pages 1 and 2): its head (the title, "Changes
-  // are saved as you make them." and a chevron that folds it), then for the live session how people are identified and the activity order (each a
-  // segmented control of real radios, the chosen option's one line under it), the confidence check and Animations (each a switch on its row).
-  // Open by default. Nothing is locked while live (decision D1). Every write is AdminToday's: this draws the controls and hands each change back.
-  // A person who may not run the session (events.run) sees the settings as chips only, and the Animations switch. End and Reopen are in the
-  // readiness card's head and in Previous sessions.
-  // Prompt 46: stacked sentences as the design draws them (Lines): the card's sub-line ("Changes are saved as you make them." / "For <client>,
-  // <date>."), each option's hint and the confidence check's. The staff-mode sentence is Today's once, in the readiness card's Decision needed
-  // box; here How people are identified carries a marker, and the box's "Open session settings" opens the card (its toggle) and focuses the
-  // chosen option (AdminToday.svelte).
-  import { settingsChips, staffNotice } from '../lib/admin/today-view.js';
+  // The body of Today's Session settings card (Prompt 52, v2 design pages 3, 4, 8 and 10): the title and its line, then the selected session's
+  // settings in two columns: how people are identified and the activity order, a rule, the confidence check and Animations. Before today's session
+  // goes live they can be changed (segmented controls of real radios, the chosen option's line under each, switches); while it is live they are
+  // locked (the owner, 9 Dec 2026, reversing D1), and another day's session shows them read only, as drawn: each choice's word in a grey field and
+  // each switch's On or Off. A person who may not run the session (events.run) reads them too. Every write is AdminToday's: this draws the
+  // controls and hands each change back. The staff-mode sentence is the readiness panel's; here How people are identified carries a marker.
+  import { motionEnabled } from '../lib/brand/client-theme.js';
+  import { staffNotice } from '../lib/admin/today-view.js';
   import Lines from './ui/Lines.svelte';
   import Icon from './Icon.svelte';
-  import type { IconName } from './Icon.svelte';
   import MotionSwitch from './MotionSwitch.svelte';
 
   type Session = { id: string; clientId: string; date?: string; status?: string; participationMode?: string; activityFlow?: string; confidenceCheck?: boolean | null };
   type Client = { id: string; name: string; theme?: unknown };
 
   let {
-    controlSession, controlClient, owner, live, controlsBusy, mayChange = true, saveError = '',
+    session, client, editable, line, controlsBusy, saveError = '',
     onSetMode, onSetFlow, onSetCheck, onRetry = () => {}, onMotionSaved, onToast,
   }: {
-    controlSession: Session | null;
-    /** The live session's client, for the Animations switch. */
-    controlClient: Client | null;
-    /** The name of the controlled session's client. */
-    owner: string;
-    live: boolean;
+    /** The selected session. */
+    session: Session | null;
+    /** Its client, for the Animations switch. */
+    client: Client | null;
+    /** Whether the settings may be changed (lib/admin/today-day.js settingsState: today's session, not live, events.run). */
+    editable: boolean;
+    /** The card's line under its title. */
+    line: string;
     controlsBusy: boolean;
-    /** May this person change the session's settings (events.run)? Without it: the chips, and no controls. */
-    mayChange?: boolean;
     /** The last setting that could not be written, in its own words; '' when the last write went through. */
     saveError?: string;
     onSetMode: (mode: 'client-visit' | 'staff') => void;
@@ -43,30 +39,27 @@
     onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
   } = $props();
 
-  /** The card is open (this visit of the tab only; open by default). */
-  let open = $state(true);
   let panel = $state<HTMLElement | null>(null);
 
-  const chips = $derived(settingsChips(controlSession));
-  const notice = $derived(staffNotice(controlSession));
-  const ended = $derived(controlSession?.status === 'completed');
-  const checkOn = $derived(controlSession?.confidenceCheck === true);
-  /** The two segmented groups, in the design's order: each two real radios, and the chosen option's one line under it. */
+  const notice = $derived(staffNotice(session));
+  const checkOn = $derived(session?.confidenceCheck === true);
+  const motionOn = $derived(client ? motionEnabled(client.theme as never) : false);
+  /** The two segmented groups, in the design's order: each two real radios, and the chosen option's line under it. */
   const groups = $derived([
     {
       id: 'mode', label: 'How people are identified', name: 'identification',
-      value: controlSession?.participationMode === 'client-visit' ? 'client-visit' : 'staff',
+      value: session?.participationMode === 'client-visit' ? 'client-visit' : 'staff',
       set: (id: string) => onSetMode(id as 'client-visit' | 'staff'),
       choices: [
-        { id: 'client-visit', title: 'Personal QR code', hint: ['Each guest scans their own code (Guests & QR).', 'Best for shared devices and guests without a Deloitte sign-in.'] },
-        { id: 'staff', title: 'Staff sign-in', hint: 'Greeted by their signed-in SharePoint name.' },
+        { id: 'client-visit', title: 'Personal QR code', hint: 'Each guest scans their own code.' },
+        { id: 'staff', title: 'Staff sign-in', hint: 'With Staff sign-in, each guest needs their own account.' },
       ],
     },
     {
-      id: 'flow', label: 'Activity order', name: 'flow', value: controlSession?.activityFlow ?? 'sequential', set: onSetFlow,
+      id: 'flow', label: 'Activity order', name: 'flow', value: session?.activityFlow ?? 'sequential', set: onSetFlow,
       choices: [
-        { id: 'sequential', title: 'In order', hint: 'In order: each activity unlocks when the one before it is finished.' },
-        { id: 'open', title: 'Any order', hint: 'Any order: guests can open every activity from the start.' },
+        { id: 'sequential', title: 'In order', hint: 'Each activity unlocks when the one before it is finished.' },
+        { id: 'open', title: 'Any order', hint: 'Guests can open any activity from the start.' },
       ],
     },
   ]);
@@ -104,120 +97,86 @@
 </script>
 
 <div class="settings__head">
-  <div>
-    <h3 id="controls-heading">Session settings</h3>
-    <p class="muted card-sub"><Lines lines={['Changes are saved as you make them.', controlSession ? `For ${owner}, ${controlSession.date ?? 'undated'}${live ? '' : ' (not live)'}.` : '']} /></p>
-  </div>
-  {#if controlSession && mayChange}
-    <button
-      class="settings__toggle" type="button" data-testid="settings-toggle" aria-expanded={open} aria-controls="today-settings"
-      aria-label={open ? 'Hide session settings' : 'Show session settings'} onclick={() => { open = !open; }}
-    ><span class="toggle__chevron" class:toggle__chevron--up={open}><Icon name="chevron-down" /></span></button>
-  {/if}
+  <h3 id="controls-heading">Session settings</h3>
+  {#if session}<p class="muted card-sub" data-testid="settings-line">{line}</p>{/if}
 </div>
 
-{#if !controlSession}
-  <p class="muted">Go live first. These apply to the live session.</p>
-{:else}
-  {#if !mayChange}
-    <div class="settings__chips" data-testid="controls-summary">
-      {#each chips as chip (chip.group)}
-        <span class="chip" class:chip--primary={chip.changed} data-chip={chip.group} title={chip.warning || undefined}><Icon name={chip.icon as IconName} size={16} /><span>{chip.text}</span>{#if chip.warning}<span
-            class="chip__mark" data-testid="staff-mode-marker" role="img" aria-label={chip.warning}><Icon name="alert-triangle" size={16} /></span>{/if}</span>
-      {/each}
-    </div>
-    {#if controlClient}<MotionSwitch client={controlClient} row onSaved={onMotionSaved} {onToast} />{/if}
-  {:else}
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div id="today-settings" class="settings__panel" role="group" aria-labelledby="controls-heading" hidden={!open} bind:this={panel} onkeydown={onSegKey}>
-      {#each groups as group (group.id)}
-        <fieldset class="field" data-group={group.id} disabled={controlsBusy || ended}>
-          <legend class="field__label">{group.label}{#if group.id === 'mode' && notice}<span
-              class="settings__mark" data-testid="staff-mode-marker" role="img" aria-label="Decision needed: Staff mode"><Icon name="alert-triangle" size={16} /></span>{/if}</legend>
-          <div class="seg">
-            {#each group.choices as choice (choice.id)}
-              <label class="seg__option"><input type="radio" name={group.name} checked={group.value === choice.id} data-saved={group.value === choice.id} onchange={() => choose(() => group.set(choice.id))} />{choice.title}</label>
-            {/each}
-          </div>
-          <p class="muted small hint" data-testid="{group.id}-meaning"><Lines lines={group.choices.find((choice) => choice.id === group.value)?.hint} /></p>
-        </fieldset>
-      {/each}
-      <div class="adm-switch-row" data-group="check">
-        <div><strong id="today-check-name">Confidence check</strong><p class="muted small hint" data-testid="check-meaning"><Lines lines={['Asked before the first activity and after the last.', 'Needs a confidence question in Activities.']} /></p></div>
-        <button
-          class="adm-switch" type="button" role="switch" aria-checked={checkOn} aria-labelledby="today-check-name" data-testid="check-switch"
-          disabled={controlsBusy || ended} onclick={() => onSetCheck(!checkOn)}
-        >{checkOn ? 'On' : 'Off'}</button>
+{#if !session}
+  <p class="muted">Pick a session in the day's schedule.</p>
+{:else if !editable}
+  <div class="settings__grid" data-testid="controls-summary" data-locked="true">
+    {#each groups as group (group.id)}
+      <div class="field" data-group={group.id}>
+        <span class="field__label">{group.label}{#if group.id === 'mode' && notice}<span
+            class="settings__mark" data-testid="staff-mode-marker" role="img" aria-label="Decision needed: Staff mode"><Icon name="alert-triangle" size={16} /></span>{/if}</span>
+        <span class="settings__value">{group.choices.find((choice) => choice.id === group.value)?.title}</span>
+        <p class="muted small hint" data-testid="{group.id}-meaning">{group.choices.find((choice) => choice.id === group.value)?.hint}</p>
       </div>
-      {#if controlClient}<MotionSwitch client={controlClient} row onSaved={onMotionSaved} {onToast} />{/if}
-      {#if saveError || controlsBusy}
-        <p class="settings__foot small" aria-live="polite" data-testid="settings-foot" data-state={saveError ? 'error' : 'saving'}>
-          {#if saveError}
-            <span class="settings__error"><Icon name="alert-triangle" size={16} />{saveError}</span>
-            <button class="settings__link" type="button" onclick={onRetry} disabled={controlsBusy}>Retry</button>
-          {:else}
-            Saving…
-          {/if}
-        </p>
-      {/if}
+    {/each}
+    <hr class="settings__rule" />
+    <div class="adm-switch-row" data-group="check">
+      <div><strong>Confidence check</strong><p class="muted small hint">Ask before the first and after the last activity.</p></div>
+      <span class="adm-state" data-testid="check-state">{checkOn ? 'On' : 'Off'}</span>
     </div>
-  {/if}
+    {#if client}
+      <div class="adm-switch-row" data-group="motion">
+        <div><strong>Animations</strong><p class="muted small hint">Screen changes and confetti on participants' devices.</p></div>
+        <span class="adm-state" data-testid="motion-state">{motionOn ? 'On' : 'Off'}</span>
+      </div>
+    {/if}
+  </div>
+{:else}
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <div id="today-settings" class="settings__grid" role="group" aria-labelledby="controls-heading" bind:this={panel} onkeydown={onSegKey}>
+    {#each groups as group (group.id)}
+      <fieldset class="field" data-group={group.id} disabled={controlsBusy}>
+        <legend class="field__label">{group.label}{#if group.id === 'mode' && notice}<span
+            class="settings__mark" data-testid="staff-mode-marker" role="img" aria-label="Decision needed: Staff mode"><Icon name="alert-triangle" size={16} /></span>{/if}</legend>
+        <div class="seg">
+          {#each group.choices as choice (choice.id)}
+            <label class="seg__option"><input type="radio" name={group.name} checked={group.value === choice.id} data-saved={group.value === choice.id} onchange={() => choose(() => group.set(choice.id))} />{choice.title}</label>
+          {/each}
+        </div>
+        <p class="muted small hint" data-testid="{group.id}-meaning">{group.choices.find((choice) => choice.id === group.value)?.hint}</p>
+      </fieldset>
+    {/each}
+    <hr class="settings__rule" />
+    <div class="adm-switch-row" data-group="check">
+      <div><strong id="today-check-name">Confidence check</strong><p class="muted small hint" data-testid="check-meaning"><Lines lines={['Ask before the first and after the last activity.', 'Needs a confidence question in Activities.']} /></p></div>
+      <button
+        class="adm-switch" type="button" role="switch" aria-checked={checkOn} aria-labelledby="today-check-name" data-testid="check-switch"
+        disabled={controlsBusy} onclick={() => onSetCheck(!checkOn)}
+      >{checkOn ? 'On' : 'Off'}</button>
+    </div>
+    {#if client}<MotionSwitch {client} row onSaved={onMotionSaved} {onToast} />{/if}
+    {#if saveError || controlsBusy}
+      <p class="settings__foot small" aria-live="polite" data-testid="settings-foot" data-state={saveError ? 'error' : 'saving'}>
+        {#if saveError}
+          <span class="settings__error"><Icon name="alert-triangle" size={16} />{saveError}</span>
+          <button class="settings__link" type="button" onclick={onRetry} disabled={controlsBusy}>Retry</button>
+        {:else}
+          Saving…
+        {/if}
+      </p>
+    {/if}
+  </div>
 {/if}
 
 <style>
   h3 {
     margin: 0;
-    font-size: var(--adm-fs-title);
-    line-height: var(--adm-lh-title);
+    font-size: var(--adm-fs-h2);
+    line-height: 1.75rem;
     font-weight: var(--fw-bold);
   }
 
   .settings__head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--adm-s3);
+    display: grid;
+    gap: var(--adm-s1);
   }
 
   .settings__head p {
     margin: var(--adm-s1) 0 0;
-  }
-
-  .settings__toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    width: 44px;
-    height: 44px;
-    margin: -8px -8px 0 0;
-    border: 0;
-    border-radius: var(--adm-radius-sm);
-    background: none;
-    color: var(--adm-ink);
-    cursor: pointer;
-  }
-
-  .settings__toggle:hover {
-    background: var(--adm-primary-wash);
-  }
-
-  .toggle__chevron {
-    display: flex;
-  }
-
-  .toggle__chevron--up {
-    transform: rotate(180deg);
-  }
-
-  .settings__chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--adm-s1);
-  }
-
-  .chip__mark {
-    color: var(--adm-warn-ink);
   }
 
   /* Prompt 46: the staff-mode marker beside How people are identified (its sentence is in the readiness card's Decision needed box). */
@@ -228,36 +187,63 @@
     color: var(--adm-warn-ink);
   }
 
-  .settings__panel {
+  /* Two columns (design pages 3, 4, 8): the two choices, a rule, then the two switches. One column on a narrow card. */
+  .settings__grid {
     display: grid;
-    gap: var(--adm-s5);
+    gap: var(--adm-s4) var(--adm-s5);
   }
 
-  .settings__panel[hidden] {
-    display: none;
+  @media (min-width: 720px) {
+    .settings__grid {
+      grid-template-columns: 1fr 1fr;
+    }
   }
 
-  fieldset {
+  .settings__rule {
+    grid-column: 1 / -1;
+    height: 0;
+    margin: 0;
+    border: 0;
+    border-top: 1px solid var(--adm-line);
+  }
+
+  /* A choice read, not changed: its word in the disabled field's grey. */
+  .settings__value {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 var(--adm-s3);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-disabled-bg);
+    color: var(--adm-disabled-text);
+    font-weight: var(--fw-semibold);
+  }
+
+  fieldset,
+  .settings__grid > .field {
     display: grid;
     gap: var(--adm-s2);
+    align-content: start;
     min-width: 0;
   }
 
   .field__label {
-    padding: 0 0 var(--adm-s2);
-    font-size: 1rem;
+    padding: 0;
+    font-size: var(--adm-fs-body);
     font-weight: var(--fw-semibold);
   }
 
-  /* A segmented control (design page 1): equal segments, 40 px high, each a real radio under its label. The chosen one is filled primary with
-     white, bold words. */
+  /* A segmented control (v2 design page 4): equal segments, 34 px high inside a 4 px edge, each a real radio under its label. The chosen one is
+     a primary pill with white, bold words. */
   .seg {
     display: grid;
     grid-auto-columns: minmax(0, 1fr);
     grid-auto-flow: column;
-    border: 1px solid var(--adm-ink);
+    gap: var(--adm-s1);
+    padding: var(--adm-s1);
+    border: 1px solid var(--adm-line);
     border-radius: var(--adm-radius-sm);
-    overflow: hidden;
+    background: var(--adm-surface);
   }
 
   .seg__option {
@@ -265,16 +251,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 44px;
-    padding: var(--adm-s1) var(--adm-s2);
+    min-height: var(--adm-segment-h);
+    padding: 0 var(--adm-s2);
+    border-radius: var(--adm-radius-bar);
     background: var(--adm-surface);
+    font-weight: var(--fw-semibold);
     color: var(--adm-ink);
     text-align: center;
     cursor: pointer;
-  }
-
-  .seg__option + .seg__option {
-    border-left: 1px solid var(--adm-ink);
   }
 
   .seg__option input {
@@ -298,7 +282,7 @@
     outline-offset: -4px;
   }
 
-  fieldset .muted,
+  .settings__grid .hint,
   .settings__foot {
     margin: 0;
   }
@@ -329,7 +313,7 @@
   }
 
   .settings__link {
-    min-height: 44px;
+    min-height: var(--adm-control-h);
     padding: 0 var(--adm-s2);
     border: 0;
     background: none;

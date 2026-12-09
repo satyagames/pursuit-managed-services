@@ -553,8 +553,9 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.equal(PHASE_43.participantAfter - PHASE_43.participantBefore, PHASE_43.participantAllowance, 'as measured when Prompt 43 ended');
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_43.participantUtilities], "the participant page's Tailwind rules are the ones it had");
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
-    // (Prompt 45: the design's words, "Changes are saved as you make them.", under the card's title; the fold went with the chips.)
-    assert.match(built.admin.html, /Changes are saved as you make them\./, 'the admin page says settings save as they are made');
+    // (Prompt 45: the design's words, "Changes are saved as you make them.", under the card's title; the fold went with the chips. Prompt 52: the
+    // v2 design's words, and the settings lock while live, the owner reversing D1 on 9 Dec 2026.)
+    assert.match(built.admin.html, /Changes save automatically\. Settings lock when this session goes live\./, 'the admin page says settings save as they are made');
     assert.doesNotMatch(built.participant.html, /Changes are saved as you make them|Changes save automatically|settings__panel/, 'and the participant page none of it');
   });
 

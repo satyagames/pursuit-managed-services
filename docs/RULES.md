@@ -2268,6 +2268,9 @@ Setup.
   `scripts/build-fonts-inter.py` and committed; builds never need Python.
 - **Every colour is a token of `styles/admin/tokens.css`**, as before: the file moved there from `styles/`, and it is the one file of
   `styles/admin/` that writes colours.
+- **Today is a day at a time, and moving a day reads nothing** (`lib/admin/today-day.js`): the schedule filters the sessions Today read as it
+  opened; readiness is read only for today's session before it goes live, and only its row shows Blocked, Warning or Ready. Session settings
+  are the selected session's and lock while it is live (D1 reversed by the owner): the writes refuse a locked session, not only the markup.
 
 ## Architecture (Prompt 44; keep it holding)
 

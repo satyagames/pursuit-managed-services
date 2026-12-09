@@ -37,7 +37,10 @@ export const MEANING = Object.freeze({
   menu: 'The tabs, on a narrow window',
   close: 'Close',
   'chevron-down': 'Fold open',
-  'chevron-right': 'Folded',
+  'chevron-right': 'Folded, or the next one',
+  // Prompt 52 (v2 design pages 3 to 10): Today's date navigator.
+  'chevron-left': 'The one before',
+  calendar: 'A date',
   check: 'Done',
   'rotate-left': 'Restart a guest',
   badge: 'Staff sign in',

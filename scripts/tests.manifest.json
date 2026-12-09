@@ -38,6 +38,7 @@
       "scripts/test-admin-v2.js",
       "scripts/test-admin-defaults.js",
       "scripts/test-today-view.js",
+      "scripts/test-today-day.js",
       "scripts/test-today-sessions.js",
       "scripts/test-text-wrap.js",
       "scripts/test-admin-content.js",

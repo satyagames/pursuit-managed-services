@@ -1,110 +1,151 @@
 <script lang="ts">
-  // The body of Today's Share card, inside AdminToday.svelte's section and under its heading while something is live (Prompt 45, design page 1:
-  // the participant link with Copy link and its QR; Room display with Copy display link and Open display; Prompt 38's Open and Live display kept, quieter). The participant link and its image are AdminToday's, made while a session is
-  // live; the wall is Results' Live display as the wall, in a new tab, or here through Live display.
-  import { copyText } from '../lib/admin/admin-links.js';
+  // The body of Today's Share session card, inside AdminToday.svelte's section and under its heading, for the selected session (Prompt 52, v2
+  // design pages 3, 4, 8, 10): the participant link, with Show QR code (a dialog with the code and the link) and Copy link; then the room display,
+  // the wall for this session (Results' Live display as the wall), with Copy display link and Open display, and while it is live Live display in
+  // Results. The design draws the participant link only; the room display is kept from Prompt 45 because the facilitator needs it on the day.
+  // The participant link is one for every session (the participant page joins the live one): it is read when it is first wanted, so showing the
+  // card costs no request; while a session is live AdminToday has it already. The QR library loads only when a code is shown.
+  import { copyText, participantPageUrl, qrImage } from '../lib/admin/admin-links.js';
   import Icon from './Icon.svelte';
+  import Modal from './ui/Modal.svelte';
 
-  let { shareUrl, shareQr, wallUrl = '', onLive, onToast }: {
-    shareUrl: string;
-    shareQr: string;
-    /** The wall's address (the Live display as the wall), or ''. */
-    wallUrl?: string;
-    /** Opens the Live display of the live session. */
+  let { sessionId, shareUrl = '', live, onLive, onToast }: {
+    /** The selected session. */
+    sessionId: string;
+    /** The participant link when AdminToday has it (while live), else ''. */
+    shareUrl?: string;
+    /** The selected session is the live one. */
+    live: boolean;
+    /** Opens the Live display of the selected session in Results. */
     onLive: () => void;
     onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
   } = $props();
 
+  let url = $state('');
+  let qr = $state('');
+  let showing = $state(false);
   let shareField = $state<HTMLInputElement>();
   let wallField = $state<HTMLInputElement>();
-  const wallAddress = $derived(wallUrl ? new URL(wallUrl, window.location.href).href : '');
+  const link = $derived(shareUrl || url);
+  const wallAddress = $derived(new URL(`${window.location.pathname}#live-display/${encodeURIComponent(sessionId)}/wall`, window.location.href).href);
+
+  async function participantLink() {
+    if (!link) url = await participantPageUrl();
+    return link;
+  }
 
   async function copyLink() {
-    await copyText(shareUrl, shareField);
+    await copyText(await participantLink(), shareField);
     onToast('Link copied', 'success');
+  }
+
+  async function showQr() {
+    showing = true;
+    const text = await participantLink();
+    try { qr = await qrImage(text); } catch { qr = ''; }
   }
 
   async function copyWall() {
     await copyText(wallAddress, wallField);
-    onToast('Wall link copied', 'success');
+    onToast('Display link copied', 'success');
   }
 </script>
 
-<div class="share__group">
-  <p class="share__label" id="share-participant">Participant link</p>
-  <div class="share__link">
-    <input bind:this={shareField} class="input" readonly value={shareUrl} aria-labelledby="share-participant" />
-    <button class="btn" type="button" onclick={() => void copyLink()} disabled={!shareUrl}>Copy link</button>
+<input bind:this={shareField} class="sr-only" tabindex="-1" aria-hidden="true" readonly value={link} />
+<input bind:this={wallField} class="sr-only" tabindex="-1" aria-hidden="true" readonly value={wallAddress} />
+<div class="share__row">
+  <div>
+    <p class="share__label">Participant link</p>
+    <p class="muted small">Share with guests joining this session.</p>
   </div>
-  {#if shareQr}<img class="share__qr" src={shareQr} alt={`QR code for the participant link`} />{/if}
-  <a class="share__open" href={shareUrl || './index.html'} target="_blank" rel="noopener"><Icon name="external" size={16} />Open the participant view</a>
+  <div class="share__actions">
+    <button class="btn" type="button" data-testid="show-qr" onclick={() => void showQr()}><Icon name="qr" size={16} />Show QR code</button>
+    <button class="btn" type="button" data-testid="copy-link" onclick={() => void copyLink()}><Icon name="copy" size={16} />Copy link</button>
+  </div>
 </div>
-
-{#if wallAddress}
-  <div class="share__group">
+<div class="share__row">
+  <div>
     <p class="share__label">Room display</p>
-    <p class="muted small share__line">The live results screen the room sees.</p>
-    <input bind:this={wallField} class="sr-only" tabindex="-1" aria-hidden="true" readonly value={wallAddress} />
-    <div class="share__link">
-      <button class="btn" type="button" onclick={() => void copyWall()}>Copy display link</button>
-      <a class="btn" href={wallAddress} target="_blank" rel="noopener">Open display</a>
-    </div>
-    <button class="share__open" type="button" onclick={onLive}><Icon name="bar-chart" size={16} />Live display in Results</button>
+    <p class="muted small">The live results screen the room sees.</p>
   </div>
+  <div class="share__actions">
+    <button class="btn" type="button" onclick={() => void copyWall()}><Icon name="copy" size={16} />Copy display link</button>
+    <a class="btn" href={wallAddress} target="_blank" rel="noopener"><Icon name="external" size={16} />Open display</a>
+  </div>
+</div>
+{#if live}<button class="share__open" type="button" onclick={onLive}><Icon name="bar-chart" size={16} />Live display in Results</button>{/if}
+
+{#if showing}
+  <Modal eyebrow="Participant link" title="Scan to join" lead="Guests scan this code with their device's camera." width={440} testid="qr-dialog" onClose={() => { showing = false; }}>
+    {#if qr}<img class="share__qr" src={qr} alt="QR code for the participant link" />{:else}<p class="muted" role="status">Making the code…</p>{/if}
+    <p class="share__url">{link}</p>
+    {#snippet actions()}
+      <button class="btn" type="button" onclick={() => void copyLink()}><Icon name="copy" size={16} />Copy link</button>
+      <button class="btn btn--primary" type="button" data-autofocus onclick={() => { showing = false; }}>Done</button>
+    {/snippet}
+  </Modal>
 {/if}
 
 <style>
-  .share__group {
-    display: grid;
-    gap: var(--adm-s2);
+  .share__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--adm-s3);
+    padding-top: var(--adm-s4);
+    border-top: 1px solid var(--adm-line);
+  }
+
+  .share__row p {
+    margin: 0;
   }
 
   .share__label {
-    display: flex;
-    align-items: center;
-    gap: var(--adm-s2);
-    margin: 0;
     font-weight: var(--fw-semibold);
   }
 
-  .share__line {
-    margin: 0;
-  }
-
-  /* The quieter ways in: a link's look, 44 px high. */
-  .share__open {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--adm-s1);
-    justify-self: start;
-    min-height: 44px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--adm-link);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
-  }
-
-  /* The link, then Copy and Open; in a narrow column the link takes a row of its own rather than shrinking under a finger's width. */
-  .share__link {
+  .share__actions {
     display: flex;
     flex-wrap: wrap;
     gap: var(--adm-s2);
   }
 
-  .share__link .input {
-    flex: 1 1 12rem;
-    min-width: 0;
+  .share__actions .btn {
+    gap: var(--adm-s2);
+  }
+
+  .share__open {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--adm-s1);
+    justify-self: start;
+    min-height: var(--adm-control-h);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--adm-link);
+    font: inherit;
+    font-weight: var(--fw-semibold);
+    cursor: pointer;
   }
 
   .share__qr {
-    justify-self: center;
-    width: min(12rem, 60vw);
+    display: block;
+    width: 240px;
+    max-width: 100%;
     aspect-ratio: 1;
+    margin: 0 auto;
     border: 1px solid var(--adm-line);
     border-radius: var(--adm-radius-sm);
     background: var(--adm-surface);
+  }
+
+  .share__url {
+    margin: var(--adm-s3) 0 0;
+    color: var(--adm-text-2);
+    font-size: var(--adm-fs-small);
+    text-align: center;
+    overflow-wrap: anywhere;
   }
 </style>

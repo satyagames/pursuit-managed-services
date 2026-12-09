@@ -263,3 +263,28 @@ Run on 8 Dec 2026 with Node 22 (`.local/node22`), the sandbox off; the outputs a
 | 7 | Admin budget | **Go ahead**: the rise is measured and stated in PHASE_52. |
 | 8 | Participant growth from schema 10 | **Allowed** as PHASE_52 (the column names in `pms-schema.js`). |
 | 9 | Model for Phase 3 | The owner has neither Fable model. A colleague with a Max or Ultra plan runs Phase 3: the owner pushes this branch (never `main`) to GitHub after Phase 2, the colleague works from the Phase 3 brief, [PROMPT-52-PHASE-3.md](PROMPT-52-PHASE-3.md) (written after Phase 1, so Phase 3 runs beside Phase 2: they touch different files) on a branch of their own, and the owner shares the link back. Phases 4, 5 and 7 (End time, the session selector, Industry and Region on guests) wait for it to land; Phase 6 (Brand) does not depend on it. |
+
+## 13. Phase 2: Today (the record)
+
+- **What it is now** (design pages 3 to 10): the head (Session management, the day's title and line, the date navigator, the time zone in the
+  browser's words), the stats strip, the Day schedule and Previous sessions on the left, the selected session, Session settings and Share session
+  on the right. The rules are `lib/admin/today-day.js` (`scripts/test-today-day.js`, written first and seen failing); the state is
+  `lib/admin/today-state.svelte.ts` (the day, the client filter, the schedule, the phase, the lock).
+- **Kept from Prompts 47 and 48:** Today chooses among sessions that exist; the remembered pick and the address (`#today?session=`, which opens
+  on that session's day); the first visit's load. The client listbox is the "All clients" filter (`TodayPicker`, the same keys).
+- **Requests:** none new. Moving a day filters the sessions Today read as it opened; readiness is read only when today's session before it goes
+  live is selected (before, every selection read it).
+- **Where it differs from the design, and why:**
+  - End session stays on the selected live session's card, and Reopen on an ended one's and in Previous sessions: the design draws neither, and
+    both are what a facilitator needs on the day.
+  - Share session keeps the room display (Copy display link, Open display) under the participant link, and Live display in Results while live.
+  - The switch for client animations keeps its words ("Animations", screen changes and confetti on participants' devices): the design's
+    "Animations on the wall" is not what it does.
+  - Times read "9:30 AM" until schema 10 gives a session its end (Phase 3); then "9:30–10:00 AM" and "to 10:00 AM", already written.
+  - The zone's short name (CT) is shown only where the browser gives letters; India's is a GMT offset, so its line says "India Standard Time"
+    and the times have no suffix.
+  - Today's buttons are the design's 36 px; the other screens take them in Phase 8's sweep.
+- **Browser specs to amend in Phase 8** (they drive Prompt 47's Session listbox and the readiness card's old head): `today-pickers.spec.ts`,
+  `admin-today.spec.ts`, `admin-smoke.spec.ts`, `admin-wide.spec.ts`, `client-sessions.spec.ts`, `role-scoping.spec.ts`,
+  `session-keepalive.spec.ts`, `line-endings.spec.ts`, `keyboard.spec.ts`, `a11y.spec.ts`, `design-compare.spec.ts` (with `--amend`), and the
+  helpers in `today-support.ts`.
