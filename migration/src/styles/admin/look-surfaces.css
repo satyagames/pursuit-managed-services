@@ -73,11 +73,18 @@
   background: var(--adm-surface);
 }
 
-/* ---- Controls (Prompt 45): outline buttons are ink on white with an ink edge; primary is filled; danger is an outline in its colour; a
- * disabled one is grey on grey, whatever its kind. ---- */
+/* ---- Controls (Prompt 45): outline buttons are ink on white; primary is filled; danger is an outline in its colour; a disabled one is
+ * grey on grey, whatever its kind. Prompt 52 (D7, Phase 8): every button is the design's 36 px, with the light edge it draws (ink on hover). ---- */
 .btn {
-  border: 1px solid var(--adm-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--adm-s2);
+  min-height: var(--adm-control-h);
+  padding: 0 var(--adm-s4);
+  border: 1px solid var(--adm-line);
   border-radius: var(--adm-radius-sm);
+  font-size: var(--adm-fs-body);
   background: var(--adm-surface);
   color: var(--adm-ink);
   font-weight: var(--fw-semibold);

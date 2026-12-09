@@ -76,7 +76,7 @@
   }
 
   .motion-switch__button {
-    min-height: 44px;
+    min-height: var(--adm-control-h);
   }
 
   .motion-switch__state {

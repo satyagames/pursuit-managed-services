@@ -414,8 +414,10 @@ describe('colours', () => {
       assert.ok(style, `${file} has its styles`);
       assert.doesNotMatch(style, /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|:\s*(?:white|black)\b/i, `${file}: a colour of its own`);
       const used = [...style.matchAll(/var\(--(adm-[a-z-]+)\)/g)].map((match) => match[1]);
-      // (Prompt 41: the focus ring's glow is the accent at 35%, a token written as rgb() in styles/admin/tokens.css.)
-      for (const token of used) assert.ok(value(token) || (token === 'adm-accent-glow' && css.includes('--adm-accent-glow: rgb(')), `${file}: --${token} is a colour of styles/admin/tokens.css`);
+      // (Prompt 41: the focus ring's glow is the accent at 35%, a token written as rgb() in styles/admin/tokens.css. Prompt 52, Phase 8: a
+      // size of that file, such as the design's 36 px control, is no colour; a token is either.)
+      const size = (token) => new RegExp(`--${token}:\\s*\\d+px;`).test(css);
+      for (const token of used) assert.ok(value(token) || size(token) || (token === 'adm-accent-glow' && css.includes('--adm-accent-glow: rgb(')), `${file}: --${token} is a colour or a size of styles/admin/tokens.css`);
     }
   });
 

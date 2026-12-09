@@ -75,7 +75,7 @@
   align-items: center;
   gap: var(--adm-s2);
   width: 100%;
-  min-height: var(--target-min);
+  min-height: var(--adm-control-h);
   padding: 0 var(--adm-s3);
   border: 0;
   border-radius: var(--adm-radius-bar);

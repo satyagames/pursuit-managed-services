@@ -325,26 +325,6 @@
     gap: var(--adm-s2);
   }
 
-  /* (The design's 36 px buttons, D7; the rest of the admin page's take them in Phase 8's sweep.) */
-  .today :global(.btn) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--adm-s2);
-    min-height: var(--adm-control-h);
-    padding: 0 var(--adm-s4);
-    border-color: var(--adm-line);
-    font-size: var(--adm-fs-body);
-  }
-
-  .today :global(.btn--primary) {
-    border-color: var(--adm-primary);
-  }
-
-  .today :global(.btn--danger) {
-    border-color: var(--adm-danger);
-  }
-
   .datenav .datenav__step {
     width: var(--adm-control-h);
     padding: 0;

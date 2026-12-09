@@ -33,7 +33,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: var(--target-min);
+    width: var(--adm-control-h);
     padding: 0;
   }
 

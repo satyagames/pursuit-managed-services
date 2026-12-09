@@ -56,7 +56,7 @@
   }
 
   .pager__button {
-    min-height: 44px;
+    min-height: var(--adm-control-h);
     padding-inline: var(--adm-s3);
     white-space: nowrap;
   }

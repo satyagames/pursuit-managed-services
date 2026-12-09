@@ -37,7 +37,7 @@
   }
 
   .crumbs__link {
-    min-height: var(--target-min);
+    min-height: var(--adm-control-h);
     padding: 0 0.25rem;
     border: 0;
     background: transparent;
