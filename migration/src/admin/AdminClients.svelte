@@ -1,6 +1,9 @@
 <script lang="ts">
   // Admin → Clients (Prompt 45: the list, and a client's workspace in its place). Its state and actions are lib/admin/clients-state.svelte.ts
   // (Prompt 51, Phase D), its rules lib/admin/admin-clients.js; this file is its markup, its snippets and its sheet.
+  // Prompt 52 (v2 design pages 12 to 15): the list is rows under column heads, with a search and two filters (lib/admin/clients-list.js), its empty state the
+  // three steps, and Add client and Edit client are a drawer (Client name, Industry from Deloitte's six, Region; Edit adds the slug; the event's
+  // words stay under More details). Generate QR, Archive, Restore and Delete stay in each row's "···" menu.
   import Pager from './ui/Pager.svelte';
   import Icon from './Icon.svelte';
   import PageHead from './ui/PageHead.svelte';
@@ -14,6 +17,9 @@
   import ClientTagChips from './ClientTagChips.svelte';
   import ClientWorkspace from './ClientWorkspace.svelte';
   import { MAX_CLIENT_NAME, defaultEventTitle } from '../lib/admin/admin-clients.js';
+  import { INDUSTRIES } from '../lib/admin/client-tags.js';
+  import { activitiesWords, avatarOf, clientCount, clientStatus, industryChoices, lastLiveWords } from '../lib/admin/clients-list.js';
+  import Drawer from './ui/Drawer.svelte';
   import { createClients, type ClientsProps, type Session } from '../lib/admin/clients-state.svelte.js';
 
   let props: ClientsProps = $props();
@@ -23,37 +29,61 @@
 </script>
 
 {#snippet clientEditor()}
-    <section class="content-editor" aria-labelledby="client-editor-heading">
-      <h3 id="client-editor-heading">{t.editing ? `Edit client details: ${t.editing.name}` : 'Add a client'}</h3>
-      <form class="editor-form" onsubmit={t.saveClient} novalidate>
-        <div class="field"><span class="field__line"><label class="field__label" for="client-name">Name</label><span class="field__required">Required</span></span>
-          <input id="client-name" class="input" bind:value={t.name} oninput={t.nameChanged} required maxlength={MAX_CLIENT_NAME} disabled={t.busy} aria-invalid={t.submitted && Boolean(t.problems.name)} aria-describedby={t.submitted && t.problems.name ? 'name-problem' : t.name.length >= MAX_CLIENT_NAME ? 'name-limit' : undefined} />
-          {#if t.submitted && t.problems.name}<span id="name-problem" class="error small">{t.problems.name}</span>
-          {:else if t.name.length >= MAX_CLIENT_NAME}<span id="name-limit" class="muted small">{MAX_CLIENT_NAME} characters: the most a client's name can hold.</span>{/if}
-        </div>
-        <span class="muted small" id="name-seen">Participants see this name on their screens.{t.editing ? '' : ' Sessions, the team and QR check-in come next, on the client\'s page.'}</span>
-        <!-- (Prompt 38: a new client needs its name only; the rest is folded, with a line of what it holds now. Editing shows it open.) -->
-        <details class="adm-fold client-more" bind:open={t.moreOpen}>
-          <summary><Icon name="chevron-right" />More details <span class="adm-fold__summary">Short name {t.slug || 'from the name'} · title {t.eventTitle || defaultEventTitle(t.name) || 'from the name'}</span></summary>
-          <div class="editor-form">
-        <div class="field"><label class="field__label" for="client-slug">Short name in session ids</label>
+  <Drawer eyebrow={t.editing ? `Client directory / ${t.editing.name}` : 'Client directory'} title={t.editing ? 'Edit client details' : 'Add client'}
+    lead={t.editing ? 'Update the details that identify this client.' : 'Create a workspace for a client you visit.'} busy={t.busy} testid="client-drawer"
+    onClose={() => { if (!t.busy) t.editorOpen = false; }}>
+    <form id="client-form" class="editor-form drawer-form" onsubmit={t.saveClient} novalidate aria-labelledby="client-editor-heading">
+      <h3 id="client-editor-heading" class="sr-only">{t.editing ? `Edit client details: ${t.editing.name}` : 'Add a client'}</h3>
+      <div class="field"><label class="field__label" for="client-name">Client name <span class="field__star" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
+        <input id="client-name" class="input" bind:value={t.name} oninput={t.nameChanged} required maxlength={MAX_CLIENT_NAME} disabled={t.busy} placeholder="e.g. Domino’s" aria-invalid={t.submitted && Boolean(t.problems.name)} aria-describedby={t.submitted && t.problems.name ? 'name-problem' : t.name.length >= MAX_CLIENT_NAME ? 'name-limit' : 'name-seen'} />
+        {#if t.submitted && t.problems.name}<span id="name-problem" class="error small">{t.problems.name}</span>
+        {:else if t.name.length >= MAX_CLIENT_NAME}<span id="name-limit" class="muted small">{MAX_CLIENT_NAME} characters: the most a client's name can hold.</span>
+        {:else}<span class="muted small" id="name-seen">Participants see this name on their screens.</span>{/if}
+      </div>
+      <div class="field"><label class="field__label" for="client-industry">Industry</label>
+        <select id="client-industry" class="select select--block" bind:value={t.industry} disabled={t.busy}>
+          <option value="">Select an industry</option>
+          {#each industryChoices(t.editing?.industry) as choice (choice)}<option value={choice}>{choice}</option>{/each}
+        </select>
+      </div>
+      <div class="field"><label class="field__label" for="client-region">Region</label>
+        <input id="client-region" class="input" bind:value={t.region} disabled={t.busy} maxlength="60" placeholder="e.g. South" />
+      </div>
+      {#if t.editing}
+        <div class="field"><label class="field__label" for="client-slug">Client slug</label>
           <input id="client-slug" class="input mono" bind:value={t.slug} oninput={() => { t.slugTouched = true; }} disabled={t.busy || t.slugLocked} autocapitalize="off" autocorrect="off" spellcheck="false" aria-invalid={Boolean(t.slug) && Boolean(t.slugText)} aria-describedby="slug-help" />
           <span id="slug-help" class="small" class:muted={!t.slugText || !t.slug} class:error={Boolean(t.slug) && Boolean(t.slugText)}>
-            {#if t.slugLocked}Locked: this client already has sessions, and their ids start with the slug.
+            {#if t.slugLocked}Identifies the client in the portal. Locked: this client already has sessions, and their ids start with the slug.
             {:else if t.slug && t.slugText}{t.slugText}
-            {:else}Session ids are the slug, the date and the start time, like {t.slug || 'kroger'}-2026-10-11-0930. a to z, 0 to 9 and hyphens.{/if}
+            {:else}Identifies the client in the portal, and starts its session ids, like {t.slug || 'kroger'}-2026-10-11-0930. a to z, 0 to 9 and hyphens.{/if}
           </span>
         </div>
-        <label class="field"><span class="field__label">Event title</span><input class="input" bind:value={t.eventTitle} oninput={() => { t.titleTouched = true; }} disabled={t.busy} placeholder={defaultEventTitle(t.name) || 'KROGER TRIVIA NIGHT'} /></label>
-        <label class="field"><span class="field__label">Subtitle</span><input class="input" bind:value={t.eventSubtitle} disabled={t.busy} placeholder="One line under the title on the activities screen" /></label>
-        <label class="field"><span class="field__label">Welcome line</span><input class="input" bind:value={t.welcomeLine} disabled={t.busy} placeholder={`Welcome to the ${t.name.trim() || 'Kroger'} experience.`} /></label>
-          </div>
-        </details>
-        <p class="muted small">Colours, the logo, hero art and the background are set in Brand Studio{t.editing ? '' : ' once the client is added'}.</p>
-        {#if t.formError}<p class="error" role="alert">{t.formError}</p>{/if}
-        <div class="dialog__actions"><button class="btn" type="button" onclick={() => { t.editorOpen = false; }} disabled={t.busy}>Cancel</button><button class="btn btn--primary" type="submit" disabled={t.busy}>{t.busy ? 'Saving...' : t.editing ? 'Save client' : 'Add client'}</button></div>
-      </form>
-    </section>
+      {/if}
+      <!-- (Prompt 38: the event's words are folded, with a line of what they hold now. A new client's slug is there too: it follows the name.) -->
+      <details class="adm-fold client-more" bind:open={t.moreOpen}>
+        <summary><Icon name="chevron-right" />More details <span class="adm-fold__summary">{t.editing ? '' : `Short name ${t.slug || 'from the name'} · `}title {t.eventTitle || defaultEventTitle(t.name) || 'from the name'}</span></summary>
+        <div class="editor-form">
+          {#if !t.editing}
+            <div class="field"><label class="field__label" for="client-slug">Short name in session ids</label>
+              <input id="client-slug" class="input mono" bind:value={t.slug} oninput={() => { t.slugTouched = true; }} disabled={t.busy} autocapitalize="off" autocorrect="off" spellcheck="false" aria-invalid={Boolean(t.slug) && Boolean(t.slugText)} aria-describedby="slug-help" />
+              <span id="slug-help" class="small" class:muted={!t.slugText || !t.slug} class:error={Boolean(t.slug) && Boolean(t.slugText)}>
+                {#if t.slug && t.slugText}{t.slugText}{:else}Session ids are the slug, the date and the start time, like {t.slug || 'kroger'}-2026-10-11-0930. a to z, 0 to 9 and hyphens.{/if}
+              </span>
+            </div>
+          {/if}
+          <label class="field"><span class="field__label">Event title</span><input class="input" bind:value={t.eventTitle} oninput={() => { t.titleTouched = true; }} disabled={t.busy} placeholder={defaultEventTitle(t.name) || 'KROGER TRIVIA NIGHT'} /></label>
+          <label class="field"><span class="field__label">Subtitle</span><input class="input" bind:value={t.eventSubtitle} disabled={t.busy} placeholder="One line under the title on the activities screen" /></label>
+          <label class="field"><span class="field__label">Welcome line</span><input class="input" bind:value={t.welcomeLine} disabled={t.busy} placeholder={`Welcome to the ${t.name.trim() || 'Kroger'} experience.`} /></label>
+        </div>
+      </details>
+      <p class="muted small">Colours, the logo, hero art and the background are set in Brand{t.editing ? '' : ' once the client is added'}.</p>
+      {#if t.formError}<p class="error" role="alert">{t.formError}</p>{/if}
+    </form>
+    {#snippet footer()}
+      <button class="btn" type="button" onclick={() => { t.editorOpen = false; }} disabled={t.busy}>Cancel</button>
+      <button class="btn btn--primary" type="submit" form="client-form" disabled={t.busy}>{t.busy ? 'Saving...' : t.editing ? 'Save changes' : 'Add client'}</button>
+    {/snippet}
+  </Drawer>
 {/snippet}
 
 {#if t.workspace}
@@ -82,7 +112,7 @@
     {#key client.id}
       {#if t.opened.includes('team')}
         <div id="ws-panel-team" role="tabpanel" aria-labelledby="ws-tab-team" hidden={t.view !== 'team'}>
-          <ClientWorkspace {client} clients={t.clients} access={t.access} onToast={t.onToast} onEditingSession={(on) => { t.editingSession = on; }} onReveal={() => { t.view = 'team'; }} onTags={(saved) => { t.clients = t.clients.map((one) => one.id === client.id ? { ...one, ...saved } : one); }} onEdit={() => t.openEditor(client)} editor={t.editorOpen && t.inWorkspace ? clientEditor : undefined} />
+          <ClientWorkspace {client} clients={t.clients} access={t.access} onToast={t.onToast} onEditingSession={(on) => { t.editingSession = on; }} onReveal={() => { t.view = 'team'; }} onTags={(saved) => { t.clients = t.clients.map((one) => one.id === client.id ? { ...one, ...saved } : one); }} onEdit={() => t.openEditor(client)} />
         </div>
       {/if}
       {#if t.opened.includes('activities') || t.opened.includes('brand')}
@@ -100,53 +130,94 @@
   </section>
 {:else}
 <div class="clients">
-  <PageHead headClass="clients__head" title="Clients" focusable bind:heading={t.clientsHeading}
-    description="The clients you visit: open one to plan its sessions and choose its team, or open its Brand to set its look.">
-    {#snippet actions()}{#if t.tabAllowedHere}<button class="btn btn--primary" type="button" onclick={() => t.openEditor(null)} disabled={t.busy}>Add client</button>{/if}{/snippet}
+  <PageHead headClass="clients__head" eyebrow="Client workspace" title="Clients" focusable bind:heading={t.clientsHeading}
+    description="Manage client details, plan visits, and set up each participant experience.">
+    {#snippet actions()}{#if t.tabAllowedHere && t.rows.length > 0}<button class="btn btn--primary clients__add" type="button" onclick={() => t.openEditor(null)} disabled={t.busy}><Icon name="plus" size={16} />Add client</button>{/if}{/snippet}
   </PageHead>
 {#if t.notice}<p class="adm-message" role="status">{t.notice}</p>{/if}
-<section class="panel clients-panel" aria-busy={t.loader.loading || t.busy} aria-label="Clients">
+<section class="clients-panel" aria-busy={t.loader.loading || t.busy} aria-label="Clients">
   <AsyncPanel loader={t.loader} label="Loading clients..." none={t.rows.length === 0}>
-  {#snippet empty()}<div class="adm-card adm-empty"><h3>No clients yet</h3><p>Add the first client you visit, then plan its sessions and team.</p>{#if t.tabAllowedHere}<button class="btn btn--primary" type="button" onclick={() => t.openEditor(null)} disabled={t.busy}>Add client</button>{/if}</div>{/snippet}
+  {#snippet empty()}
+    <div class="adm-card clients-empty">
+      <div class="clients-empty__main">
+        <span class="clients-empty__mark"><Icon name="building" size={28} /></span>
+        <h3>No clients yet</h3>
+        <p class="muted">Add your first client, then set up its sessions, team, and guest access.</p>
+        {#if t.tabAllowedHere}<button class="btn btn--primary clients__add" type="button" onclick={() => t.openEditor(null)} disabled={t.busy}><Icon name="plus" size={16} />Add client</button>{/if}
+      </div>
+      <ol class="clients-empty__steps">
+        <li><span>01</span><strong>Create a client</strong><span class="muted">Add a name, industry, and region.</span></li>
+        <li><span>02</span><strong>Plan a visit</strong><span class="muted">Create a session and assign your team.</span></li>
+        <li><span>03</span><strong>Prepare the experience</strong><span class="muted">Set up activities, branding, and guest access.</span></li>
+      </ol>
+    </div>
+  {/snippet}
   {#snippet content()}
-    <ul class="clients__cards">
-      {#each t.shownRows as row (row.client.id)}
-        {@const client = row.client}
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-        <li class="adm-card client-card" class:client-card--live={row.liveNow} class:client-card--archived={row.archived}
-          onclick={(event) => { if (!(event.target as HTMLElement).closest('button, a, input, details')) t.openClient(client); }}>
-          <div class="client-card__main">
-            <h3 class="client-card__title">{client.name}
-              <span class="chip" class:chip--amber={row.archived}>{row.archived ? 'Archived' : 'Active'}</span>
-              {#if row.liveNow}<span class="chip chip--live">Live now</span>{/if}
-            </h3>
-            <ClientTagChips {client} />
-            <span class="client-card__meta">{row.activities} activit{row.activities === 1 ? 'y' : 'ies'} ({row.liveActivities} live) | Last live {row.lastLive ?? 'never'}{client.slug ? ` | ${client.slug}` : ''}</span>
-            <SampleNotice {client} busy={t.busy} onConfirm={() => void t.confirmSample(client)} />
-          </div>
-          <div class="client-card__actions">
-            <button class="btn" id="sessions-{client.id}" type="button" onclick={() => t.openClient(client)} disabled={t.busy} aria-label="View details: {client.name}">View details</button>
-            <!-- (Prompt 45: what the old row's buttons did is in the "···" menu; Archive, Restore and Delete still ask first.) -->
-            <MoreMenu label="More actions for {client.name}" items={[
-              ...workspaceTabsFor(t.access, client.id).map((id) => ({ label: WORKSPACE_TABS.find((tab) => tab.id === id)!.label, icon: 'chevron-right' as const, onclick: () => t.openClient(client, id) })),
-              { label: 'Generate QR', icon: 'qr', onclick: () => void t.generateQr(client), disabled: t.busy || row.archived },
-              ...(t.tabAllowedHere ? [{ label: 'Edit', icon: 'pencil' as const, onclick: () => t.openEditor(client), disabled: t.busy },
-                row.archived
-                  ? { label: 'Restore', icon: 'refresh' as const, onclick: () => void t.changeStatus(client, 'active'), disabled: t.busy }
-                  : { label: row.liveNow ? 'Archive (not while live)' : 'Archive', icon: 'eye-off' as const, onclick: () => void t.changeStatus(client, 'archived'), disabled: t.busy || row.liveNow },
-                { label: 'Delete', icon: 'trash' as const, danger: true, onclick: () => void t.removeClient(client), disabled: t.busy }] : []),
-            ]} />
-          </div>
-        </li>
-      {/each}
-    </ul>
+    <div class="adm-card clients-list">
+      <div class="clients-list__tools">
+        <input class="input clients-list__search" type="search" autocomplete="off" aria-label="Search clients" placeholder="Search clients" value={t.query} oninput={(event) => { t.query = (event.currentTarget as HTMLInputElement).value; }} />
+        <span class="muted small" data-testid="clients-count" role="status">{clientCount(t.listRows.length)}</span>
+        <span class="clients-list__filters">
+          <select class="select" aria-label="Industry" value={t.industryFilter} onchange={(event) => { t.industryFilter = (event.currentTarget as HTMLSelectElement).value; }}>
+            <option value="">All industries</option>
+            {#each INDUSTRIES as choice (choice)}<option value={choice}>{choice}</option>{/each}
+          </select>
+          <select class="select" aria-label="Status" value={t.statusFilter} onchange={(event) => { t.statusFilter = (event.currentTarget as HTMLSelectElement).value; }}>
+            <option value="">All statuses</option><option value="active">Active</option><option value="live">Live now</option><option value="archived">Archived</option>
+          </select>
+        </span>
+      </div>
+      <div class="clients-list__scroll">
+        <table class="clients-grid">
+          <thead><tr><th scope="col">Client</th><th scope="col">Industry / region</th><th scope="col">Status</th><th scope="col">Activities</th><th scope="col">Last live</th><th scope="col">Actions</th></tr></thead>
+          <tbody>
+            {#each t.shownRows as row, index (row.client.id)}
+              {@const client = row.client}
+              {@const status = clientStatus(row)}
+              {@const avatar = avatarOf(client.name, index)}
+              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+              <tr class="client-row" class:client-row--archived={row.archived} data-client={client.id}
+                onclick={(event) => { if (!(event.target as HTMLElement).closest('button, a, input, details, select')) t.openClient(client); }}>
+                <td>
+                  <span class="client-row__who">
+                    <span class="client-row__avatar" data-tone={avatar.tone} aria-hidden="true">{avatar.letter}</span>
+                    <span class="client-row__name"><strong>{client.name}</strong>{#if client.slug}<span class="small">{client.slug}</span>{/if}</span>
+                  </span>
+                  <SampleNotice {client} busy={t.busy} onConfirm={() => void t.confirmSample(client)} />
+                </td>
+                <td><span class="client-row__stack"><span>{client.industry || '—'}</span><span class="small">{client.region || '—'}</span></span></td>
+                <td><span class="chip client-row__status" data-status={status.kind}>{status.word}</span></td>
+                <td>{activitiesWords(row.activities, row.liveActivities)}</td>
+                <td>{lastLiveWords(row.lastLive)}</td>
+                <td>
+                  <span class="client-row__actions">
+                    <button class="btn" id="sessions-{client.id}" type="button" onclick={() => t.openClient(client)} disabled={t.busy}>Open workspace<span class="sr-only">: {client.name}</span><Icon name="chevron-right" size={16} /></button>
+                    {#if t.tabAllowedHere}<button class="btn" type="button" onclick={() => t.openEditor(client)} disabled={t.busy}>Edit<span class="sr-only">: {client.name}</span></button>{/if}
+                    <!-- (Prompt 45: what the old row's buttons did is in the "···" menu; Archive, Restore and Delete still ask first.) -->
+                    <MoreMenu label="More actions for {client.name}" items={[
+                      ...workspaceTabsFor(t.access, client.id).map((id) => ({ label: WORKSPACE_TABS.find((tab) => tab.id === id)!.label, icon: 'chevron-right' as const, onclick: () => t.openClient(client, id) })),
+                      { label: 'Generate QR', icon: 'qr', onclick: () => void t.generateQr(client), disabled: t.busy || row.archived },
+                      ...(t.tabAllowedHere ? [
+                        row.archived
+                          ? { label: 'Restore', icon: 'refresh' as const, onclick: () => void t.changeStatus(client, 'active'), disabled: t.busy }
+                          : { label: row.liveNow ? 'Archive (not while live)' : 'Archive', icon: 'eye-off' as const, onclick: () => void t.changeStatus(client, 'archived'), disabled: t.busy || row.liveNow },
+                        { label: 'Delete', icon: 'trash' as const, danger: true, onclick: () => void t.removeClient(client), disabled: t.busy }] : []),
+                    ]} />
+                  </span>
+                </td>
+              </tr>
+            {:else}
+              <tr><td colspan="6" class="muted clients-grid__none">No clients match the search and filters.</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    </div>
     <Pager state={t.where} label="Pages of clients" onPage={t.goToPage} />
   {/snippet}
   </AsyncPanel>
 
-  {#if t.editorOpen && !t.inWorkspace}{@render clientEditor()}{/if}
-
-  {#if t.qrClient && t.qrToken}
+{#if t.qrClient && t.qrToken}
     <section class="content-editor qr-editor" aria-labelledby="qr-title">
       <h3 id="qr-title">QR check-in · {t.qrClient.name}</h3>
       <p class="muted">Joins the {t.qrSessionDate} session. One code per iPad.</p>
@@ -166,58 +237,232 @@
 </div>
 {/if}
 
+{#if t.editorOpen}{@render clientEditor()}{/if}
+
 <style>
-  .clients__cards {
+  .clients :global(.clients__add) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--adm-s2);
+    min-height: var(--adm-control-h);
+  }
+
+  /* The empty list (design page 12): a mark on the wash, the words and Add client in the middle; the three steps under a rule. */
+  .clients-empty {
     display: grid;
+    padding: 0;
+  }
+
+  .clients-empty__main {
+    display: grid;
+    justify-items: center;
+    gap: var(--adm-s3);
+    padding: var(--adm-s7) var(--adm-s5);
+    text-align: center;
+  }
+
+  .clients-empty__main h3 {
+    margin: 0;
+    font-size: var(--adm-fs-title);
+  }
+
+  .clients-empty__main p {
+    margin: 0;
+  }
+
+  .clients-empty__mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 78px;
+    height: 78px;
+    border-radius: var(--adm-radius);
+    background: var(--adm-primary-wash);
+    color: var(--adm-primary);
+  }
+
+  .clients-empty__steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
     gap: var(--adm-s4);
     margin: 0;
-    padding: 0;
+    padding: var(--adm-s5);
+    border-top: 1px solid var(--adm-line);
     list-style: none;
   }
 
-  /* (A narrow window: the buttons go under the words rather than out of the card.) */
-  .client-card {
+  .clients-empty__steps li {
+    display: grid;
+    gap: var(--adm-s1);
+  }
+
+  .clients-empty__steps li > span:first-child {
+    color: var(--adm-primary);
+    font-size: var(--adm-fs-head);
+    font-weight: var(--fw-bold);
+  }
+
+  /* The list (design page 14): the search, the count and the filters; then the rows, their column heads on the grey band. */
+  .clients-list {
+    display: grid;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .clients-list__tools {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--adm-s4);
-    min-width: 0;
+    gap: var(--adm-s3);
+    padding: var(--adm-s4) var(--adm-s5);
+  }
+
+  .clients-list__search {
+    flex: 0 1 18rem;
+    min-height: 38px;
+    border-color: var(--adm-surface-2);
+    background-color: var(--adm-surface-2);
+  }
+
+  .clients-list__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--adm-s2);
+    margin-left: auto;
+  }
+
+  .clients-list__filters .select {
+    width: auto;
+    max-width: 12rem;
+    min-height: 38px;
+    border-color: var(--adm-line);
+    font-weight: var(--fw-semibold);
+  }
+
+  .clients-list__scroll {
+    overflow-x: auto;
+  }
+
+  .clients-grid {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .clients-grid th {
+    padding: var(--adm-s3) var(--adm-s5);
+    border-block: 1px solid var(--adm-line);
+    background: var(--adm-surface-2);
+    color: var(--adm-text-2);
+    font-size: var(--adm-fs-head);
+    font-weight: var(--fw-bold);
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .clients-grid td {
+    padding: var(--adm-s3) var(--adm-s5);
+    border-bottom: 1px solid var(--adm-line);
+    vertical-align: middle;
+  }
+
+  .clients-grid tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .client-row {
     cursor: pointer;
   }
 
-  .client-card--live {
-    border-color: var(--adm-primary);
+  .client-row:hover {
+    background: var(--adm-surface-2);
   }
 
-  .client-card__main {
-    display: grid;
-    flex: 1 1 16rem;
-    gap: var(--adm-s2);
-    min-width: 0;
-  }
-
-  .client-card__title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--adm-s2);
-    margin: 0;
-    font-size: 1.25rem;
-  }
-
-  .client-card--archived .client-card__title {
-    color: var(--adm-muted);
-  }
-
-  .client-card__meta {
+  .client-row--archived .client-row__name strong {
     color: var(--adm-text-2);
   }
 
-  .client-card__actions {
+  .client-row__who {
+    display: flex;
+    align-items: center;
+    gap: var(--adm-s3);
+  }
+
+  .client-row__avatar {
     display: flex;
     flex: none;
     align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-role-1-bg);
+    color: var(--adm-role-1-ink);
+    font-weight: var(--fw-bold);
+  }
+
+  .client-row__avatar[data-tone='2'] {
+    background: var(--adm-role-2-bg);
+    color: var(--adm-role-2-ink);
+  }
+
+  .client-row__name,
+  .client-row__stack {
+    display: grid;
+    min-width: 0;
+  }
+
+  .client-row__name strong {
+    font-size: var(--adm-fs-h3);
+  }
+
+  .client-row__name .small,
+  .client-row__stack .small {
+    color: var(--adm-text-2);
+  }
+
+  .client-row__status[data-status='active'] {
+    background: var(--adm-primary-wash);
+    color: var(--adm-primary);
+  }
+
+  .client-row__status[data-status='live'] {
+    background: var(--adm-primary-wash-2);
+    color: var(--adm-primary);
+  }
+
+  .client-row__actions {
+    display: flex;
+    align-items: center;
     gap: var(--adm-s2);
+  }
+
+  .client-row__actions .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--adm-s2);
+    min-height: var(--adm-control-h);
+    padding: 0 var(--adm-s3);
+    border-color: var(--adm-line);
+    white-space: nowrap;
+  }
+
+  .clients-grid__none {
+    text-align: center;
+  }
+
+  .drawer-form {
+    display: grid;
+    gap: var(--adm-s4);
+  }
+
+  .drawer-form .input,
+  .drawer-form .select {
+    min-height: var(--adm-input-h);
+  }
+
+  .field__star {
+    color: var(--adm-danger);
   }
 
   .ws {

@@ -332,3 +332,13 @@ html {
     display: none;
   }
 }
+
+/* Prompt 52 (v2 design pages 3, 12): a screen's eyebrow over its title, small capitals in the primary. */
+body.admin .page-eyebrow {
+  margin: 0 0 var(--adm-s2);
+  color: var(--adm-primary);
+  font-size: var(--adm-fs-head);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}

@@ -288,3 +288,28 @@ Run on 8 Dec 2026 with Node 22 (`.local/node22`), the sandbox off; the outputs a
   `admin-today.spec.ts`, `admin-smoke.spec.ts`, `admin-wide.spec.ts`, `client-sessions.spec.ts`, `role-scoping.spec.ts`,
   `session-keepalive.spec.ts`, `line-endings.spec.ts`, `keyboard.spec.ts`, `a11y.spec.ts`, `design-compare.spec.ts` (with `--amend`), and the
   helpers in `today-support.ts`.
+
+## 14. Phase 2: Clients (the record)
+
+- **What it is now** (design pages 12 to 15): the head (Client workspace, Clients, its line, + Add client), then one card: the search, the count,
+  All industries and All statuses, and a row per client under column heads (its initial on one of the two role tones, its name and slug,
+  industry and region, Active, Live now or Archived, "5 activities · 5 live", its last live day, Open workspace, Edit and the "···" menu). The
+  empty list is the mark, "No clients yet", Add client and the three steps. Add client and Edit client details are a drawer: Client name,
+  Industry (Deloitte's six, `INDUSTRIES` in `lib/admin/client-tags.js`; a client's older word stays a choice), Region, and on Edit the slug. The
+  rules are `lib/admin/clients-list.js` (`scripts/test-clients-list.js`, written first and seen failing).
+- **Industry and Region** are saved as the client's tags were (`saveClientTags`: what changed only, and an audit line), after the client itself.
+  A new client with neither writes nothing more than before.
+- **Requests:** none new; the search and filters work on the rows Clients already read.
+- **Where it differs from the design, and why:**
+  - The event's words (title, subtitle, welcome line) stay in the drawer under More details, and a new client's short name with them: the
+    design draws none of them, and the participant page shows them.
+  - Generate QR, Archive, Restore and Delete stay in each row's "···" menu: the design draws only Open workspace and Edit.
+  - The footer "Both clients confirmed on … by …" is not drawn: each sample client's own confirmation line stays under its name (Prompt 26).
+  - "Last live" is still the client's latest session day, as the card said before; it can be a planned day.
+- **Phase 3:** the guests' Industry takes the same six words; when Phase 3's constant lands beside the schema's meta, `client-tags.js` re-exports
+  it, so there is one list.
+- **Browser specs to amend in Phase 8:** every spec that opens a client by its old "View details" button, or fills the old in-page editor ("Add a
+  client", "Save client"): `access-email`, `admin-calm`, `admin-explains`, `admin-full-width`, `admin-related`, `admin-smoke`, `admin-today`,
+  `admin-wide`, `brand-smoke`, `brand-studio-sharepoint`, `brand-studio`, `client-sessions`, `clients-empty-read`, `design-compare`,
+  `motion-switch`, `participant`, `refactor-baseline`, `reporting-settings`, `review-9b`, `role-scoping`, `sample-pictures`,
+  `session-keepalive`, `session` (`.spec.ts` each).
