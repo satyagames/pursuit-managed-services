@@ -257,13 +257,14 @@ describe('the designer palette (Prompt 45, on the tests of Prompt 41)', () => {
     assert.ok(!COLOUR.test(styleText('x.css', ".shell__wordmark :is(path, rect)[fill='#fff'] { fill: var(--adm-ink); }")), 'the logo is allowed');
   });
 
-  it('the focus ring is 2 px of the primary with the accent at 35% outside it; the active tab\'s underline is the accent', async () => {
+  it('the focus ring is 2 px of the primary with the accent at 35% outside it; the active tab is the v2 pill (Prompt 52)', async () => {
     const admin = await read('migration/src/styles/admin/base.css');
     const ring = /:where\(a, button, input, select, textarea, summary, \[tabindex\]\):focus-visible \{([^}]*)\}/.exec(admin)?.[1] ?? '';
     assert.match(ring, /outline: 2px solid var\(--focus\);/);
     assert.match(ring, /box-shadow: 0 0 0 \d+px var\(--adm-accent-glow\);/);
     assert.equal(resolver(await read(TOKENS))('focus'), '#12613f');
     const look = (await Promise.all(['look-type-bar.css', 'look-surfaces.css', 'look-menus.css'].map((file) => read(`migration/src/styles/admin/${file}`)))).join(String.fromCharCode(10));
-    assert.match(look, /border-bottom-color: var\(--adm-accent\);/);
+    // (Prompt 52: the design's active tab is a pill, --adm-bar-pill, its words --adm-bar-text-active; Prompt 45's accent underline is gone.)
+    assert.match(look, /\.shell__nav \.tab\[aria-selected='true'\] \{\s*background: var\(--adm-bar-pill\);\s*color: var\(--adm-bar-text-active\);/);
   });
 });

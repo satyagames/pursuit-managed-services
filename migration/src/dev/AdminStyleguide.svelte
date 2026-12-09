@@ -10,6 +10,9 @@
   import { MEANING } from '../admin/icon-meanings.js';
   import { contrastRatio } from '../lib/brand/theme.js';
   import AsyncPanel from '../admin/ui/AsyncPanel.svelte';
+  import Drawer from '../admin/ui/Drawer.svelte';
+  import Modal from '../admin/ui/Modal.svelte';
+  import Toast from '../admin/ui/Toast.svelte';
 
   const declared = new Map([...tokensCss.matchAll(/--([a-z0-9-]+):\s*([^;]+);/gi)].map((match) => [match[1], match[2].trim()]));
   /** A token's solid colour, following var() chains; null when it is not one. */
@@ -33,11 +36,17 @@
   const steps = [...tokensCss.matchAll(/--adm-s(\d):\s*(\d+)px/g)].map((match) => ({ name: `adm-s${match[1]}`, px: Number(match[2]) }));
   // Every token as a custom property on the section, so the samples below draw with the page's own values.
   const vars = [...declared.entries()].filter(([name]) => name.startsWith('adm-')).map(([name, value]) => `--${name}: ${value}`).join('; ');
+  // (Prompt 52: the v2 set's scale, Inter, D7.)
   const typeScale = [
-    { name: 'Display', size: 28, line: 36, weight: 600 }, { name: 'Title', size: 20, line: 28, weight: 600 }, { name: 'H2', size: 18, line: 26, weight: 600 },
-    { name: 'H3', size: 16, line: 24, weight: 600 }, { name: 'Body', size: 16, line: 24, weight: 400 }, { name: 'Label', size: 13, line: 16, weight: 600 },
-    { name: 'Figure', size: 32, line: 40, weight: 600 },
+    { name: 'Display', size: 40, line: 48, weight: 700 }, { name: 'Heading', size: 32, line: 40, weight: 700 }, { name: 'Title', size: 24, line: 32, weight: 700 },
+    { name: 'H2', size: 20, line: 28, weight: 700 }, { name: 'H3', size: 16, line: 24, weight: 600 }, { name: 'Row', size: 15, line: 20, weight: 600 },
+    { name: 'Body', size: 14, line: 20, weight: 400 }, { name: 'Small', size: 13, line: 18, weight: 400 }, { name: 'Label', size: 12, line: 16, weight: 600 },
+    { name: 'Column head', size: 11, line: 16, weight: 600 }, { name: 'Figure', size: 24, line: 32, weight: 700 },
   ];
+  // (Prompt 52) The shared surfaces: a drawer, a dialog and the toast, each opened from a button.
+  let drawerOpen = $state(false);
+  let modalOpen = $state(false);
+  let toastShown = $state(false);
   const icons = Object.entries(PATHS).map(([name, d]) => ({ name, d, meaning: (MEANING as Record<string, string>)[name] ?? '' }));
   const series = [
     { name: 'Before', share: 0.42, colour: 'var(--adm-grad-graph-1)' },
@@ -55,7 +64,7 @@
 </script>
 
 <section class="sg-adm" style={vars} aria-labelledby="sg-admin">
-  <h2 id="sg-admin">Admin page (Prompt 41: Deloitte green)</h2>
+  <h2 id="sg-admin">Admin page (Prompt 52: the Figma v2 set)</h2>
 
   <h3>Colour tokens, with their contrast on white</h3>
   <ul class="sg-adm__swatches">
@@ -120,7 +129,7 @@
     {/each}
   </ul>
 
-  <h3>Type (Open Sans)</h3>
+  <h3>Type (Inter)</h3>
   {#each typeScale as style (style.name)}
     <p class="sg-adm__type" style:font-size={`${style.size}px`} style:line-height={`${style.line}px`} style:font-weight={style.weight}>{style.name} {style.size} / {style.line}, {style.weight}</p>
   {/each}
@@ -131,6 +140,26 @@
       <li><span class="sg-adm__step" style:width={`${step.px}px`} aria-hidden="true"></span><code>--{step.name}</code><span>{step.px} px</span></li>
     {/each}
   </ul>
+
+  <h3>Drawer, dialog and toast (admin/ui, Prompt 52)</h3>
+  <div class="sg-adm__row">
+    <button class="sg-adm__btn" type="button" onclick={() => (drawerOpen = true)}>Open a drawer</button>
+    <button class="sg-adm__btn" type="button" onclick={() => (modalOpen = true)}>Open a dialog</button>
+    <button class="sg-adm__btn" type="button" onclick={() => { toastShown = true; setTimeout(() => (toastShown = false), 2500); }}>Show the toast</button>
+  </div>
+  {#if drawerOpen}
+    <Drawer eyebrow="Client directory" title="Add client" lead="Create a workspace for a client you visit." onClose={() => (drawerOpen = false)}>
+      <label class="sg-adm__field">Client name <input /></label>
+      {#snippet footer()}<button class="sg-adm__btn" type="button" onclick={() => (drawerOpen = false)}>Cancel</button><button class="sg-adm__btn sg-adm__btn--primary" type="button" onclick={() => (drawerOpen = false)}>Add client</button>{/snippet}
+    </Drawer>
+  {/if}
+  {#if modalOpen}
+    <Modal eyebrow="Participant link" title="Participant QR code" lead="Store leadership Q&A" width={440} onClose={() => (modalOpen = false)}>
+      <p>Guests can scan this code with their phone camera to join.</p>
+      {#snippet actions()}<button class="sg-adm__btn" type="button" onclick={() => (modalOpen = false)}>Copy link</button><button class="sg-adm__btn sg-adm__btn--primary" type="button" onclick={() => (modalOpen = false)}>Done</button>{/snippet}
+    </Modal>
+  {/if}
+  {#if toastShown}<Toast message="Participant link copied" detail="Ready to paste and share with guests." kind="success" />{/if}
 
   <h3>A screen's read: AsyncPanel's four faces (lib/admin/loader.svelte.ts)</h3>
   {#each faces as face (face.name)}
