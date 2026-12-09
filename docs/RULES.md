@@ -1972,8 +1972,8 @@ The general alignment rules, for every admin screen:
    and Add client above both, Content's activities 5 + questions 7, Brand's controls 5 + preview 7 (Prompt 40), Results' sessions 3 (at least 280 px) + the
    session 9, People 4 + 8 with the title row above both. A side column sticks under the bar only while all of it fits above the bottom bar
    (`lib/admin/sticky-fit.js`, `data-sticky`); a taller one scrolls with the page.
-4. **Cards in a row are one height**, and buttons in a row one height and one radius. The brief's 36 px buttons are 44 px here: the target size of
-   CLAUDE.md rule 9 wins.
+4. **Cards in a row are one height**, and buttons in a row one height and one radius. The brief's 36 px buttons were 44 px here until Prompt 52's
+   D7 (below): the admin's buttons are now the design's 36 px.
 5. **Spacing only from the scale** 4, 8, 12, 16, 24, 32, 48 (`scripts/test-admin-look.js` lints the look (`styles/admin/look.css`); the page's padding and width
    and the bars' heights are tokens).
 6. **No sideways scrolling** except inside a table or matrix card (the guest list, Art of the Possible), which scrolls inside its box.
@@ -2160,7 +2160,7 @@ They replace Prompt 38's one line of the three settings with Change and Done (`c
 
 - **Disclosure toggle.** A toggle that opens and folds a panel never turns into a save-style word ("Done"): it keeps its place and its width (both
   words share one cell, so the wider one sets it), says Change folded and Hide open, and only its chevron (`chevron-down`) turns, 180 degrees, up
-  when open. It is a real `<button aria-expanded aria-controls>`, words in `--adm-primary-deep` on no border, 44 px high (CLAUDE.md rule 9, not the brief's 36 px), a wash on hover. Settings
+  when open. It is a real `<button aria-expanded aria-controls>`, words in `--adm-primary-deep` on no border, 36 px high (D7, Prompt 52; it was 44 px), a wash on hover. Settings
   that save the moment they change say so in a footer line ("Changes save automatically", with `check-circle`); while a change is written it says
   "Saving…", and a write that fails says its error with `alert-triangle` and Retry. The footer is `aria-live="polite"`.
 - **Session settings' chips** (`settingsChips` in `lib/admin/today-view.js`, `admin/TodayControls.svelte`): icon first, then a short word, one row,
@@ -2265,6 +2265,10 @@ Setup.
   14 px, sub-lines 12 to 13 px, buttons 36 px, a segmented control 34 px, a drawer's field 44 px (`--adm-fs-*`, `--adm-control-h`,
   `--adm-input-h`, `--adm-segment-h` in `styles/admin/tokens.css`). The participant page keeps 16 px body text and 44 px targets. axe runs on
   every page and finds nothing; every pair of words is 4.5:1 (`scripts/test-admin-palette.js` prints each).
+- **Every admin button is 36 px** (Phase 8): the one `.btn` rule of `styles/admin/look-surfaces.css` sets `--adm-control-h`, the light edge
+  (`--adm-line`, ink on hover) and the body size; the pager, the breadcrumb, a menu's rows, the icon buttons and the Animations switch take the
+  same height. A screen does not set a button's height of its own. Results' and People's own controls, the charts' marks (44 px targets) and
+  Setup, which does not load `look.css`, keep theirs until the owner decides whether they take the new look.
 - **Inter on the admin page and Setup, never on the participant page** (`styles/fonts-admin.css`, `--font-admin`). The faces are built by
   `scripts/build-fonts-inter.py` and committed; builds never need Python.
 - **Every colour is a token of `styles/admin/tokens.css`**, as before: the file moved there from `styles/`, and it is the one file of
