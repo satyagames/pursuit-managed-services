@@ -1714,9 +1714,10 @@ Results is a leader's view as well (boards 9 and 12): `admin/LeaderDashboard.sve
 5. **The reporting settings are a Super admin's alone** (`settings.manage`: Super admin Yes, every other role no). Reporting settings
    (`admin/ReportingSettings.svelte`, opened from the dashboard) sets `FiscalYearStartMonth` (January to December) and `MinSample` (a whole number, 1 or
    more; empty means 10) with `updateAppSettings`, and writes one audit line (`settings`: who, the old value and the new).
-6. **A client's Industry and Region** are set on its page (**About this client**, `admin/ClientAbout.svelte`) by whoever has `clients.manage`, with the
-   values other clients use as suggestions; plain text, trimmed, spaces single, at most 60 characters, empty allowed (`lib/admin/client-tags.js`); one
-   audit line (`client`). They show as labels on the client's page, its Clients row, its dashboard row and in Content (to read).
+6. **A client's Industry and Region** are set in Clients' drawer (**Add client**, **Edit client details**; Prompt 52: Industry is one of Deloitte's six,
+   `INDUSTRIES`) by whoever has `clients.manage`; plain text, trimmed, spaces single, at most 60 characters, empty allowed (`lib/admin/client-tags.js`);
+   one audit line (`client`). They show under the client's name in its workspace, on its Clients row, its dashboard row and in Content (to read). (Until
+   Prompt 52, Phase 4, the client's page had an About this client card for them.)
 7. **The guarded columns.** `FIELD_WRITES` in `lib/access/access-matrix.js` names the columns a list's rule does not decide alone: the two settings need
    `settings.manage` (the settings item takes the live session from a Producer), Industry and Region need `clients.manage` (a client takes its brand from
    a Designer). The write guard asks it, and `lib/access/field-values.js`'s value rules, before anything is sent: another role is `AccessDenied`, a value
@@ -2271,6 +2272,14 @@ Setup.
 - **Today is a day at a time, and moving a day reads nothing** (`lib/admin/today-day.js`): the schedule filters the sessions Today read as it
   opened; readiness is read only for today's session before it goes live, and only its row shows Blocked, Warning or Ready. Session settings
   are the selected session's and lock while it is live (D1 reversed by the owner): the writes refuse a locked session, not only the markup.
+- **A session's end time is optional and after its start** (Phase 4, `lib/admin/session-plan.js` `END_BEFORE_START`): the Add and Edit session
+  drawer says so in the data layer's own words, and the data layer refuses it again. It is fixed with the start once the session runs (Prompt 49's
+  rule: a running session's date and time are fixed). An empty end on Edit clears it.
+- **Edit access gives before it takes** (Phase 4, `lib/access/team.js` `changeTeamAccess`): the new role or place is given first, the old row is
+  removed after, and a row the new places still hold is kept; each step is grantRole, removeRole or setExtras, so each asks the guard and writes
+  its audit line. No screen writes a role assignment itself.
+- **A client's workspace is a sidebar of the same tabs** (Phase 4, `WORKSPACE_TABS` in `lib/admin/workspace.js`): who sees which tab is still
+  `workspaceTabsFor`; the tabs keep their tab roles, and the up and down arrows move between them.
 
 ## Rules from Prompt 52, Phase 3 (schema 10; each session owns its activities; keep them holding)
 

@@ -1,7 +1,7 @@
 // A client's Industry and Region (Prompt 22, Part 2): two optional tags the Leadership dashboard filters by (PMSClients.Industry, Region), set on the
 // client's page by whoever has clients.manage (a Super admin, an Admin), saved with the client update and written to the audit list. A tag is plain
 // text, trimmed, its spaces single, at most 60 characters (lib/access/field-values.js, which the write guard asks again); empty is allowed. The screen
-// suggests the values already in use. Plain JS with no DOM (scripts/test-reporting-settings.js); admin/ClientAbout.svelte shows it.
+// suggests the values already in use. Plain JS with no DOM (scripts/test-reporting-settings.js); Clients' drawer shows it (Prompt 52: Add client, Edit client details; admin/ClientAbout.svelte until Phase 4).
 
 import { AccessDenied } from '../access/access-denied.js';
 import { writeAudit } from '../access/audit.js';

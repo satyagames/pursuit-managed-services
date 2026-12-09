@@ -38,6 +38,7 @@ export const PATHS = Object.freeze({
   'arrow-up': 'M12 19V5M5 12l7-7l7 7',
   'arrow-down': 'M12 5v14M19 12l-7 7l-7-7',
   'arrow-left': 'M19 12H5M12 19l-7-7l7-7',
+  'arrow-right': 'M5 12h14M12 5l7 7l-7 7',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   menu: 'M4 6h16M4 12h16M4 18h16',

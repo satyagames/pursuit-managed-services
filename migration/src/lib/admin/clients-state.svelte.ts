@@ -172,7 +172,7 @@ export function createClients(props: ClientsProps) {
     if (heading) void tick().then(() => { const element = document.getElementById(heading); if (element && document.activeElement !== element) { element.tabIndex = -1; focusHeading(element); } });
   }
   function onTabKey(event: KeyboardEvent, index: number) {
-    const next = tabKeyTarget(event.key, index, tabsOf.length);
+    const next = tabKeyTarget(event.key, index, tabsOf.length, true); // (Prompt 52, Phase 4: the tabs go down a sidebar)
     if (next === null) return;
     event.preventDefault();
     write(workspaceHash(clientKey(workspace!), tabsOf[next].id));
@@ -305,7 +305,7 @@ export function createClients(props: ClientsProps) {
     try {
       const added = !editing;
       const saved = editing ? (await updateClientRecord(dataService, editing, form, { slugLocked }), editing) : ((await createClientRecord(dataService, form)) as Client | null) ?? null;
-      // (Prompt 52: the drawer's Industry and Region are the client's tags, saved as ClientAbout saves them, with their audit line.)
+      // (Prompt 52: the drawer's Industry and Region are the client's tags, saved as ClientAbout saved them until Phase 4 removed it, with their audit line.)
       const tags = { industry: cleanTag(industry), region: cleanTag(region) };
       if (saved && (tags.industry !== cleanTag(saved.industry) || tags.region !== cleanTag(saved.region))) await saveClientTags(dataService, access, { id: saved.id, industry: saved.industry ?? undefined, region: saved.region ?? undefined }, tags);
       editorOpen = false;

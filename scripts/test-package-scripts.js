@@ -121,7 +121,7 @@ const ADDED_51 = ['scripts/test-loader-core.js', 'scripts/test-loader-use.js'];
 const ADDED_50 = ['scripts/test-setup-overview.js', 'scripts/test-setup-destructive.js', 'scripts/test-setup-sessions.js', 'scripts/test-setup-clients.js', 'scripts/test-setup-orphans.js', 'scripts/test-setup-pins.js', 'scripts/test-setup-backup.js', 'scripts/test-setup-activity.js'];
 
 // Prompt 52, Phase 1: the Figma admin v2 set's tokens, Inter and type scale.
-const ADDED_52 = ['scripts/test-admin-v2.js', 'scripts/test-today-day.js', 'scripts/test-clients-list.js'];
+const ADDED_52 = ['scripts/test-admin-v2.js', 'scripts/test-today-day.js', 'scripts/test-clients-list.js', 'scripts/test-session-end.js', 'scripts/test-team-access.js'];
 // Prompt 52, Phase 3: schema version 10, and each session's own activities.
 const ADDED_52_3 = ['scripts/test-schema-10.js', 'scripts/test-session-activities.js', 'scripts/test-setup-own-activities.js'];
 

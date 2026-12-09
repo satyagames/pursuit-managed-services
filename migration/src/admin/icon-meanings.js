@@ -32,6 +32,7 @@ export const MEANING = Object.freeze({
   'arrow-up': 'Move up',
   'arrow-down': 'Move down',
   'arrow-left': 'Back',
+  'arrow-right': 'Go to it (a session’s View activities)',
   grip: 'Drag to reorder',
   more: 'More actions',
   menu: 'The tabs, on a narrow window',

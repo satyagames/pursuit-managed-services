@@ -42,6 +42,8 @@
       "scripts/test-today-view.js",
       "scripts/test-today-day.js",
       "scripts/test-clients-list.js",
+      "scripts/test-session-end.js",
+      "scripts/test-team-access.js",
       "scripts/test-today-sessions.js",
       "scripts/test-text-wrap.js",
       "scripts/test-admin-content.js",

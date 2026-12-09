@@ -8,7 +8,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  LAST, LIVE, WORKSPACE_TABS, clientKey, clientOfKey, redirectHash, tabAddress, workspaceHash, workspaceOfHash, workspaceTabsFor, workspaceView,
+  LAST, LIVE, WORKSPACE_TABS, clientKey, clientOfKey, redirectHash, sessionOfHash, tabAddress, workspaceHash, workspaceOfHash, workspaceTabsFor, workspaceView,
 } from '../migration/src/lib/admin/workspace.js';
 import { contentModes, tabAllowed } from '../migration/src/lib/access/scope.js';
 
@@ -21,8 +21,9 @@ const accessOf = (role, scopeType = 'global', more = {}) => ({
 describe('a client\'s workspace tabs (Prompt 45, design pages 5 and 6)', () => {
   it('are the design\'s four, in its order, with the words the code writes (D5: no placeholder copy)', () => {
     assert.deepEqual(WORKSPACE_TABS.map(({ id, label, meaning }) => [id, label, meaning]), [
-      ['team', 'Session and team', 'Dates, sessions and team'], ['activities', 'Activities', 'What people answer'],
-      ['brand', 'Brand', 'How it looks: logo, colours and fonts'], ['guests', 'Guests & QR', 'Visitors and their QR codes'],
+      // (Prompt 52, Phase 4: the v2 design's sidebar names two of them anew, design page 17.)
+      ['team', 'Sessions & team', 'Dates, sessions and team'], ['activities', 'Activities', 'What people answer'],
+      ['brand', 'Brand customization', 'How it looks: logo, colours and fonts'], ['guests', 'Guests & QR', 'Visitors and their QR codes'],
     ]);
     for (const tab of WORKSPACE_TABS) assert.doesNotMatch(`${tab.label} ${tab.meaning}`, /Lorem|ipsum|Customization| {2}/, tab.id);
   });
@@ -37,6 +38,12 @@ describe('a client\'s workspace tabs (Prompt 45, design pages 5 and 6)', () => {
     assert.equal(workspaceHash('kroger', 'brand', 's-9'), '#clients/kroger/brand', 'an activity only under Activities');
     assert.deepEqual(workspaceOfHash('#clients/kroger/nothing'), { key: 'kroger', view: 'team', activity: null }, 'an unknown tab: Session and team');
     assert.equal(workspaceOfHash('#clients'), null, 'the list');
+    // (Prompt 52, Phase 4: a session's View activities names the session after the address; the tab and the activity read as before.)
+    assert.equal(workspaceHash('kroger', 'activities', null, 'kroger-2026-10-29-0930'), '#clients/kroger/activities?session=kroger-2026-10-29-0930');
+    assert.deepEqual(workspaceOfHash('#clients/kroger/activities?session=s-1'), { key: 'kroger', view: 'activities', activity: null });
+    assert.equal(sessionOfHash('#clients/kroger/activities?session=s%201'), 's 1');
+    assert.equal(sessionOfHash('#clients/kroger/activities'), null);
+    assert.equal(workspaceHash('kroger', 'team', null, 's-1'), '#clients/kroger', 'a session only under Activities');
     assert.equal(workspaceOfHash('#clients?page=2'), null);
     assert.equal(workspaceOfHash('#today'), null);
     assert.deepEqual(clientOfKey([{ id: 'c1', slug: 'kroger' }, { id: 'c2' }], 'kroger'), { id: 'c1', slug: 'kroger' });

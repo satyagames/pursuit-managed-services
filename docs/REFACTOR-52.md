@@ -435,3 +435,47 @@ The brief's list: `lib/data/`, `lib/schema/`, Setup, Content's calls, the Client
 Added beyond the brief, and why: before a row becomes an ended session's own, Setup leaves a copy of it in the client's template. Marking
 alone would leave a client whose only session has ended with no activities, a Clients row saying "0 activities", and nothing for its next
 session to copy.
+
+## 16. Phase 4: Sessions & team (the record)
+
+- **What it is now** (design pages 17 to 19): a client's workspace is a 240 px sidebar at the left (All clients, Client workspace and the
+  client's name, then Sessions & team, Activities, Brand customization and Guests & QR, each with its icon) beside the page: the trail
+  (Clients / the client / the tab), the client's name at 32 px with Active, Live now or Archived, and its industry, region and short name under
+  it. The tabs are the same list as before (`WORKSPACE_TABS`, `workspaceTabsFor`), still tabs to a screen reader, moved with the up and down
+  arrows. Sessions & team has two counts (past sessions; the people with a team role on the client or one of its sessions, each once), the live
+  line ("Live: Domino’s · 7 Dec 2026. Only one session can be live at a time. A Producer starts sessions from Today."), then two cards of rows:
+  Sessions (Date & time, the day over the time range; Title; Period; Status; Team; View activities; Edit) and Team access (Team member, Role
+  on its tone, Scope, Edit access, Remove). The rules are `lib/admin/session-plan.js` (`END_BEFORE_START`, `workspaceCounts`, `liveLine`, the
+  rows' `day` and `time`), `lib/access/team.js` (`ROLE_NOTES`, `accessForm`, `changeTeamAccess`) and `lib/admin/workspace.js` (`sessionOfHash`),
+  with `scripts/test-session-end.js` and `scripts/test-team-access.js` (written first and seen failing) and new cases in
+  `scripts/test-admin-workspace.js` and `scripts/test-admin-router.js`.
+- **Add and Edit session** are a drawer: Session title, Visit date, Start time, End time (new: optional, after the start, in the data layer's
+  words), Period, and the team (on Add, Client team or "Choose people once it is added"; on Edit, the session's team and a way to Team access).
+  A running session's date and times are read, not typed (Prompt 49). Planning now copies the client's activities (Phase 3), so Add session can
+  take a few seconds on SharePoint; the button says "Adding..." meanwhile.
+- **Add team member and Edit access** are a drawer: the person (searched among People, as before), Role with the roles' one-line notes, a
+  Designer's "May also edit activities", and Access scope (Whole client, or Selected sessions with their boxes). Edit access is new: it gives
+  the new role or place first and removes the old row after, and keeps a row the new places still hold.
+- **About this client is gone** (its component, ClientAbout, deleted): Industry and Region are set in Clients' drawer since Phase 2, and shown
+  under the client's name.
+- **Requests:** none new. The counts and the live line come from what the page read already (the settings item and the client's sessions in
+  one request; the people and the roles).
+- **Bundle:** participant 194,782 B (unchanged by this phase); admin 810,013 B of 830,000 B (+1,825 B on Phase 3's 808,188 B).
+- **Where it differs from the design, and why:**
+  - Period is read, not a choice: it follows the date and the fiscal year (`periodOf`), as it always has; a choice would let a session count in
+    another quarter than its date.
+  - Start time keeps its star: a session's id is built from it, so it is required, as before.
+  - The end time is fixed with the start while the session runs; the data layer would take a new end, but Prompt 49's rule (a running
+    session's date and time are fixed) is kept whole.
+  - "Past sessions" counts the client's ended sessions; the design's "Past sessions shown" counts a list that shows only past ones, which the
+    code's list does not (it shows the live and upcoming ones first).
+  - The roles' notes list the three team roles and "Admin · Manage client setup (given under People)": an Admin is not a team role.
+  - The trail's separators are the shared Breadcrumb's (`›`), as on every other page.
+- **Not seen in a browser yet:** the Team access drawers. The local server's PIN gives a legacy admin, who may not pick a team, so they show
+  only to a signed-in Admin; `scripts/test-team-access.js` holds their rules, and Phase 8's amended `client-sessions.spec.ts` will drive them.
+- **Browser specs to amend in Phase 8,** besides §13 and §14's: every spec that names the old tab cards ("Session and team", "Brand"), the
+  Back to clients link, the in-page session form ("Add a session to", "Create session", its heading's focus), the Team list (`client-team` as a
+  list of rows, "Add a team member to") or About this client: `a11y`, `admin-content-sharepoint`, `admin-content`, `admin-explains`,
+  `admin-full-width`, `admin-related`, `admin-smoke`, `admin-today`, `admin-wide`, `brand-smoke`, `brand-studio-sharepoint`, `brand-studio`,
+  `client-sessions`, `content-brand`, `contrast`, `design-compare`, `flow`, `live-display-sharepoint`, `motion-switch`, `participant`,
+  `reporting-settings`, `review-9b`, `role-scoping`, `sample-pictures`, `today-pickers` (`.spec.ts` each), and `admin-local.ts`.
