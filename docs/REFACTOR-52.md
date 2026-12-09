@@ -479,3 +479,52 @@ session to copy.
   `admin-full-width`, `admin-related`, `admin-smoke`, `admin-today`, `admin-wide`, `brand-smoke`, `brand-studio-sharepoint`, `brand-studio`,
   `client-sessions`, `content-brand`, `contrast`, `design-compare`, `flow`, `live-display-sharepoint`, `motion-switch`, `participant`,
   `reporting-settings`, `review-9b`, `role-scoping`, `sample-pictures`, `today-pickers` (`.spec.ts` each), and `admin-local.ts`.
+
+## 17. Phase 5: Activities for each session (the record)
+
+- **What it is now** (design pages 21 to 31): the head is "Activities", one line, the Session picker and Add activity. The picker lists the
+  client's sessions as Sessions orders them ("4 Dec 2026 · Live session", "15 Jan 2027 · Upcoming", with the time when two share a day) and the
+  Client template last; it opens on the session the address names (`?session=`, written by View activities and by the picker; `template` for
+  the template), else the live session, else the first that has not ended, else the template. Under it: the choice's confidence check
+  ("Confidence check is on", with Open its question, Preview and Delete; or the amber "No confidence check" with Add confidence check), then the
+  Activity order card (count "2 activities · 2 live", Reorder; each row its place 01, title, questions, description and Live or Off) beside the
+  selected activity (its place, title, Preview, Edit activity, Delete activity, Duplicate in "···", the Live switch and its sentence, then
+  Questions (n) with Add question and each question's place, words, kind, Edit and Delete). Under both: the participant look and Open brand,
+  and Save to client template (a session) or Copy from another client (the template).
+- **The rules** are `lib/admin/activities-view.js` (new: `sessionChoices`, `pickSession`, `ownedActivities`, `ownedCheck`, `moveInOrder`,
+  `movedWords`, `orderChanges`, `orderSummary`, `savedOrderWords`, `deleteActivityLead`, `templateSavedWords`) and
+  `lib/admin/session-activities.js` (`addCheckActivity`, new: a check for the template or one session, which that session lists and asks),
+  with `scripts/test-activities-view.js` (written first and seen failing).
+- **Drawers and dialogs:** Add and Edit activity are a drawer (`ActivityFormDialog.svelte`, now on the shared Drawer; "Next: add questions" on
+  Add, "Live activity" on an edit of a live one). Add and Edit question are a drawer holding the same editor (`QuestionEditor.svelte`, `framed`:
+  no card of its own, its heading for screen readers), so every question type is edited there as before. Reorder is a dialog
+  (`ReorderActivities.svelte`): Move up and Move down change a draft, the line says "X moved from 02 to 01.", the foot says "No changes yet" or
+  "Unsaved changes", and Save order writes the rows whose place changed, once; the toast says who is now first. Delete activity and Delete
+  question are dialogs with the item in a grey box and, for a live activity, what participants will see; the warning about recorded answers
+  is kept as a point.
+- **Seen in a browser** (local server, 1360 px): the picker opening on the address's session; Reorder (two writes, both to the session's own
+  rows); the question drawer (Edit and Add, Escape back to the row's Edit); Delete question and Delete activity dialogs; Copy the client template
+  into a session that owned none; Save to client template (new template rows written; the old rows a session listed became that session's);
+  the template's view and its Add activity drawer. No console errors.
+- **Requests:** opening Activities reads nothing new. Choosing another session reads the activities once (a session planned since the view
+  opened has rows Content did not read). The picker's sessions come from Sessions & team's own read when it has run, else from Clients' read.
+- **Bundle:** participant 194,782 B (unchanged); admin 816,171 B of 830,000 B (+6,158 B on Phase 4's 810,013 B; 13,829 B left for Phases 6
+  to 8).
+- **A fix to Phase 4:** Clients' address follower wrote the workspace's address again without `?session=`, so View activities lost its
+  session at once; it keeps it now (`clients-state.svelte.ts` `follow`).
+- **Where it differs from the design, and why:**
+  - The design draws no place for Save to client template (the owner's decision 5) or Copy from another client: they sit under the cards, the
+    first on a session's view, the second on the template's (Copy activities writes into the template, Phase 3).
+  - "Copy the client template" is added to a session's empty card when the template has activities and the session has not ended: sessions
+    planned before version 10 (and the local seed's) own none, and would otherwise show nothing to edit.
+  - Duplicate is kept, in the selected activity's "···" menu; the design drops it.
+  - The confidence check banner carries Open its question (its question is edited like any other), Preview and Delete; the design draws the
+    words only.
+  - The question kind keeps the code's words ("MCQ", "Poll", "Survey feedback") and its icon; the design writes "Multiple choice".
+  - The template's view says so in its line ("The activities each new session of Domino's starts with.").
+- **Browser specs to amend in Phase 8,** besides §13 to §16's: every spec that drives the old Activities view (the row's arrows, Preview and
+  "···" menu, "Add an activity" and "Rename and describe" dialogs, the in-row question editor, `window.confirm` on delete, "Look:", the
+  "N · title" questions heading, the Live switch on the row): `a11y`, `admin-calm`, `admin-content`, `admin-content-sharepoint`,
+  `admin-related`, `admin-today`, `brand-smoke`, `brand-studio`, `brand-studio-sharepoint`, `confidence-check`, `content-brand`,
+  `content-edit-in-place`, `contrast`, `design-compare`, `end-session`, `motion-switch`, `participant` and `sample-pictures` (`.spec.ts`
+  each; some only open Activities on the way), checked again when Phase 8 runs them.

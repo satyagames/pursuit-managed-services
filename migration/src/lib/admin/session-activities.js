@@ -4,7 +4,10 @@
 // An activity has one owner: the client's template (PMSActivities.SessionId empty) or one session. Every function is handed the data layer
 // (`data`, lib/data/dataService.js) and sends nothing itself, as lib/admin/session-delete.js does: the participant page carries the whole data
 // layer, and none of this, which it never runs. The copy a NEW session takes is the data layer's own (planSession and Go live: today.js
-// fillNewSession). A session's list of activities (SectionIds) is always the last thing written. Keeps nothing.
+// fillNewSession). A session's list of activities (SectionIds) is always the last thing written. Keeps nothing. (Phase 5: a confidence check
+// made for the template or for one session, addCheckActivity.)
+
+import { CHECK_DESCRIPTION, CHECK_KIND, CHECK_LABELS, CHECK_PROMPT, CHECK_TITLE } from '../participant/confidence-check.js';
 
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
 const NONE = Object.freeze({ activities: 0, questions: 0, options: 0 });
@@ -124,4 +127,40 @@ export async function saveSessionAsTemplate(data, sessionId, pace = {}) {
   }
   const written = done.totals;
   return { written, rows: written.activities + written.questions + written.options, removed, kept, leftovers };
+}
+
+/**
+ * A confidence check (Phase 20) made for the client's template (sessionId '') or for one session (Prompt 52, Phase 5, design page 23): its
+ * activity (Kind confidence-check), one question and five steps, 1 to 5, in the wireframe's words. A session's check carries the session's id,
+ * and the session lists it and asks it (ConfidenceCheck), as a session planned with a check does (today.js fillNewSession). What a check that
+ * fails half way wrote is removed again. Resolves to the check's activity.
+ * @param {any} data @param {{ clientId: string, sessionId?: string }} owner
+ */
+export async function addCheckActivity(data, { clientId, sessionId = '' }) {
+  const made = [];
+  try {
+    const section = await data.createSection({
+      title: CHECK_TITLE, order: 0, enabled: true, industryTags: [], questionIds: [], clientId, description: CHECK_DESCRIPTION, kind: CHECK_KIND, ...(sessionId ? { sessionId } : {}),
+    });
+    made.push(() => data.deleteActivity(section.id, { unlist: false }));
+    const question = await data.createQuestion({ sectionId: section.id, type: 'confidence-continuum', prompt: CHECK_PROMPT, optionIds: [], order: 1, layout: 'text-list' });
+    made.push(() => data.deleteQuestion(question.id));
+    const optionIds = [];
+    for (const [at, label] of CHECK_LABELS.entries()) {
+      const option = await data.createOption({ questionId: question.id, label, value: at + 1, correct: false });
+      made.push(() => data.deleteOption(option.id));
+      optionIds.push(option.id);
+    }
+    await data.updateQuestion(question.id, { optionIds });
+    const saved = await data.updateSection(section.id, { questionIds: [question.id] });
+    if (sessionId) {
+      const session = await data.getSession(sessionId);
+      if (!session) throw failure('session-missing', 'That session no longer exists.');
+      await data.updateSession(sessionId, { sectionIds: [...(session.sectionIds ?? []), section.id], confidenceCheck: true });
+    }
+    return { ...section, ...saved, questionIds: [question.id] };
+  } catch (cause) {
+    for (const undoOne of made.reverse()) await undoOne().catch(() => {});
+    throw cause;
+  }
 }

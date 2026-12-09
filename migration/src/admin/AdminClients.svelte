@@ -26,6 +26,8 @@
   // (The props object itself: the state reads each prop from it when it needs it.)
   // svelte-ignore state_referenced_locally
   const t = createClients(props);
+  /** (Prompt 52, Phase 5) Each client's sessions as its Sessions & team page last read them (every column), for Activities' picker; until then Clients' own read. */
+  let ownSessions = $state<Record<string, any[]>>({});
   /** (Prompt 52, Phase 4; design page 17) The sidebar's icon for each tab of a client's workspace. */
   const TAB_ICONS: Record<string, 'calendar' | 'list' | 'palette' | 'qr'> = { team: 'calendar', activities: 'list', brand: 'palette', guests: 'qr' };
 </script>
@@ -121,14 +123,15 @@
     {#key client.id}
       {#if t.opened.includes('team')}
         <div id="ws-panel-team" role="tabpanel" aria-labelledby="ws-tab-team" hidden={t.view !== 'team'}>
-          <ClientWorkspace {client} clients={t.clients} access={t.access} onToast={t.onToast} onEditingSession={(on) => { t.editingSession = on; }} onReveal={() => { t.view = 'team'; }}
+          <ClientWorkspace {client} clients={t.clients} access={t.access} onToast={t.onToast} onEditingSession={(on) => { t.editingSession = on; }} onReveal={() => { t.view = 'team'; }} onSessions={(rows) => { ownSessions = { ...ownSessions, [client.id]: rows }; }}
             onActivities={t.tabsOf.some((tab) => tab.id === 'activities') ? (id) => t.write(workspaceHash(clientKey(client), 'activities', null, id)) : undefined} />
         </div>
       {/if}
       {#if t.opened.includes('activities') || t.opened.includes('brand')}
         <div hidden={t.view !== 'activities' && t.view !== 'brand'}>
           <AdminContent embedded access={t.access} onToast={t.onToast} adminName={t.adminName} view={t.view === 'brand' ? 'brand' : 'activities'} clientRequest={client.id}
-            rows={{ settings: t.settingsRows, clients: t.clients, sections: t.sections }} onView={(next) => t.write(workspaceHash(clientKey(client), next))} onBrandDirty={(dirty) => { t.brandUnsaved = dirty; }} />
+            rows={{ settings: t.settingsRows, clients: t.clients, sections: t.sections }} onView={(next) => t.write(workspaceHash(clientKey(client), next))} onBrandDirty={(dirty) => { t.brandUnsaved = dirty; }}
+            sessions={ownSessions[client.id] ?? t.sessions.filter((session) => session.clientId === client.id)} sessionRequest={t.session} onSession={(id) => t.write(workspaceHash(clientKey(client), 'activities', null, id))} />
         </div>
       {/if}
       {#if t.opened.includes('guests')}

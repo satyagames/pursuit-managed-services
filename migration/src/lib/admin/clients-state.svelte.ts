@@ -12,7 +12,7 @@ import { readsEmptyAgain, watchForBatch } from './list-cache.js';
 import { createLoader, shortWait } from './loader.svelte.js';
 import { mayLeave } from './unsaved.js';
 import { defaultClientId, lastClientId, rememberClient } from './admin-content.js';
-import { LAST, LIVE, WORKSPACE_TABS, clientKey, clientOfKey, workspaceHash, workspaceOfHash, workspaceTabsFor, workspaceView } from './workspace.js';
+import { LAST, LIVE, WORKSPACE_TABS, clientKey, clientOfKey, sessionOfHash, workspaceHash, workspaceOfHash, workspaceTabsFor, workspaceView } from './workspace.js';
 import { tabKeyTarget } from './router.js';
 import { reachOf, readQueries, tabAllowed } from '../access/scope.js';
 import { confirmSampleClient, readSessionResponses } from './adminData.js';
@@ -158,7 +158,8 @@ export function createClients(props: ClientsProps) {
       if (back !== undefined) void tick().then(() => { let tries = 0; const go = () => { window.scrollTo({ top: back }); if (Math.abs(window.scrollY - back) > 1 && ++tries < 20) requestAnimationFrame(go); }; go(); });
     }
     if (!opened.includes(view)) opened = [...opened, view];
-    write(workspaceHash(clientKey(next), view, want.activity));
+    // (Prompt 52, Phase 5: the session Activities shows stays in the address.)
+    write(workspaceHash(clientKey(next), view, want.activity, sessionOfHash(hash)));
     if (entering) void tick().then(() => { window.scrollTo({ top: 0 }); if (workspaceHeading) focusHeading(workspaceHeading); });
   }
   /** Opens a client on a tab (View details, its "···" menu, a new client). */
@@ -425,7 +426,7 @@ export function createClients(props: ClientsProps) {
   return {
     get clients() { return clients; }, set clients(value) { clients = value; },
     get clientsHeading() { return clientsHeading; }, set clientsHeading(value) { clientsHeading = value; },
-    get sections() { return sections; }, get liveClientId() { return liveClientId; },
+    get sections() { return sections; }, get sessions() { return sessions; }, get liveClientId() { return liveClientId; },
     get settingsRows() { return settingsRows; }, get brandUnsaved() { return brandUnsaved; }, set brandUnsaved(value) { brandUnsaved = value; },
     get busy() { return busy; }, get editorOpen() { return editorOpen; }, set editorOpen(value) { editorOpen = value; },
     get editing() { return editing; }, get name() { return name; }, set name(value) { name = value; },
@@ -442,6 +443,8 @@ export function createClients(props: ClientsProps) {
     get qrWarning() { return qrWarning; }, get qrSessionDate() { return qrSessionDate; }, get qrCodes() { return qrCodes; },
     get editingSession() { return editingSession; }, set editingSession(value) { editingSession = value; }, get workspace() { return workspace; },
     get view() { return view; }, set view(value) { view = value; }, get opened() { return opened; },
+    /** (Prompt 52, Phase 5) The session the address names for Activities (?session=, View activities), or null. */
+    get session() { return sessionOfHash(address); },
     get workspaceHeading() { return workspaceHeading; }, set workspaceHeading(value) { workspaceHeading = value; }, get notice() { return notice; },
     get inWorkspace() { return inWorkspace; }, get tabsOf() { return tabsOf; }, write, openClient, openTab, onTabKey, get rows() { return rows; },
     get tabAllowedHere() { return tabAllowedHere; }, get where() { return where; }, get shownRows() { return shownRows; }, goToPage,

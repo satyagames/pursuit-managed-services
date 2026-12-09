@@ -18,7 +18,9 @@
 
   type Client = { id: string; name: string; slug?: string; status?: string; logoUrl?: string | null; industry?: string | null; region?: string | null };
 
-  let { client, clients = [], access = null, onToast, onEditingSession, onReveal, onActivities }: {
+  let { client, clients = [], access = null, onToast, onEditingSession, onReveal, onActivities, onSessions = () => {} }: {
+    /** (Prompt 52, Phase 5) The client's sessions as this page last read them: Activities' session picker lists them. */
+    onSessions?: (sessions: any[]) => void;
     client: Client;
     /** Every client Clients read: the live line names another client's live session by its name. */
     clients?: Client[];
@@ -55,6 +57,7 @@
     adopt: ([[settingRows, sessionRows], people, roles]) => {
       settings = (settingRows as any[]).find((row) => row.id === 'default') ?? null;
       sessions = sessionRows as any[];
+      onSessions(sessions);
       users = [...(people as any[])].sort((a, b) => String(a.fullName || a.email || a.id).localeCompare(String(b.fullName || b.email || b.id)));
       assignments = roles as any[];
     },

@@ -2280,6 +2280,15 @@ Setup.
   its audit line. No screen writes a role assignment itself.
 - **A client's workspace is a sidebar of the same tabs** (Phase 4, `WORKSPACE_TABS` in `lib/admin/workspace.js`): who sees which tab is still
   `workspaceTabsFor`; the tabs keep their tab roles, and the up and down arrows move between them.
+- **Activities shows one owner at a time** (Phase 5, `lib/admin/activities-view.js`): a session of the client or the client's template, chosen in
+  the head's picker, which opens on the session the address names (`?session=`; `template` for the template), else the live one, else the
+  next. Every write of the view goes to the choice's own rows: a new activity of a session through `addSessionActivity`, a check through
+  `addCheckActivity`, the session's copy of the template through `copyTemplateToSession` (lib/admin/session-activities.js). Never edit a
+  template row from a session's view, or a session's row from the template's.
+- **Reorder saves once** (`orderChanges`): the dialog moves a draft, and Save order writes the activities whose place changed, numbered 1 to n,
+  and no others. Nothing is written while the dialog is open.
+- **Save to client template only after its dialog, and only through `saveSessionAsTemplate`**: the new template is written first, the old one
+  removed after; an old row a session still lists becomes that session's.
 
 ## Rules from Prompt 52, Phase 3 (schema 10; each session owns its activities; keep them holding)
 
