@@ -88,7 +88,7 @@ export {
   readLists, activateSession,
 } from './today-clients.js';
 export {
-  readActivityContent, COPY_SEPARATOR, copyIdFor, copyTitle, planCopy, addSectionsToLiveSession, copyActivities, duplicateActivity, deleteActivity,
+  readActivityContent, COPY_SEPARATOR, copyIdFor, copyTitle, planCopy, copyActivities, duplicateActivity, deleteActivity,
 } from './content-copy.js';
 export {
   guestNameKey, addGuests, provisionGuestCodes,

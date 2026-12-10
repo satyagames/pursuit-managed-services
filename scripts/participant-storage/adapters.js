@@ -9,7 +9,7 @@ import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
 import { readSessionResults } from '../../migration/src/lib/results/session-results.js';
 import { createSharePointFake } from '../sharepoint-fake.js';
-import { DAY, measured, liveSharePoint, newVisit, listOf, answer, shape, sorted, useLocal } from './fixtures.js';
+import { DAY, measured, mine, liveSharePoint, newVisit, listOf, answer, shape, sorted, useLocal } from './fixtures.js';
 
 // ---- (e) One reader of a session's answers --------------------------------------------------------
 
@@ -21,14 +21,14 @@ describe('readSessionResponses reads a session\'s answers: one record for each p
     const [rightA, wrong, retried, rightB, rightC] = tracks;
     const own = (track, responses) => ds.saveParticipantResponses({ trackId: track.id, sessionId: session.id, clientId: 'c-kroger', responses });
     const at = '2026-10-11T12:00:00.000Z';
-    const first = (answer, correct) => [{ questionId: 'q-trivia-1', answer, firstAnswer: answer, attempts: 1, correct, answeredAt: at }];
-    await own(rightA, first('o-trivia-1-b', true));
-    await own(wrong, first('o-trivia-1-a', false));
+    const first = (answer, correct) => [{ questionId: mine('q-trivia-1'), answer, firstAnswer: answer, attempts: 1, correct, answeredAt: at }];
+    await own(rightA, first(mine('o-trivia-1-b'), true));
+    await own(wrong, first(mine('o-trivia-1-a'), false));
     // `retried` missed first and got it on the Retry: the FIRST answer (a) is the one that counts.
-    await own(retried, [{ questionId: 'q-trivia-1', answer: 'o-trivia-1-b', firstAnswer: 'o-trivia-1-a', attempts: 2, correct: false, answeredAt: at },
+    await own(retried, [{ questionId: mine('q-trivia-1'), answer: mine('o-trivia-1-b'), firstAnswer: mine('o-trivia-1-a'), attempts: 2, correct: false, answeredAt: at },
       { questionId: 'q-open-feedback', answer: 'Great session', firstAnswer: 'Great session', attempts: 1, correct: null, answeredAt: at }]);
-    await own(rightB, first('o-trivia-1-b', true));
-    await own(rightC, first('o-trivia-1-b', true));
+    await own(rightB, first(mine('o-trivia-1-b'), true));
+    await own(rightC, first(mine('o-trivia-1-b'), true));
     return { rightA, wrong, retried, rightB, rightC };
   }
   const byOwner = (answers, questionId) => Object.fromEntries(answers.filter((entry) => entry.questionId === questionId).map((entry) => [entry.clientTrackId, entry]));
@@ -40,10 +40,10 @@ describe('readSessionResponses reads a session\'s answers: one record for each p
     const answers = await ds.readSessionResponses(session.id);
     assert.equal(fake.count(), 1, 'one indexed query returns every participant item');
     assert.match(fake.requests[0].query, /SessionId eq '/);
-    const trivia = byOwner(answers, 'q-trivia-1');
+    const trivia = byOwner(answers, mine('q-trivia-1'));
     assert.deepEqual(Object.keys(trivia).sort(), Object.values(people).map((track) => track.id).sort());
-    assert.deepEqual([trivia[people.rightA.id].answer, trivia[people.rightA.id].attempts, trivia[people.rightA.id].correct], ['o-trivia-1-b', 1, true]);
-    assert.deepEqual([trivia[people.retried.id].answer, trivia[people.retried.id].finalAnswer, trivia[people.retried.id].attempts, trivia[people.retried.id].correct], ['o-trivia-1-a', 'o-trivia-1-b', 2, false]);
+    assert.deepEqual([trivia[people.rightA.id].answer, trivia[people.rightA.id].attempts, trivia[people.rightA.id].correct], [mine('o-trivia-1-b'), 1, true]);
+    assert.deepEqual([trivia[people.retried.id].answer, trivia[people.retried.id].finalAnswer, trivia[people.retried.id].attempts, trivia[people.retried.id].correct], [mine('o-trivia-1-a'), mine('o-trivia-1-b'), 2, false]);
     assert.deepEqual(Object.keys(answers[0]).sort(), ['answer', 'attempts', 'clientId', 'clientTrackId', 'correct', 'finalAnswer', 'firstAnswer', 'questionId', 'timestamp']);
     assert.equal(answers.find((entry) => entry.questionId === 'q-open-feedback').answer, 'Great session');
   });
@@ -52,10 +52,10 @@ describe('readSessionResponses reads a session\'s answers: one record for each p
     const { session } = await liveSharePoint();
     await fiveAnswer(session);
     const results = await readSessionResults(session.id);
-    const question = results.sections.flatMap((section) => section.questions).find((entry) => entry.id === 'q-trivia-1');
+    const question = results.sections.flatMap((section) => section.questions).find((entry) => entry.id === mine('q-trivia-1'));
     assert.equal(question.respondents, 5);
     const counts = Object.fromEntries(question.options.map((option) => [option.id, option.count]));
-    assert.deepEqual(counts, { 'o-trivia-1-a': 2, 'o-trivia-1-b': 3, 'o-trivia-1-c': 0, 'o-trivia-1-d': 0 });
+    assert.deepEqual(counts, { [mine('o-trivia-1-a')]: 2, [mine('o-trivia-1-b')]: 3, [mine('o-trivia-1-c')]: 0, [mine('o-trivia-1-d')]: 0 });
     assert.equal(results.tracks.length, 5);
   });
 
@@ -66,12 +66,12 @@ describe('readSessionResponses reads a session\'s answers: one record for each p
     assert.equal(before.answers.length, 6);
     // What an older page left behind, or a row somebody added by hand: the session's id as its AppId, and no TrackId.
     fake.add('responses', { AppId: session.id, Title: session.id, SessionId: session.id, ResponsesJson: JSON.stringify([
-      { questionId: 'q-trivia-1', clientId: 'c-kroger', clientTrackId: people.wrong.id, answer: 'o-trivia-1-d', timestamp: '2026-10-11T12:00:00.000Z' },
-      { questionId: 'q-trivia-2', clientId: 'c-kroger', clientTrackId: 'somebody-else', answer: 'o-trivia-2-a', timestamp: '2026-10-11T12:00:00.000Z' },
+      { questionId: mine('q-trivia-1'), clientId: 'c-kroger', clientTrackId: people.wrong.id, answer: mine('o-trivia-1-d'), timestamp: '2026-10-11T12:00:00.000Z' },
+      { questionId: mine('q-trivia-2'), clientId: 'c-kroger', clientTrackId: 'somebody-else', answer: mine('o-trivia-2-a'), timestamp: '2026-10-11T12:00:00.000Z' },
     ]) });
     assert.deepEqual(await ds.readSessionResponsesChecked(session.id), before, 'the same answers, and nothing said to be unreadable');
     const results = await readSessionResults(session.id);
-    assert.equal(results.sections.flatMap((section) => section.questions).find((entry) => entry.id === 'q-trivia-2').respondents, 0, 'nobody is counted for it');
+    assert.equal(results.sections.flatMap((section) => section.questions).find((entry) => entry.id === mine('q-trivia-2')).respondents, 0, 'nobody is counted for it');
     fake.item('responses', session.id).ResponsesJson = '{oops';
     assert.deepEqual(await ds.readSessionResponsesChecked(session.id), before, 'damaged, it is still not a participant whose answers could not be read');
     assert.deepEqual(await ds.readSessionResponses(session.id), before.answers, 'and the reader that stops at a damaged item does not stop for it');
@@ -82,7 +82,7 @@ describe('readSessionResponses reads a session\'s answers: one record for each p
   it("lists a session's participant items a page at a time: about 60 in one indexed query", async () => {
     const { fake, session } = await liveSharePoint();
     for (let index = 0; index < 60; index += 1) {
-      fake.add('responses', { AppId: `track-${index}`, TrackId: `track-${index}`, SessionId: session.id, ClientId: 'c-kroger', ResponsesJson: JSON.stringify([{ questionId: 'q-trivia-1', answer: 'o-trivia-1-b', firstAnswer: 'o-trivia-1-b', attempts: 1, correct: true, answeredAt: '2026-10-11T12:00:00.000Z' }]) });
+      fake.add('responses', { AppId: `track-${index}`, TrackId: `track-${index}`, SessionId: session.id, ClientId: 'c-kroger', ResponsesJson: JSON.stringify([{ questionId: mine('q-trivia-1'), answer: mine('o-trivia-1-b'), firstAnswer: mine('o-trivia-1-b'), attempts: 1, correct: true, answeredAt: '2026-10-11T12:00:00.000Z' }]) });
     }
     fake.add('responses', { AppId: session.id, SessionId: session.id, ResponsesJson: '[]' }); // an item with no TrackId is not a participant's
     fake.add('responses', { AppId: 'elsewhere', TrackId: 'elsewhere', SessionId: 'another-session', ResponsesJson: '[]' });
@@ -120,24 +120,26 @@ describe('the local adapter and the SharePoint adapter behave the same', () => {
     await ds.createQuestion({ id: 'q-p-2', sectionId: 'sec-p', type: 'open-text-feedback', prompt: 'Say', optionIds: [], order: 2, layout: 'text-list' });
     await ds.createSection({ id: 'sec-p', title: 'Parity', order: 1, enabled: true, industryTags: [], questionIds: ['q-p-1', 'q-p-2'], clientId: client.id, description: 'Same on both' });
     const { session } = await ds.activateClient(client.id, '2026-12-01');
+    // (Prompt 52, Phase 3: the session has its own copy of the activity; its answers name the copy's questions and options, on both adapters.)
+    const copy = (id) => ds.copyIdFor(id, session.id);
     const again = await ds.activateClient(client.id, '2026-12-01');
     const live = await ds.getLiveExperience();
     const questions = await ds.getSectionQuestions(live.sections[0]);
     const fields = { trackId: 'track-parity', sessionId: session.id, clientId: client.id };
     const at = (seconds) => `2026-12-01T10:00:0${seconds}.000Z`;
     const none = await ds.getParticipantResponses('track-parity');
-    const created = await ds.saveParticipantResponses({ ...fields, responses: [{ questionId: 'q-p-1', answer: 'o-p-1', firstAnswer: 'o-p-1', attempts: 1, correct: false, answeredAt: at(1) }] });
+    const created = await ds.saveParticipantResponses({ ...fields, responses: [{ questionId: copy('q-p-1'), answer: copy('o-p-1'), firstAnswer: copy('o-p-1'), attempts: 1, correct: false, answeredAt: at(1) }] });
     await ds.saveParticipantResponses({ ...fields, responses: [
-      { questionId: 'q-p-1', answer: 'o-p-2', firstAnswer: 'o-p-1', attempts: 2, correct: false, answeredAt: at(2) },
-      { questionId: 'q-p-2', answer: 'Line one\n"quoted" & <b>', firstAnswer: 'Line one\n"quoted" & <b>', attempts: 1, correct: null, answeredAt: at(3) },
+      { questionId: copy('q-p-1'), answer: copy('o-p-2'), firstAnswer: copy('o-p-1'), attempts: 2, correct: false, answeredAt: at(2) },
+      { questionId: copy('q-p-2'), answer: 'Line one\n"quoted" & <b>', firstAnswer: 'Line one\n"quoted" & <b>', attempts: 1, correct: null, answeredAt: at(3) },
     ] }, created.ref);
     // A second device creating the same item collides and merges; the stored first answer wins.
-    const collided = await ds.saveParticipantResponses({ ...fields, responses: [{ questionId: 'q-p-1', answer: 'o-p-2', firstAnswer: 'o-p-2', attempts: 1, correct: true, answeredAt: at(4) }] });
+    const collided = await ds.saveParticipantResponses({ ...fields, responses: [{ questionId: copy('q-p-1'), answer: copy('o-p-2'), firstAnswer: copy('o-p-2'), attempts: 1, correct: true, answeredAt: at(4) }] });
     const own = await ds.getParticipantResponses('track-parity');
     const all = (await ds.readSessionResponses(session.id)).map(({ timestamp, ...rest }) => ({ ...rest, stamped: typeof timestamp === 'string' }))
       .sort((left, right) => `${left.clientTrackId}${left.questionId}`.localeCompare(`${right.clientTrackId}${right.questionId}`));
     const page = await ds.listSessionParticipants(session.id);
-    const tooLong = await ds.saveParticipantResponses({ ...fields, responses: [{ questionId: 'q-p-2', answer: 'x'.repeat(MAX_TEXT_LENGTH + 1) }] }, created.ref).then(() => 'saved', (error) => error.code);
+    const tooLong = await ds.saveParticipantResponses({ ...fields, responses: [{ questionId: copy('q-p-2'), answer: 'x'.repeat(MAX_TEXT_LENGTH + 1) }] }, created.ref).then(() => 'saved', (error) => error.code);
     const results = await readSessionResults(session.id);
     // (The $batch step and the two probes of the tenant (Phase 9b) exist on SharePoint only: the local server has no batch endpoint and no such questions.)
     const selfTest = (await ds.runParticipantSelfTest()).filter(({ name }) => !name.includes('$batch') && !name.startsWith('Probe')).map(({ name, pass }) => [name, pass]);
@@ -174,12 +176,13 @@ describe('the local adapter and the SharePoint adapter behave the same', () => {
     assert.equal(sharePoint.questions[0].options[1].imageUrl, '/assets/two.png');
     assert.equal(sharePoint.none, null);
     assert.deepEqual(sharePoint.collidedResponses.map((record) => [record.questionId, record.answer, record.firstAnswer, record.correct]), [
-      ['q-p-1', 'o-p-2', 'o-p-1', false], ['q-p-2', 'Line one\n"quoted" & <b>', 'Line one\n"quoted" & <b>', null],
+      ['q-p-1~parity-2026-12-01', 'o-p-2~parity-2026-12-01', 'o-p-1~parity-2026-12-01', false], ['q-p-2~parity-2026-12-01', 'Line one\n"quoted" & <b>', 'Line one\n"quoted" & <b>', null],
     ]);
     assert.equal(sharePoint.tooLong, 'answer-too-long');
     assert.equal(sharePoint.selfTest.every(([, pass]) => pass), true);
     assert.equal(sharePoint.after, null);
-    assert.deepEqual(sharePoint.hub.map((section) => section.id), ['sec-p']);
+    assert.deepEqual(sharePoint.hub.map((section) => section.id), ['sec-p~parity-2026-12-01'], 'the session\'s own copy of the activity (Prompt 52, Phase 3), on both adapters');
+    assert.deepEqual(sharePoint.tally[0].slice(0, 2), ['q-p-1~parity-2026-12-01', 1], 'and its answers are counted for the copy\'s question');
     assert.deepEqual(sharePoint.visits, [['visit-parity', 'participant', 'Casey']], 'logging the same visit twice leaves one row');
   });
 });
@@ -322,7 +325,8 @@ describe('activateClient', () => {
     assert.equal(settings.ActiveClientId, 'c-dominos');
     assert.ok(!Number.isNaN(Date.parse(settings.ActivatedAt)));
     const session = fake.item('sessions', `dominos-${DAY}`);
-    assert.deepEqual(JSON.parse(session.SectionIds), ['sec-dominos-history', 'sec-dominos-innovation']);
+    // (Prompt 52, Phase 3, the owner's decision 3: the session lists its own copies of the client's two activities.)
+    assert.deepEqual(JSON.parse(session.SectionIds), [mine('sec-dominos-history', 'dominos'), mine('sec-dominos-innovation', 'dominos')]);
     assert.deepEqual([session.ClientId, session.Status, session.ActivityFlow, session.ParticipationMode], ['c-dominos', 'not-started', 'sequential', 'staff']);
     assert.equal(session.SessionDate, `${DAY}T00:00:00Z`);
     // Another day is another session; the same day again is the same one.
@@ -352,14 +356,17 @@ describe('activateClient', () => {
     await assert.rejects(ds.activateClient('c-kroger', DAY), { code: 'session-ended' });
   });
 
-  it("switching client retires the previous session's unscanned codes, and an activity added later joins the session", async () => {
+  // (Prompt 52, Phase 3, the owner's decision 3. Until then: "an activity added later joins the session". A session owns its activities now: Go live
+  // adds nothing of the client's to a session that exists.)
+  it("switching client retires the previous session's unscanned codes, and an activity added to the client later does not join the session", async () => {
     const { fake, session } = await liveSharePoint();
     const token = await ds.provisionQrToken('c-kroger', session.id);
     await ds.activateClient('c-dominos', DAY);
     assert.equal(fake.item('qrtokens', token.id).Used, true);
     await ds.createSection({ id: 'sec-late', title: 'Late', order: 9, enabled: true, industryTags: [], questionIds: [], clientId: 'c-kroger' });
     const again = await ds.activateClient('c-kroger', DAY);
-    assert.ok(again.session.sectionIds.includes('sec-late'));
+    assert.ok(!again.session.sectionIds.includes('sec-late'));
+    assert.deepEqual(again.session.sectionIds, session.sectionIds, 'the session lists what it listed');
   });
 
   it('nothing is live without a client named in AppSettings, and an activity with no client is shown to nobody and costs no read', async () => {

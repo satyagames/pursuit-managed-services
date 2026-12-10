@@ -3,9 +3,11 @@ import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { open, settled, site } from './explain-support.js';
 import { onSite } from './sharepoint.js';
+import { plannedSession } from './today-support.js';
+import { localDate } from '../../migration/src/lib/admin/admin-today.js';
 
 // Prompt 46: soft line endings on the admin page (styles/admin/text.css, lib/admin/text-wrap.js, admin/ui/Lines.svelte), at 1024, 1280, 1440
-// and 1920 px. Today's description is two lines, one sentence each, at 1280 and up (live and not live), in every browser that runs. In
+// and 1920 px. Today's description is one line at 1280 and up (live and not live; Prompt 52, v2 design page 3: one sentence, which was two), in every browser that runs. In
 // Chromium only (WebKit and Firefox may not know `text-wrap: pretty`), on every screen of the walk-through: a paragraph of two or more lines
 // never ends on one word shorter than 8 characters, no line of a balanced title is shorter than 40% of its longest, and buttons, chips, table
 // headers and the pager never wrap. Lines are counted from the words' boxes (Range.getClientRects), so the check reads what the reader sees.
@@ -51,7 +53,8 @@ const WHOLE = ['.shell__body .btn', '.shell__body .chip', '.shell__body table:no
 async function visible(page: Page, selectors: string[]) {
   const all: Locator[] = [];
   for (const selector of selectors) {
-    for (const one of await page.locator(selector).all()) if (await one.isVisible()) all.push(one);
+    // (Prompt 52: a heading kept for screen readers alone, .sr-only, is 1 px wide and draws no line on the screen.)
+    for (const one of await page.locator(selector).all()) if (await one.isVisible() && !(await one.evaluate((element) => Boolean(element.closest('.sr-only'))))) all.push(one);
   }
   return all;
 }
@@ -98,39 +101,46 @@ async function walk(page: Page, name: string, browserName: string, ready: (page:
   expect(found, `${name}: soft line endings`).toEqual([]);
 }
 
-/** Today's description: exactly two lines at 1280 and up, the first the first sentence. */
-async function twoLines(page: Page, first: string) {
+const TODAY_LINE = 'View the day’s sessions and prepare each one to go live.';
+/** Today's description: exactly one line at 1280 and up, its one sentence (Prompt 52, v2 design page 3): today's, or on another day (a live
+ * session of the site's own day) that day's. */
+async function oneLine(page: Page) {
   const line = page.getByTestId('today-line');
+  const isToday = (await page.getByTestId('today-title').textContent())?.trim() === 'Today';
   for (const width of WIDTHS.filter((one) => one >= 1280)) {
     await page.setViewportSize({ width, height: 900 });
     const lines = await linesOf(line);
-    expect(lines.length, `${width}px: two lines`).toBe(2);
-    expect(lines[0].words.join(' ').replaceAll('\u00a0', ' '), `${width}px: the first sentence alone on the first line`).toBe(first);
+    expect(lines.length, `${width}px: one line`).toBe(1);
+    const said = lines[0].words.join(' ').replaceAll('\u00a0', ' ');
+    if (isToday) expect(said, `${width}px: the sentence`).toBe(TODAY_LINE);
+    else expect(said, `${width}px: the sentence`).toMatch(/^(Review sessions from this date|View and prepare the sessions scheduled for this date|View the schedule for the selected date)\.$/);
   }
 }
 
 test.beforeAll(async () => { await mkdir(out, { recursive: true }); });
 
-test('Today, live: two lines; soft endings', async ({ page, browserName }) => {
+test('Today, live: one line; soft endings', async ({ page, browserName }) => {
   await open(page, await site(), 'today');
   await settled(page);
-  await twoLines(page, 'The session is running.');
+  await oneLine(page);
   await walk(page, 'today-live', browserName);
 });
 
-test('Today, not live: two lines; soft endings', async ({ page, browserName }) => {
+test('Today, not live: one line; soft endings', async ({ page, browserName }) => {
   const built = await site();
   await onSite(built.fake, (ds) => ds.endSession(built.sessionId));
   await open(page, built, 'today');
   await settled(page);
-  await twoLines(page, 'Nothing is live yet.');
+  await oneLine(page);
   await walk(page, 'today-not-live', browserName);
 });
 
 test('Today, staff mode (Decision needed): soft endings', async ({ page, browserName }) => {
   const built = await site();
-  await onSite(built.fake, (ds) => ds.setSessionParticipationMode(built.sessionId, 'staff'));
-  await open(page, built, 'today');
+  // (Prompt 52: readiness is today's session's, before it goes live; Kroger has one planned today, in staff mode.)
+  const id = `kroger-${localDate()}`;
+  await onSite(built.fake, async (ds) => { await ds.planSession(plannedSession('c-kroger', 'kroger', localDate())); await ds.setSessionParticipationMode(id, 'staff'); });
+  await open(page, built, `today?session=${id}`);
   await settled(page);
   await expect(page.locator('[data-check="staff-signin"]')).toBeVisible();
   await walk(page, 'today-decision', browserName);
@@ -175,7 +185,7 @@ test('The Add activity, Add client and Edit dialogs, the QR dialog, the identity
   await open(page, built, 'clients/kroger/guests');
   await settled(page);
   await page.locator('tr[data-guest]').getByRole('button', { name: /^(Show QR|Generate QR)$/ }).first().click();
-  await expect(page.getByRole('heading', { name: /^QR code: / })).toBeVisible();
+  await expect(page.getByTestId('guest-qr')).toBeVisible(); // (Prompt 52, the v2 design page 42: the dialog is "Guest QR code", the guest named under it)
   await walk(page, 'guests-qr', browserName);
 });
 

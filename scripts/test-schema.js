@@ -85,7 +85,9 @@ const FILTERED = ['sessions.ClientId', 'sections.ClientId', 'options.QuestionId'
   // (Prompt 21: a signed-in person's roles, by their key.)
   'roleassignments.UserKey',
   // (Prompt 21, Phase 5: the dashboard reads the summaries of the clients a role holds, or of the periods it holds.)
-  'sessionsummary.ClientId', 'sessionsummary.Period'];
+  'sessionsummary.ClientId', 'sessionsummary.Period',
+  // (Prompt 52, Phase 3: a session's own activities, by the session's id.)
+  'sections.SessionId'];
 
 export const CHANGES = [
   ['the lists are named PMS and a meaningful name, and the picture library PMSClientImages', (shape) => {
@@ -203,6 +205,14 @@ export const CHANGES = [
   ['(Prompt 28, still v9) PMSAuditLog.Action\'s words gain access-email (the sender prepared a message about an access change)', (shape) => {
     const action = shape.lists.auditlog?.columns.find((column) => column.column === 'Action');
     if (action) action.values = [...action.values, 'access-email'];
+    return shape;
+  }],
+  // (Prompt 52, Phase 3, schema version 10: a session's own activities, its end, a guest's industry and region. Four text columns, one indexed.)
+  ['(Prompt 52 Phase 3, v10) PMSClientSessions.EndTime; PMSActivities.SessionId, indexed (a session\'s activities are read by it; empty is the client\'s template); PMSGuestList.Industry and Region (optional tags, not indexed)', (shape) => {
+    const text = (column, field, indexed = false) => ({ column, field, kind: 'plain', type: 'Text', indexed, unique: false, mustExist: true, required: false, format: null, values: null });
+    shape.lists.sessions.columns.push(text('EndTime', 'endTime'));
+    shape.lists.sections.columns.push(text('SessionId', 'sessionId', true));
+    shape.lists.visitorroster.columns.push(text('Industry', 'industry'), text('Region', 'region'));
     return shape;
   }],
 ];

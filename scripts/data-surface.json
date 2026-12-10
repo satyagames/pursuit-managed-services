@@ -37,11 +37,6 @@
     "arity": 2
   },
   {
-    "name": "addSectionsToLiveSession",
-    "kind": "async function",
-    "arity": 2
-  },
-  {
     "name": "beginVisit",
     "kind": "async function",
     "arity": 3
@@ -178,8 +173,8 @@
   },
   {
     "name": "getClientActivities",
-    "kind": "function",
-    "arity": 1
+    "kind": "async function",
+    "arity": 2
   },
   {
     "name": "getClientTrack",

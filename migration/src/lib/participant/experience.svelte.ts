@@ -33,7 +33,7 @@ export type Activity = {
   questionIds?: string[];
   clientId?: string | null;
 };
-type Session = { id: string; clientId: string; date?: string; status?: string; participationMode?: string; activityFlow?: string | null; confidenceCheck?: boolean | null };
+type Session = { id: string; clientId: string; date?: string; status?: string; participationMode?: string; activityFlow?: string | null; confidenceCheck?: boolean | null; sectionIds?: string[] };
 type Client = { id: string; name?: string; logoUrl?: string | null; primaryColor?: string | null; secondaryColor?: string | null; theme?: unknown; themeVersion?: number | null };
 export type LiveExperience = {
   status: 'live' | 'not-live' | 'archived';
@@ -236,7 +236,8 @@ export async function refreshActivities({ withContent = true, force = false } = 
   handoff = null;
   if (!experience.sessionId || !experience.clientId || !liveSession) return false;
   // (Prompt 26: a screen change reads nothing while what is held is fresh. With every activity done, withContent false, the activities alone, and never again until a change.)
-  const read = force ? activityContent.refreshWith(experience.clientId, withContent ? activities : []) : activityContent.hubRead(experience.clientId, withContent ? activities : []);
+  // (Prompt 52, Phase 3: the read is of the client's rows; the session's own are the ones it lists, which is what comes back.)
+  const read = force ? activityContent.refreshWith(experience.clientId, withContent ? activities : [], liveSession) : activityContent.hubRead(experience.clientId, withContent ? activities : [], liveSession);
   const fresh = await read as Activity[] | null;
   if (!fresh) return false;
   const changed = JSON.stringify(fresh) !== JSON.stringify(activities);

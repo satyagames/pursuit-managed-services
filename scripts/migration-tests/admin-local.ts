@@ -116,11 +116,14 @@ export async function chooseTab(page: Page, name: string) {
   const moved = MOVED[name];
   if (moved) {
     await page.evaluate((hash) => { window.location.hash = hash; }, moved.hash);
-    // (#guests opens the live client's; with nothing live it opens nothing, so the last client's is opened instead.)
-    if (moved.view === 'guests' && !(await page.locator('#ws-tab-guests').waitFor({ timeout: 3000 }).then(() => true, () => false))) {
+    // (#guests opens the live client's; with nothing live it opens nothing, so the last client's is opened instead. It waits for the redirect
+    // and for Guests to be the selected tab: a workspace opened before stays on the page for a moment, and in WebKit it was taken for the answer.)
+    await page.waitForFunction((hash) => window.location.hash !== hash, moved.hash, { timeout: 3000 }).catch(() => {});
+    if (moved.view === 'guests' && !(await page.locator('#ws-tab-guests[aria-selected="true"]').waitFor({ timeout: 3000 }).then(() => true, () => false))) {
       await page.evaluate(() => { window.location.hash = '#clients/@last/guests'; });
     }
     await expect(page.locator(`#ws-tab-${moved.view}`)).toHaveAttribute('aria-selected', 'true');
+    if (moved.view === 'activities') await chooseTemplate(page);
     return;
   }
   const menu = page.getByTestId('tabs-menu');
@@ -157,6 +160,20 @@ export const shoot = async (page: Page, name: string, { full = true } = {}) => {
 };
 
 export const activityRow = (page: Page, id: string) => page.locator(`[data-activity="${id}"]`);
+/** Prompt 52, Phase 5: Activities shows one session's activities or the client's template, the client's whole list (the old Content list). */
+export async function chooseTemplate(page: Page) {
+  const picker = page.locator('#acts-session');
+  if ((await picker.locator('option:checked').textContent())?.trim() !== 'Client template') await picker.selectOption({ label: 'Client template' });
+  await expect(picker.locator('option:checked')).toHaveText('Client template');
+}
+/** Prompt 52, Phase 5 (design page 22): an activity's row only selects it; its Preview, Edit, Delete, more menu and live switch are in the
+ * detail's head. Selects the activity and returns that detail. */
+export async function activityTools(page: Page, id: string) {
+  const select = activityRow(page, id).locator('.acts__select');
+  if ((await select.getAttribute('aria-current')) !== 'true') await select.click();
+  await expect(select).toHaveAttribute('aria-current', 'true');
+  return page.locator('.acts__detail');
+}
 /** A client's key in a workspace address (its short name, else its id), as lib/admin/workspace.js writes it. */
 async function keyOf(match: (client: { id: string; name: string; slug?: string }) => boolean) {
   const client = (await ds.listClients()).find(match);
@@ -167,7 +184,7 @@ async function keyOf(match: (client: { id: string; name: string; slug?: string }
 export async function pickClient(page: Page, name: string) {
   const key = await keyOf((client) => client.name === name);
   const view = (await page.evaluate(() => window.location.hash)).split(/[/?]/)[2] === 'brand' ? 'brand' : 'activities';
-  await page.evaluate((hash) => { window.location.hash = hash; }, `#clients/${key}/${view}`);
+  await page.evaluate((hash) => { window.location.hash = hash; }, `#clients/${key}/${view}${view === 'activities' ? '?session=template' : ''}`);
   await expect(page.locator('#workspace-heading')).toHaveText(name);
 }
 /** Prompt 45: the client Content shows is the workspace's, in the address (was the picker's value). */
@@ -175,7 +192,7 @@ export async function expectClient(page: Page, id: string) {
   const key = await keyOf((client) => client.id === id);
   await expect.poll(() => page.evaluate(() => window.location.hash.split(/[/?]/).slice(0, 2).join('/'))).toBe(`#clients/${key}`);
 }
-export const activityTitles = (page: Page) => page.locator('.content-activities > ul .activity__select .row__title');
+export const activityTitles = (page: Page) => page.locator('.acts__rows .acts__select .acts__title');
 
 /** A settled answer to each question, as a participant's device saves it. */
 export async function answerQuestions(trackId: string, sessionId: string, clientId: string, questionIds: string[]) {
@@ -208,10 +225,15 @@ export async function addActivity(clientId: string, {
 }
 
 /** Everything a page shows must fit 44px targets and no sideways scroll; names what breaks. */
-export async function expectFits(page: Page, label: string) {
+/** No sideways scroll, and every target at least `floor` px each way: the design's 32 px on the admin (D7, Prompt 52; it was 44 px), 44 px
+ * where the old floor stays (Results and its live display, D7's exceptions). */
+/** `region` (Prompt 52, D7): only the targets inside `within` and not inside `except` are held to `floor`, for a screen that keeps 44 px
+ * inside the admin page's 32 to 36 px chrome. */
+export async function expectFits(page: Page, label: string, floor = 32, region: { within?: string; except?: string } = {}) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${label}: no horizontal page scroll`).toBe(true);
-  const small = await page.evaluate(() => {
-    const clickable = [...document.querySelectorAll<HTMLElement>('button, a[href], select, input:not([type="hidden"]):not([type="file"]), textarea, summary, [role="tab"]')];
+  const small = await page.evaluate(([least, within, except]) => {
+    const clickable = [...document.querySelectorAll<HTMLElement>('button, a[href], select, input:not([type="hidden"]):not([type="file"]), textarea, summary, [role="tab"]')]
+      .filter((element) => (!within || element.closest(within)) && (!except || !element.closest(except)));
     return clickable
       // A check box, radio or switch is operated through its label; a hidden input is not a target at all.
       .map((element) => (element.matches('input[type="radio"], input[type="checkbox"]') ? element.closest('label') ?? element : element))
@@ -219,10 +241,10 @@ export async function expectFits(page: Page, label: string) {
       // Inside a closed dialog or a hidden panel nothing is on screen to be tapped.
       .filter((element) => element.getClientRects().length > 0)
       .map((element) => ({ name: (element.getAttribute('aria-label') ?? element.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 32), box: element.getBoundingClientRect(), hidden: getComputedStyle(element).visibility === 'hidden' }))
-      .filter(({ box, hidden }) => !hidden && box.width > 2 && box.height > 2 && (box.width < 43.5 || box.height < 43.5))
+      .filter(({ box, hidden }) => !hidden && box.width > 2 && box.height > 2 && (box.width < least - 0.5 || box.height < least - 0.5))
       .map(({ name, box }) => `${name}: ${Math.round(box.width)}x${Math.round(box.height)}`);
-  });
-  expect(small, `${label}: targets under 44px`).toEqual([]);
+  }, [floor, region.within ?? '', region.except ?? ''] as const);
+  expect(small, `${label}: targets under ${floor}px`).toEqual([]);
 }
 
 export const viewports = [

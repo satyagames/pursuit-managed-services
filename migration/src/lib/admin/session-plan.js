@@ -6,7 +6,9 @@
 // A session's id is opaque everywhere: it is built here, once, and nothing reads a date or a time out of it.
 
 import { effectiveSlug } from './admin-clients.js';
-import { sessionLabel, sessionTitle } from '../access/people.js';
+import { dayWords, sessionLabel, sessionTitle } from '../access/people.js';
+import { TEAM_ROLES } from '../access/team.js';
+import { timeRange } from './today-day.js';
 import { sessionStatus, statusWords } from './today-sessions.js';
 import { DEFAULT_FISCAL_START, periodLabel, periodOf, safeDay, text } from '../results/fiscal-period.js';
 
@@ -14,6 +16,12 @@ import { DEFAULT_FISCAL_START, periodLabel, periodOf, safeDay, text } from '../r
 export { DEFAULT_FISCAL_START, periodOf, periodLabel } from '../results/fiscal-period.js';
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** (Prompt 52, Phase 4) Why an end time is refused: the data layer's words (lib/data/planning.js), so that the form and the write say the same. */
+export const END_BEFORE_START = 'The end time must be after the start time.';
+
+/** An end time that is given but not after a valid start; '' or a missing one is fine (the end is optional). @param {{ startTime?: string, endTime?: string }} form */
+const endProblem = (form) => (form.endTime && TIME_PATTERN.test(form.startTime ?? '') && !(TIME_PATTERN.test(form.endTime) && form.endTime > form.startTime) ? END_BEFORE_START : '');
 
 /**
  * A planned session's id: the client's slug (or the name its session ids use), the date and the start time, `<slug>-<yyyy-mm-dd>-<hhmm>`. When
@@ -67,14 +75,16 @@ export function oneLiveWords(status, target) {
 
 /**
  * What is wrong with the New session form, by field; {} when it can be planned. A title is needed when the client has another session that day.
- * @param {{ date: string, startTime: string, title: string }} form @param {{ sessions: any[], clientId: string }} context
- * @returns {{ date?: string, startTime?: string, title?: string }}
+ * (Prompt 52, Phase 4) The end time is optional, and after the start when it is given.
+ * @param {{ date: string, startTime: string, endTime?: string, title: string }} form @param {{ sessions: any[], clientId: string }} context
+ * @returns {{ date?: string, startTime?: string, endTime?: string, title?: string }}
  */
 export function planProblems(form, { sessions, clientId }) {
-  /** @type {{ date?: string, startTime?: string, title?: string }} */
+  /** @type {{ date?: string, startTime?: string, endTime?: string, title?: string }} */
   const problems = {};
   if (!safeDay(form.date)) problems.date = 'Choose the date.';
   if (!TIME_PATTERN.test(form.startTime ?? '')) problems.startTime = 'Choose the start time.';
+  if (endProblem(form)) problems.endTime = END_BEFORE_START;
   if (!problems.date && !text(form.title) && daySessionsOf(sessions, clientId, form.date).length > 0) {
     problems.title = 'Give this session a title: the client has another session that day.';
   }
@@ -84,12 +94,13 @@ export function planProblems(form, { sessions, clientId }) {
 /**
  * What the New session form plans, for the data layer's planSession(): the id, the client, the day, the start time, the title, its place among the
  * client's sessions that day as planned (Sequence), its period, and when it was planned.
- * @param {{ slugify: (text: string) => string }} api @param {any} client @param {{ date: string, startTime: string, title: string }} form
+ * (Prompt 52, Phase 4) The end time goes with it when one is given.
+ * @param {{ slugify: (text: string) => string }} api @param {any} client @param {{ date: string, startTime: string, endTime?: string, title: string }} form
  * @param {{ sessions: any[], fiscalStartMonth?: unknown, now?: Date }} context
  */
 export function planSessionFor(api, client, form, { sessions, fiscalStartMonth = DEFAULT_FISCAL_START, now = new Date() }) {
   return {
-    id: plannedSessionId(api, client, form.date, form.startTime), clientId: client.id, date: form.date, startTime: form.startTime, title: text(form.title),
+    id: plannedSessionId(api, client, form.date, form.startTime), clientId: client.id, date: form.date, startTime: form.startTime, ...(form.endTime ? { endTime: form.endTime } : {}), title: text(form.title),
     sequence: daySessionsOf(sessions, client.id, form.date).length + 1, period: periodOf(form.date, fiscalStartMonth), plannedDate: now.toISOString(),
   };
 }
@@ -110,9 +121,10 @@ export const needsConfirm = (stage, session, form) => stage === 'Ended' && moved
 
 /**
  * What is wrong with the Edit session form: New session's rules with the session itself left out, and no other session of the client at a new date
- * and time. A date and time left as they are raise nothing (a session made before there were start times has none).
- * @param {{ date: string, startTime: string, title: string }} form @param {{ sessions: any[], session: any, clientId: string }} context
- * @returns {{ date?: string, startTime?: string, title?: string }}
+ * and time. A date and time left as they are raise nothing (a session made before there were start times has none). (Prompt 52, Phase 4) An end
+ * time is checked against the start when either changes.
+ * @param {{ date: string, startTime: string, endTime?: string, title: string }} form @param {{ sessions: any[], session: any, clientId: string }} context
+ * @returns {{ date?: string, startTime?: string, endTime?: string, title?: string }}
  */
 export function editProblems(form, { sessions, session, clientId }) {
   const others = sessions.filter((each) => each.id !== session.id);
@@ -123,6 +135,7 @@ export function editProblems(form, { sessions, session, clientId }) {
   } else if (!problems.date && !problems.startTime && daySessionsOf(others, clientId, form.date).some((each) => each.startTime === form.startTime)) {
     problems.startTime = SAME_TIME;
   }
+  if (problems.endTime && form.startTime === (session.startTime ?? '') && (form.endTime ?? '') === (session.endTime ?? '')) delete problems.endTime;
   return problems;
 }
 
@@ -151,7 +164,8 @@ export function periodChange(oldDate, newDate, fiscalStartMonth = DEFAULT_FISCAL
 
 /**
  * The rows of a client's Sessions list (Prompt 47): the live one, then the upcoming ones soonest first, then the rest the latest day first; a day's
- * sessions by start time. Each: { session, when, sequence, title, period, stage }.
+ * sessions by start time. Each: { session, when, day, time, sequence, title, period, stage } (Prompt 52, Phase 4: the day and the time range apart,
+ * "29 Oct 2026" and "9:30–10:00 AM", for the two lines of the design's Date & time).
  * @param {any[]} sessions @param {{ clientId: string, settings: any, fiscalStartMonth?: unknown }} context
  */
 export function sessionRows(sessions, { clientId, settings, fiscalStartMonth = DEFAULT_FISCAL_START }) {
@@ -161,7 +175,35 @@ export function sessionRows(sessions, { clientId, settings, fiscalStartMonth = D
   return [...own].sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? when(a).localeCompare(when(b)) : String(b.date ?? '').localeCompare(String(a.date ?? ''))
     || String(a.startTime ?? '').localeCompare(String(b.startTime ?? ''))) || String(a.id).localeCompare(String(b.id)))
     .map((session) => ({
-      session, when: sessionLabel({ date: session.date, startTime: session.startTime, id: session.id }), sequence: sequenceWords(session, own),
+      session, when: sessionLabel({ date: session.date, startTime: session.startTime, id: session.id }), day: dayWords(session.date), time: timeRange(session), sequence: sequenceWords(session, own),
       title: sessionTitle(session), period: periodLabel(session, fiscalStartMonth), stage: stageOf(session, settings),
     }));
+}
+
+/**
+ * (Prompt 52, Phase 4; design page 17) The Sessions & team page's two counts: the client's sessions that have ended, and the people with a team role
+ * on the client (on the whole client or on one of its sessions), each counted once.
+ * @param {{ sessions: any[], settings: any, assignments: any[], clientId: string }} input
+ */
+export function workspaceCounts({ sessions, settings, assignments, clientId }) {
+  const own = sessions.filter((session) => session.clientId === clientId);
+  const ids = new Set(own.map((session) => session.id));
+  const people = new Set(assignments.filter((row) => TEAM_ROLES.includes(row.role)
+    && ((row.scopeType === 'client' && row.clientId === clientId) || (row.scopeType === 'session' && ids.has(row.sessionId)))).map((row) => row.userKey));
+  return { past: own.filter((session) => stageOf(session, settings) === 'Ended').length, team: people.size };
+}
+
+/**
+ * (Prompt 52, Phase 4; design page 17) The line across the page: which session is live (this client's with its day, another client's by its name),
+ * and the one-live rule. The rule alone when nothing is live.
+ * @param {{ settings: any, sessions: any[], client: { id: string, name: string }, clients: { id: string, name: string }[] }} input
+ */
+export function liveLine({ settings, sessions, client, clients }) {
+  const rule = 'Only one session can be live at a time. A Producer starts sessions from Today.';
+  const id = settings?.activeSessionId;
+  if (!id) return rule;
+  const own = sessions.find((session) => session.id === id && session.clientId === client.id);
+  if (own) return `Live: ${client.name}${own.date ? ` · ${dayWords(own.date)}` : ''}. ${rule}`;
+  const other = clients.find((each) => each.id === settings.activeClientId);
+  return other ? `Live: ${other.name}. ${rule}` : rule;
 }

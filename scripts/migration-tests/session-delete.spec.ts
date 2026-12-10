@@ -71,7 +71,7 @@ test('Delete session... is at the foot of every session; opening the warning wri
   await card(page, OLD).getByRole('button', { name: DELETE_SESSION.button }).click();
   await expect(dialog(page)).toBeVisible();
   await expect(dialog(page)).toContainText(deleteSessionWarning({ clientName: 'Kroger', date: '2026-10-09', status: 'completed' }, { ipads: 2, answers: 2, codes: 1 }).lead);
-  await expect(dialog(page)).toContainText('The client, its activities and questions are kept.');
+  await expect(dialog(page)).toContainText(DELETE_SESSION.kept); // (Prompt 52, Phase 3: the template is kept, the session's own copy goes)
   await expect(dialog(page).getByRole('button', { name: 'Leader report (PDF)' }), 'the report can be kept first').toBeVisible();
   await expect(dialog(page).getByRole('button', { name: DELETE_SESSION.cancel })).toBeFocused();
   // Enter on the default button cancels.
@@ -96,7 +96,11 @@ test('only "Delete permanently" deletes, once even on a double click; only that 
   const others = { live: holding(fake, LIVE), first: holding(fake, 'kroger-2026-10-01') };
   const owned = holding(fake, OLD);
   const writesBefore = fake.writes().length;
-  const content = ['clients', 'sections', 'questions', 'options', 'adminusers', 'appsettings'].map((list) => JSON.stringify(fake.lists.get(list)));
+  // (Prompt 52, Phase 3: the session's own activities go with it, each with its questions and options, ids `<template id>~<session id>`; the
+  // client's template and everything else is kept.)
+  const notOwn = (list: string) => JSON.stringify(fake.lists.get(list)!.filter((row) => !String(row.AppId).endsWith(`~${OLD}`)));
+  const ownContent = ['questions', 'options'].reduce((sum, list) => sum + fake.lists.get(list)!.filter((row) => String(row.AppId).endsWith(`~${OLD}`)).length, 0);
+  const content = ['clients', 'sections', 'questions', 'options', 'adminusers', 'appsettings'].map(notOwn);
 
   await show(page, OLD);
   await card(page, OLD).getByRole('button', { name: DELETE_SESSION.button }).click();
@@ -106,12 +110,12 @@ test('only "Delete permanently" deletes, once even on a double click; only that 
   expect(holding(fake, OLD)).toEqual(Object.fromEntries(SESSION_OWNED.map(({ list }) => [list, 0])));
   // Each item was deleted once: a second press sent nothing.
   const deletes = fake.writes().slice(writesBefore);
-  expect(deletes.every((entry) => SESSION_OWNED.some(({ list }) => list === entry.list)), 'only the lists a session owns were written to').toBe(true);
-  expect(deletes.length).toBe(Object.values(owned).reduce((sum, count) => sum + count, 0));
+  expect(deletes.filter((entry) => !SESSION_OWNED.some(({ list }) => list === entry.list) && !['questions', 'options'].includes(entry.list)).map((entry) => entry.list), 'only the lists a session owns were written to').toEqual([]);
+  expect(deletes.length).toBe(Object.values(owned).reduce((sum, count) => sum + count, 0) + ownContent);
   expect(await cardIds(page)).toEqual(order.filter((id) => id !== OLD));
   expect(holding(fake, LIVE)).toEqual(others.live);
   expect(holding(fake, 'kroger-2026-10-01')).toEqual(others.first);
-  expect(['clients', 'sections', 'questions', 'options', 'adminusers', 'appsettings'].map((list) => JSON.stringify(fake.lists.get(list)))).toEqual(content);
+  expect(['clients', 'sections', 'questions', 'options', 'adminusers', 'appsettings'].map(notOwn)).toEqual(content);
   // The session that took its place is shown, and focus is on its title (Prompt 34); the live one's charts are still open.
   await expect(card(page, 'kroger-2026-10-01').locator('[data-card-title]')).toBeFocused();
   await show(page, LIVE);

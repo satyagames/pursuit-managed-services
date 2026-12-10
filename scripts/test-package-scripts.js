@@ -121,7 +121,9 @@ const ADDED_51 = ['scripts/test-loader-core.js', 'scripts/test-loader-use.js'];
 const ADDED_50 = ['scripts/test-setup-overview.js', 'scripts/test-setup-destructive.js', 'scripts/test-setup-sessions.js', 'scripts/test-setup-clients.js', 'scripts/test-setup-orphans.js', 'scripts/test-setup-pins.js', 'scripts/test-setup-backup.js', 'scripts/test-setup-activity.js'];
 
 // Prompt 52, Phase 1: the Figma admin v2 set's tokens, Inter and type scale.
-const ADDED_52 = ['scripts/test-admin-v2.js', 'scripts/test-today-day.js', 'scripts/test-clients-list.js'];
+const ADDED_52 = ['scripts/test-admin-v2.js', 'scripts/test-today-day.js', 'scripts/test-clients-list.js', 'scripts/test-session-end.js', 'scripts/test-team-access.js', 'scripts/test-activities-view.js', 'scripts/test-guests-view.js', 'scripts/test-brand-view.js'];
+// Prompt 52, Phase 3: schema version 10, and each session's own activities.
+const ADDED_52_3 = ['scripts/test-schema-10.js', 'scripts/test-session-activities.js', 'scripts/test-setup-own-activities.js'];
 
 describe('the test manifest (scripts/tests.manifest.json)', async () => {
   const { allFiles, filesFor, readManifest } = await import('./run-tests.js');
@@ -149,7 +151,7 @@ describe('the test manifest (scripts/tests.manifest.json)', async () => {
   });
 
   it('runs, as npm test, exactly what the hand-written list ran, and the tests Prompt 44 (and 46, 47, 48, 49, 50, 51, 52) added', () => {
-    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44, ...ADDED_46, ...ADDED_47, ...ADDED_48, ...ADDED_49, ...ADDED_50, ...ADDED_51, ...ADDED_52].sort());
+    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44, ...ADDED_46, ...ADDED_47, ...ADDED_48, ...ADDED_49, ...ADDED_50, ...ADDED_51, ...ADDED_52, ...ADDED_52_3].sort());
   });
 
   it('gives every per-area npm script its suite, made of files the manifest knows, and package.json runs them all through scripts/run-tests.js', () => {

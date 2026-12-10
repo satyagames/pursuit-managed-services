@@ -3,7 +3,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chooseTab, ds, openAdmin, startLocal, stopLocal, today, type Local } from './admin-local.js';
-import { pickTodayClient, plannedSession, todayPill } from './today-support.js';
+import { expectToday, pickTodayClient, plannedSession } from './today-support.js';
+import { openWorkspace } from './workspace-support.js';
 
 // Prompt 32, step 1 (Prompt 45 redrew it: one centred container up to 1,440 px, a 64 px bar, a client's workspace): the admin page uses the whole laptop screen. No container is capped (the 1,120 px of admin.css and the 1,000 px of the legacy
 // sheet are gone): the content runs edge to edge with clamp(16px, 2vw, 32px) at the sides. At 1,100 px and wider the brand, the section tabs and the
@@ -33,7 +34,8 @@ const geometry = (page: Page) => page.evaluate(() => {
   };
   const head = [...document.querySelectorAll<HTMLElement>('#admin-panel :is(header.panel__head, header.today__head)')].find((element) => element.getClientRects().length > 0);
   const title = head?.querySelector('h2')?.getBoundingClientRect();
-  const help = head?.querySelector('p')?.getBoundingClientRect();
+  // (Prompt 52, design page 1: Today's eyebrow, "Session management", sits above its title; the help is the line after the title.)
+  const help = head?.querySelector('h2 ~ p')?.getBoundingClientRect();
   const headBox = head?.getBoundingClientRect();
   return {
     width: document.documentElement.clientWidth,
@@ -134,7 +136,7 @@ test('Today on a laptop: two columns; the readiness head first, with Go live in 
     await page.setViewportSize(size);
     await openAdmin(page, local!);
     await pickTodayClient(page, "Domino's");
-    await expect(page.getByTestId('readiness-summary')).toContainText('Ready to go live');
+    await expect(page.getByTestId('readiness-summary')).toContainText('Ready with a warning'); // (Prompt 52, design page 2)
     const at = `Today at ${size.width} x ${size.height}`;
     const zones = await columnsOf(page);
     expect(zones.main && zones.side, `${at}: the two columns`).toBeTruthy();
@@ -143,70 +145,79 @@ test('Today on a laptop: two columns; the readiness head first, with Go live in 
     await expect(page.locator('[data-check][data-level="pass"]').first()).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Passed checks' })).toBeVisible();
     expect(await inView(page, 'Go live'), `${at}: Go live in view, in the readiness head`).toBe(true);
-    await expect(page.locator('.ready__head').getByRole('button', { name: 'Go live', exact: true })).toBeVisible();
+    await expect(page.locator('.selected__actions').getByRole('button', { name: 'Go live', exact: true }) /* (Prompt 52, design page 2: in the selected session's head) */).toBeVisible();
     await page.screenshot({ path: `${pictures}today-ready-${size.width}x${size.height}.png` });
   }
 });
 
 // (Prompt 39: the settings column sticks only while all of it fits in the window; at 1366 x 650 it does not, so it scrolls with the page. Prompt 45:
-// End session is in the readiness card's head, and Session settings are open by default.)
-test('Today live at 1366 x 650: the settings column scrolls with the page when it does not fit; End session is in the readiness head; the radios set the session', async ({ page }) => {
+// End session is in the readiness card's head, and Session settings are open by default. Prompt 52, the owner on 9 Dec 2026: the radios set the
+// session before it goes live, and are locked while it is live.)
+test('Today live at 1366 x 650: the settings column scrolls with the page when it does not fit; End session is in the readiness head; the radios set the session before it is live', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 650 });
   await planDominos();
   await openAdmin(page, local!);
   await pickTodayClient(page, "Domino's");
-  await page.getByRole('button', { name: 'Go live', exact: true }).click();
-  await expect(todayPill(page)).toContainText('Live | 0 participants');
-  const side = page.locator('.today__side');
-  const fits = await side.evaluate((element) => element.scrollHeight + 88 <= window.innerHeight);
-  await expect(side).toHaveAttribute('data-sticky', String(fits));
-  await expect(page.locator('.ready__head').getByRole('button', { name: 'End session', exact: true })).toBeVisible();
-  expect(await inView(page, 'End session'), 'End session in view').toBe(true);
   for (const group of ['How people are identified', 'Activity order']) {
     await expect(page.getByRole('group', { name: group }).getByRole('radio'), `${group}: radios`).toHaveCount(2);
   }
   await page.getByRole('radio', { name: 'Any order' }).check();
-  await expect(page.getByTestId('flow-meaning')).toHaveText('Any order: guests can open every activity from the start.');
+  await expect(page.getByTestId('flow-meaning')).toHaveText('Guests can open any activity from the start.'); // (Prompt 52, design page 4: the chosen option's line)
+  await page.getByRole('button', { name: 'Go live', exact: true }).click();
+  await expectToday(page, 'Live', 0);
+  const side = page.locator('.today__side');
+  const fits = await side.evaluate((element) => element.scrollHeight + 88 <= window.innerHeight);
+  await expect(side).toHaveAttribute('data-sticky', String(fits));
+  await expect(page.locator('.selected__actions').getByRole('button', { name: 'End session', exact: true })).toBeVisible();
+  expect(await inView(page, 'End session'), 'End session in view').toBe(true);
+  await expect(page.getByTestId('controls-summary'), 'the settings are locked while live').toHaveAttribute('data-locked', 'true');
+  await expect(page.getByTestId('controls-summary').getByRole('radio')).toHaveCount(0);
   await page.screenshot({ path: `${pictures}today-live-1366x650.png` });
 });
 
 // Prompt 45 (design page 5; it was Prompt 39's list with the client beside it): a client opens its own workspace, its heading focused; Back to
-// clients brings the list back with the focus on the client's View details.
-test('Clients on a laptop: a client opens its workspace, four tab cards in one row; Back to clients returns to the list', async ({ page }) => {
+// clients brings the list back with the focus on the client's View details. Prompt 52, Phase 4 (design page 17): the tabs are down a sidebar at
+// the left, the chosen one the green wash with green words; All clients is the way back.
+test('Clients on a laptop: a client opens its workspace, four tabs down its sidebar; All clients returns to the list', async ({ page }) => {
   await mkdir(pictures, { recursive: true });
   for (const size of LAPTOPS) {
     await page.setViewportSize(size);
     await openAdmin(page, local!);
     await openTab(page, 'Clients');
     const at = `Clients at ${size.width} x ${size.height}`;
-    await page.getByRole('button', { name: 'View details: Kroger' }).click();
+    await openWorkspace(page, 'Kroger');
     await expect(page.getByRole('heading', { name: 'Kroger', level: 2 }), `${at}: the client's page has the focus`).toBeFocused();
-    const tops = await page.locator('.ws__tab').evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().top)));
-    expect(new Set(tops).size, `${at}: the tab cards in one row`).toBe(1);
+    const tabs = await page.locator('.ws__tab').evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().left)));
+    expect(tabs.length, `${at}: four tabs`).toBe(4);
+    expect(new Set(tabs).size, `${at}: the tabs in one column`).toBe(1);
+    const [side, main] = await Promise.all([page.locator('.ws__side').boundingBox(), page.locator('.ws__main').boundingBox()]);
+    expect(main!.x, `${at}: the sidebar at the left`).toBeGreaterThanOrEqual(side!.x + side!.width - 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${at}: no sideways scroll`).toBe(true);
-    // (Design page 5: the selected card is white at its top and fades into the page's colour at its bottom, with no edge of its own. A hovered
-    // card is the light green wash at its top and fades to transparent, so its bottom is the page itself, as the owner's reference shows.)
-    const fill = (id: string) => page.locator(`#ws-tab-${id}`).evaluate((card) => getComputedStyle(card).backgroundImage);
-    expect(await fill('team'), `${at}: the selected card fades into the page`).toMatch(/^linear-gradient\(rgb\(255, 255, 255\), rgb\(244, 244, 242\)\)$/);
+    const look = (id: string) => page.locator(`#ws-tab-${id}`).evaluate((card) => [getComputedStyle(card).backgroundColor, getComputedStyle(card).color]);
+    const [chosenFill, chosenInk] = await look('team');
+    expect(chosenInk, `${at}: the chosen tab's words are green`).toBe('rgb(18, 97, 63)');
     await page.locator('#ws-tab-activities').hover();
-    expect(await fill('activities'), `${at}: a hovered card fades from the green wash to the page`).toMatch(/^linear-gradient\(rgb\(230, 241, 210\), rgba\(0, 0, 0, 0\)\)$/);
-    expect(await page.locator('#ws-tab-activities').evaluate((card) => getComputedStyle(card).backgroundColor), `${at}: no tint under it`).toBe('rgba(0, 0, 0, 0)');
+    const [hoverFill] = await look('activities');
+    expect(hoverFill, `${at}: a hovered tab is tinted`).not.toBe('rgba(0, 0, 0, 0)');
+    expect(hoverFill, `${at}: and not as the chosen one`).not.toBe(chosenFill);
     await page.screenshot({ path: `${pictures}clients-${size.width}x${size.height}.png` });
-    await page.getByRole('button', { name: 'Back to clients' }).click();
-    await expect(page.locator('.workspace')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'View details: Kroger' })).toBeVisible();
+    await page.getByRole('button', { name: 'All clients' }).click();
+    await expect(page.locator('.ws')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Open workspace: Kroger', exact: true })).toBeVisible();
   }
 });
 
-test('Clients at 683 px: a client\'s workspace fits, its tab cards wrap, nothing scrolls sideways', async ({ page }) => {
+test('Clients at 683 px: a client\'s workspace fits, its tabs wrap above it, nothing scrolls sideways', async ({ page }) => {
   await page.setViewportSize(ZOOMED);
   await openAdmin(page, local!);
   await openTab(page, 'Clients');
-  await page.getByRole('button', { name: 'View details: Kroger' }).click();
-  await expect(page.locator('.workspace')).toBeVisible();
+  await openWorkspace(page, 'Kroger');
+  await expect(page.locator('.ws')).toBeVisible();
+  const [side, main] = await Promise.all([page.locator('.ws__side').boundingBox(), page.locator('.ws__main').boundingBox()]);
+  expect(main!.y, 'the tabs above the workspace').toBeGreaterThanOrEqual(side!.y + side!.height - 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Back to clients' }).click();
-  await expect(page.getByRole('button', { name: 'View details: Kroger' })).toBeVisible();
+  await page.getByRole('button', { name: 'All clients' }).click();
+  await expect(page.getByRole('button', { name: 'Open workspace: Kroger', exact: true })).toBeVisible();
 });
 
 // Step 3, Content: the activities on the left and the chosen activity's questions on the right (from 960 px, since Phase 16); Brand's controls on the
@@ -219,10 +230,11 @@ test('Content on a laptop: activities beside their questions, and Brand\'s contr
     await openAdmin(page, local!);
     await openTab(page, 'Content');
     const at = `Content at ${size.width} x ${size.height}`;
-    const activities = await page.locator('.content-activities').boundingBox();
-    const questions = await page.locator('.content-detail').boundingBox();
+    const activities = await page.locator('.acts__order').boundingBox();
+    const questions = await page.locator('.acts__detail').boundingBox();
     expect(questions!.x, `${at}: the questions beside the activities`).toBeGreaterThanOrEqual(activities!.x + activities!.width);
-    await page.getByRole('tab', { name: /^Brand/ }).click();
+    await page.locator('#ws-tab-brand').click();
+    await page.locator('.brand__parts button', { hasText: 'Appearance' }).click(); // (Prompt 52: Appearance, the longer of Brand's two parts)
     const controls = await page.locator('.brand__controls').boundingBox();
     const preview = page.locator('.brand__preview');
     // (Prompt 40: the controls first, the preview beside them on the right.)
@@ -239,16 +251,17 @@ test('Content on a laptop: activities beside their questions, and Brand\'s contr
   }
 });
 
-// Guests & QR (Prompt 45, design pages 14 and 15; it was Prompt 33's three steps): the four figures in one row, then Add guest beside the guest
-// list from 1,100 px; below it the list follows Add guest. Kroger live, guests scanning a personal QR code.
+// Guests & QR (Prompt 45, design pages 14 and 15; it was Prompt 33's three steps): the four figures in one row, then the guest list. Prompt 52,
+// design pages 38 to 44: Add guest is in the head, above the figures and the list, at every width. Kroger live, guests scanning a personal QR code.
 async function guestsLive(count: number) {
   const { session } = await ds.activateClient('c-kroger', today);
   await ds.setSessionParticipationMode(session.id, 'client-visit');
   for (let index = 1; index <= count; index += 1) await ds.createVisitor({ sessionId: session.id, displayName: `Guest ${String(index).padStart(2, '0')}`, enabled: true });
 }
-const cardBoxes = (page: Page) => page.locator('.guests-grid > .guests-card').evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().toJSON() as DOMRect));
+const cardBoxes = async (page: Page) => [await page.locator('#admin-panel').getByRole('button', { name: 'Add guest', exact: true }).first().boundingBox(),
+  await page.locator('tr[data-guest]').first().locator('xpath=ancestor::table').boundingBox()] as DOMRect[];
 
-test('Guests & QR on a laptop: four figures in one row; Add guest beside the guest list', async ({ page }) => {
+test('Guests & QR on a laptop: four figures in one row; Add guest in the head, above the guest list', async ({ page }) => {
   await mkdir(pictures, { recursive: true });
   await guestsLive(8);
   for (const size of LAPTOPS) {
@@ -256,11 +269,11 @@ test('Guests & QR on a laptop: four figures in one row; Add guest beside the gue
     await openAdmin(page, local!, 'Guests and QR');
     const at = `Guests & QR at ${size.width} x ${size.height}`;
     await expect(page.locator('tr[data-guest]').first()).toBeVisible();
-    const tops = await page.locator('.guests-stats > .adm-stat').evaluateAll((stats) => stats.map((stat) => Math.round(stat.getBoundingClientRect().top)));
+    const tops = await page.locator('.gq__stats > .gq__stat').evaluateAll((stats) => stats.map((stat) => Math.round(stat.getBoundingClientRect().top)));
+    expect(tops.length, `${at}: four figures`).toBe(4);
     expect(new Set(tops).size, `${at}: the figures in one row`).toBe(1);
     const [add, list] = await cardBoxes(page);
-    expect(list.x, `${at}: the guest list beside Add guest`).toBeGreaterThanOrEqual(add.x + add.width);
-    expect(Math.abs(list.y - add.y), `${at}: one top line`).toBeLessThanOrEqual(1);
+    expect(list.y, `${at}: the guest list under Add guest`).toBeGreaterThanOrEqual(add.y + add.height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${at}: no sideways scroll`).toBe(true);
     if (size.width === 1366 || size.width === 1920) await page.screenshot({ path: `${pictures}guests-${size.width}x${size.height}.png` });
   }

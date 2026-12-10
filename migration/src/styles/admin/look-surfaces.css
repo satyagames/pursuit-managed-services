@@ -56,6 +56,8 @@
   border-width: 1.5px;
   border-color: var(--adm-primary);
   color: var(--adm-link);
+  /* (Prompt 52: Inter's taller line box reached the ring's curve, and the ring's green, 1.8:1 against the number, was behind the number's box.) */
+  line-height: 1;
 }
 
 .step[data-done='true'] .step__mark {
@@ -73,14 +75,34 @@
   background: var(--adm-surface);
 }
 
-/* ---- Controls (Prompt 45): outline buttons are ink on white with an ink edge; primary is filled; danger is an outline in its colour; a
- * disabled one is grey on grey, whatever its kind. ---- */
+/* ---- Controls (Prompt 45): outline buttons are ink on white; primary is filled; danger is an outline in its colour; a disabled one is
+ * grey on grey, whatever its kind. Prompt 52 (D7, Phase 8): every button is the design's 36 px, with the light edge it draws (ink on hover). ---- */
 .btn {
-  border: 1px solid var(--adm-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--adm-s2);
+  min-height: var(--adm-control-h);
+  padding: 0 var(--adm-s4);
+  border: 1px solid var(--adm-line);
   border-radius: var(--adm-radius-sm);
+  font-size: var(--adm-fs-body);
   background: var(--adm-surface);
   color: var(--adm-ink);
   font-weight: var(--fw-semibold);
+}
+
+/* (D7: Results' and People's own controls keep their 44 px until the owner decides, the Live display among Results'; the v2 design draws
+ * neither. Their tabs and the shared chrome, the bar, the breadcrumb and the pager, are the admin page's 36 px.) */
+#admin-panel[aria-labelledby='admin-tab-results'] .btn:not(.pager__button),
+#admin-panel[aria-labelledby='admin-tab-users'] .btn:not(.pager__button),
+.live .btn {
+  min-height: var(--target-min);
+}
+
+.people .icon-btn .icon-btn__button {
+  width: var(--target-min);
+  min-width: var(--target-min);
 }
 
 .btn:hover:not(:disabled) {

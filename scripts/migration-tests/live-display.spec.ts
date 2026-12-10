@@ -9,6 +9,9 @@ import {
   PIN, adminUrl, addActivity, another, ds, expectFits, openAdmin, participantUrl, shoot, startLocal, stopLocal, today, useServer, viewports, type Local,
 } from './admin-local.js';
 import { holdClock, setHidden } from './polling-support.js';
+import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
+// (Prompt 52, Phase 3: a session made by Go live answers its own copy of the client's template, each id `<template id>~<session id>`.)
+const own = (id: string, sessionId = `kroger-${today}`) => copyIdFor(id, sessionId);
 
 // Phase 7: the facilitator's live results display moved from the participant page's #/master-results/<id> to the admin page (Results →
 // Live display, also from Today), with Full screen for projecting and the CSV, PDF and PowerPoint exports. The BUILT admin and
@@ -32,16 +35,16 @@ async function liveKroger(): Promise<Live> {
       { prompt: 'What would you change?', type: 'open-text-feedback', options: [] },
     ],
   });
-  await ds.addSectionsToLiveSession('c-kroger', [extraId]);
+  await ds.updateSession(session.id, { sectionIds: [...(session.sectionIds ?? []), extraId] }); // (Prompt 52, Phase 3: a session lists its own activities; nothing joins it by itself)
   const tracks = [];
   for (let index = 0; index < 3; index += 1) tracks.push(await ds.beginVisit(crypto.randomUUID(), session.id, 'c-kroger'));
   const give = (trackId: string, picks: Record<string, unknown>) => ds.saveParticipantResponses({
     trackId, sessionId: session.id, clientId: 'c-kroger',
     responses: Object.entries(picks).map(([questionId, answer]) => ({ questionId, answer, firstAnswer: answer, attempts: 1, correct: null, answeredAt: new Date().toISOString() })),
   });
-  await give(tracks[0].id, { 'q-trivia-1': 'o-trivia-1-b', 'q-trivia-2': 'o-trivia-2-a', [`${extraId}-q0`]: [`${extraId}-q0-o2`, `${extraId}-q0-o0`, `${extraId}-q0-o1`], [`${extraId}-q1`]: 'Faster check-in' });
-  await give(tracks[1].id, { 'q-trivia-1': 'o-trivia-1-b', 'q-trivia-2': 'o-trivia-2-c' });
-  await give(tracks[2].id, { 'q-trivia-1': 'o-trivia-1-a' });
+  await give(tracks[0].id, { [own('q-trivia-1')]: own('o-trivia-1-b'), [own('q-trivia-2')]: own('o-trivia-2-a'), [`${extraId}-q0`]: [`${extraId}-q0-o2`, `${extraId}-q0-o0`, `${extraId}-q0-o1`], [`${extraId}-q1`]: 'Faster check-in' });
+  await give(tracks[1].id, { [own('q-trivia-1')]: own('o-trivia-1-b'), [own('q-trivia-2')]: own('o-trivia-2-c') });
+  await give(tracks[2].id, { [own('q-trivia-1')]: own('o-trivia-1-a') });
   return { session: (await ds.getSession(session.id)) as Live['session'], tracks, extraId };
 }
 
@@ -118,7 +121,7 @@ test('it keeps up by itself: a new answer moves the bars and the counts without 
   await expect(first.getByRole('button', { name: /^Great Western Tea co\.: 2 people, 67%/ })).toBeVisible();
   await ds.saveParticipantResponses({
     trackId: live.tracks[2].id, sessionId: live.session.id, clientId: 'c-kroger',
-    responses: [{ questionId: 'q-trivia-1', answer: 'o-trivia-1-b', firstAnswer: 'o-trivia-1-b', attempts: 1, correct: true, answeredAt: new Date().toISOString() }],
+    responses: [{ questionId: own('q-trivia-1'), answer: own('o-trivia-1-b'), firstAnswer: own('o-trivia-1-b'), attempts: 1, correct: true, answeredAt: new Date().toISOString() }],
   });
   await expect(first.getByRole('button', { name: /^Great Western Tea co\.: 3 people, 100%/ })).toBeVisible({ timeout: 10_000 });
   await expect(meta(page)).toContainText(/7 answers from 3 iPads/);
@@ -140,7 +143,7 @@ test('it keeps up by itself: a new answer moves the bars and the counts without 
   await expect(meta(page)).toContainText(/7 answers from 3 iPads/);
   await ds.saveParticipantResponses({
     trackId: fourth.id, sessionId: live.session.id, clientId: 'c-kroger',
-    responses: [{ questionId: 'q-trivia-1', answer: 'o-trivia-1-a', firstAnswer: 'o-trivia-1-a', attempts: 1, correct: true, answeredAt: new Date().toISOString() }],
+    responses: [{ questionId: own('q-trivia-1'), answer: own('o-trivia-1-a'), firstAnswer: own('o-trivia-1-a'), attempts: 1, correct: true, answeredAt: new Date().toISOString() }],
   });
   await expect(meta(page)).toContainText(/8 answers from 4 iPads/, { timeout: 10_000 });
 });
@@ -230,7 +233,9 @@ test('Full screen on a phone and a tablet: the cards fit, nothing scrolls sidewa
     await page.setViewportSize(viewport);
     await page.waitForTimeout(500); // the charts lay themselves out again for the new width
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), { message: `the page stops scrolling sideways at ${viewport.width}`, timeout: 5000 }).toBe(true);
+    // (D7: Results keeps its 44 px, the Live display among it; the bar and the breadcrumb are the admin page's, 36 px since Prompt 52.)
     await expectFits(page, `Live display at ${viewport.width}`);
+    await expectFits(page, `Live display at ${viewport.width}`, 44, { within: '.live', except: 'nav' });
     await shoot(page, `live-display-${viewport.width}x${viewport.height}`, { full: false });
   }
   await page.setViewportSize({ width: 820, height: 1180 });
@@ -345,7 +350,7 @@ test('a question too long for the room is made smaller until the card is whole, 
       { prompt: 'True or false: the harbour opened in 1887.', type: 'true-false', options: [['True', true], ['False', false]] },
     ],
   });
-  await ds.addSectionsToLiveSession('c-kroger', [extraId]);
+  await ds.updateSession(session.id, { sectionIds: [...(session.sectionIds ?? []), extraId] }); // (Prompt 52, Phase 3: a session lists its own activities; nothing joins it by itself)
   // Forty people with a written answer each (more than a card can show), a pick on the scale, any number of channels, and true or false.
   for (let index = 0; index < 40; index += 1) {
     const track = await ds.beginVisit(crypto.randomUUID(), session.id, 'c-kroger');

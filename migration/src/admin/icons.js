@@ -38,6 +38,7 @@ export const PATHS = Object.freeze({
   'arrow-up': 'M12 19V5M5 12l7-7l7 7',
   'arrow-down': 'M12 5v14M19 12l-7 7l-7-7',
   'arrow-left': 'M19 12H5M12 19l-7-7l7-7',
+  'arrow-right': 'M5 12h14M12 5l7 7l-7 7',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   menu: 'M4 6h16M4 12h16M4 18h16',
@@ -56,6 +57,7 @@ export const PATHS = Object.freeze({
   // Files and pictures.
   printer: 'M6 9V3h12v6M6 18H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-2M6 14h12v7H6z',
   download: 'M12 4v11M7 10.5l5 5l5-5M5 20h14',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8',
   upload: 'M12 16V5M7 9.5l5-5l5 5M5 20h14',
   file: 'M14 3H5v18h14V8zM14 3v5h5M9 13h6M9 17h6',
   sheet: 'M3 5h18v14H3zM3 10h18M3 15h18M9 5v14',

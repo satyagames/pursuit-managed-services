@@ -50,7 +50,8 @@ test('every screen\'s title row is the markup it had: the words first, the headi
     await expect(page.locator('#admin-panel [aria-busy="true"]')).toHaveCount(0);
     const row = await titleRow(page);
     expect(row.wordsFirst, `${name}: the words come first`).toBe(true);
-    expect(row.order, `${name}: the heading, then its line`).toEqual(['h2', 'p.muted']);
+    // (Prompt 52, v2 design page 4: Clients carries its eyebrow, Client directory, above the heading.)
+    expect(row.order, `${name}: the heading, then its line`).toEqual(name === 'Clients' ? ['p', 'h2'] : ['h2', 'p.muted']);
     if (title) expect(row.title, `${name}: the title`).toBe(title); else expect(row.title, `${name}: the client's name`).toMatch(/./);
     expect(row.icon, `${name}: no icon in the title`).toBeNull();
     expect(row.tabindex, `${name}: focus by script only where asked`).toBe(tabindex);

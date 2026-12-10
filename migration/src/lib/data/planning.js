@@ -6,47 +6,62 @@
 
 import { createItem, currentAccessGuard, getItem, getItemWithVersion, queryItems, updateItem, updateItemIfUnchanged } from './core.js';
 import { failure, getAppSettings, unscanned, updateAppSettings } from './records.js';
-import { listClientSections } from './today.js';
-import { isCheckActivity } from '../participant/confidence-check.js';
+import { fillNewSession } from './today.js';
+
+/**
+ * A session's end time (Prompt 52, Phase 3: optional, HH:mm like its start, which the screen's form checks as it checks the start) against the
+ * start it will have: refused when it is not after it. An empty one is no end, and always allowed.
+ */
+function checkEnd(startTime, endTime) {
+  if (endTime && endTime <= (startTime ?? '')) throw failure('end-before-start', 'The end time must be after the start time.');
+}
 
 /** The tries of one id: itself, then -2 to -9 (ten sessions of one client at one time of one day is past any plan). */
 const TRIES = 9;
 
 /**
  * Writes a planned session: the fields the page worked out (id, clientId, date, startTime, title, sequence, period, plannedDate) and what every new
- * session starts with (the client's activities now, not started, staff sign-in, one activity after another, and the confidence check when the client
- * has one with a question, as Go live has always made them). Resolves to the session as written, under the id that was free.
- * @param {{ id: string, clientId: string, date: string, startTime: string, title?: string, sequence?: number, period?: string, plannedDate?: string }} fields
+ * session starts with (not started, staff sign-in, one activity after another), and then gives it its own copy of the client's template
+ * (Prompt 52, Phase 3, the owner's decision 3: today.js fillNewSession), which it lists last, with the confidence check when the client has one with a
+ * question. The session is written first, listing nothing, so that its id is claimed; if the copy fails, it and the copies are removed again
+ * (error.code 'copy-failed', error.leftovers). Resolves to the session as written, under the id that was free.
+ * @param {{ id: string, clientId: string, date: string, startTime: string, endTime?: string, title?: string, sequence?: number, period?: string, plannedDate?: string }} fields
+ * @param {import('./common.js').PaceOptions} [pace]
  */
-export async function planSession(fields) {
-  const owned = await listClientSections(fields.clientId);
+export async function planSession(fields, pace = {}) {
+  checkEnd(fields.startTime, fields.endTime);
   const record = {
-    ...fields, title: fields.title ?? '', sectionIds: owned.map((section) => section.id), activeSectionId: null, status: 'not-started', endedAt: null,
-    participationMode: 'staff', activityFlow: 'sequential', confidenceCheck: owned.some((section) => isCheckActivity(section) && (section.questionIds ?? []).length > 0),
+    ...fields, title: fields.title ?? '', sectionIds: [], activeSectionId: null, status: 'not-started', endedAt: null,
+    participationMode: 'staff', activityFlow: 'sequential', confidenceCheck: false,
   };
   for (let attempt = 1; attempt <= TRIES; attempt += 1) {
+    let session;
     try {
-      return await createItem('sessions', { ...record, id: attempt === 1 ? fields.id : `${fields.id}-${attempt}` });
+      session = await createItem('sessions', { ...record, id: attempt === 1 ? fields.id : `${fields.id}-${attempt}` });
     } catch (error) {
       if (/** @type {{ status?: number }} */ (error)?.status !== 409) throw error;
+      continue;
     }
+    return fillNewSession(session, pace);
   }
   throw failure('session-id-taken', 'Every id for a session at that time is taken. Choose another start time.');
 }
 
 /**
  * (Prompt 49) Edit session: writes only the fields given that differ from the session as it is now; the id never changes. A new date or time is
- * refused once the session runs (the settings item names it, or it has been visited), whatever the page showed. Resolves to the session.
+ * refused once the session runs (the settings item names it, or it has been visited), whatever the page showed. An end time (Prompt 52, Phase 3) is
+ * kept, cleared by an empty one, and refused when it is not after the start the session will have. Resolves to the session.
  * @param {string} sessionId
- * @param {{ date?: string, startTime?: string, title?: string, sequence?: number, period?: string }} fields
+ * @param {{ date?: string, startTime?: string, endTime?: string, title?: string, sequence?: number, period?: string }} fields
  */
-export async function updateSessionPlan(sessionId, { date, startTime, title, sequence, period }) {
+export async function updateSessionPlan(sessionId, { date, startTime, endTime, title, sequence, period }) {
   const read = await getItemWithVersion('sessions', sessionId);
   if (!read) throw failure('session-missing', 'That session no longer exists.');
   const session = read.item;
-  const changes = Object.fromEntries(Object.entries({ date, startTime, title, sequence, period })
+  const changes = Object.fromEntries(Object.entries({ date, startTime, endTime, title, sequence, period })
     .filter(([key, value]) => value !== undefined && value !== (session[key] ?? '')));
   if (!Object.keys(changes).length) return session;
+  if ('endTime' in changes || 'startTime' in changes) checkEnd(changes.startTime ?? session.startTime, changes.endTime ?? session.endTime);
   currentAccessGuard()?.record?.({ key: 'sessions', op: 'update', row: session, changes, users: [], assignments: [] });
   if (('date' in changes || 'startTime' in changes) && session.status !== 'completed'
     && (session.status === 'in-progress' || (await getAppSettings())?.activeSessionId === sessionId)) {
@@ -57,22 +72,20 @@ export async function updateSessionPlan(sessionId, { date, startTime, title, seq
 }
 
 /**
- * The Producer's Start: makes a session that exists the live one. As Go live does: the session's activities take in the client's added since it was
- * planned (results are counted over them), the codes nobody scanned for the session it replaces stop working, and PMSAppSettings names the session
+ * The Producer's Start: makes a session that exists the live one. As Go live does: the session's activities are its own, and nothing the client's
+ * template gained since joins them (Prompt 52, Phase 3, the owner's decision 3); the codes nobody scanned for the session it replaces stop working, and PMSAppSettings names the session
  * and its client. One session is live at a time (PMSAppSettings.ActiveSessionId): starting one replaces the other for participants and ends nothing.
  * Resolves to { session, client, settings }.
  * @param {string} sessionId
  */
 export async function startSession(sessionId) {
   const before = await getAppSettings(); // (first: on lists of another version nothing is done)
-  let session = await getItem('sessions', sessionId);
+  const session = await getItem('sessions', sessionId);
   if (!session) throw failure('session-missing', 'That session no longer exists.');
-  const [client, owned] = await Promise.all([getItem('clients', session.clientId), listClientSections(session.clientId)]);
+  const client = await getItem('clients', session.clientId);
   if (!client) throw failure('client-missing', 'That session\'s client no longer exists.');
   if (client.status === 'archived') throw failure('client-archived', `${client.name} is archived. Restore it before going live.`);
   if (session.status === 'completed') throw failure('session-ended', 'That session has ended. Reopen it before going live.');
-  const added = owned.map((section) => section.id).filter((id) => !(session.sectionIds ?? []).includes(id));
-  if (added.length) session = await updateItem('sessions', sessionId, { sectionIds: [...(session.sectionIds ?? []), ...added] });
   if (before?.activeSessionId && before.activeSessionId !== sessionId) {
     const stale = unscanned(await queryItems('qrtokens', { sessionId: before.activeSessionId }));
     const expiredAt = new Date().toISOString();

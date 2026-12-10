@@ -51,6 +51,12 @@
 26. Items **410 to 418** (Prompt 42: the Art of Possibility on a real iPad: one tap for the choices, the menu at the edges, a long press, Safari's keyboard and VoiceOver, the headings, the legend, Clear all without Undo, the hub). At the end of this file.
 25. Items **389 to 397** (Prompt 38: the calm admin page on a laptop and an iPad, the sticky bar above the keyboard, the QR sheet on A4 and US Letter, a new client and session, the folds, a Pursuit leader's first five seconds). At the end of this file.
 16. Item **293** (Prompt 25: the line about SharePoint access in Give access, Add user and No access; the document ONBOARDING.md). Below item 292.
+32. Items **466 to 474** (Prompt 52, Phase 3: schema 10 and each session's own activities, on a COPY of the live site first: the upgrade's
+   columns, Sessions' own activities checked and run, old sessions' Results unchanged, how long planning and Go live take, the paced writes under
+   throttling, an Admin planning, a copy cut off, an end time, a guest's industry and region). At the end of this file. Item 466 first: the upgrade.
+33. Items **475 to 484** (Prompt 52, Phases 1 to 8: the v2 admin look on the SharePoint single-file page: Inter with no network request, a day on
+   Today across time zones, the drawers on a laptop and an iPad, a session's own activities edited from its picker, Brand's preview, Guests & QR's
+   dialogs and CSV, Results and People in the new shell, the 36 px buttons with a mouse, a trackpad and a finger). At the end of this file.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2091,3 +2097,74 @@ Run these on a test copy of the site (the PCOE PMS-TEST copy), never on the prod
 465. **A screen reader.** *(Still to see.)* With NVDA or VoiceOver. **Expect** the rail read as "Setup areas, navigation" with its two groups,
      each card's heading read when its rail item is chosen, a delete's progress read every few seconds and not every item, and each Delete button
      read with its preview.
+
+### Prompt 52, Phase 3: schema 10, and each session owns its activities
+
+Only a real site shows these. Run them on a **copy of the live site** first (Moving content, or a backup imported into a test folder's lists),
+never on the live lists first. The mocked SharePoint holds the rules (`scripts/test-session-activities.js`,
+`scripts/test-setup-own-activities.js`); it cannot show the real site's speed, its throttling or what its old data looks like.
+
+466. **The upgrade to version 10.** *(Still to see.)* On the copy, at version 9: open `setup.html` of the new package, Lists, Show the plan.
+     **Expect** four columns to add and nothing else: `EndTime` on the sessions' list, `SessionId` (indexed) on the activities' list, `Industry`
+     and `Region` on the guest list. Create, Check Lists, Mark the site as ready. **Expect** "Raised the lists from version 9 to version 10."
+     and the old pages, if opened, to stop with `PMS-LST-012`.
+467. **Sessions' own activities: the check.** *(Still to see.)* Manage, Sessions' own activities, Check. **Expect** every session that is not
+     skipped listed with what would happen: an upcoming session with no answers "gets its own copy of N activities"; an ended one, or one with
+     answers, "keeps the N activities it names", with the rows that become its own and the rows shared with other sessions, by name. Compare three
+     sessions with the lists by hand. **Expect** Run to stay off until a backup was downloaded in this visit, and the Network panel to show reads only.
+468. **Sessions' own activities: the run.** *(Still to see.)* Download a backup, then Run. Note how long it takes and how many sessions it did.
+     **Expect** the words "N sessions got their own activities; M activities became an ended session's own.", each client's Clients row showing
+     the same activity count as before, and Check again to say "Nothing to do". Run a second time from a fresh page. **Expect** no write.
+469. **Old sessions' Results do not change.** *(Still to see.)* Before the run, download the leader report PDF and the summary CSV of two ended
+     sessions (one whose client has other sessions, one whose client has none). After the run, download them again. **Expect** the same figures,
+     questions and words in both, and the wall display of an ended session to open as before.
+470. **How long planning and Go live take.** *(Still to see.)* For the client with the most activities: plan a session (New session), and on a
+     client with nothing planned today press Go live. Time each, and count the requests in the Network panel. **Expect** one write for each
+     activity, question and option, three at a time, then the session; about 130 writes for five activities of five questions with four options.
+     Note the seconds: if planning takes longer than a facilitator will wait, say so before the Activities screens are redrawn.
+471. **The paced writes under throttling.** *(Still to see.)* Plan sessions for three clients one after another, and run Sessions' own
+     activities on a copy with twenty or more upcoming sessions. **Expect** no 429 or 503 in the Network panel; if one comes, the copy to say
+     "The session's activities could not be copied. Try again.", no new session left on Today, and the health check to name anything left.
+472. **An Admin plans; a copy cut off.** *(Still to see.)* As an Admin (not a Super admin), plan a session. **Expect** it made, with its
+     activities. Then plan another and close the laptop's network part way through (DevTools, Offline). **Expect** on reconnecting that the
+     session is not on the client's Sessions, or, if rows were left, that Setup's Cleanup or the health check names them. A Super admin can delete
+     a session that was left empty; an Admin cannot.
+473. **Today and Content after the upgrade.** *(Still to see.)* Go live with a session planned before the upgrade and run (item 468), on three
+     iPads. **Expect** its own activities on the hub, answers counted on the wall, and an edit made on the client's Activities page with
+     **Client template** chosen in the Session picker NOT to reach this session (Phase 5: the picker chooses whose activities are edited).
+474. **An end time; a guest's industry and region.** *(Still to see.)* Open the lists in SharePoint after a session is planned with an end time
+     (when the form offers one) and after guests are pasted as `Name | group | industry | region`. **Expect** `EndTime`, `Industry` and `Region`
+     filled, the guest CSV opening in Excel with Industry and Region as its two last columns, and no cell starting a formula.
+
+### Prompt 52, Phases 1 to 8: the v2 admin look
+
+Only a real site, a real laptop and a real iPad show these. The design is `docs/design/PMS-Admin-v2-designs.pdf`; the side-by-side pictures of
+the local build are in `docs/design/REFACTOR-52-compare/`.
+
+475. **Inter on the SharePoint page.** *(Still to see.)* Open `admin.html` and `setup.html` from the document library in Edge and in Safari on
+     an iPad, with the Network panel open. **Expect** the headings and table words in Inter (a two-storey "a", a flat-topped "t"), no request for
+     any font file, and the participant previews in Brand and Activities still in Open Sans.
+476. **A day on Today, across time zones.** *(Still to see.)* Plan a session from 9:30 to 10:00 on a laptop set to Central Time, then open Today
+     on a laptop set to Eastern Time and on an iPad in another zone. **Expect** "9:30 – 10:00 AM" with the zone each device names, the session on
+     the same day in the date navigator, the four counts of the day, and the stored `EndTime` the one typed (the site keeps local times).
+477. **An end time before the start.** *(Still to see.)* Plan one from 10:00 to 09:30, and Edit an upcoming one the same way. **Expect** "The
+     end time must be after the start time." on the form and nothing written; a session cannot end after midnight (the end is the same day).
+478. **The drawers on a laptop and an iPad.** *(Still to see.)* Add and Edit client, Add and Edit session, Add team member and Edit access, an
+     activity and a question, a guest. **Expect** each drawer to open from the right, Escape and the close button to shut it and put the focus back
+     on the button that opened it, Safari's keyboard on an iPad not to hide the Save button, and nothing written until Save.
+479. **A session's own activities, from its picker.** *(Still to see.)* On the site at version 10, choose a session in Activities, change a
+     question, reorder, then choose another session and the Client template. **Expect** the change only in the first, Reorder written once (one
+     write for each activity whose place changed), and Save to client template to make a new template only after its dialog.
+480. **Brand customization.** *(Still to see.)* Replace a client's logo, choose the Dark plate, see the preview at each device size, then Save
+     brand and open the participant page on an iPad. **Expect** the look saved, the Saved chip on the logo's row, and the iPad to show the look
+     after a reload. Reset to standard blue, then Revert to saved: **expect** nothing written by either.
+481. **Guests & QR on a real visit.** *(Still to see.)* Paste a list of twenty guests with groups, Industry and Region, Generate missing codes,
+     Show QR on an iPad's camera, Delete QR code for one, Print QR sheet. **Expect** the scanned code to sign the guest in once, the deleted one to
+     stop working, the guest kept on the list, and the guest CSV to open in Excel with Industry and Region and no cell starting a formula.
+482. **Results and People in the new shell.** *(Still to see.)* Open both as a Super admin and as a Producer. **Expect** the new bar and Inter,
+     nothing cut off or overlapping at 1366 by 768 and on an iPad in landscape, the Live display and its wall unchanged on a projector, and no name
+     on the wall.
+483. **The 36 px buttons.** *(Still to see.)* Use the admin page with a mouse, a trackpad and an iPad finger for a session's planning. **Expect**
+     every button easy to hit; note any that is missed more than once (the participant page keeps its 44 px targets).
+484. **The contrast of the v2 colours.** *(Still to see.)* On the projector and a laptop in daylight, read the chips (Live, Upcoming, Unused,
+     Scanned), the amber banners and the disabled buttons. **Expect** every word readable; note any that is not, with the screen.

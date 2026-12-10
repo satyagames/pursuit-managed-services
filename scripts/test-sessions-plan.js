@@ -53,13 +53,13 @@ const guarded = (ds, access) => ds.setAccessGuard(writeGuard(access, ds.sharePoi
 
 describe('schema version 6: a session\'s time, title, order in its day, period and when it was planned', () => {
   it('this build is for version 6, and PMSClientSessions gains StartTime, Sequence, Period and PlannedDate (since 6), with its title in the built-in Title', () => {
-    assert.equal(VERSION, 9); // (6 until Prompt 21, Phase 4, which added the roster's GuestGroup, 7 until its Phase 5, 8 until Prompt 23; these five columns are still since 6)
+    assert.equal(VERSION, 10); // (6 until Prompt 21, Phase 4, which added the roster's GuestGroup, 7 until its Phase 5, 8 until Prompt 23, 9 until Prompt 52's Phase 3, which added EndTime; these five columns are still since 6)
     const fields = LISTS.sessions.fields;
     assert.deepEqual(
       ['title', 'startTime', 'sequence', 'period', 'plannedDate'].map((field) => [field, fields[field]?.column, fields[field]?.kind]),
       [['title', 'Title', 'text'], ['startTime', 'StartTime', 'text'], ['sequence', 'Sequence', 'number'], ['period', 'Period', 'text'], ['plannedDate', 'PlannedDate', 'date']],
     );
-    assert.ok(selectOf('sessions').endsWith(',Title,StartTime,Sequence,Period,PlannedDate'), 'the new columns are the last of every read of the list');
+    assert.ok(selectOf('sessions').endsWith(',Title,StartTime,Sequence,Period,PlannedDate,EndTime'), 'the new columns are the last of every read of the list (and version 10\'s EndTime after them)');
     for (const column of ['StartTime', 'Sequence', 'Period', 'PlannedDate']) assert.equal(META.sessions.columns[column]?.since, 6, `${column} is version 6's`);
     assert.equal(META.sessions.columns.Title?.since, undefined, 'Title is SharePoint\'s own column, on every site');
     // (The repository's rule: exactly what a recorded request filters on is indexed. Nothing filters on Period until the Leadership dashboard.)
@@ -176,14 +176,18 @@ describe('two sessions on one day', () => {
     assert.equal((await ds.getQrToken(krogerCode.id)).used, true);
   });
 
-  it('starting a planned session takes in activities added since it was planned, as Go live always did', async () => {
+  // (Prompt 52, Phase 3, the owner's decision 3. Until then: "starting a planned session takes in activities added since it was planned, as Go live
+  // always did". A session owns its activities now: it has its copy of the template from the moment it was planned, and Start adds nothing.)
+  it('starting a planned session does not take in activities added to the client since it was planned: its activities are its own', async () => {
     const { ds } = await siteWith();
     guarded(ds, SUPER);
     const client = await ds.getClient('c-kroger');
     const planned = await ds.planSession(planSessionFor(ds, client, { date: DAY, startTime: '10:00', title: '' }, { sessions: [], now: NOW }));
     const added = await ds.createSection({ id: 'kroger-late', title: 'Added later', order: 99, enabled: true, industryTags: [], questionIds: [], clientId: 'c-kroger', description: '' });
     const { session, settings } = await ds.startSession(planned.id);
-    assert.ok(session.sectionIds.includes(added.id));
+    assert.ok(!session.sectionIds.includes(added.id));
+    assert.deepEqual(session.sectionIds, planned.sectionIds, 'the session lists what it was planned with');
+    assert.ok(planned.sectionIds.length > 0 && planned.sectionIds.every((id) => id.endsWith(`~${planned.id}`)), 'its own copies');
     assert.equal(settings.activeSessionId, planned.id);
     assert.equal(settings.activeClientId, 'c-kroger');
   });

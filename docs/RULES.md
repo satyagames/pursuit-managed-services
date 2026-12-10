@@ -110,9 +110,9 @@ and the brand files (the Open Sans TTFs the font generators read among them).
   or not at all; a failed write deletes what that activity had written, and a re-run skips what is whole and writes the rest (a
   record whose id is taken is written over). An activity is skipped when the client has one with that title, or one copied from it
   before (it may have been renamed). `deleteActivity` (the activity record first, so participants stop
-  seeing it at once; recorded answers are never touched) and `addSectionsToLiveSession` (results are counted over
-  `session.sectionIds`, which Go live fills: an activity made, copied or assigned while its client is live joins the live session
-  here, and a delete leaves it) keep Results honest. `addGuests` and `provisionGuestCodes` check the session once (live, not ended,
+  seeing it at once; recorded answers are never touched) keeps Results honest: the session that owns the activity stops listing it. (Until Prompt 52, Phase 3,
+  `addSectionsToLiveSession` added an activity made while its client was live to the live session; a session now has its own rows, and
+  the call is gone: see "Rules from Prompt 52, Phase 3".) `addGuests` and `provisionGuestCodes` check the session once (live, not ended,
   guests scan a personal QR) where `provisionQrToken` checks per guest, and make a code only for an enabled guest with no code that
   has not expired: pressing it twice, or after a failure, makes only what is missing. `guestNameKey` is the roster's comparison
   (`lib/admin/admin-content.js` `guestKey` must agree; a test says so). No new SharePoint column.
@@ -1542,7 +1542,7 @@ has met SharePoint Online**: QA-TESTING.md items 229 to 236. Boards 5 and 6 of t
   `PMSAppSettings` names; Planned otherwise, a session that was visited and is no longer the live one included (ASSUMED).
 - **The Admin plans, the Producer starts.** Making a session is `clients.manage`'s alone (`LIST_WRITES.sessions.create`, no longer `events.run`).
   Today offers the client's sessions of the day when one was planned (`daySessionsOf`, `sessionChoiceWords`) and its Go live is the data layer's
-  `startSession` (`startPlannedSession`): the activities added since planning join it, the codes nobody scanned for the session it replaces stop
+  `startSession` (`startPlannedSession`): the session keeps the activities it was planned with (until Prompt 52, Phase 3, the ones added since joined it), the codes nobody scanned for the session it replaces stop
   working, and the settings item names it. It is the only thing that makes a planned session live, and only a person with `events.run` may press it
   (a Producer, a Super admin, the PIN's legacy admin): an Admin is told who may. With nothing planned for the client that day, a person who may plan
   as well as run goes live as before (`activateClient`, the day's session `<slug>-<date>`), so that an existing admin's day does not change until
@@ -1714,9 +1714,10 @@ Results is a leader's view as well (boards 9 and 12): `admin/LeaderDashboard.sve
 5. **The reporting settings are a Super admin's alone** (`settings.manage`: Super admin Yes, every other role no). Reporting settings
    (`admin/ReportingSettings.svelte`, opened from the dashboard) sets `FiscalYearStartMonth` (January to December) and `MinSample` (a whole number, 1 or
    more; empty means 10) with `updateAppSettings`, and writes one audit line (`settings`: who, the old value and the new).
-6. **A client's Industry and Region** are set on its page (**About this client**, `admin/ClientAbout.svelte`) by whoever has `clients.manage`, with the
-   values other clients use as suggestions; plain text, trimmed, spaces single, at most 60 characters, empty allowed (`lib/admin/client-tags.js`); one
-   audit line (`client`). They show as labels on the client's page, its Clients row, its dashboard row and in Content (to read).
+6. **A client's Industry and Region** are set in Clients' drawer (**Add client**, **Edit client details**; Prompt 52: Industry is one of Deloitte's six,
+   `INDUSTRIES`) by whoever has `clients.manage`; plain text, trimmed, spaces single, at most 60 characters, empty allowed (`lib/admin/client-tags.js`);
+   one audit line (`client`). They show under the client's name in its workspace, on its Clients row, its dashboard row and in Content (to read). (Until
+   Prompt 52, Phase 4, the client's page had an About this client card for them.)
 7. **The guarded columns.** `FIELD_WRITES` in `lib/access/access-matrix.js` names the columns a list's rule does not decide alone: the two settings need
    `settings.manage` (the settings item takes the live session from a Producer), Industry and Region need `clients.manage` (a client takes its brand from
    a Designer). The write guard asks it, and `lib/access/field-values.js`'s value rules, before anything is sent: another role is `AccessDenied`, a value
@@ -1971,8 +1972,8 @@ The general alignment rules, for every admin screen:
    and Add client above both, Content's activities 5 + questions 7, Brand's controls 5 + preview 7 (Prompt 40), Results' sessions 3 (at least 280 px) + the
    session 9, People 4 + 8 with the title row above both. A side column sticks under the bar only while all of it fits above the bottom bar
    (`lib/admin/sticky-fit.js`, `data-sticky`); a taller one scrolls with the page.
-4. **Cards in a row are one height**, and buttons in a row one height and one radius. The brief's 36 px buttons are 44 px here: the target size of
-   CLAUDE.md rule 9 wins.
+4. **Cards in a row are one height**, and buttons in a row one height and one radius. The brief's 36 px buttons were 44 px here until Prompt 52's
+   D7 (below): the admin's buttons are now the design's 36 px.
 5. **Spacing only from the scale** 4, 8, 12, 16, 24, 32, 48 (`scripts/test-admin-look.js` lints the look (`styles/admin/look.css`); the page's padding and width
    and the bars' heights are tokens).
 6. **No sideways scrolling** except inside a table or matrix card (the guest list, Art of the Possible), which scrolls inside its box.
@@ -2159,7 +2160,7 @@ They replace Prompt 38's one line of the three settings with Change and Done (`c
 
 - **Disclosure toggle.** A toggle that opens and folds a panel never turns into a save-style word ("Done"): it keeps its place and its width (both
   words share one cell, so the wider one sets it), says Change folded and Hide open, and only its chevron (`chevron-down`) turns, 180 degrees, up
-  when open. It is a real `<button aria-expanded aria-controls>`, words in `--adm-primary-deep` on no border, 44 px high (CLAUDE.md rule 9, not the brief's 36 px), a wash on hover. Settings
+  when open. It is a real `<button aria-expanded aria-controls>`, words in `--adm-primary-deep` on no border, 36 px high (D7, Prompt 52; it was 44 px), a wash on hover. Settings
   that save the moment they change say so in a footer line ("Changes save automatically", with `check-circle`); while a change is written it says
   "Saving…", and a write that fails says its error with `alert-triangle` and Retry. The footer is `aria-live="polite"`.
 - **Session settings' chips** (`settingsChips` in `lib/admin/today-view.js`, `admin/TodayControls.svelte`): icon first, then a short word, one row,
@@ -2251,8 +2252,9 @@ The record is [REFACTOR-47.md](REFACTOR-47.md); the design is pages 1 and 2 of [
   stays on while live. The one-live notice shows under the fields only when another session is live.
 - **Clients → Sessions**: Title optional (placeholder "<Client> session"), the date the next free day; status words Upcoming, Live, In progress,
   Ended (`sessionStatus`, also Previous sessions' word for a session not started); upcoming first, then the newest.
-- `scripts/test-today-sessions.js` holds the rules; `scripts/migration-tests/today-pickers.spec.ts` the fields at 1280, 1440 and 1920 px, the
-  empty state, the round trip through Clients, the links and the pill's contrast; `a11y.spec.ts` runs axe with each list open.
+- `scripts/test-today-sessions.js` holds the rules; `scripts/migration-tests/today-pickers.spec.ts` (rewritten for Prompt 52's schedule) the
+  strip, the schedule and its filter at 1280, 1440 and 1920 px, the empty day, a session added in Clients and run from Today, the links and the
+  chips' contrast; `a11y.spec.ts` runs axe with the filter open.
 
 ## Rules from Prompt 52 (the Figma admin v2 set; keep them holding)
 
@@ -2264,6 +2266,10 @@ Setup.
   14 px, sub-lines 12 to 13 px, buttons 36 px, a segmented control 34 px, a drawer's field 44 px (`--adm-fs-*`, `--adm-control-h`,
   `--adm-input-h`, `--adm-segment-h` in `styles/admin/tokens.css`). The participant page keeps 16 px body text and 44 px targets. axe runs on
   every page and finds nothing; every pair of words is 4.5:1 (`scripts/test-admin-palette.js` prints each).
+- **Every admin button is 36 px** (Phase 8): the one `.btn` rule of `styles/admin/look-surfaces.css` sets `--adm-control-h`, the light edge
+  (`--adm-line`, ink on hover) and the body size; the pager, the breadcrumb, a menu's rows, the icon buttons and the Animations switch take the
+  same height. A screen does not set a button's height of its own. Results' and People's own controls, the charts' marks (44 px targets) and
+  Setup, which does not load `look.css`, keep theirs until the owner decides whether they take the new look.
 - **Inter on the admin page and Setup, never on the participant page** (`styles/fonts-admin.css`, `--font-admin`). The faces are built by
   `scripts/build-fonts-inter.py` and committed; builds never need Python.
 - **Every colour is a token of `styles/admin/tokens.css`**, as before: the file moved there from `styles/`, and it is the one file of
@@ -2271,6 +2277,65 @@ Setup.
 - **Today is a day at a time, and moving a day reads nothing** (`lib/admin/today-day.js`): the schedule filters the sessions Today read as it
   opened; readiness is read only for today's session before it goes live, and only its row shows Blocked, Warning or Ready. Session settings
   are the selected session's and lock while it is live (D1 reversed by the owner): the writes refuse a locked session, not only the markup.
+- **A session's end time is optional and after its start** (Phase 4, `lib/admin/session-plan.js` `END_BEFORE_START`): the Add and Edit session
+  drawer says so in the data layer's own words, and the data layer refuses it again. It is fixed with the start once the session runs (Prompt 49's
+  rule: a running session's date and time are fixed). An empty end on Edit clears it.
+- **Edit access gives before it takes** (Phase 4, `lib/access/team.js` `changeTeamAccess`): the new role or place is given first, the old row is
+  removed after, and a row the new places still hold is kept; each step is grantRole, removeRole or setExtras, so each asks the guard and writes
+  its audit line. No screen writes a role assignment itself.
+- **A client's workspace is a sidebar of the same tabs** (Phase 4, `WORKSPACE_TABS` in `lib/admin/workspace.js`): who sees which tab is still
+  `workspaceTabsFor`; the tabs keep their tab roles, and the up and down arrows move between them.
+- **Activities shows one owner at a time** (Phase 5, `lib/admin/activities-view.js`): a session of the client or the client's template, chosen in
+  the head's picker, which opens on the session the address names (`?session=`; `template` for the template), else the live one, else the
+  next. Every write of the view goes to the choice's own rows: a new activity of a session through `addSessionActivity`, a check through
+  `addCheckActivity`, the session's copy of the template through `copyTemplateToSession` (lib/admin/session-activities.js). Never edit a
+  template row from a session's view, or a session's row from the template's.
+- **Reorder saves once** (`orderChanges`): the dialog moves a draft, and Save order writes the activities whose place changed, numbered 1 to n,
+  and no others. Nothing is written while the dialog is open.
+- **Save to client template only after its dialog, and only through `saveSessionAsTemplate`**: the new template is written first, the old one
+  removed after; an old row a session still lists becomes that session's.
+- **Guests & QR still works on the live session only** (Phase 7, `lib/admin/guests-view.js`): Add and Edit guest are a drawer that writes the
+  name, the group and the guest's Industry (one of `INDUSTRIES`, or a word already stored) and Region through `createVisitor` and
+  `updateVisitor`; Add writes only the fields given, Edit only the fields that changed (`guestFields`, `guestChanges`), and a name already on
+  the list is refused whatever its case (`guestProblems`).
+- **Delete QR code keeps the guest and the row** (`deleteGuestCode`): it marks the guest's unscanned code used and expired, as Replace code and
+  Disable do, so the code and its link stop working; a scanned code is refused. No QR code row is ever removed from the list.
+- **The chips' words are the design's** (`chipWord`): No code yet, Unused, Scanned, Completed, Disabled; the status filter's Scanned holds the
+  joined and the finished. A colour is never the only sign: each chip has its icon.
+- **Brand customization is two parts and a preview** (Phase 6, design pages 33 to 36): Assets (the three pictures as rows) and Appearance
+  (Colours, Logo plate, Contrast checks, Animations), chosen by two buttons that only show or hide; the participant preview beside them fits
+  its stage (`fitToBox` in `lib/brand/brand-devices.js`, 400 px tall at most). Nothing about saving changed: the same draft, `save()` and
+  StickyBar, Save brand and Revert to saved.
+- **A look of its own is `customLook`** (`lib/brand/brand-studio.js`): a primary other than standard blue, an accent or the dark plate,
+  exactly what Reset to standard blue changes; pictures do not count. Without one, Appearance says "No custom appearance yet", the plate
+  shows the standard blue swatch and Contrast checks says there is nothing to check; Reset is drawn only with one, and its focus moves to
+  Copy brand when it goes.
+- **The preview's caption and the bar's words are `previewCaption` and `barWords`** (`lib/admin/brand-studio-view.js`): the device, its size,
+  the screen and the colour's preset name (else its hex); Saving..., Unsaved changes, All changes saved (after a save) or No changes to save.
+
+## Rules from Prompt 52, Phase 3 (schema 10; each session owns its activities; keep them holding)
+
+The decisions are in [DECISIONS.md](DECISIONS.md#schema-10-and-per-session-activities-prompt-52-phase-3); the record is
+[REFACTOR-52.md](REFACTOR-52.md), section 15.
+
+- **An activity has one owner.** `PMSActivities.SessionId` empty: the client's template. Set: that session's own row. A session's copy keeps
+  its `ClientId`. Questions and options have no column for it: they belong to their activity. Never write a row that two sessions own.
+- **A session's `SectionIds` is written last.** A copy writes options, then questions, then the activity, activity by activity, paced
+  (`runPaced`), and only then the session's list. A copy that fails removes what it made (and the session it was for, when that was new) or
+  names what is left (`leftovers`); it never lists a half-made activity.
+- **Go live and Start never add activities to a session that exists.** Only planning a session, Go live when it makes the session, and
+  Setup's Sessions' own activities give a session its copy. A test that pins the old rule is wrong, not the code.
+- **The template is what Clients counts, what Content lists and what Copy activities copies into.** A reader that wants "the client's
+  activities" takes `templateOf()`; one that wants a session's takes the rows its `SectionIds` names (`activitiesOf()`,
+  `lib/admin/session-activities.js`). Never count a client's rows without one of the two: the list holds every session's copies.
+- **The participant page's reads do not change.** They are by `ClientId`, and the page shows the rows the session names. A new join, or a
+  read by `SessionId`, is a new request on every iPad: do not add one.
+- **Session calls that the participant page never runs live in `lib/admin/`**, handed the data layer (`data`), as
+  `lib/admin/session-delete.js` is: the participant page carries every byte of `lib/data/`.
+- **An ended session, or one with answers, keeps its rows.** Its answers name those questions; nothing copies or replaces them, in the
+  app or in Setup.
+- **A session's end is after its start**, and the data layer refuses the other order whatever the form allowed.
+- **Guest CSV:** Industry and Region are the two last columns, and every cell goes through `csvCell`.
 
 ## Architecture (Prompt 44; keep it holding)
 

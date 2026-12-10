@@ -23,6 +23,7 @@
   import MoveContentCard from './setup/MoveContentCard.svelte';
   import SessionsCard from './setup/SessionsCard.svelte';
   import ClientsCard from './setup/ClientsCard.svelte';
+  import OwnActivitiesCard from './setup/OwnActivitiesCard.svelte';
   import CleanupCard from './setup/CleanupCard.svelte';
   import BackupCard from './setup/BackupCard.svelte';
   import PinListCard from './setup/PinListCard.svelte';
@@ -73,7 +74,7 @@
   const facts = $derived({
     local, blocked, version: page.version.state, check: checkFacts(), admins: page.admins ? page.admins.length : null,
     sizes: page.sizes?.lists ?? null, selfTest: page.selfTest,
-    manage: { allowed: !blocked && manageGate({ local, owner: page.owner }).allowed, read: sessionsRead, clients: clientsRead, orphans, backup: page.backupAt !== null, activity: page.activity.length },
+    manage: { allowed: !blocked && manageGate({ local, owner: page.owner }).allowed, read: sessionsRead, clients: clientsRead, orphans, backup: page.backupAt !== null, activity: page.activity.length, without: page.ownActivities?.count ?? null },
   });
   const statuses = $derived(areaStatuses(facts));
   const steps = $derived(nextSteps(facts));
@@ -146,6 +147,7 @@
       <div class="setup-group" role="group" aria-labelledby="group-manage">
         <p id="group-manage" class="setup-group__label">Manage</p>
         <SessionsCard {local} {blocked} onRead={() => { sessionsRead = true; }} />
+        <OwnActivitiesCard {local} {blocked} />
         <ClientsCard {local} {blocked} onRead={() => { clientsRead = true; }} />
         <CleanupCard {local} {blocked} prefix={typeof found.known?.listPrefix === 'string' ? found.known.listPrefix : ''} onScanned={(count) => { orphans = count; }} />
         <BackupCard {local} {blocked} siteUrl={found.settings?.siteUrl ? String(found.settings.siteUrl) : null} />

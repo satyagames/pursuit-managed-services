@@ -7,7 +7,7 @@ import { TITLE } from '../sharepoint-fake.js';
 import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, shape, type Fake } from './sharepoint.js';
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
-import { pickTodayClient, plannedSession, todayPill } from './today-support.js';
+import { expectToday, pickTodayClient, plannedSession } from './today-support.js';
 
 // The BUILT admin page in SharePoint mode, served at the approved host's address, against the mocked
 // SharePoint REST (scripts/sharepoint-fake.js), which counts every request. These are the request
@@ -45,7 +45,6 @@ const goLiveButton = (page: Page) => page.getByRole('button', { name: /^(Go live
 // (Prompt 47: Today's Client field is a listbox, and Today goes live on a session that exists: planToday plans a client's session today, as Clients
 // → Sessions adds it, with the id Go live used to make.)
 const pickClient = (page: Page, name: string) => pickTodayClient(page, name);
-const pill = (page: Page) => todayPill(page);
 const planToday = (fake: Fake, clientId: string, slug: string) => onSite(fake, (ds) => ds.planSession(plannedSession(clientId, slug, today)));
 const quiet = (page: Page) => page.waitForTimeout(400);
 
@@ -69,7 +68,7 @@ test('Today loads in at most 6 requests from the PIN, with nothing live and with
     expect(fake.requests.filter((entry) => entry.method !== 'GET' && !/contextinfo|\$batch/.test(entry.path)), 'it only reads').toEqual([]);
     expect(served.unexpected).toEqual([]);
     measured[`todayLoad_${live ?? 'nothingLive'}`] = { requests: sent.length, breakdown: sent };
-    if (live) await expect(pill(page)).toContainText('Live | 0 participants');
+    if (live) await expectToday(page, 'Live', 0);
     await page.goto('about:blank');
   }
 });
@@ -79,7 +78,7 @@ test('the status panel refreshes with one request every 10 seconds, none while t
   await page.clock.install();
   await openAdmin(page, fake);
   await unlock(page);
-  await expect(pill(page)).toContainText('Live | 0 participants');
+  await expectToday(page, 'Live', 0);
   await quiet(page);
 
   const windows: number[] = [];
@@ -97,7 +96,7 @@ test('the status panel refreshes with one request every 10 seconds, none while t
   // A participant joins: the next refresh shows them.
   await onSite(fake, (ds) => ds.beginVisit(crypto.randomUUID(), `kroger-${today}`, 'c-kroger'));
   await page.clock.runFor(10_000);
-  await expect(pill(page)).toContainText('Live | 1 participant');
+  await expectToday(page, 'Live', 1);
 
   // Hidden: nothing is sent. Visible again: one refresh at once.
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); });
@@ -224,11 +223,15 @@ test('a missing SharePoint list or column is a blocker that names it; a missing 
 
 test('a site that cannot batch still loads Today, one read at a time', async ({ page }) => {
   const fake = await site({}, 'c-kroger');
+  await planToday(fake, 'c-dominos', 'dominos'); // (Prompt 52: a session planned today, whose readiness is read when it is selected)
   fake.failNext({ status: 400, times: 100, when: (entry) => entry.path.endsWith('/$batch') });
   fake.reset();
   await openAdmin(page, fake);
   await unlock(page);
   await expect(page.locator('section[data-live]')).toContainText('Kroger');
+  // (Prompt 52, the owner's answer of 9 Dec 2026: only the selected row of the schedule shows its readiness, and a live one shows none; Domino's
+  // planned today is selected for its checks.)
+  await pickClient(page, "Domino's");
   await expect(page.getByTestId('readiness-summary')).not.toContainText('Checking');
   await expect(page.locator('[data-check="lists"]')).toHaveAttribute('data-level', 'pass');
   measured.todayLoad_withoutBatch = { requests: fake.requests.length, breakdown: fake.requests.map(shape) };

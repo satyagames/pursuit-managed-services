@@ -147,13 +147,14 @@ export function updateClientRecord(api, client, form, { slugLocked }) {
 }
 
 /**
- * The list's rows: status, activities, when it last went live and whether it is live now. Everything
+ * The list's rows: status, activities (the client's template: "5 activities", "5 live"), when it last went live and whether it is live now. Everything
  * is derived from lists the page has read; no column was added for it.
  * @param {{ clients: any[], sessions: any[], sections: any[], liveClientId: string | null }} input
  */
 export function clientRows({ clients, sessions, sections, liveClientId }) {
   return [...clients].sort((a, b) => a.name.localeCompare(b.name)).map((client) => {
-    const owned = sections.filter((section) => section.clientId === client.id);
+    // (Prompt 52, Phase 3: the count is of the client's template. Its sessions' own copies come in the same read, and are not counted.)
+    const owned = sections.filter((section) => section.clientId === client.id && !section.sessionId);
     const own = sessions.filter((session) => session.clientId === client.id);
     return {
       client,

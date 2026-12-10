@@ -70,6 +70,7 @@ export const META = {
       Sequence: column('Number', 'The session\'s place among its client\'s sessions that day, in the order they were planned (1, 2...). The screens say "1 of 2 today" by start time.', { default: 'empty for a session made before version 6', writes: [ADMIN], since: 6 }),
       Period: text('The fiscal period of the session\'s date, like FY27-Q2, from PMSAppSettings.FiscalYearStartMonth when it was planned. Not indexed until a screen filters on it (the Leadership dashboard).', { max: 20, default: 'empty for a session made before version 6: the screens show the period of its date', writes: [ADMIN], since: 6 }),
       PlannedDate: when('When an Admin planned the session (ASSUMED: the brief names the column, not what it holds).', { writes: [ADMIN], since: 6 }),
+      EndTime: text('When the session ends, as HH:mm (24-hour clock, the site\'s local time), optional: a session with none shows its start alone. Never before StartTime: the data layer refuses that (Prompt 52, Phase 3).', { max: 5, default: 'empty: no end time', reads: [ADMIN], writes: [ADMIN], since: 10 }),
     },
   },
   sections: {
@@ -86,6 +87,7 @@ export const META = {
       ClientId: text('The client the activity belongs to (a Clients.AppId). An activity with none is shown to nobody.'),
       Description: note('The one-line subtitle under the activity\'s title.'),
       Kind: words('What the activity is: one of the client\'s activities, or its confidence check (Phase 20), the one question asked before the first activity and after the last, which is never in the guest\'s list of activities. A client has one check at most.', ['activity', 'confidence-check'], { default: 'empty reads as activity', since: 4 }),
+      SessionId: text('The session the activity belongs to (a Sessions.AppId): a session is given its own copy of its client\'s activities when it is planned, and Activities edits that copy alone (Prompt 52, Phase 3, the owner\'s decision 3). Empty: the activity is one of the client\'s template, which new sessions copy. Indexed: a session\'s activities are read by it.', { default: 'empty: the client\'s template', since: 10 }),
     },
   },
   questions: {
@@ -177,6 +179,8 @@ export const META = {
       Enabled: column('Boolean', 'Whether the guest\'s code may still be used.', { default: 'No' }),
       GuestGroup: text('An optional tag for the guest (a team, a company, a delegation), set when the guest is added or imported, cut to 60 letters by the screen. The Guest filter of the leader\'s dashboard reads it. Not indexed until a screen filters on it (Phase 5).', { max: 60, default: 'empty', writes: [ADMIN], since: 7 }),
       PictureUrl: text('The address of the guest\'s optional picture in the picture library (Prompt 23): a face, so personal data, shown only where names may be shown. Its file name holds no name of a person; the file is removed with the picture, the guest or the session.', { default: 'empty: the guest shows the silhouette', writes: [ADMIN], since: 9, personal: true }),
+      Industry: text('The guest\'s industry, an optional tag: one of Deloitte\'s six industries (lib/schema/industries.js), or free text from an import, cut to 60 letters (Prompt 52, Phase 3). Not indexed: nothing filters on it.', { default: 'empty: no industry', reads: [ADMIN], writes: [ADMIN], since: 10 }),
+      Region: text('The guest\'s region, an optional tag like Industry: free text, cut to 60 letters (Prompt 52, Phase 3). Not indexed.', { default: 'empty: no region', reads: [ADMIN], writes: [ADMIN], since: 10 }),
     },
   },
   uservisitlogs: {

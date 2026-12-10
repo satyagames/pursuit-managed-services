@@ -173,14 +173,18 @@ A client's page (Clients, **Sessions and team**) and Today's start ([RULES.md](R
 
 1. **Open**: one `readLists` of the settings item and the client's sessions (by the indexed `ClientId`; one `$batch` on SharePoint), beside
    `listAccessRecords` of `PMSUsers` and `PMSRoleAssignments` read whole: three reads, once, and again after each change.
-2. **New session**: `planSession()` reads the client's activities (by `ClientId`) and writes one `PMSClientSessions` item under the id the page gave it
+2. **New session**: `planSession()` writes one `PMSClientSessions` item under the id the page gave it, listing no activity
    (`<slug>-<yyyy-mm-dd>-<hhmm>`, with the period and the order in the day worked out in the page); a 409 (a duplicate) is tried again as `-2`, `-3`.
+   Then it gives the session its own activities (Prompt 52, Phase 3): the client's template and its questions and options are read (one `$batch`),
+   each row is written again under a new id (`<id>~<session id>`, the activities with `SessionId`), paced, and the session's `SectionIds` is
+   written last, in one `MERGE`. Two activities with 30 questions and options between them are 39 requests where they were 3. A copy that fails
+   removes what it made and the session.
    It needs `clients.manage`: the write guard refuses anyone else before anything is sent.
 3. **Client team**: Add is `grantRole()` for each place (one `PMSRoleAssignments` item and one audit line each); Remove is `removeRole()`, which reads
    both access lists for the guard's `record()` check first, as on People.
-4. **Today, a planned session**: Go live is `startSession()`: the settings item, the session, its client and its activities, a `MERGE` of the session's
-   activities when some were added since it was planned, the codes nobody scanned for the session it replaces marked used, the settings item written
-   (`events.run`), then one read of the settings item to prove it. With nothing planned for the client that day, Go live is `activateClient()` as before.
+4. **Today, a planned session**: Go live is `startSession()`: the settings item, the session and its client, the codes nobody scanned for the session it replaces marked used, the settings item written
+   (`events.run`), then one read of the settings item to prove it. A session keeps the activities it was planned with: nothing is added at Go live (Prompt 52, Phase 3). With nothing planned for the client that day, Go live is `activateClient()`, which makes the
+   session and gives it its copy of the template, as planning does.
    One session is live at a time: the settings item names one.
 
 ## What a scoped role reads (Prompt 21, Phase 4)

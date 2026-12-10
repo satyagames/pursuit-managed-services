@@ -34,7 +34,8 @@ const spStampAddress = (clientId) => `${spListPath('sections')}/items?$top=200&$
  *
  * Leave out what the page has no use for: with no `sessionId` there is no session read, with no `trackId`
  * no track, and `sections` is null unless a `clientId` is given. A record that does not exist reads as null.
- * `sections` are the client's activities as getSessionActivities() gives them (enabled or not, in order).
+ * `sections` are the session's activities as getSessionActivities() gives them (the ones it lists among its client's, enabled or not, in order:
+ * Prompt 52, Phase 3), so they are asked for with the session.
  *
  * The small thing first (Prompt 26). With `activitiesStamp` (what the last look gave) the look asks only each activity's id and Modified: `sections` is null, and when
  * those moved the stamp it gives back is '', so the next look carries the activities themselves, in its one request. With '' it carries them, and says their stamp. Without
@@ -49,7 +50,7 @@ export async function readParticipantWatch({ sessionId = null, trackId = null, c
       trackId ? getItem('tracks', trackId) : null,
       clientId ? queryItems('sections', { clientId }) : null,
     ]);
-    return { settings, session, track, sections: owned ? inOrder(owned) : null, requests: 1 + [sessionId, trackId, clientId].filter(Boolean).length };
+    return { settings, session, track, sections: owned ? inOrder(owned, session) : null, requests: 1 + [sessionId, trackId, clientId].filter(Boolean).length };
   }
   const light = activitiesStamp !== undefined;
   const { data, requests } = await spReadOrBatch({
@@ -68,7 +69,7 @@ export async function readParticipantWatch({ sessionId = null, trackId = null, c
     settings: versioned(spOne('appsettings', 'default', data.settings)?.item ?? null),
     session,
     track: trackId ? spOne('tracks', trackId, data.track)?.item ?? null : null,
-    sections: owned ? inOrder(owned) : null,
+    sections: owned ? inOrder(owned, session) : null,
     ...(stamp === undefined ? {} : { activitiesStamp: stamp }),
     requests,
   };

@@ -13,7 +13,7 @@
 }
 
 .btn--icon {
-  min-width: var(--target-min);
+  min-width: var(--adm-control-h);
   padding: 0 0.5rem;
 }
 

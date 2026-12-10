@@ -34,7 +34,7 @@ What each gate proves, how long it takes on the development machine (a Windows l
 **Known flakes:** two tests read a record back the moment the screen says it is saved, before the write has landed, and fail now and then on this
 machine: `admin-today.spec.ts` "slugs" (3 of 3 on the untouched commit of Phase 13) and `brand-studio.spec.ts` "an answer tile's picture can be uploaded
 in Content" (7 of 9 runs on the untouched `1ab63bd`, 6 of 9 on Phase 14's branch). Neither is a regression of a change unless it fails differently. Also on
-this machine, before and after every change, in WebKit on Windows: 25 tests of `effects-audio.spec.ts`, `brand-smoke.spec.ts`, `flow.spec.ts` (a tile whose picture fails) and one `keyboard.spec.ts` test fail.
+this machine, before and after every change, in WebKit on Windows: every test of `effects-audio.spec.ts` (45 on 10 Dec 2026; this WebKit has no `OfflineAudioContext`), `brand-smoke.spec.ts`, `flow.spec.ts` (a tile whose picture fails), one `keyboard.spec.ts` test, `admin-calm.spec.ts` "the sticky bar never hides the focused field", `admin-related.spec.ts` at its three widths and the three tests of `clients-empty-read.spec.ts` fail (the last three files fail the same way on 3aefb8f, before Prompt 52). In every engine, `npm run test:migration` runs `refactor-baseline.spec.ts` without its pictures (they are `test-results/refactor-before/`, read only by `npm run test:refactor`), so its 11 tests fail there.
 
 **One browser, one file:** `npx playwright test --config migration/playwright.config.ts --project=chromium scripts/migration-tests/flow.spec.ts`
 (build the pages first: `npm run build:svelte:release`). What does not run in an engine, and why, is listed at the top of
@@ -69,6 +69,7 @@ seven sizes.
   `dataService` to exercise track merge/resume, admin restart, and QR token
   lifecycle. Run this after touching `server/`, `lib/data/`, or session/track logic.
 - **Prompt 24's suites** (all part of `npm test`): [scripts/test-hub-moment.js](../scripts/test-hub-moment.js) (every transition, the cap, the levels), [scripts/test-hub-look.js](../scripts/test-hub-look.js) (the contrast sweep and the markup), [scripts/test-confetti-plan.js](../scripts/test-confetti-plan.js) (the sprays). In a browser, in Chromium and WebKit: [hub-states.spec.ts](../scripts/migration-tests/hub-states.spec.ts) (a complete-then-return, a reload, a navigation, the locked tap, sound off, reduced motion, 200% text, the frames at 4x CPU) and [hub-situations.spec.ts](../scripts/migration-tests/hub-situations.spec.ts) (the pictures for the release note; `PMS_SHOT_NAME=before` over an older build's pages).
+- **Prompt 52, Phase 3's suites** (all part of `npm test`): [scripts/test-schema-10.js](../scripts/test-schema-10.js) (version 10's columns, a session's end, a guest's industry and region, the six industries), [scripts/test-session-activities.js](../scripts/test-session-activities.js) (the copy a session takes, its order of writes, a copy that fails, Go live and Start adding nothing, what a participant is shown, Content's calls, Save to client template, a session's delete) and [scripts/test-setup-own-activities.js](../scripts/test-setup-own-activities.js) (Setup's dry run and run for an older site, a second run, the backup's gate, the health check). The browser side of Setup's card is `setup-own-activities.spec.ts`. Eight request baselines were amended with `--amend --code` for the copy Go live and planning now write (the commit `52-3b` says why each changed).
 - **Prompt 23's suites** (all part of `npm test`): [scripts/test-aop-math.js](../scripts/test-aop-math.js) (the answer and the formulas, from the brief's session worked by hand), [scripts/test-aop-editor.js](../scripts/test-aop-editor.js) (every limit, paste, a copy's notice, the write guard), [scripts/test-aop-results.js](../scripts/test-aop-results.js) (the chart, the report, the long CSV, the pooling, and no picture in any export), [scripts/test-guest-picture.js](../scripts/test-guest-picture.js) (the name, what may be removed and Delete session, on both adapters). `scripts/oracle-results.js` recounts opportunity, band and people in the High band in whole numbers from the raw strings (`generateAop`, `aopOracle`). The browser side is `art-of-the-possible.spec.ts`, Chromium and WebKit, with pictures in `test-results/art-of-the-possible/`; a chosen picture runs in Chromium only, since Playwright's WebKit on Windows cannot open one. The request baselines followed version 9 by [scripts/schema-baseline/aop-baselines.js](../scripts/schema-baseline/aop-baselines.js).
 - `npm run perf`: what each journey costs on the mocked SharePoint (requests, longest chain, bytes, time), [docs/perf/](perf/BEFORE.md); `npm run console:errors`: every red line of the three pages on the local site (build the pages first). [DEVTOOLS-NETWORK.md](DEVTOOLS-NETWORK.md) says how to read the same on the real site.
 - **Prompt 26's suites** (all part of `npm test`): [scripts/test-reply-format.js](../scripts/test-reply-format.js), [scripts/test-fewer-calls.js](../scripts/test-fewer-calls.js), [scripts/test-paging.js](../scripts/test-paging.js) (6,000 fake rows), [scripts/test-sign-in-again.js](../scripts/test-sign-in-again.js) (a sign-in lost, the pop-up, 20 reads to a batch, the size watch, the indexes of every recorded address). The request baselines followed by [scripts/schema-baseline/format-baselines.js](../scripts/schema-baseline/format-baselines.js). In the browser: `users.spec.ts` (the Pager by keyboard, the address, axe) and `leader-dashboard.spec.ts` (every i bubble at two sizes).
@@ -119,8 +120,8 @@ seven sizes.
   every view complete with one default, the address round trip, `#content`, `#sections` and unknown segments, no other tab's address claimed, the
   badges' words, the strip's keys, and the remembered view in memory with no browser storage touched. `node --test scripts/test-brand-studio-embedded.js`
   (also part of `npm test`) renders Brand Studio on the server through Vite and compares it on its own with `scripts/brand-studio-markup.html`
-  (recorded from Phase 17's file; `PMS_RECORD_MARKUP=1` records it again, for a deliberate change only), and embedded with its level 3 heading and no
-  Back button. The browser side is `content-brand.spec.ts` (the strip, the address, Clients' Brand, a switch that keeps both views, the guards from a
+  (recorded from Phase 17's file and again for Prompt 52's v2 design; `PMS_RECORD_MARKUP=1` records it again, for a deliberate change only), and
+  embedded with its level 2 "Brand customization" heading and no Back button. The browser side is `content-brand.spec.ts` (the strip, the address, Clients' Brand, a switch that keeps both views, the guards from a
   view out of sight, the bridge, the keyboard, requests, timers and memory, the sticky budget at 1366 by 768 and 1180 by 820, axe and reflow).
 - `node --test scripts/test-confidence-check.js` (also part of `npm test`, Prompt 20): Part 0's proof that `@before`/`@after` records survive the save,
   the merge, the store and both restarts, and leave every tally as it was; the arithmetic of `lib/results/confidence-shift.js` worked by hand
@@ -174,8 +175,8 @@ seven sizes.
   (which `scripts/test-provision.js` holds), so the next new column cannot break them.
 - `node --test scripts/test-sessions-plan.js` (also part of `npm test`, Prompt 21, Phase 3): schema version 6's session columns (and a site of version 5
   stopping with PMS-LST-011), the period from the fiscal start month, a planned session's id and its -2 and -3 on a duplicate, an old id still found,
-  two sessions on one day for one client and for two (their QR codes and visits with their own session), starting a planned session (the activities
-  added since), the New session form, Planned, Live and Ended, the one-live limit in words, the Client team (registered people only, whole client or
+  two sessions on one day for one client and for two (their QR codes and visits with their own session), starting a planned session (which keeps
+  the activities it was planned with, since Prompt 52, Phase 3), the New session form, Planned, Live and Ended, the one-live limit in words, the Client team (registered people only, whole client or
   selected sessions, the Designer's extra, a Producer refused), the Admin plans and the Producer starts (each refused the other's write, nothing
   sent), Today's readiness with nothing planned, the day's session picked, and a client's several open sessions. `scripts/migration-tests/client-sessions.spec.ts`
   runs the BUILT admin page signed in as an Admin and a Producer: planning two sessions on one day, the team (selected sessions, Remove), heading
@@ -305,10 +306,11 @@ seven sizes.
   inside Playwright's Chromium, no system tool; also `node scripts/render-pdf-pages.js <file.pdf>`) and its times to
   `test-results/report/browser.json`. Run it after touching `migration/src/lib/exports/` (`leader-report*.js`, `report-fonts.js`),
   `admin/ReportExports.svelte` or `scripts/build-report-fonts.py`, and LOOK at the pictures.
-- `scripts/migration-tests/design-compare.spec.ts` (Prompt 45) — the designer's PDF beside the built admin page at 1,360 px: render the PDF
-  first with `node scripts/render-pdf-pages.js docs/design/PMS-Admin-Updated-designs.pdf test-results/design-compare/pdf --scale 1`, then run
-  the spec (Chromium); each page's pair is `test-results/design-compare/pNN-design.png` and `pNN-page.png`, to be looked at side by side. It
-  asserts only that each screen opened. What was found is in [docs/REFACTOR-45.md](REFACTOR-45.md).
+- `scripts/migration-tests/design-compare.spec.ts` (Prompt 45; Prompt 52 for the v2 set) — the designer's PDF beside the built admin page at
+  1,360 px: render the PDF first with `node scripts/render-pdf-pages.js docs/design/PMS-Admin-v2-designs.pdf test-results/design-compare/pdf --scale 1`,
+  then run the spec (Chromium); each page's pair is `test-results/design-compare/pNN-design.png` and `pNN-page.png`. `node
+  scripts/design-compare-sheet.js` (`--from` and `--to` name other folders) puts each pair side by side, design left, into `docs/design/REFACTOR-52-compare/pNN.jpg`.
+  The spec asserts only that each screen opened. What was found is in [docs/REFACTOR-52.md](REFACTOR-52.md).
 - `npm run build:report-fonts` — `python3 scripts/build-report-fonts.py` (needs `pip install fonttools`): subsets Open Sans Regular and Bold
   for the leader report's PDF into `migration/src/assets/report-fonts/open-sans-report.js` (generated, committed, with the licence text
   beside it). Re-run only when the source TTFs or the ranges change; builds never need Python.

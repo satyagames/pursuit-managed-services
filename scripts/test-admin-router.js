@@ -138,5 +138,10 @@ describe('the admin page\'s addresses (lib/admin/router.ts, Prompt 45)', () => {
     assert.equal(router.tabKeyTarget('Home', 3, 4), 0);
     assert.equal(router.tabKeyTarget('End', 1, 4), 3);
     assert.equal(router.tabKeyTarget('Enter', 1, 4), null);
+    // (Prompt 52, Phase 4: a client's workspace lists its tabs down a sidebar, so there the up and down arrows move, and left and right do not.)
+    assert.equal(router.tabKeyTarget('ArrowDown', 3, 4, true), 0);
+    assert.equal(router.tabKeyTarget('ArrowUp', 0, 4, true), 3);
+    assert.equal(router.tabKeyTarget('ArrowRight', 0, 4, true), null);
+    assert.equal(router.tabKeyTarget('ArrowDown', 0, 4), null, 'a row of tabs keeps left and right');
   });
 });

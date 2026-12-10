@@ -20,6 +20,11 @@ export const ROOT = path.join(import.meta.dirname, '..', '..');
 export const realFetch = globalThis.fetch;
 export const DAY = '2026-10-11';
 export const measured = []; // [what, requests, budget] rows, printed at the end
+/**
+ * (Prompt 52, Phase 3, the owner's decision 3) Go live gives the day's session its own copy of the client's activities, under ids made from the
+ * session's: `mine('q-trivia-1')` is Kroger's first trivia question as the session of DAY holds it (another client's with `slug`).
+ */
+export const mine = (id, slug = 'kroger') => `${id}~${slug}-${DAY}`;
 
 // ---- Harness -------------------------------------------------------------------------------------
 

@@ -46,8 +46,8 @@ const person = (email, more = {}) => ({ key: email, email, name: email, loginNam
 const accessOf = (grants, more = {}) => ({ person: person('x@deloitte.com'), owner: false, legacy: false, user: row({ id: 'x@deloitte.com' }), assignments: grants, ...more });
 
 describe('schema version 5: three lists and two settings', () => {
-  it('the version is 9 (8 until Prompt 23, 7 until Prompt 21 Phase 5, 6 until its Phase 4, 5 until its Phase 3) and the three lists hold the columns of the brief, the access lists keyed by AppId', () => {
-    assert.equal(VERSION, 9);
+  it('the version is 10 (9 until Prompt 52 Phase 3, 8 until Prompt 23, 7 until Prompt 21 Phase 5, 6 until its Phase 4, 5 until its Phase 3) and the three lists hold the columns of the brief, the access lists keyed by AppId', () => {
+    assert.equal(VERSION, 10);
     const columns = (key) => Object.values(LISTS[key].fields).map((field) => field.column);
     assert.equal(LISTS.users.title, 'PMSUsers');
     assert.deepEqual(columns('users'), ['AppId', 'FullName', 'Email', 'LoginName', 'JobTitle', 'Status', 'Source', 'AddedBy']);
@@ -265,6 +265,22 @@ describe('AccessDenied and the write guard', () => {
     assert.doesNotThrow(() => guard('POST', `${at('qrtokens')}/items`, {}, { ClientId: 'c-kroger' }));
     assert.throws(() => guard('POST', `${at('qrtokens')}/items`, {}, { ClientId: 'c-other' }), AccessDenied);
     assert.throws(() => guard('POST', `${at('sections')}/items`, {}, { ClientId: 'c-other' }), AccessDenied);
+  });
+
+  it('whoever may plan a session may create the rows of its copy of the activities, and nothing more of them (Prompt 52, Phase 3)', () => {
+    // (The owner, 9 Dec 2026: planning a session writes the session's own copy of the client's template, so an Admin, who plans and has no
+    // content.edit, may CREATE activities, questions and options. Changing and deleting them stays content.edit's.)
+    for (const list of ['sections', 'questions', 'options']) {
+      assert.deepEqual(LIST_WRITES[list], { create: ['content.edit', 'clients.manage'], update: ['content.edit'], delete: ['content.edit'] }, list);
+    }
+    const guard = writeGuard(accessOf([grant('Admin', 'global')]), titles, { now: () => NOW });
+    assert.doesNotThrow(() => guard('POST', `${at('sections')}/items`, {}, { AppId: 'sec-a~s1', ClientId: 'c-kroger', SessionId: 's1' }));
+    assert.doesNotThrow(() => guard('POST', `${at('questions')}/items`, {}, { AppId: 'q-a~s1', SectionId: 'sec-a~s1' }));
+    assert.doesNotThrow(() => guard('POST', `${at('options')}/items`, {}, { AppId: 'o-a~s1', QuestionId: 'q-a~s1' }));
+    assert.throws(() => guard('POST', `${at('sections')}/items(4)`, { 'X-HTTP-Method': 'MERGE' }, { Title: 'Renamed' }), AccessDenied, 'an Admin does not edit an activity');
+    assert.throws(() => guard('POST', `${at('questions')}/items(4)`, { 'X-HTTP-Method': 'DELETE' }, undefined), AccessDenied, 'nor delete a question');
+    const leader = writeGuard(accessOf([grant('Leadership', 'global')]), titles, { now: () => NOW });
+    assert.throws(() => leader('POST', `${at('sections')}/items`, {}, { ClientId: 'c-kroger' }), AccessDenied, 'a role that neither plans nor edits creates none');
   });
 
   it('reads the change from a request to the local server the same way', () => {

@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { PIN, adminUrl, ds, startLocal, stopLocal, today, useServer, type Local } from './admin-local.js';
 import { plannedSession } from './today-support.js';
 import { themedSite, openParticipant, a11yPack, pageUrl, serveSharePoint, THEMES, type ThemeKey } from './a11y-support.js';
+import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
 
 // Phase 8, part C: the keyboard alone. The whole participant flow (Welcome, hub, a graded activity with a wrong try, Retry and a reveal, tiles, every
 // other kind of question, the finale), and in the admin the PIN gate, the tabs and Today -> Go live. At every stop: the green ring (3px solid
@@ -11,7 +12,7 @@ import { themedSite, openParticipant, a11yPack, pageUrl, serveSharePoint, THEMES
 
 const RING = ['solid', '3px', 'rgb(134, 188, 37)'];
 // Prompt 41: the admin page's ring is 2 px of its primary, #26890D, with the accent's glow outside it.
-const ADMIN_RING = ['solid', '2px', 'rgb(0, 89, 62)']; // (Prompt 45, D3: the design's primary, #00593E, is the ring)
+const ADMIN_RING = ['solid', '2px', 'rgb(18, 97, 63)']; // (the design's primary is the ring: #12613F since Prompt 52's v2 set, #00593E from Prompt 45)
 // (Prompt 45: on the black bar the ring is the bar's white, as the green would be under 3:1 against black; the contrast spec measures it.)
 const BAR_RING = ['solid', '2px', 'rgb(255, 255, 255)'];
 // (Prompt 50: Setup carries the admin page's sheets and its bar, so its rings are the admin page's.)
@@ -192,7 +193,7 @@ const buttonNamed = (page: Page, name: RegExp | string) => page.getByRole('butto
 for (const theme of ['kroger'] as ThemeKey[]) {
   test(`the whole participant flow, with the keyboard alone (${theme})`, async ({ page, browserName }) => {
     test.setTimeout(120_000);
-    const { fake, pack } = await themedSite({ theme });
+    const { fake, pack, session } = await themedSite({ theme });
     await openParticipant(page, fake);
     const keys = new Keys(page, browserName);
     const clientId = THEMES[theme].clientId;
@@ -279,7 +280,8 @@ for (const theme of ['kroger'] as ThemeKey[]) {
     expect(item).toBeTruthy();
     const stored = JSON.parse(String(item.ResponsesJson)) as { questionId: string }[];
     const everyQuestion = sections.flatMap((section) => questions(section.id));
-    expect(stored.map((answer) => answer.questionId).sort()).toEqual(everyQuestion.map((question) => question.id).sort());
+    // (Prompt 52, Phase 3: the session answers its own copy of the template, each id `<template id>~<session id>`.)
+    expect(stored.map((answer) => answer.questionId).sort()).toEqual(everyQuestion.map((question) => copyIdFor(question.id, session!.id)).sort());
   });
 }
 
@@ -358,7 +360,7 @@ test.describe('the admin, with the keyboard alone', () => {
     // Today reads what it shows, and its controls are off until it has. The walk below counts the Tab stops forwards and then backwards, so
     // it must start once they are on: a panel that finished loading between the two walks gave 3 stops one way and 9 the other (seen once
     // in 1,062 tests in Phase 10c-1, and never in 15 repeats; the race was in this test, not in the page).
-    await expect(page.locator('#today-client')).toBeEnabled();
+    await expect(page.getByTestId('today-date')).toBeEnabled(); // (Prompt 52: the client filter shows only with two clients that day; the date is off until Today has read)
     await keys.noTrap('Today');
 
     // The tab row is one Tab stop; the arrows walk it; Enter or the arrow opens a tab; the panel it opens is reached next.
@@ -368,22 +370,18 @@ test.describe('the admin, with the keyboard alone', () => {
     expect((await stopOf(page))?.name, 'focus stays on the tab that was opened').toBe('Clients');
     await page.keyboard.press('ArrowLeft');
     await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('#today-client')).toBeEnabled(); // (Today reads what it shows: its controls are off until it has)
+    await expect(page.getByTestId('today-date')).toBeEnabled(); // (Today reads what it shows: its controls are off until it has)
 
-    // Pick a client by typing its name in the open list (Prompt 47: the Client field is a listbox; Kroger's session is selected with it), and
-    // press Go live.
-    await keys.tabTo('Kroger', { max: 12 });
-    await page.keyboard.press('ArrowDown');
-    await expect(page.getByRole('listbox')).toBeVisible();
-    await page.keyboard.press('End');
-    await page.keyboard.type('Kro');
+    // Choose Kroger's session in the day's schedule (Prompt 52, v2 design page 3: the schedule's rows are buttons; the filter is a select-only
+    // combobox, pinned in today-pickers.spec.ts), and press Go live.
+    const row = page.locator(`.slots button.slot[data-session="kroger-${today}"]`);
+    await keys.tabTo(/Kroger/, { max: 16 });
+    await expect(row).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('listbox')).toHaveCount(0);
-    await expect(page.locator('#today-client')).toHaveText('Kroger');
-    await expect(page.locator('#today-client')).toBeFocused();
-    await expect(page.getByRole('button', { name: 'Go live', exact: true })).toBeEnabled(); // (it is off while Today checks that the client is ready)
-    await keys.enter('Go live', { max: 20 });
-    await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();
+    await expect(row).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByRole('button', { name: 'Go live', exact: true })).toBeEnabled(); // (it is off while Today checks that the session is ready)
+    await keys.enter('Go live', { max: 30 });
+    await expect(page.locator('section.selected')).toHaveAttribute('data-phase', 'live');
     await keys.noTrap('Today, live');
     await keys.enter('Lock', { max: 40 });
     await expect(page.getByRole('textbox', { name: 'PIN' })).toBeVisible();

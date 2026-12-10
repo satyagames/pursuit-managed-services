@@ -407,12 +407,12 @@ describe('Part 1: two columns and schema version 4', async () => {
   const { META, columnNamesAt, columnsOf } = await import('../migration/src/lib/schema/pms-schema-meta.js');
 
   it('PMSActivities.Kind (text) and PMSClientSessions.ConfidenceCheck (Yes/No) are read with every item, and the lists are version 4', () => {
-    assert.equal(VERSION, 9); // (Prompt 21 raised it again, and its Phases 3, 4 and 5, and Prompt 23: scripts/test-access.js, scripts/test-sessions-plan.js)
+    assert.equal(VERSION, 10); // (Prompt 21 raised it again, and its Phases 3, 4 and 5, Prompt 23, and Prompt 52's Phase 3: scripts/test-schema-10.js, scripts/test-access.js, scripts/test-sessions-plan.js)
     assert.deepEqual(LISTS.sections.fields.kind, { column: 'Kind', kind: 'text' });
     assert.deepEqual(LISTS.sessions.fields.confidenceCheck, { column: 'ConfidenceCheck', kind: 'yesno' });
-    assert.match(selectOf('sections'), /,Kind$/);
-    // (Prompt 21, Phase 3: version 6's five follow it, scripts/test-sessions-plan.js.)
-    assert.match(selectOf('sessions'), /,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate$/);
+    assert.match(selectOf('sections'), /,Kind,SessionId$/); // (Prompt 52, Phase 3: version 10's SessionId follows it)
+    // (Prompt 21, Phase 3: version 6's five follow it, scripts/test-sessions-plan.js; Prompt 52, Phase 3: and version 10's EndTime.)
+    assert.match(selectOf('sessions'), /,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime$/);
   });
 
   it('their meta: words, defaults, who reads and writes them, and since which version', () => {
@@ -435,7 +435,7 @@ describe('Part 1: two columns and schema version 4', async () => {
 });
 
 describe('Part 1: Setup brings a site of version 3 to version 4 (5 since Prompt 21) without losing anything', async () => {
-  const { PHASE_20_COLUMNS, PHASE_21_COLUMNS, PHASE_21C_COLUMNS, PHASE_21D_COLUMNS, PHASE_21E_COLUMNS, PHASE_21E_LISTS, PHASE_21_LISTS, PHASE_23_COLUMNS } = await import('./sharepoint-fake.js');
+  const { PHASE_20_COLUMNS, PHASE_21_COLUMNS, PHASE_21C_COLUMNS, PHASE_21D_COLUMNS, PHASE_21E_COLUMNS, PHASE_21E_LISTS, PHASE_21_LISTS, PHASE_23_COLUMNS, PHASE_52_COLUMNS } = await import('./sharepoint-fake.js');
   const { VERSION } = await import('../migration/src/lib/schema/pms-schema.js');
   const { create, markReady, planLines, showPlan, siteApi } = await import('../migration/src/lib/setup/provision.js');
   const { schemaSpecs } = await import('../migration/src/lib/setup/setup-checks.js');
@@ -450,7 +450,7 @@ describe('Part 1: Setup brings a site of version 3 to version 4 (5 since Prompt 
   async function versionThree() {
     // (Prompt 21: this build's settings item names version 5's two settings too, and its Phase 3 a session's four columns of version 6, so the site
     // keeps them while the records are written.)
-    const fake = createSharePointFake({ listsVersion: 3, keepColumns: [...PHASE_20_COLUMNS, ...PHASE_21_COLUMNS, ...PHASE_21C_COLUMNS, ...PHASE_21D_COLUMNS, ...PHASE_21E_COLUMNS, ...PHASE_23_COLUMNS] });
+    const fake = createSharePointFake({ listsVersion: 3, keepColumns: [...PHASE_20_COLUMNS, ...PHASE_21_COLUMNS, ...PHASE_21C_COLUMNS, ...PHASE_21D_COLUMNS, ...PHASE_21E_COLUMNS, ...PHASE_23_COLUMNS, ...PHASE_52_COLUMNS] });
     const restore = fake.install();
     const { page } = await pageOn(fake);
     fake.item('appsettings', 'default').SchemaVersion = VERSION;
@@ -458,13 +458,13 @@ describe('Part 1: Setup brings a site of version 3 to version 4 (5 since Prompt 
     const { session } = await page.activateClient('c-kroger', DAY);
     const track = await page.beginVisit(crypto.randomUUID(), session.id, 'c-kroger');
     await page.saveParticipantResponses({ trackId: track.id, sessionId: session.id, clientId: 'c-kroger', responses: [record('q-trivia-1', 'q-trivia-1-a', { correct: true })] });
-    fake.dropColumns([...PHASE_20_COLUMNS, ...PHASE_21_COLUMNS, ...PHASE_21C_COLUMNS, ...PHASE_21D_COLUMNS, ...PHASE_21E_COLUMNS, ...PHASE_23_COLUMNS]);
+    fake.dropColumns([...PHASE_20_COLUMNS, ...PHASE_21_COLUMNS, ...PHASE_21C_COLUMNS, ...PHASE_21D_COLUMNS, ...PHASE_21E_COLUMNS, ...PHASE_23_COLUMNS, ...PHASE_52_COLUMNS]);
     fake.item('appsettings', 'default').SchemaVersion = 3;
     fake.reset();
     return { fake, restore, session, track };
   }
 
-  it('the pages stop with PMS-LST-011; Show the plan names the two columns (and version 5\'s three lists and two settings, and version 6\'s four session columns) and nothing else; Create adds them; Mark ready raises 3 to 9', async () => {
+  it('the pages stop with PMS-LST-011; Show the plan names the two columns (and version 5\'s three lists and two settings, and version 6\'s four session columns) and nothing else; Create adds them; Mark ready raises 3 to 10', async () => {
     const { fake, restore, session, track } = await versionThree();
     try {
       const participant = await pageOn(fake);
@@ -482,9 +482,9 @@ describe('Part 1: Setup brings a site of version 3 to version 4 (5 since Prompt 
       const NEW_LISTS = [...PHASE_21_LISTS, ...PHASE_21E_LISTS];
       const newLists = NEW_LISTS.map((key) => titles[key]);
       assert.deepEqual(plan.columns.filter((item) => !newLists.includes(item.list)).map((item) => `${item.list}.${item.name}`).sort(),
-        [`${titles.sessions}.ConfidenceCheck`, `${titles.sessions}.StartTime`, `${titles.sessions}.Sequence`, `${titles.sessions}.Period`, `${titles.sessions}.PlannedDate`, `${titles.sections}.Kind`, `${titles.appsettings}.FiscalYearStartMonth`, `${titles.appsettings}.MinSample`, `${titles.visitorroster}.GuestGroup`, `${titles.clients}.Industry`, `${titles.clients}.Region`, `${titles.questions}.Criteria`, `${titles.visitorroster}.PictureUrl`].sort());
+        [`${titles.sessions}.ConfidenceCheck`, `${titles.sessions}.StartTime`, `${titles.sessions}.Sequence`, `${titles.sessions}.Period`, `${titles.sessions}.PlannedDate`, `${titles.sections}.Kind`, `${titles.appsettings}.FiscalYearStartMonth`, `${titles.appsettings}.MinSample`, `${titles.visitorroster}.GuestGroup`, `${titles.clients}.Industry`, `${titles.clients}.Region`, `${titles.questions}.Criteria`, `${titles.visitorroster}.PictureUrl`, `${titles.sections}.SessionId`, `${titles.sessions}.EndTime`, `${titles.visitorroster}.Industry`, `${titles.visitorroster}.Region`].sort());
       assert.deepEqual(plan.lists.map((item) => item.list ?? item.title ?? item.key), newLists);
-      assert.equal(plan.summary, '4 lists, 54 columns, 15 settings to create'); // (3, 37 and 10 until Prompt 21, Phase 5)
+      assert.equal(plan.summary, '4 lists, 58 columns, 16 settings to create'); // (3, 37 and 10 until Prompt 21, Phase 5; 54 columns and 15 settings until Prompt 52, Phase 3: the index on an activity's SessionId)
       assert.deepEqual(planLines(plan).filter((line) => !newLists.some((title) => line.startsWith(title)) && !line.startsWith('  ') && !/to create$/.test(line)),
         [`${titles.clients} (exists)`, `${titles.sessions} (exists)`, `${titles.sections} (exists)`, `${titles.questions} (exists)`, `${titles.appsettings} (exists)`, `${titles.visitorroster} (exists)`]);
       fake.reset();
@@ -492,10 +492,10 @@ describe('Part 1: Setup brings a site of version 3 to version 4 (5 since Prompt 
       assert.deepEqual(fake.writes().filter((entry) => !NEW_LISTS.includes(entry.list) && entry.list).map((entry) => `${entry.method} ${entry.list} ${entry.field ?? ''}`).sort(),
         // (Setup makes columns three lists at a time, so version 6's four interleave with the others.)
         // (Prompt 21, Phase 5: compared as a set; the clients' two columns move the others in the interleaving.)
-        ['POST appsettings FiscalYearStartMonth', 'POST appsettings MinSample', 'POST clients Industry', 'POST clients Region', 'POST questions Criteria', 'POST sections Kind', 'POST sessions ConfidenceCheck', 'POST sessions Period', 'POST sessions PlannedDate', 'POST sessions Sequence', 'POST sessions StartTime', 'POST visitorroster GuestGroup', 'POST visitorroster PictureUrl']);
+        ['POST appsettings FiscalYearStartMonth', 'POST appsettings MinSample', 'POST clients Industry', 'POST clients Region', 'POST questions Criteria', 'POST sections Kind', 'POST sessions ConfidenceCheck', 'POST sessions Period', 'POST sessions PlannedDate', 'POST sessions Sequence', 'POST sessions StartTime', 'POST visitorroster GuestGroup', 'POST visitorroster PictureUrl', 'MERGE sections SessionId', 'POST sections SessionId', 'POST sessions EndTime', 'POST visitorroster Industry', 'POST visitorroster Region'].sort());
       const ready = await markReady(api, titles, { check: () => page.checkSharePointSchema({ specs: schemaSpecs }) });
-      assert.deepEqual([ready.ready, ready.wrote, ready.words], [true, 'raised', 'Raised the lists from version 3 to version 9.']);
-      assert.equal(fake.item('appsettings', 'default').SchemaVersion, 9);
+      assert.deepEqual([ready.ready, ready.wrote, ready.words], [true, 'raised', 'Raised the lists from version 3 to version 10.']);
+      assert.equal(fake.item('appsettings', 'default').SchemaVersion, 10);
       // Nothing was lost, and the session made before reads as one without the check.
       const after = await pageOn(fake);
       const read = await after.page.getSession(session.id);
@@ -566,7 +566,9 @@ describe('Part 1: the sample check, and a new session\'s switch', () => {
         const { session } = await ds.activateClient('c-kroger', DAY);
         assert.equal(session.confidenceCheck, expected);
         assert.equal((await ds.getSession(session.id)).confidenceCheck, expected, 'and it is stored');
-        assert.equal(session.sectionIds.includes('sec-kroger-check'), withCheck, 'the check is one of the session\'s activities, as every activity of the client is');
+        // (Prompt 52, Phase 3, the owner's decision 3: the session has its own copy of the check, as of every activity of the client's template.)
+        assert.equal(session.sectionIds.includes(ds.copyIdFor('sec-kroger-check', session.id)), withCheck, 'the session\'s own copy of the check is one of its activities');
+        assert.ok(!session.sectionIds.includes('sec-kroger-check'), 'the template\'s check is not');
       } finally {
         restore();
       }
@@ -577,8 +579,11 @@ describe('Part 1: the sample check, and a new session\'s switch', () => {
 describe('Part 3: a returning guest resumes on the right step (lib/participant/boot.js)', async () => {
   const { bootParticipant } = await import('../migration/src/lib/participant/boot.js');
 
-  /** Kroger live with (or without) its check, a visit, and these answers saved. */
-  async function resumed({ withCheck = true, switchedOn = true, answers = [] } = {}) {
+  /**
+   * Kroger live with (or without) its check, a visit, and these answers saved. (Prompt 52, Phase 3: the session asks its own copy of the check, so
+   * `answers` is given `own`, which makes the session's id of a template's.)
+   */
+  async function resumed({ withCheck = true, switchedOn = true, answers: answersFor = () => [] } = {}) {
     const fake = createSharePointFake();
     const restore = fake.install();
     ds.configure({ sharePoint: fake.settings });
@@ -586,6 +591,7 @@ describe('Part 3: a returning guest resumes on the right step (lib/participant/b
     const { session } = await ds.activateClient('c-kroger', DAY);
     if (!switchedOn) await ds.updateSession(session.id, { confidenceCheck: false });
     const track = await ds.beginVisit(crypto.randomUUID(), session.id, 'c-kroger');
+    const answers = answersFor((id) => ds.copyIdFor(id, session.id));
     if (answers.length) await ds.saveParticipantResponses({ trackId: track.id, sessionId: session.id, clientId: 'c-kroger', responses: answers });
     try {
       return await bootParticipant(ds, { trackId: track.id, path: '/' });
@@ -599,8 +605,8 @@ describe('Part 3: a returning guest resumes on the right step (lib/participant/b
   });
 
   it('Before given: the hub; After given too: Thank you', async () => {
-    assert.equal((await resumed({ answers: [record(beforeId('q-kroger-check'), 'o-kroger-check-2')] })).destination, '/agenda');
-    assert.equal((await resumed({ answers: [record(beforeId('q-kroger-check'), 'o-kroger-check-2'), record(afterId('q-kroger-check'), 'o-kroger-check-4')] })).destination, '/thank-you');
+    assert.equal((await resumed({ answers: (own) => [record(beforeId(own('q-kroger-check')), own('o-kroger-check-2'))] })).destination, '/agenda');
+    assert.equal((await resumed({ answers: (own) => [record(beforeId(own('q-kroger-check')), own('o-kroger-check-2')), record(afterId(own('q-kroger-check')), own('o-kroger-check-4'))] })).destination, '/thank-you');
   });
 
   it('a client without a check, or a session with it switched off: the hub, as always', async () => {

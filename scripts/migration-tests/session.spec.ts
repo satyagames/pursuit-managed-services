@@ -3,6 +3,7 @@ import { sha256Hex } from '../../migration/src/lib/admin/sha256.js';
 import { localDate } from '../../migration/src/lib/admin/admin-today.js';
 import { newFake, pageUrl, seedAndGoLive, serveSharePoint, settingsOf, type Fake } from './sharepoint.js';
 import { axeCheck } from './a11y-support.js';
+import { brandPart, clientRow } from './workspace-support.js';
 
 // Prompt 19: a SharePoint sign-in that stops being accepted while the admin page is open, on the BUILT admin page against the mocked SharePoint
 // REST (scripts/sharepoint-fake.js: expireSession() refuses every /_api request with "Access denied" until renewSession()). Step B's hidden
@@ -58,7 +59,7 @@ test('a sign-in that stopped being accepted is renewed by the hidden frame: the 
   const fake = await site();
   const renewal = await serve(page, fake);
   await unlock(page);
-  await expect(page.locator('.client-card').filter({ hasText: 'Kroger' })).toBeVisible();
+  await expect(clientRow(page, 'Kroger')).toBeVisible();
   fake.reset();
   fake.expireSession();
   await openGuests(page);
@@ -77,7 +78,7 @@ test('a sign-in that cannot be renewed: one calm banner, no SharePoint words on 
   const fake = await site();
   const renewal = await serve(page, fake);
   await unlock(page);
-  await expect(page.locator('.client-card').filter({ hasText: 'Kroger' })).toBeVisible();
+  await expect(clientRow(page, 'Kroger')).toBeVisible();
   renewal.works = false;
   fake.expireSession();
   const focused = await page.evaluate(() => document.activeElement?.textContent ?? '');
@@ -106,7 +107,7 @@ test('Reload reloads; the banner does not reload by itself', async ({ page }) =>
   const fake = await site();
   const renewal = await serve(page, fake);
   await unlock(page);
-  await expect(page.locator('.client-card').filter({ hasText: 'Kroger' })).toBeVisible();
+  await expect(clientRow(page, 'Kroger')).toBeVisible();
   renewal.works = false;
   fake.expireSession();
   await openGuests(page);
@@ -122,7 +123,9 @@ test('unsaved Brand changes: the banner warns, offers to stay, and nothing is lo
   const fake = await site();
   const renewal = await serve(page, fake);
   await unlock(page, '#clients/kroger/brand');
-  await expect(page.getByRole('heading', { level: 3, name: 'Brand · Kroger' })).toBeVisible();
+  // (Prompt 52: Brand customization, its colours in Appearance.)
+  await expect(page.locator('#brand-title')).toHaveText('Brand customization');
+  await brandPart(page, 'Appearance');
   await page.getByLabel('Primary', { exact: true }).fill('#5B3A99');
   renewal.works = false;
   fake.expireSession();
@@ -134,14 +137,14 @@ test('unsaved Brand changes: the banner warns, offers to stay, and nothing is lo
   await banner(page).getByRole('button', { name: 'Stay on this page' }).click();
   await expect(banner(page)).toHaveCount(0);
   await expect(page.getByLabel('Primary', { exact: true })).toHaveValue(/#5b3a99/i);
-  await expect(page.getByRole('heading', { level: 3, name: 'Brand · Kroger' })).toBeVisible();
+  await expect(page.locator('#brand-title')).toHaveText('Brand customization');
 });
 
 test('the banner: axe finds nothing, its controls are reached with the keyboard, and Details opens with Enter', async ({ page }) => {
   const fake = await site();
   const renewal = await serve(page, fake);
   await unlock(page);
-  await expect(page.locator('.client-card').filter({ hasText: 'Kroger' })).toBeVisible();
+  await expect(clientRow(page, 'Kroger')).toBeVisible();
   renewal.works = false;
   fake.expireSession();
   await openGuests(page);
@@ -152,7 +155,7 @@ test('the banner: axe finds nothing, its controls are reached with the keyboard,
   await reload.focus();
   await expect(reload).toBeFocused();
   const box = await reload.boundingBox();
-  expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect(box!.height, "the design's 36 px button (D7)").toBeGreaterThanOrEqual(36);
   await page.keyboard.press('Tab');
   const summary = banner(page).locator('summary');
   await expect(summary).toBeFocused();

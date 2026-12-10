@@ -26,6 +26,10 @@
   // (The props object itself: the state reads each prop from it when it needs it.)
   // svelte-ignore state_referenced_locally
   const t = createClients(props);
+  /** (Prompt 52, Phase 5) Each client's sessions as its Sessions & team page last read them (every column), for Activities' picker; until then Clients' own read. */
+  let ownSessions = $state<Record<string, any[]>>({});
+  /** (Prompt 52, Phase 4; design page 17) The sidebar's icon for each tab of a client's workspace. */
+  const TAB_ICONS: Record<string, 'calendar' | 'list' | 'palette' | 'qr'> = { team: 'calendar', activities: 'list', brand: 'palette', guests: 'qr' };
 </script>
 
 {#snippet clientEditor()}
@@ -89,36 +93,45 @@
 {#if t.workspace}
   {@const client = t.workspace}
   {@const counts = t.rows.find((row) => row.client.id === client.id)}
-  <!-- Prompt 45 (design pages 5 to 17): a client's workspace, a page of its own: the way back, where it is, its name, and four tab cards. -->
+  {@const status = counts ? clientStatus(counts) : { kind: client.status === 'archived' ? 'archived' : 'active', word: client.status === 'archived' ? 'Archived' : 'Active' }}
+  {@const current = t.tabsOf.find((tab) => tab.id === t.view)}
+  <!-- Prompt 45 (design pages 5 to 17): a client's workspace, a page of its own. Prompt 52, Phase 4 (design page 17): the way back and the
+       client's tabs down a sidebar at the left; where it is, the client's name with its status, and its industry, region and short name. -->
   <section class="panel ws" aria-labelledby="workspace-heading">
-    <div class="ws__top">
-      <button class="link ws__back" type="button" onclick={() => t.write('#clients')}><Icon name="arrow-left" size={16} />Back to clients</button>
-      <Breadcrumb parts={[{ label: 'Clients', onclick: () => t.write('#clients') }, { label: client.name }, ...(t.editingSession && t.view === 'team' ? [{ label: 'Edit session' }] : [])]} />
-    </div>
-    <PageHead id="workspace-heading" headClass="ws__head" title={client.name} focusable bind:heading={t.workspaceHeading}
-      description="Plan this client's sessions and choose who runs them; a Producer starts a session on Today.">
-      {#snippet extra()}{#if client.id === t.liveClientId}<span class="chip chip--live" data-testid="ws-state">Live now</span>{:else if client.status === 'archived'}<span class="chip chip--amber" data-testid="ws-state">Archived</span>{/if}{/snippet}
-    </PageHead>
-    <div class="ws__tabs" role="tablist" aria-label="{client.name}">
-      {#each t.tabsOf as tab, index (tab.id)}
-        <button id="ws-tab-{tab.id}" class="ws__tab" type="button" role="tab" aria-selected={t.view === tab.id} tabindex={t.view === tab.id ? 0 : -1}
-          aria-controls={tab.id === 'activities' || tab.id === 'brand' ? `content-view-${tab.id}` : `ws-panel-${tab.id}`} data-view={tab.id}
-          onkeydown={(event) => t.onTabKey(event, index)} onclick={() => t.openTab(tab.id)}>
-          <span class="ws__name">{tab.label}{#if tab.id === 'activities' && counts}<span>{counts.activities}</span><span class="ws__live">{counts.liveActivities} live</span>{/if}{#if tab.id === 'brand' && t.brandUnsaved}<span class="ws__flag" data-testid="content-flag-brand"><span class="ws__dot" aria-hidden="true"></span>Unsaved changes</span>{/if}</span>
-          <span class="ws__meaning">{tab.meaning}</span>
-        </button>
-      {/each}
-    </div>
+    <aside class="ws__side" aria-label="Client workspace">
+      <button class="link ws__back" type="button" onclick={() => t.write('#clients')}><Icon name="arrow-left" size={16} />All clients</button>
+      <p class="ws__eyebrow">Client workspace</p>
+      <p class="ws__client">{client.name}</p>
+      <div class="ws__tabs" role="tablist" aria-label="{client.name}" aria-orientation="vertical">
+        {#each t.tabsOf as tab, index (tab.id)}
+          <button id="ws-tab-{tab.id}" class="ws__tab" type="button" role="tab" aria-selected={t.view === tab.id} tabindex={t.view === tab.id ? 0 : -1}
+            aria-controls={tab.id === 'activities' || tab.id === 'brand' ? `content-view-${tab.id}` : `ws-panel-${tab.id}`} data-view={tab.id}
+            onkeydown={(event) => t.onTabKey(event, index)} onclick={() => t.openTab(tab.id)}>
+            <Icon name={TAB_ICONS[tab.id]} size={18} />
+            <span class="ws__name">{tab.label}</span>
+            {#if tab.id === 'brand' && t.brandUnsaved}<span class="ws__flag" data-testid="content-flag-brand"><span class="ws__dot" aria-hidden="true"></span><span class="sr-only">Unsaved changes</span></span>{/if}
+          </button>
+        {/each}
+      </div>
+    </aside>
+    <div class="ws__main">
+      <Breadcrumb parts={[{ label: 'Clients', onclick: () => t.write('#clients') }, { label: client.name, onclick: t.view === 'team' && !t.editingSession ? undefined : () => t.openTab('team') }, ...(current ? [{ label: current.label }] : []), ...(t.editingSession && t.view === 'team' ? [{ label: 'Edit session' }] : [])]} />
+      <PageHead id="workspace-heading" headClass="ws__head" title={client.name} focusable bind:heading={t.workspaceHeading}
+        description={[client.industry, client.region, client.slug].filter(Boolean).join(' · ') || undefined}>
+        {#snippet extra()}<span class="chip ws__status" data-status={status.kind} data-testid="ws-state">{status.word}</span>{/snippet}
+      </PageHead>
     {#key client.id}
       {#if t.opened.includes('team')}
         <div id="ws-panel-team" role="tabpanel" aria-labelledby="ws-tab-team" hidden={t.view !== 'team'}>
-          <ClientWorkspace {client} clients={t.clients} access={t.access} onToast={t.onToast} onEditingSession={(on) => { t.editingSession = on; }} onReveal={() => { t.view = 'team'; }} onTags={(saved) => { t.clients = t.clients.map((one) => one.id === client.id ? { ...one, ...saved } : one); }} onEdit={() => t.openEditor(client)} />
+          <ClientWorkspace {client} clients={t.clients} access={t.access} onToast={t.onToast} onEditingSession={(on) => { t.editingSession = on; }} onReveal={() => { t.view = 'team'; }} onSessions={(rows) => { ownSessions = { ...ownSessions, [client.id]: rows }; }}
+            onActivities={t.tabsOf.some((tab) => tab.id === 'activities') ? (id) => t.write(workspaceHash(clientKey(client), 'activities', null, id)) : undefined} />
         </div>
       {/if}
       {#if t.opened.includes('activities') || t.opened.includes('brand')}
         <div hidden={t.view !== 'activities' && t.view !== 'brand'}>
           <AdminContent embedded access={t.access} onToast={t.onToast} adminName={t.adminName} view={t.view === 'brand' ? 'brand' : 'activities'} clientRequest={client.id}
-            rows={{ settings: t.settingsRows, clients: t.clients, sections: t.sections }} onView={(next) => t.write(workspaceHash(clientKey(client), next))} onBrandDirty={(dirty) => { t.brandUnsaved = dirty; }} />
+            rows={{ settings: t.settingsRows, clients: t.clients, sections: t.sections }} onView={(next) => t.write(workspaceHash(clientKey(client), next))} onBrandDirty={(dirty) => { t.brandUnsaved = dirty; }}
+            sessions={ownSessions[client.id] ?? t.sessions.filter((session) => session.clientId === client.id)} sessionRequest={t.session} onSession={(id) => t.write(workspaceHash(clientKey(client), 'activities', null, id))} />
         </div>
       {/if}
       {#if t.opened.includes('guests')}
@@ -127,6 +140,7 @@
         </div>
       {/if}
     {/key}
+    </div>
   </section>
 {:else}
 <div class="clients">
@@ -191,8 +205,8 @@
                 <td>{lastLiveWords(row.lastLive)}</td>
                 <td>
                   <span class="client-row__actions">
-                    <button class="btn" id="sessions-{client.id}" type="button" onclick={() => t.openClient(client)} disabled={t.busy}>Open workspace<span class="sr-only">: {client.name}</span><Icon name="chevron-right" size={16} /></button>
-                    {#if t.tabAllowedHere}<button class="btn" type="button" onclick={() => t.openEditor(client)} disabled={t.busy}>Edit<span class="sr-only">: {client.name}</span></button>{/if}
+                    <button class="btn" id="sessions-{client.id}" type="button" onclick={() => t.openClient(client)} disabled={t.busy} aria-label="Open workspace: {client.name}">Open workspace<Icon name="chevron-right" size={16} /></button>
+                    {#if t.tabAllowedHere}<button class="btn" type="button" onclick={() => t.openEditor(client)} disabled={t.busy} aria-label="Edit: {client.name}">Edit</button>{/if}
                     <!-- (Prompt 45: what the old row's buttons did is in the "···" menu; Archive, Restore and Delete still ask first.) -->
                     <MoreMenu label="More actions for {client.name}" items={[
                       ...workspaceTabsFor(t.access, client.id).map((id) => ({ label: WORKSPACE_TABS.find((tab) => tab.id === id)!.label, icon: 'chevron-right' as const, onclick: () => t.openClient(client, id) })),
@@ -340,7 +354,9 @@
   }
 
   .clients-list__scroll {
-    overflow-x: auto;
+  /* (Its own containing block, so a hidden header word stays inside the scrolled box and never widens the page.) */
+  position: relative;
+  overflow-x: auto;
   }
 
   .clients-grid {
@@ -421,12 +437,14 @@
     color: var(--adm-text-2);
   }
 
-  .client-row__status[data-status='active'] {
+  .client-row__status[data-status='active'],
+  .ws__status[data-status='active'] {
     background: var(--adm-primary-wash);
     color: var(--adm-primary);
   }
 
-  .client-row__status[data-status='live'] {
+  .client-row__status[data-status='live'],
+  .ws__status[data-status='live'] {
     background: var(--adm-primary-wash-2);
     color: var(--adm-primary);
   }
@@ -465,30 +483,44 @@
     color: var(--adm-danger);
   }
 
+  /* (Prompt 52, Phase 4; design page 17) The workspace: a 240 px sidebar on white from the bar to the foot, flush with the window's left edge,
+     and the page beside it. */
   .ws {
     display: grid;
-    gap: var(--adm-s5);
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: start;
+    margin: calc(-1 * var(--adm-s5)) 0 calc(-1 * var(--adm-s5)) calc(-1 * var(--adm-page-pad));
+    min-height: calc(100vh - var(--adm-bar-h));
   }
 
-  .ws__top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--adm-s5);
+  .ws__side {
+    position: sticky;
+    top: var(--adm-bar-h);
+    box-sizing: border-box;
+    display: grid;
+    align-content: start;
+    gap: var(--adm-s1);
+    min-height: calc(100vh - var(--adm-bar-h));
+    padding: var(--adm-s5) var(--adm-s4);
+    border-right: 1px solid var(--adm-line);
+    background: var(--adm-surface);
   }
 
-  /* (Design page 5: a green link, no box; 44 px high as a target.) */
+  /* (Design page 17: a green link with its arrow, no box; a rule under it.) */
   .ws__back {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
-    gap: var(--adm-s1);
-    padding: 0;
+    min-height: 2.25rem;
+    gap: var(--adm-s2);
+    padding: 0 0 var(--adm-s4);
+    margin-bottom: var(--adm-s4);
     border: 0;
+    border-bottom: 1px solid var(--adm-line);
     background: none;
     color: var(--adm-primary);
     font: inherit;
     font-weight: var(--fw-semibold);
+    text-align: left;
     cursor: pointer;
   }
 
@@ -496,16 +528,88 @@
     text-decoration: underline;
   }
 
-  /* (Prompt 45 recheck, design page 5: the trail on the Back link's line; the head's own 32 px under it is the grid's gap here.) */
-  .ws__top :global(.crumbs__list) {
+  .ws__eyebrow {
+    margin: 0;
+    color: var(--adm-text-2);
+    font-size: var(--adm-fs-head);
+    font-weight: var(--fw-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .ws__client {
+    margin: 0 0 var(--adm-s4);
+    font-size: var(--adm-fs-h2);
+    font-weight: var(--fw-bold);
+    overflow-wrap: anywhere;
+  }
+
+  .ws__tabs {
+    display: grid;
+    gap: var(--adm-s1);
+  }
+
+  .ws__tab {
+    display: flex;
+    align-items: center;
+    gap: var(--adm-s3);
+    min-height: 2.5rem;
+    padding: 0 var(--adm-s3);
+    border: 0;
+    border-radius: var(--adm-radius-sm);
+    background: transparent;
+    color: var(--adm-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .ws__tab:hover {
+    background: var(--adm-surface-2);
+  }
+
+  .ws__tab[aria-selected='true'] {
+    background: var(--adm-primary-wash);
+    color: var(--adm-primary);
+    font-weight: var(--fw-semibold);
+  }
+
+  .ws__name {
+    flex: 1;
+  }
+
+  .ws__flag {
+    display: inline-flex;
+    color: var(--adm-warn-ink);
+  }
+
+  .ws__dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .ws__main {
+    display: grid;
+    /* (One column that never grows past the page: a wide list scrolls in its own box, Phase 8.) */
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--adm-s5);
+    min-width: 0;
+    padding: var(--adm-s5) 0 var(--adm-s5) var(--adm-page-pad);
+  }
+
+  .ws__main :global(.crumbs__list) {
     margin: 0;
   }
 
+  /* (Design page 17: the name at 32 px with its status chip beside it, the industry, region and short name under both, a rule under the head.) */
   .ws :global(.ws__head) {
     margin-bottom: 0;
+    padding-bottom: var(--adm-s4);
+    border-bottom: 1px solid var(--adm-line);
   }
 
-  /* (Prompt 45 recheck, design page 5: the name, with its Live now or Archived chip beside it, and the line of words under both.) */
   .ws :global(.ws__head > div:first-child) {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -513,9 +617,15 @@
     gap: var(--adm-s1) var(--adm-s3);
   }
 
+  .ws :global(.ws__head h1),
+  .ws :global(.ws__head h2) {
+    font-size: var(--adm-fs-heading);
+  }
+
   .ws :global(.ws__head > div:first-child > p) {
     grid-column: 1 / -1;
     grid-row: 2;
+    margin: 0;
   }
 
   .ws :global(.ws__head > div:first-child > .chip) {
@@ -524,72 +634,26 @@
     justify-self: start;
   }
 
-  .ws__tabs {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-    border-bottom: 1px solid var(--adm-primary);
-  }
+  @media (max-width: 899px) {
+    .ws {
+      grid-template-columns: minmax(0, 1fr);
+      margin-inline: 0;
+    }
 
-  .ws__tab {
-    display: grid;
-    gap: var(--adm-s1);
-    margin-bottom: -1px;
-    padding: var(--adm-s3) var(--adm-s4);
-    border: 0;
-    border-bottom: 2px solid transparent;
-    border-radius: var(--adm-radius) var(--adm-radius) 0 0;
-    background: transparent;
-    color: var(--adm-ink);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
+    .ws__side {
+      position: static;
+      min-height: 0;
+      border-right: 0;
+      border-bottom: 1px solid var(--adm-line);
+    }
 
-  .ws__tab + .ws__tab {
-    box-shadow: -1px 0 0 var(--adm-line-soft);
-  }
+    .ws__tabs {
+      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    }
 
-  .ws__tab:hover {
-    background: linear-gradient(var(--adm-primary-wash-2), transparent);
-  }
-
-  .ws__tab[aria-selected='true'] {
-    border-bottom-color: var(--adm-primary);
-    background: linear-gradient(var(--adm-surface), var(--adm-bg));
-  }
-
-  .ws__name {
-    display: flex;
-    gap: var(--adm-s2);
-    font-weight: var(--fw-semibold);
-  }
-
-  .ws__tab[aria-selected='true'] .ws__name {
-    color: var(--adm-primary);
-  }
-
-  .ws__live {
-    margin-left: auto;
-    color: var(--adm-primary);
-  }
-
-  .ws__meaning {
-    color: var(--adm-text-2);
-  }
-
-  .ws__flag {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--adm-s1);
-    color: var(--adm-warn-ink);
-    font-size: var(--adm-fs-label);
-  }
-
-  .ws__dot {
-    width: 0.6rem;
-    height: 0.6rem;
-    border-radius: 50%;
-    background: currentColor;
+    .ws__main {
+      padding-inline-start: 0;
+    }
   }
 
   .mono {

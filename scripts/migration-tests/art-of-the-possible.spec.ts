@@ -5,6 +5,7 @@ import { sha256Hex } from '../../migration/src/lib/admin/sha256.js';
 import { localDate } from '../../migration/src/lib/admin/admin-today.js';
 import { encodeAnswer } from '../../migration/src/lib/participant/aop-answer.js';
 import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
+import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
 
 // Prompt 23: Art of the Possible and a guest's picture in the BUILT pages, on an iPad's viewport, against the mocked SharePoint REST, in Chromium and WebKit (the engine of every iPad
 // browser; Firefox does not start on the development machine). A guest rates by keyboard and sends only at none left; a reload keeps the draft; 25 rows by 6 criteria scroll under a header
@@ -92,10 +93,10 @@ test.describe('the guest', () => {
     await send(page).click();
     await expect(page.getByRole('heading', { name: /Nice work/ })).toBeVisible();
     const [record] = saved(fake);
-    expect(record.questionId).toBe('q-aop');
+    expect(record.questionId).toBe(copyIdFor('q-aop', `acme-${today}`)); // (Prompt 52, Phase 3: the session's own copy)
     expect(record.correct).toBeNull();
     expect(record.attempts).toBe(1);
-    expect(record.answer).toEqual(encodeAnswer({ [optionIds[0]]: { [criteria[0].id]: 1, [criteria[1].id]: 2 }, [optionIds[1]]: { [criteria[1].id]: 3, [criteria[0].id]: 1 } }));
+    expect(record.answer).toEqual(encodeAnswer({ [copyIdFor(optionIds[0], `acme-${today}`)]: { [criteria[0].id]: 1, [criteria[1].id]: 2 }, [copyIdFor(optionIds[1], `acme-${today}`)]: { [criteria[1].id]: 3, [criteria[0].id]: 1 } }));
     // A returning guest sees what they sent, and may change it: the first answer stands.
     await page.getByRole('button', { name: 'Change my ratings' }).click();
     await expect(progress(page)).toHaveAttribute('aria-valuenow', '4');
@@ -216,7 +217,11 @@ test.describe('the admin page', () => {
     const { fake } = await site();
     await admin(page, fake, 'guests');
     await expect(page.getByTestId('guest-pictures-line')).toHaveText('0 of 2 have a picture.');
-    await page.getByRole('button', { name: 'Add picture' }).first().focus();
+    // (Prompt 52, the v2 design page 9: a guest's picture is chosen in the guest's drawer, opened by Edit guest.)
+    const drawer = page.getByTestId('guest-drawer');
+    const pictureButton = drawer.getByRole('button', { name: /^(Choose file|Change picture)$/ });
+    await page.getByRole('button', { name: /^Edit guest / }).first().click();
+    await pictureButton.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByTestId('guest-picture');
     await expect(dialog).toContainText('Only add a picture if the guest agreed.');
@@ -246,7 +251,7 @@ test.describe('the admin page', () => {
     const row = fake.lists.get('visitorroster')?.find((each: { PictureUrl?: string }) => each.PictureUrl);
     expect(row.PictureUrl).toContain(stored[0][0].split('/').pop());
     await page.screenshot({ path: `${shots}guests.png` });
-    await page.getByRole('button', { name: 'Replace picture' }).click();
+    await pictureButton.click();
     await page.getByRole('button', { name: 'Remove picture' }).click();
     await expect(page.getByTestId('guest-pictures-line')).toHaveText('0 of 2 have a picture.');
     expect([...fake.files.keys()].some((name) => name.includes('/g-'))).toBe(false);
@@ -269,7 +274,7 @@ test.describe('the admin page', () => {
     expect((await new AxeBuilder({ page }).include('.content-editor').analyze()).violations.map((each) => each.id)).toEqual([]);
     await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
     await expect(page.getByText('Art of the Possible: 3 sub-processes by 5 criteria')).toBeVisible();
-    const question = fake.lists.get('questions')?.find((row: { QuestionType: string; AppId: string }) => row.QuestionType === 'art-of-the-possible' && row.AppId !== 'q-aop');
+    const question = fake.lists.get('questions')?.find((row: { QuestionType: string; AppId: string }) => row.QuestionType === 'art-of-the-possible' && !row.AppId.startsWith('q-aop')); // (Prompt 52, Phase 3: not the seeded one, nor the session's copy of it)
     expect(JSON.parse(question.Criteria).map((each: { direction: string }) => each.direction)).toEqual(['against', 'favours', 'favours', 'against', 'favours']);
     expect(JSON.parse(question.OptionIds).length).toBe(3);
   });
@@ -277,10 +282,11 @@ test.describe('the admin page', () => {
   test('Results: the heat map, an opened row with who said High and their picture; Hide names takes both away; the wall shows neither', async ({ page }) => {
     const { fake, session, optionIds, criteria } = await site();
     await onSite(fake, (ds) => ds.updateVisitor('v-1', { pictureUrl: `https://americas.internal.deloitteonline.com/sites/CreativeExpCOE/PMSClientImages/${FACE_NAME}` }));
-    const answer = encodeAnswer(Object.fromEntries(optionIds.map((id) => [id, Object.fromEntries(criteria.map((each) => [each.id, 3]))])));
+    // (Prompt 52, Phase 3: the session answers its own copy of the question and its rows.)
+    const answer = encodeAnswer(Object.fromEntries(optionIds.map((id) => [copyIdFor(id, session), Object.fromEntries(criteria.map((each) => [each.id, 3]))])));
     for (const [at, name] of ['Priya Rao', 'Ben Carter'].entries()) {
       fake.add('tracks', { Title: `t${at}`, AppId: `t${at}`, SessionId: session, ClientId: 'c-acme', JoinedVia: 'qr', VisitorId: `v-${at + 1}`, ParticipantName: name, CreatedAt: '2026-10-30T09:00:00Z' });
-      fake.add('responses', { Title: `t${at}`, AppId: `t${at}`, TrackId: `t${at}`, SessionId: session, ClientId: 'c-acme', ResponsesJson: JSON.stringify([{ questionId: 'q-aop', answer, firstAnswer: answer, attempts: 1, correct: null, answeredAt: '2026-10-30T09:10:00Z' }]) });
+      fake.add('responses', { Title: `t${at}`, AppId: `t${at}`, TrackId: `t${at}`, SessionId: session, ClientId: 'c-acme', ResponsesJson: JSON.stringify([{ questionId: copyIdFor('q-aop', session), answer, firstAnswer: answer, attempts: 1, correct: null, answeredAt: '2026-10-30T09:10:00Z' }]) });
     }
     await page.route(`**/${FACE_NAME}`, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') }));
     await admin(page, fake, 'results');

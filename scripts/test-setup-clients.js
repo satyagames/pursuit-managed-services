@@ -146,8 +146,12 @@ describe('Clients on the mocked SharePoint (Prompt 50, Phase C)', () => {
     const order = fake.writes().map((entry) => (/\/recycle\(\)/.test(entry.path) ? 'picture' : entry.list));
     const first = (name) => order.indexOf(name);
     const last = (name) => order.lastIndexOf(name);
-    assert.ok(last('sessions') < first('options'), 'the sessions before the content');
-    assert.ok(last('options') < first('questions') && last('questions') < first('sections'), 'options, questions, then activities');
+    // (Prompt 52, Phase 3: a session owns its copy of the activities, which goes with the session's data, before the session item. What is left of the
+    // content after the last session is the client's template: options, questions, then activities.)
+    const template = order.slice(last('sessions') + 1);
+    assert.ok(order.slice(0, last('sessions')).includes('sections'), 'the sessions\' own activities go with the sessions\' data');
+    assert.ok(template.includes('options') && template.includes('questions') && template.includes('sections'), 'the sessions before the template\'s content');
+    assert.ok(template.lastIndexOf('options') < template.indexOf('questions') && template.lastIndexOf('questions') < template.indexOf('sections'), 'options, questions, then activities');
     assert.ok(last('sections') < first('picture') && last('picture') < first('clients'), 'then the pictures, then the client');
     assert.equal(order.at(-1), 'clients');
   });

@@ -9,7 +9,7 @@ SharePoint lists: no server to run, nothing to install on the devices, nothing l
 | **What it is** | A tool for running a hosted workshop or client visit: planned sessions, guided activities, live results, exports |
 | **Who uses it** | Guests, producers (facilitators), admins, designers, leadership, and the developer who owns the SharePoint site |
 | **Where it runs** | Three single-file pages (`index.html`, `admin.html`, `setup.html`) in a SharePoint document folder, using each person's own SharePoint sign-in |
-| **Where data lives** | Sixteen SharePoint lists and one picture library on the same site (schema version 9) |
+| **Where data lives** | Sixteen SharePoint lists and one picture library on the same site (schema version 10) |
 | **Built with** | Svelte 5, TypeScript, Vite, Tailwind CSS 4; tested with Node's test runner, Playwright and axe |
 
 ## How to read this document
@@ -146,8 +146,8 @@ opens. On a laptop the page uses the whole screen.
 
 | Tab | For | What is on it | Roles |
 |---|---|---|---|
-| **Today** | Running the day | Pick a **client** and a **session** from two lists (Live first, then Upcoming, then others, each shown as "Session name \| date and time" with a status such as "Live \| 20 participants"); see what is not ready; **Go live** (checked: it says "Verified" only when SharePoint confirms what guests now see); End and Reopen; staff sign-in or guests with QR codes; sequential or open activities; the **Animations** switch; the participant link and its QR; the live session's state. | Producer, Super admin |
-| **Clients** | Setting a client up | The **client list** (name, Active or archived, Industry and Region tags, activity counts, last live date, **Live now**, paging, **Add client**). Opening a client opens its **workspace** with four tabs: **Session and team**, **Activities**, **Brand**, **Guests & QR** (below). Admins can archive and edit a client. | Admin, Producer, Designer, Super admin (each sees their own clients) |
+| **Today** | Running the day | A **day schedule** (Live now, Upcoming, Ended; each session's time range, such as "9:30 – 10:00 AM CT"), an **All clients** filter and a date navigator, four counts for the day; choose a session to see what is not ready; **Go live** (checked: it says "Verified" only when SharePoint confirms what guests now see); End and Reopen; staff sign-in or guests with QR codes; sequential or open activities; the **Animations** switch; the participant link and its QR; the live session's state. | Producer, Super admin |
+| **Clients** | Setting a client up | The **client list** (name, Active or archived, Industry and Region tags, activity counts, last live date, **Live now**, paging, **Add client**). Add and Edit client are drawers (Industry is one of Deloitte's six). Opening a client opens its **workspace**: a sidebar with **Sessions & team**, **Activities**, **Brand customization** and **Guests & QR** (below). Admins can archive and edit a client. | Admin, Producer, Designer, Super admin (each sees their own clients) |
 | **Results** | Reading the outcome | Every session, newest first, with its people and progress; the **Live results** page; the **Live display** and its full-screen **wall**; downloads; the **Leadership dashboard**; **Delete session** (permanent, after a warning, never the live one). | Producer, Leadership, Super admin |
 | **People** | Access | Add a person, give and remove roles, turn access on or off, see each person's history of changes, **Check site access**, **Reporting settings**. | Super admin (Admin may be allowed to add people) |
 
@@ -155,12 +155,14 @@ opens. On a laptop the page uses the whole screen.
 
 | Workspace tab | What it holds |
 |---|---|
-| **Session and team** | **Client details** (name, slug, Industry, Region, edit); **Sessions**: a table of the client's sessions (date and time, title, period, status, team) with **Add session** and **Edit** (an upcoming session's date, time and title; a live one's title; an ended one's date and time only after a confirmation that says the results move to another period); the **team**: who may work on the client and, optionally, on a single session. |
-| **Activities** | The client's activities and questions: edit a question where it stands, copy activities from another client, duplicate, reorder, picture tiles, and a preview. |
-| **Brand** | **Brand Studio**: colours checked for contrast, a logo, a hero and a background picture (cropped and compressed in the browser), previewed on real participant screens at real device sizes, an Animations switch, and a preview of an activity in this look. |
-| **Guests & QR** | Add or paste guest names, generate single-use QR codes, show one as a card (Copy link, Download PNG), print a sheet of cards, and a list of recent app entries. |
+| **Sessions & team** | Two counts, the live line; **Sessions**: a table of the client's sessions (date and time with the **end time**, title, period, status, team, View activities) with **Add session** and **Edit** as drawers (an upcoming session's date, times and title; a live one's title; an ended one's date and time only after a confirmation that says the results move to another period); **Team access**: who may work on the client and, optionally, on a single session, with Add team member and Edit access as drawers. |
+| **Activities** | **Each session owns its activities** (schema 10): a Session picker (each session, and the **Client template** a new session copies), the order with each activity's detail, Add and Edit activity and question as drawers (all seven question types), **Reorder** (saved once), delete dialogs, **Save to client template**, and a preview. Editing one session never changes another. |
+| **Brand customization** | Two parts: **Assets** (hero badge, client logo, background, cropped and compressed in the browser) and **Appearance** (colours, the logo plate, contrast checks, the Animations switch), with the **participant preview** at real device sizes, Copy brand from another client, and a preview of an activity in this look. |
+| **Guests & QR** | Add and Edit guest as a drawer (name, group, **Industry** and **Region**), paste a list, a search and a status filter, generate single-use QR codes, show one in a dialog (Copy link, Download PNG, Print), a "···" menu (Replace, Disable, Delete QR code), print a sheet of cards, and a list of recent app entries. |
 
-Every tab opens the same way: its icon and title, one sentence on what it is for, and at most one main action in deep green; low-priority blocks are folded.
+Every screen opens the same way: its title, one sentence on what it is for, and at most one main action in green. Since Prompt 52 the admin page follows the
+design's v2 look (`docs/design/PMS-Admin-v2-designs.pdf`): Inter, 12 to 14 px text and 36 px buttons (decision D7); the participant page keeps its 16 px
+text and 44 px targets.
 
 ### Setup page: `setup.html`
 
@@ -314,7 +316,7 @@ More, with sequence diagrams: [docs/DATA-FLOW.md](docs/DATA-FLOW.md).
 |---|---|---|
 | UI | Svelte with TypeScript | `svelte` ^5.57.2, `typescript` ^5.9.3 |
 | Build | Vite, with `vite-plugin-singlefile` (each page one HTML file) | `vite` ^8.3.4, `vite-plugin-singlefile` ^2.3.3 |
-| Styles | Tailwind CSS 4 and design tokens; Open Sans embedded in every page | `tailwindcss` ^4.3.3 |
+| Styles | Tailwind CSS 4 and design tokens; Open Sans embedded in every page, Inter (four weights) in the admin page and Setup | `tailwindcss` ^4.3.3 |
 | Routing | `svelte-spa-router` (hash routes) | ^5.1.1 |
 | Exports | jsPDF, PptxGenJS (admin page only, loaded on first use) | `jspdf` ^4.2.1, `pptxgenjs` ^4.0.1 |
 | Other | lean-qr (QR codes), canvas-confetti | `lean-qr` ^2.7.4, `canvas-confetti` 1.9.4 |
@@ -361,7 +363,7 @@ The full list and the reasons: [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/
 
 ## SharePoint at a glance
 
-Sixteen lists and one picture library, schema version 9. Every column is described in [SHAREPOINT-LISTS.md](SHAREPOINT-LISTS.md) (generated from the
+Sixteen lists and one picture library, schema version 10. Every column is described in [SHAREPOINT-LISTS.md](SHAREPOINT-LISTS.md) (generated from the
 schema); setting up, the settings file and what SharePoint does are in [docs/SHAREPOINT.md](docs/SHAREPOINT.md).
 
 | List | Holds |
@@ -448,8 +450,8 @@ A short checklist for a producer. Everything is on the admin page.
 **The day before**
 - [ ] The client exists, with its logo, colours and welcome line (**Clients › the client › Brand**).
 - [ ] The activities are what you want, in order, and previewed (**Activities**).
-- [ ] The session is planned with the right date, start time and title (**Session and team › Add session**, **Edit** to correct it).
-- [ ] The team is right (**Session and team › team**).
+- [ ] The session is planned with the right date, start time and title (**Sessions & team › Add session**, **Edit** to correct it).
+- [ ] The team is right (**Sessions & team › Team access**).
 - [ ] Guests are added and QR codes made if you use personal codes (**Guests & QR**); sheets are printed.
 - [ ] The iPads are charged, on the venue's Wi-Fi and locked to the browser (Guided Access).
 
@@ -501,7 +503,7 @@ the top of [QA-TESTING.md](QA-TESTING.md).
 | "Your sign-in has expired" | The SharePoint session ended. | Reload and sign in; unsaved answers are kept. |
 | Admin or Setup: "Your SharePoint sign-in needs refreshing. Reload this page to carry on." | SharePoint stopped accepting the tab's sign-in (often after the tab sat idle or the network changed) and the page could not renew it. | Press **Reload** (save unsaved work first if the banner warns). If it returns after the same time every day, a tenant policy ends sessions: [docs/SHAREPOINT.md](docs/SHAREPOINT.md#sessions-tokens-and-the-403). Send **Details** to IT. |
 | "Your account cannot read PMSClients. Ask the site owner for Contribute access to the PMS lists." (or "change", or another list) | The account is signed in, and that list refuses it. | A site owner gives the account Contribute on the PMS lists; nothing is wrong with the page. |
-| Participants still see the old client | Their page looks every 20 s (60 s on a question). | Wait, or reload. After a Brand Studio save, reload open pages. |
+| Participants still see the old client | Their page looks every 20 s (60 s on a question). | Wait, or reload. After a Brand save, reload open pages. |
 | Two iPads overwrite each other | They share one sign-in in staff mode. | Use guests with personal QR codes. |
 | "Answers could not be read" on Results | One answer item was edited by hand and is not valid JSON. | Fix or delete that item in PMSParticipantAnswers. |
 | Printed QR codes do not work | The files moved to another folder. | Print the codes again from the new folder. |
@@ -620,5 +622,5 @@ Proposals, not features: nothing below exists yet. Size: S (days), M (a week or 
 
 The repository is private (`"private": true`) and carries no licence file: it is for internal Deloitte use. The open-source libraries in the pages are
 listed with their licences in `THIRD-PARTY-NOTICES.txt` of each release package (`npm run build:notices`); Open Sans is under the Apache License 2.0
-(its text is beside the inlined fonts, in `migration/src/assets/fonts/`). Deloitte's brand files and logos in `public/assets/` are Deloitte's, under its
+and Inter under the SIL Open Font License 1.1 (their texts are beside the inlined fonts, in `migration/src/assets/fonts/`). Deloitte's brand files and logos in `public/assets/` are Deloitte's, under its
 brand terms; client logos are supplied for this internal app only and must not be redrawn or reused; the dummy pictures of the local site are never committed.

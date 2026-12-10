@@ -171,7 +171,7 @@
         {/if}
       </div>
 
-      <div class="today__side">
+      <div class="today__side" use:stickyIfFits>
         {#if !t.target}
           <section class="card-panel side__empty" aria-labelledby="details-heading">
             <h3 id="details-heading">Session details</h3>
@@ -250,7 +250,7 @@
               <h3 id="share-heading">Share session</h3>
               <p class="muted card-sub">These links are for {sessionName(t.target, t.client?.name ?? '')} only.</p>
             </div>
-            <TodayShare sessionId={t.target.id} shareUrl={t.shareUrl} live={t.phase === 'live'} onLive={() => props.onLiveDisplay(t.target!.id)} onToast={props.onToast} />
+            <TodayShare sessionId={t.target.id} name={sessionName(t.target, t.client?.name ?? '')} shareUrl={t.shareUrl} live={t.phase === 'live'} onLive={() => props.onLiveDisplay(t.target!.id)} onToast={props.onToast} />
           </section>
         {/if}
       </div>
@@ -323,26 +323,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--adm-s2);
-  }
-
-  /* (The design's 36 px buttons, D7; the rest of the admin page's take them in Phase 8's sweep.) */
-  .today :global(.btn) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--adm-s2);
-    min-height: var(--adm-control-h);
-    padding: 0 var(--adm-s4);
-    border-color: var(--adm-line);
-    font-size: var(--adm-fs-body);
-  }
-
-  .today :global(.btn--primary) {
-    border-color: var(--adm-primary);
-  }
-
-  .today :global(.btn--danger) {
-    border-color: var(--adm-danger);
   }
 
   .datenav .datenav__step {
@@ -592,6 +572,11 @@
 
   .empty p {
     margin: 0;
+  }
+
+  /* (D7's least target, 32 px, as the Previous links: the link stands on its own line, not inside a sentence.) */
+  .empty .link {
+    min-height: 32px;
   }
 
   .empty strong {

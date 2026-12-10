@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as ds from '../../migration/src/lib/data/dataService.js';
 import { sharePointFolderPath } from '../deployment-config.js';
+import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
 
 // The two seeded clients, end to end: the BUILT participant page against the REAL local server
 // (server/index.js) running on a scratch copy of server/data. No synthetic fixture: what is on the
@@ -202,8 +203,10 @@ test('Kroger: the mockup. Its palette, its event title, its activities in order,
   const [track] = await ds.listClientTracks(session.id);
   const own = await ds.getParticipantResponses(track.id);
   expect(own).toMatchObject({ trackId: track.id, sessionId: `kroger-${DAY}`, clientId: 'c-kroger' });
-  expect(own.responses.map((record: { questionId: string }) => record.questionId)).toEqual(['q-trivia-1', 'q-trivia-2', 'q-trivia-3', 'q-trivia-4', 'q-trivia-5', 'q-brand-1']);
-  expect(own.responses.at(-1)).toMatchObject({ firstAnswer: 'o-brand-1-c', answer: 'o-brand-1-b', attempts: 2, correct: false });
+  // (Prompt 52, Phase 3: the session's own copies of the template, each id `<template id>~<session id>`.)
+  const mine = (id: string) => copyIdFor(id, session.id);
+  expect(own.responses.map((record: { questionId: string }) => record.questionId)).toEqual(['q-trivia-1', 'q-trivia-2', 'q-trivia-3', 'q-trivia-4', 'q-trivia-5', 'q-brand-1'].map(mine));
+  expect(own.responses.at(-1)).toMatchObject({ firstAnswer: mine('o-brand-1-c'), answer: mine('o-brand-1-b'), attempts: 2, correct: false });
 
   // The Live display (the Master screen's successor, in the admin page) tallies those answers through the one reader.
   await page.goto(`${sharePointFolderPath}/admin.html#live-display/${session.id}`);

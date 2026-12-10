@@ -15,12 +15,19 @@
   import PageHead from './ui/PageHead.svelte';
   import Fold from './ui/Fold.svelte';
   import MoreMenu from './MoreMenu.svelte';
+  import Drawer from './ui/Drawer.svelte';
+  import Modal from './ui/Modal.svelte';
+  import ConfirmDialog from './ui/ConfirmDialog.svelte';
+  import { INDUSTRIES } from '../lib/schema/industries.js';
+  import {
+    STATUS_FILTERS, chipWord, deleteCodeLead, deleteGuestCode, filterGuests, generateWords, guestChanges, guestFields, guestProblems, liveWords, needWords, qrLine, showingWords,
+  } from '../lib/admin/guests-view.js';
   import { loadGuestState, refreshGuestState, type GuestState, type GuestToken, type GuestVisitor } from '../lib/admin/adminData.js';
   import { copyText, participantPageUrl, qrImage, todayHash } from '../lib/admin/admin-links.js';
   import { isAccessDenied } from '../lib/access/access-denied.js';
   import { reachOf, readQueries } from '../lib/access/scope.js';
   import {
-    MAX_GUEST_GROUP, MAX_GUEST_NAME, completedTrackIds, csvFileName, guestGroups, guestKey, guestRows, guestsCsv, inGroup, parseGuestList, parseGuestNames, pasteSummary, printCards, statusCounts, tidyGroup,
+    MAX_GUEST_GROUP, MAX_GUEST_NAME, completedTrackIds, csvFileName, guestGroups, guestKey, guestRows, guestsCsv, parseGuestList, pasteSummary, printCards, statusCounts,
   } from '../lib/admin/admin-content.js';
 
   type QrDisplay = { visitor: GuestVisitor; url: string; image: string };
@@ -38,18 +45,31 @@
     onPrint: () => void;
   } = $props();
 
+  // (Prompt 52, Phase 7; design pages 38 to 44) The head with Add guest, the live banner with Export CSV and Print QR sheet, four counts, then the
+  // Guest list: its line and Generate missing codes, a search and a status filter, and the rows (Guest, Group, QR status, Show or Generate QR,
+  // Edit guest and "···": Copy link, Download PNG, Print, Replace code, Delete QR code, Disable). Add and Edit guest are a drawer (name, group,
+  // Industry and Region, picture), the QR code a dialog, Delete QR code a dialog. Paste a list stays, in a drawer of its own.
   // Guests and QR works on the session that is live. A personal code can only be made for the live
   // session (provisionQrToken and provisionGuestCodes refuse any other), and the live session is the
   // one Today governs. Every status here is read from the roster, the codes, the tracks and the answers.
   let guestState = $state<GuestState | null>(null);
+  /** The guest drawer: Add guest, or Edit guest of one guest; its fields. */
+  let form = $state<{ mode: 'add' } | { mode: 'edit'; visitor: GuestVisitor } | null>(null);
   let visitorName = $state('');
+  let visitorIndustry = $state('');
+  let visitorRegion = $state('');
+  /** The group select's "New group" was chosen: the field for its name shows. */
+  let newGroup = $state(false);
+  let submitted = $state(false);
+  let pasteDrawer = $state(false);
+  let statusFilter = $state('');
+  let howOpen = $state(false);
+  /** Delete QR code's dialog: the guest, and the code. */
+  let deletingCode = $state<{ visitor: GuestVisitor; code: GuestToken } | null>(null);
   let pasted = $state('');
-  /** Add many at once: the person opens and shuts it; it opens by itself only to hand back names that were not added. */
-  let pasteOpen = $state(false);
   /** A guest's group (Prompt 21, Phase 4): for the one added, and for each pasted line that names none; and the group the list is narrowed to. */
   let visitorGroup = $state('');
   let pasteGroup = $state('');
-  let groupFilter = $state('');
   let qrDisplay = $state<QrDisplay | null>(null);
   let busy = $state(false);
   let progress = $state<Progress | null>(null);
@@ -73,11 +93,11 @@
   const parsedList = $derived(parseGuestList(pasted, { existing: (guestState?.visitors ?? []).map((visitor) => visitor.displayName), group: pasteGroup }));
   const parsed = $derived({ ...parsedList, names: parsedList.guests.map((guest) => guest.name) });
   const groups = $derived(guestGroups(guestState?.visitors ?? []));
+  const problems = $derived(guestProblems({ name: visitorName, region: visitorRegion }, { visitors: guestState?.visitors ?? [], ignoreId: form?.mode === 'edit' ? form.visitor.id : null }));
   let guestSearch = $state('');
   let guestPage = $state(1);
   let rosterHeading = $state<HTMLElement>();
-  const matching = $derived(inGroup(rows.map((row) => ({ ...row, guestGroup: row.visitor.guestGroup })), groupFilter)
-    .filter((row) => String(row.visitor.displayName ?? '').toLowerCase().includes(guestSearch.trim().toLowerCase())));
+  const matching = $derived(filterGuests(rows, { query: guestSearch, status: statusFilter }));
   const guestPager = $derived(pagerState({ total: matching.length, pageSize: PER_PAGE.guests, page: guestPage }));
   const shownRows = $derived(pageRows(matching, guestPager));
   const cardCount = $derived(printCards(rows, (id) => id).cards.length);
@@ -133,29 +153,64 @@
 
   const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-  // ---- Adding guests ---------------------------------------------------------------------------------
+  // ---- Adding and editing a guest (the drawer) --------------------------------------------------------
 
-  async function addVisitor(event: SubmitEvent) {
+  /** Focus back on a guest's row once a dialog it opened has gone (the button that opened it may have been disabled while busy, so the dialog's own
+   *  return of focus finds nothing). `which` is the row's first action or its Edit guest. */
+  function refocus(visitorId: string, which: 'qr' | 'edit' = 'qr') {
+    void tick().then(() => document.querySelector<HTMLElement>(`tr[data-id="${CSS.escape(visitorId)}"] ${which === 'qr' ? '.guests__qr' : '.gq__edit'}`)?.focus());
+  }
+
+  /** Opens the drawer: empty for Add guest, or with the guest's details for Edit guest. */
+  function openForm(next: { mode: 'add' } | { mode: 'edit'; visitor: GuestVisitor }) {
+    const visitor = next.mode === 'edit' ? next.visitor : null;
+    visitorName = visitor?.displayName ?? '';
+    visitorGroup = visitor?.guestGroup ?? '';
+    visitorIndustry = (visitor as { industry?: string } | null)?.industry ?? '';
+    visitorRegion = (visitor as { region?: string } | null)?.region ?? '';
+    newGroup = false;
+    submitted = false;
+    newPicture = null;
+    form = next;
+  }
+
+  function closeForm() {
+    if (busy) return;
+    if (newPicture) URL.revokeObjectURL(newPicture.url);
+    newPicture = null;
+    form = null;
+  }
+
+  async function saveGuest(event: SubmitEvent) {
     event.preventDefault();
-    if (busy || !session || !visitorName.trim()) return;
+    submitted = true;
+    if (Object.keys(problems).length) { document.getElementById(problems.name ? 'guest-name' : 'guest-region')?.focus(); return; }
+    if (busy || !session || !form) return;
+    report = null;
+    const fields = { name: visitorName, group: visitorGroup, industry: visitorIndustry, region: visitorRegion };
     busy = true;
     error = '';
     try {
-      const single = parseGuestNames(visitorName.replace(/[,;]/g, ' '), { existing: (guestState?.visitors ?? []).map((visitor) => visitor.displayName) });
-      if (single.names.length === 0) throw new Error(`${single.duplicates[0]?.name ?? visitorName.trim()} is already on the list.`);
-      const group = tidyGroup(visitorGroup);
-      const visitor = await dataService.createVisitor({ sessionId: session.id, displayName: single.names[0], enabled: true, ...(group ? { guestGroup: group } : {}) }) as GuestVisitor;
-      guestState = guestState ? { ...guestState, visitors: [...guestState.visitors, visitor] } : guestState;
-      visitorName = '';
-      visitorGroup = '';
-      onToast('Visitor added', 'success');
-      if (newPicture) {
+      if (form.mode === 'add') {
+        const visitor = await dataService.createVisitor(guestFields(fields, session.id)) as GuestVisitor;
+        guestState = guestState ? { ...guestState, visitors: [...guestState.visitors, visitor] } : guestState;
+        onToast(`${visitor.displayName} added`, 'success');
         const held = newPicture;
         newPicture = null;
-        await storePicture(visitor, held);
+        form = null;
+        refocus(visitor.id);
+        if (held) await storePicture(visitor, held);
+      } else {
+        const target = form.visitor;
+        const changes = guestChanges(target as never, fields);
+        if (Object.keys(changes).length) withVisitor({ ...target, ...(await dataService.updateVisitor(target.id, changes) as GuestVisitor) });
+        onToast('Saved', 'success');
+        form = null;
+        refocus(target.id, 'edit');
       }
     } catch (cause) {
-      error = explain(cause, 'Could not add this visitor.');
+      error = explain(cause, 'Could not save this guest.');
+      onToast(error, 'error');
     } finally {
       busy = false;
     }
@@ -176,8 +231,7 @@
       report = problem
         ? { level: result.added.length ? 'warning' : 'error', text: `Added ${result.added.length} of ${parsed.names.length}. ${plural(problem, 'name was', 'names were')} not added (${result.failed[0]?.error.message ?? 'stopped'}). Press Add again: names already on the list are skipped.` }
         : { level: 'success', text: `Added ${plural(result.added.length, 'guest', 'guests')}.${result.skipped.length ? ` ${plural(result.skipped.length, 'name was', 'names were')} already on the list.` : ''}` };
-      if (!problem) pasted = '';
-      else pasteOpen = true;
+      if (!problem) { pasted = ''; pasteDrawer = false; }
       if (problem) pasted = [...result.failed.map((entry) => entry.name), ...result.notAttempted].map((name) => { const group = parsedList.guests.find((guest) => guest.name === name)?.group; return group ? `${name} | ${group}` : name; }).join('\n');
       await refresh();
     } catch (cause) {
@@ -193,6 +247,8 @@
 
   const withVisitor = (updated: GuestVisitor) => {
     guestState = guestState ? { ...guestState, visitors: guestState.visitors.map((visitor) => (visitor.id === updated.id ? updated : visitor)) } : guestState;
+    // (Prompt 52: the picture is chosen in the guest's open drawer, which shows the guest as it now is: Change picture, and Remove in the dialog.)
+    if (form?.mode === 'edit' && form.visitor.id === updated.id) form = { mode: 'edit', visitor: updated };
   };
 
   async function storePicture(visitor: GuestVisitor, prepared: Prepared) {
@@ -226,7 +282,7 @@
   }
 
   function picturePicked(prepared: Prepared) {
-    if (picturing === 'new') { newPicture = prepared; picturing = null; return; }
+    if (picturing === 'new') { if (newPicture) URL.revokeObjectURL(newPicture.url); newPicture = prepared; picturing = null; return; }
     if (picturing) void storePicture(picturing, prepared);
   }
 
@@ -250,7 +306,7 @@
       };
       const problem = result.failed.length + result.notAttempted.length;
       report = problem
-        ? { level: result.created.length ? 'warning' : 'error', text: `Made ${result.created.length} codes. ${plural(problem, 'guest has', 'guests have')} no code yet (${result.failed[0]?.error.message ?? 'stopped'}). Press Make QR codes again: guests who have a code are skipped.` }
+        ? { level: result.created.length ? 'warning' : 'error', text: `Made ${result.created.length} codes. ${plural(problem, 'guest has', 'guests have')} no code yet (${result.failed[0]?.error.message ?? 'stopped'}). Press Generate missing codes again: guests who have a code are skipped.` }
         : { level: 'success', text: result.created.length ? `Made ${plural(result.created.length, 'code', 'codes')}. Everyone who can scan has one.` : 'Nobody was missing a code.' };
       await refresh();
     } catch (cause) {
@@ -321,7 +377,72 @@
     onToast('Link copied', 'success');
   }
 
-  const pillClass: Record<string, string> = { none: '', waiting: 'pill--unused', joined: 'pill--in-progress', completed: 'pill--completed', disabled: '' };
+  /** A guest's code that nobody has scanned, as its link and its picture (the "···" menu's Copy link, Download PNG and Print). */
+  async function codeOf(visitor: GuestVisitor) {
+    const token = tokenFor(visitor.id);
+    if (!token || token.used || token.expiredAt) throw new Error('This guest has no code waiting to be scanned. Generate one first.');
+    const url = (dataService.qrUrl as (id: string, base: string) => string)(token.id, await participantPageUrl());
+    return { url, image: await qrImage(url) };
+  }
+
+  async function codeAction(visitor: GuestVisitor, action: 'copy' | 'png' | 'print') {
+    try {
+      const { url, image } = await codeOf(visitor);
+      if (action === 'copy') { await copyText(url, null); onToast('Link copied', 'success'); }
+      else if (action === 'png') downloadPng(visitor, image);
+      else printCode(visitor, image);
+    } catch (cause) {
+      onToast(explain(cause, 'Could not use this code.'), 'error');
+    }
+  }
+
+  function downloadPng(visitor: GuestVisitor, image: string) {
+    const link = document.createElement('a');
+    link.href = image;
+    link.download = `${guestKey(visitor.displayName).replace(/[^a-z0-9]+/g, '-') || 'guest'}-qr.png`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }
+
+  /** Print: the code and the guest's name alone, in a window of their own (the page's own print is the QR sheet's). */
+  function printCode(visitor: GuestVisitor, image: string) {
+    const sheet = window.open('', '_blank', 'width=480,height=640');
+    if (!sheet) { onToast('The browser blocked the print window. Allow pop-ups for this page, or use Print QR sheet.', 'error'); return; }
+    const doc = sheet.document;
+    doc.title = `QR code: ${visitor.displayName}`;
+    const picture = doc.createElement('img');
+    picture.src = image;
+    picture.alt = `QR code for ${visitor.displayName}`;
+    picture.style.width = '70%';
+    const name = doc.createElement('p');
+    name.textContent = visitor.displayName;
+    name.style.font = '600 20px sans-serif';
+    doc.body.style.textAlign = 'center';
+    doc.body.append(picture, name);
+    picture.onload = () => { sheet.focus(); sheet.print(); };
+  }
+
+  /** Delete QR code (design page 44): the guest's unscanned code stops working; the guest stays. */
+  async function deleteCode() {
+    if (!deletingCode || busy) return;
+    busy = true;
+    report = null;
+    try {
+      await deleteGuestCode(dataService, deletingCode.code);
+      onToast(`${deletingCode.visitor.displayName}'s code is deleted`, 'success');
+      if (qrDisplay?.visitor.id === deletingCode.visitor.id) qrDisplay = null;
+      const id = deletingCode.visitor.id;
+      deletingCode = null;
+      await refresh();
+      refocus(id);
+    } catch (cause) {
+      onToast(explain(cause, 'Could not delete this code.'), 'error');
+    } finally {
+      busy = false;
+    }
+  }
+
   // (Prompt 38: each state is a chip with its own shape and word, never a colour alone: no code a warning, not scanned information, joined a tick,
   // completed a ringed tick, disabled the power mark.)
   const chipOf: Record<string, { tone: string; icon: IconName }> = {
@@ -330,135 +451,136 @@
   };
 </script>
 
+{#snippet chip(key: string)}<span class="chip gq__chip {chipOf[key]?.tone ?? ''}" data-status={key}><Icon name={chipOf[key]?.icon ?? 'info'} size={14} />{chipWord(key)}</span>{/snippet}
+
 <section class="panel guests-panel" aria-busy={loader.loading || busy}>
   {#snippet refreshAction()}{#if session && guestMode}<div class="panel__actions"><button class="btn" type="button" onclick={() => void refresh()} disabled={busy}>Refresh</button></div>{/if}{/snippet}
   {#if !embedded}<PageHead icon="qr" title="Guests and QR codes" description="Add the people you expect, make a QR code for each, then print or share them." actions={refreshAction} />
   {/if}
   <AsyncPanel {loader} label="Loading Guests & QR...">
   {#snippet content()}
+  {@const ours = session && !(clientId && session.clientId !== clientId)}
+  <div class="gq__head">
+    <div><h2 id="guests-heading">Guests &amp; QR</h2><p class="muted">Manage session guests and share their single-use sign-in codes.</p></div>
+    {#if ours && guestMode && rows.length > 0}
+      <div class="gq__tools">
+        <button class="btn" type="button" onclick={() => { pasteDrawer = true; }} disabled={busy || ended}>Paste a list</button>
+        <button class="btn btn--primary btn--with-icon" type="button" onclick={() => openForm({ mode: 'add' })} disabled={busy || ended}><Icon name="plus" />Add guest</button>
+      </div>
+    {/if}
+  </div>
   {#if elsewhere}<p class="notice" role="status" data-testid="guests-elsewhere">A session you have not been given is live. Guests & QR works on the live session of the clients and sessions you hold.</p>
   {:else if error && !session}<p class="error" role="alert">{error}</p>
-  {:else if !session || (clientId && session.clientId !== clientId)}
+  {:else if !session || !ours}
     <div class="adm-empty"><Icon name="broadcast" /><p>{session ? 'Another client is live. Guests and their QR codes belong to the live session: go live with this client on Today first.' : 'Nothing is live, so there is no session to add guests to. Go live on Today first.'}</p><button class="btn btn--primary btn--with-icon" type="button" onclick={() => onNavigate(clientId ? `today?client=${encodeURIComponent(clientId)}` : 'today')}><Icon name="calendar-check" />Open Today</button></div>
   {:else}
-    <p class="adm-message" data-testid="guests-live"><span>Live session: <strong>{client?.name ?? session.clientId}</strong>, {session.date ?? 'undated'}{ended ? ' (ended)' : ''}. Only this session is offered on participant devices; codes are single-use, and how guests are identified is chosen on Today.</span></p>
+    <div class="gq__live" data-testid="guests-live">
+      <span class="gq__live-chip"><span class="gq__dot" aria-hidden="true"></span>{ended ? 'Ended session' : 'Live session'}</span>
+      <div class="gq__live-words"><strong>{liveWords(client, session)}</strong><span>{ended ? 'This session has ended: its guests and codes are kept, and no new code can be made.' : 'Only the live session is available on participant devices.'}</span></div>
+      {#if guestMode && rows.length > 0}
+        <div class="gq__live-tools">
+          <button class="btn" type="button" onclick={exportCsv} disabled={rows.length === 0}>Export CSV</button>
+          <button class="btn" type="button" onclick={onPrint} disabled={busy || cardCount === 0} aria-describedby={printWhy && rows.length ? 'print-why' : undefined}>Print QR sheet{cardCount ? ` (${cardCount})` : ''}</button>
+        </div>
+      {/if}
+    </div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if guestMode}
-      <!-- Prompt 45 (design pages 14 and 15): Export CSV and Print QR sheet at the top right (and Make codes for everyone without one, which the
-           design does not show), four counts, then Add guest and the guest list side by side. -->
-      <div class="guests-top">
-        {#if embedded}<button class="btn" type="button" onclick={() => void refresh()} disabled={busy}>Refresh</button>{/if}
-        <button class="btn" type="button" onclick={() => void generateAll()} disabled={busy || Boolean(makeWhy)} aria-describedby={makeWhy ? 'make-why' : undefined}>{missing ? `Make ${plural(missing, 'QR code', 'QR codes')}` : 'Make QR codes'}</button>
-        <button class="btn" type="button" onclick={exportCsv} disabled={rows.length === 0}>Export CSV</button>
-        <button class="btn btn--primary" type="button" onclick={onPrint} disabled={busy || cardCount === 0} aria-describedby={printWhy ? 'print-why' : undefined}>Print QR sheet{cardCount ? ` (${cardCount})` : ''}</button>
-      </div>
-      {#if makeWhy && rows.length > 0}<p id="make-why" class="muted small guests-why">{makeWhy}</p>{/if}
-      {#if printWhy && rows.length > 0}<p id="print-why" class="muted small guests-why">{printWhy}</p>{/if}
-      <div class="guests-stats" data-testid="guest-summary">
+      <div class="gq__stats" data-testid="guest-summary">
         <p class="sr-only">{plural(rows.length, 'guest', 'guests')}: {counts.none} no code, {counts.waiting} not scanned, {counts.joined} joined, {counts.completed} completed{counts.disabled ? `, ${counts.disabled} disabled` : ''}.</p>
-        <div class="adm-stat"><span>Guests</span><strong>{rows.length}</strong></div>
-        <div class="adm-stat"><span>QR codes ready</span><strong>{cardCount}</strong></div>
-        <div class="adm-stat"><span>Need a code</span><strong class:guests-stats__warn={counts.none > 0}>{counts.none}</strong></div>
-        <div class="adm-stat"><span>Scanned</span><strong>{counts.joined + counts.completed}</strong></div>
+        <div class="gq__stat"><strong>{rows.length}</strong><span>Guests</span></div>
+        <div class="gq__stat"><strong>{cardCount}</strong><span>QR codes ready</span></div>
+        <div class="gq__stat" class:gq__stat--warn={counts.none > 0}><strong>{counts.none}</strong><span>Need a code</span></div>
+        <div class="gq__stat"><strong>{counts.joined + counts.completed}</strong><span>Scanned</span></div>
       </div>
-        {#if progress}
-          <div role="status" class="guests-progress" data-testid="guest-progress">
-            <p><strong>{progress.label}</strong>: {progress.done} of {progress.total}</p>
-            <progress max={progress.total} value={progress.done} aria-label={progress.label}></progress>
-          </div>
-        {/if}
-        {#if report}<p class="guests-report guests-report--{report.level}" role="status" data-testid="guest-report">{report.text}</p>{/if}
+      {#if progress}
+        <div role="status" class="guests-progress" data-testid="guest-progress">
+          <p><strong>{progress.label}</strong>: {progress.done} of {progress.total}</p>
+          <progress max={progress.total} value={progress.done} aria-label={progress.label}></progress>
+        </div>
+      {/if}
+      {#if report}<p class="guests-report guests-report--{report.level}" role="status" data-testid="guest-report">{report.text}</p>{/if}
 
-      <div class="guests-grid">
-        <section class="adm-card guests-card" aria-labelledby="add-guest-heading">
-          <h3 id="add-guest-heading">Add guest</h3>
-          <p class="muted">Add the people you expect. Each gets a single-use QR code to scan on a participant device.</p>
-          <form class="guest-one" onsubmit={addVisitor}>
-            <div class="guest-one__line">
-              <label class="field"><span class="field__label">Guest name <span class="muted">(required)</span></span><input class="input" bind:value={visitorName} maxlength={MAX_GUEST_NAME} autocomplete="off" disabled={busy || ended} /></label>
-              <button class="btn btn--with-icon" class:btn--primary={true} type="submit" disabled={busy || ended || !visitorName.trim()}>Add guest</button>
-            </div>
-            <details class="adm-fold">
-              <summary><Icon name="chevron-right" />Group and picture <span class="adm-fold__summary">{[visitorGroup.trim() ? `Group ${visitorGroup.trim()}` : 'No group', newPicture ? 'picture chosen' : 'no picture'].join(' · ')}</span></summary>
-              <div class="field-row">
-                <label class="field"><span class="field__label">Group (optional)</span><input class="input" bind:value={visitorGroup} maxlength={MAX_GUEST_GROUP} autocomplete="off" disabled={busy || ended} /></label>
-                <button class="btn guest-picture-pick" type="button" aria-label={newPicture ? 'Picture chosen. Change it' : 'Picture, optional'} onclick={() => { picturing = 'new'; }} disabled={busy || ended}><GuestAvatar src={newPicture?.url ?? null} size={32} /> Picture</button>
-              </div>
-            </details>
-          </form>
-          <details class="adm-fold" bind:open={pasteOpen}>
-            <summary><Icon name="chevron-right" />Add many at once <span class="adm-fold__summary">{pasted.trim() ? pasteSummary(parsed) : 'Paste a list of names'}</span></summary>
-          <div class="guests-add">
-            <div class="field">
-              <label class="field__label" for="paste-names">Paste names</label>
-              <textarea id="paste-names" class="input" rows="4" bind:value={pasted} placeholder={'One name per line, or separated by commas. A group may follow a bar:\nJordan Lee | Finance\nCasey Park, Morgan Day'} disabled={busy || ended} aria-describedby="paste-summary"></textarea>
-              <span id="paste-summary" class="muted small" data-testid="paste-summary">{pasted.trim() ? `${pasteSummary(parsed)} Commas separate names, so write "Jordan Lee", not "Lee, Jordan". A name is kept to ${MAX_GUEST_NAME} characters.` : `One name per line, or separated by commas. Names already on the list are skipped. A name is kept to ${MAX_GUEST_NAME} characters.`}</span>
-            </div>
-            <label class="field"><span class="field__label">Group for lines with none (optional)</span><input class="input" bind:value={pasteGroup} maxlength={MAX_GUEST_GROUP} autocomplete="off" disabled={busy || ended} /></label>
-            <button class="btn" type="button" onclick={() => void addPasted()} disabled={busy || ended || parsed.names.length === 0}>{parsed.names.length > 0 ? `Add ${plural(parsed.names.length, 'guest', 'guests')}` : 'Add guests'}</button>
+      {#if rows.length === 0}
+        <div class="gq__card gq__empty">
+          <span class="gq__empty-mark" aria-hidden="true"><Icon name="qr" size={32} /></span>
+          <h3 id="roster-heading" bind:this={rosterHeading} tabindex="-1">Add your first guest</h3>
+          <p class="muted">Once a guest is added, generate a unique code for this session.</p>
+          <div class="gq__empty-tools">
+            <button class="btn btn--primary btn--with-icon" type="button" onclick={() => openForm({ mode: 'add' })} disabled={busy || ended}><Icon name="plus" />Add guest</button>
+            <button class="btn" type="button" onclick={() => { pasteDrawer = true; }} disabled={busy || ended}>Paste a list</button>
           </div>
-          </details>
-        </section>
-
-        <section class="adm-card guests-card user-setup__roster" aria-labelledby="roster-heading">
-          <h3 id="roster-heading" bind:this={rosterHeading} tabindex="-1">Guest list</h3>
-          {#if rows.length > 0}<p class="muted small" data-testid="guest-pictures-line">{picturesLine(guestState?.visitors ?? [])}</p>{/if}
-          <div class="guests__codes">
-          {#if rows.length === 0}
-            <div class="adm-empty guests-empty"><span class="guests-empty__mark" aria-hidden="true"><Icon name="plus" /></span><strong>Add your first guest to begin</strong><p>Add a guest by name, then make their QR code.</p></div>
-          {:else}
-          {#if rows.length > PER_PAGE.guests}
-            <div class="field"><label class="field__label" for="guest-search">Search guests</label>
-              <input id="guest-search" class="input" type="search" autocomplete="off" bind:value={guestSearch} oninput={() => { guestPage = 1; }} /></div>
-          {/if}
-            <div class="guests__scroll">
-            <table class="guests__table">
-              <thead><tr><th scope="col">Guest</th><th scope="col">Group</th><th scope="col">QR status</th><th scope="col">Actions</th></tr></thead>
-              <tbody>
-              {#each shownRows as row (row.visitor.id)}
-                {@const visitor = row.visitor}
-                <tr data-guest={guestKey(visitor.displayName)} data-status={row.key}>
-                  <th scope="row"><span class="guests__who"><GuestAvatar src={visitor.pictureUrl} size={40} /><span><span class="row__title">{visitor.displayName}</span>{#if row.code}<span class="muted small guests__code">Code ...{row.code.id.slice(-8)}</span>{/if}</span></span></th>
-                  <td>{#if visitor.guestGroup}<span data-testid="guest-group">{visitor.guestGroup}</span>{:else}<span class="muted">No group</span>{/if}</td>
-                  <td><span class="chip pill {pillClass[row.key]} {chipOf[row.key]?.tone ?? ''}"><Icon name={chipOf[row.key]?.icon ?? 'info'} size={16} />{row.label}</span></td>
-                  <td><div class="row__actions guests__actions">
-                    {#if row.key === 'disabled'}
-                      <!-- nothing to show for a guest who is switched off -->
-                    {:else if row.joined && !row.code?.used}
-                      <button class="btn btn--small guests__qr" type="button" onclick={() => void showQr(visitor)} disabled={busy || ended}>Show QR</button>
-                    {:else if row.joined}
-                      <button class="btn btn--small guests__qr" type="button" onclick={() => void showQr(visitor, true)} disabled={busy || ended}>New visit code</button>
-                    {:else}
-                      <button class="btn btn--small guests__qr" type="button" onclick={() => void showQr(visitor)} disabled={busy || ended}>{row.code ? 'Show QR' : 'Generate QR'}</button>
-                    {/if}
-                    <button class="btn btn--icon btn--small" type="button" aria-label="{visitor.pictureUrl ? 'Replace picture' : 'Add picture'}: {visitor.displayName}" title={visitor.pictureUrl ? 'Replace picture' : 'Add picture'} onclick={() => { picturing = visitor; }} disabled={busy || ended}><Icon name="pencil" size={16} /></button>
-                    <MoreMenu label="More actions for {visitor.displayName}" items={[
-                      ...(row.key !== 'disabled' && row.code && !row.code.used ? [{ label: 'Replace code', icon: 'refresh' as IconName, onclick: () => void showQr(visitor, true), disabled: busy || ended }] : []),
-                      { label: visitor.enabled === false ? 'Enable' : 'Disable', icon: 'power' as IconName, onclick: () => void setVisitorEnabled(visitor), disabled: busy || ended },
-                    ]} />
-                  </div></td>
-                </tr>
-              {/each}
-              </tbody>
-            </table>
+          <button class="gq__how" type="button" onclick={() => { howOpen = true; }}>How guests and QR codes work<Icon name="arrow-right" size={16} /></button>
+        </div>
+      {:else}
+        <section class="gq__card" aria-labelledby="roster-heading">
+          <div class="gq__card-head">
+            <div>
+              <h3 id="roster-heading" bind:this={rosterHeading} tabindex="-1">Guest list</h3>
+              <p class="muted small" data-testid="guest-need">{needWords(missing)}</p>
+              <p class="muted small" data-testid="guest-pictures-line">{picturesLine(guestState?.visitors ?? [])}</p>
             </div>
-            <p class="muted small">Guests without a code say No code. Print the sheet once everyone has one.</p>
-          <Pager state={guestPager} label="Pages of guests" onPage={(next) => { guestPage = next; void tick().then(() => { if (rosterHeading) focusHeading(rosterHeading); }); }} />
-          {/if}
-          {#if qrDisplay}
-            <section class="content-editor user-setup__qr guests-qr" aria-labelledby="visitor-qr-heading">
-              <h3 id="visitor-qr-heading">QR code: {qrDisplay.visitor.displayName}</h3>
-              {#if qrDisplay.visitor.guestGroup}<p class="muted small">{qrDisplay.visitor.guestGroup}</p>{/if}
-              <img class="qr__image" src={qrDisplay.image} alt={`Single-use check-in QR code for ${qrDisplay.visitor.displayName}`} />
-              <div class="field"><label class="field__label" for="guest-qr-url">Participant link</label>
-                <div class="qr__url qr__url--short"><input id="guest-qr-url" class="input" readonly value={qrDisplay.url} /><button class="btn" type="button" onclick={() => void copyLink()}>Copy link</button></div>
-              </div>
-              <a class="btn guests-qr__png" href={qrDisplay.image} download="{guestKey(qrDisplay.visitor.displayName) || 'guest'}-qr.png">Download PNG</a>
-            </section>
-          {/if}
+            <div class="gq__card-tools">
+              <button class="btn" type="button" onclick={() => void refresh()} disabled={busy}>Refresh</button>
+              {#if missing > 0}<button class="btn gq__generate" type="button" onclick={() => void generateAll()} disabled={busy || Boolean(makeWhy)} aria-describedby={makeWhy ? 'make-why' : undefined}>{generateWords(missing)}</button>{/if}
+            </div>
+          </div>
+          {#if makeWhy && missing > 0}<p id="make-why" class="muted small gq__pad">{makeWhy}</p>{/if}
+          {#if printWhy}<p id="print-why" class="sr-only">{printWhy}</p>{/if}
+          <div class="gq__filters">
+            <label class="gq__search"><Icon name="search" size={16} /><span class="sr-only">Search guests</span>
+              <input id="guest-search" class="input" type="search" placeholder="Search guests" autocomplete="off" bind:value={guestSearch} oninput={() => { guestPage = 1; }} /></label>
+            <label class="sr-only" for="guest-status">QR status</label>
+            <select id="guest-status" class="select gq__status" bind:value={statusFilter} onchange={() => { guestPage = 1; }}>
+              {#each STATUS_FILTERS as entry (entry.value)}<option value={entry.value}>{entry.label}</option>{/each}
+            </select>
+          </div>
+          <div class="guests__scroll">
+          <table class="gq__rows">
+            <thead><tr><th scope="col">Guest</th><th scope="col">Group</th><th scope="col">QR status</th><th scope="col">Actions</th></tr></thead>
+            <tbody>
+            {#each shownRows as row (row.visitor.id)}
+              {@const visitor = row.visitor}
+              {@const unused = Boolean(row.code && !row.code.used) && row.key !== 'disabled'}
+              <tr data-guest={guestKey(visitor.displayName)} data-id={visitor.id} data-status={row.key}>
+                <th scope="row"><span class="guests__who"><GuestAvatar src={visitor.pictureUrl} size={32} /><span class="row__title">{visitor.displayName}</span></span></th>
+                <td>{#if visitor.guestGroup}<span data-testid="guest-group">{visitor.guestGroup}</span>{:else}<span class="muted">No group</span>{/if}</td>
+                <td>{@render chip(row.key)}</td>
+                <td><div class="gq__actions">
+                  {#if row.key === 'disabled'}
+                    <span class="gq__gap" aria-hidden="true"></span>
+                  {:else if row.joined && !row.code?.used}
+                    <button class="btn guests__qr" type="button" onclick={() => void showQr(visitor)} disabled={busy || ended}>Show QR</button>
+                  {:else if row.joined}
+                    <button class="btn guests__qr" type="button" onclick={() => void showQr(visitor, true)} disabled={busy || ended}>New visit code</button>
+                  {:else}
+                    <button class="btn guests__qr" class:gq__make={!row.code} type="button" onclick={() => void showQr(visitor)} disabled={busy || ended}>{row.code ? 'Show QR' : 'Generate QR'}</button>
+                  {/if}
+                  <button class="btn gq__edit" type="button" aria-label="Edit guest {visitor.displayName}" onclick={() => openForm({ mode: 'edit', visitor })} disabled={busy}>Edit guest</button>
+                  <MoreMenu label="More actions for {visitor.displayName}" items={[
+                    ...(unused ? [
+                      { label: 'Copy link', icon: 'copy' as IconName, onclick: () => void codeAction(visitor, 'copy') },
+                      { label: 'Download PNG', icon: 'download' as IconName, onclick: () => void codeAction(visitor, 'png') },
+                      { label: 'Print', icon: 'printer' as IconName, onclick: () => void codeAction(visitor, 'print') },
+                      { label: 'Replace code', icon: 'refresh' as IconName, onclick: () => void showQr(visitor, true), disabled: busy || ended },
+                    ] : []),
+                    { label: visitor.enabled === false ? 'Enable' : 'Disable', icon: 'power' as IconName, onclick: () => void setVisitorEnabled(visitor), disabled: busy || ended },
+                    ...(unused ? [{ label: 'Delete QR code', icon: 'trash' as IconName, danger: true, onclick: () => { deletingCode = { visitor, code: row.code! }; }, disabled: busy }] : []),
+                  ]} />
+                </div></td>
+              </tr>
+            {:else}
+              <tr><td colspan="4" class="muted">No guest matches. Clear the search or choose All QR statuses.</td></tr>
+            {/each}
+            </tbody>
+          </table>
+          </div>
+          <div class="gq__foot">
+            {#if guestPager.pages <= 1}<p class="muted small" data-testid="pager-range">{showingWords(guestPager)}</p>{/if}
+            <Pager state={{ ...guestPager, range: showingWords(guestPager) }} label="Pages of guests" onPage={(next) => { guestPage = next; void tick().then(() => { if (rosterHeading) focusHeading(rosterHeading); }); }} />
           </div>
         </section>
-      </div>
+      {/if}
     {:else}
       <p class="hint">Staff sign-in is on: participants are greeted by their signed-in SharePoint display name and need no code. To use personal QR codes for guests, choose "Personal QR code" in Session settings on Today.</p>
       <button class="btn" type="button" onclick={() => onNavigate(todayHash(session.id).slice(1))}>Open Today</button>
@@ -474,6 +596,109 @@
   </AsyncPanel>
 </section>
 
+{#if form && session}
+  <Drawer eyebrow="{client?.name ?? ''} / Guests &amp; QR" title={form.mode === 'add' ? 'Add guest' : 'Edit guest'} {busy} testid="guest-drawer" onClose={closeForm}
+    lead={form.mode === 'add' ? `Add a participant to the ${liveWords(null, { date: session.date }) || 'live'} session.` : 'Update this participant’s details for the session.'}>
+    <form id="guest-form" class="gq__form" onsubmit={saveGuest} novalidate>
+      <div class="field">
+        <label class="field__label" for="guest-name">Guest name <span class="field__star" aria-hidden="true">*</span><span class="sr-only"> (required)</span></label>
+        <input id="guest-name" class="input" bind:value={visitorName} maxlength={MAX_GUEST_NAME} autocomplete="off" placeholder="Enter the guest’s name" disabled={busy}
+          aria-invalid={submitted && Boolean(problems.name)} aria-describedby={submitted && problems.name ? 'guest-name-problem guest-name-help' : 'guest-name-help'} />
+        <span id="guest-name-help" class="muted small">Shown on participant pages and in reports.</span>
+        {#if submitted && problems.name}<span id="guest-name-problem" class="error small" role="alert">{problems.name}</span>{/if}
+      </div>
+      <div class="field">
+        <label class="field__label" for="guest-group">Group</label>
+        <select id="guest-group" class="select" value={newGroup ? '\u0000new' : visitorGroup} disabled={busy}
+          onchange={(event) => { const value = event.currentTarget.value; newGroup = value === '\u0000new'; visitorGroup = newGroup ? '' : value; }}>
+          <option value="">No group</option>
+          {#each [...new Set([...groups, ...(visitorGroup && !newGroup ? [visitorGroup] : [])])] as group (group)}<option value={group}>{group}</option>{/each}
+          <option value={'\u0000new'}>New group...</option>
+        </select>
+        {#if newGroup}<label class="sr-only" for="guest-group-new">New group's name</label><input id="guest-group-new" class="input" bind:value={visitorGroup} maxlength={MAX_GUEST_GROUP} autocomplete="off" placeholder="The new group's name" disabled={busy} />{/if}
+      </div>
+      <div class="gq__pair">
+        <div class="field">
+          <label class="field__label" for="guest-industry">Industry</label>
+          <select id="guest-industry" class="select" bind:value={visitorIndustry} disabled={busy}>
+            <option value="">Select industry</option>
+            {#each [...new Set([...INDUSTRIES, ...(visitorIndustry ? [visitorIndustry] : [])])] as industry (industry)}<option value={industry}>{industry}</option>{/each}
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="guest-region">Region</label>
+          <input id="guest-region" class="input" bind:value={visitorRegion} maxlength={MAX_GUEST_GROUP} autocomplete="off" placeholder="e.g. South" disabled={busy}
+            aria-invalid={submitted && Boolean(problems.region)} aria-describedby={submitted && problems.region ? 'guest-region-problem' : undefined} />
+          {#if submitted && problems.region}<span id="guest-region-problem" class="error small" role="alert">{problems.region}</span>{/if}
+        </div>
+      </div>
+      <div class="gq__picture">
+        <GuestAvatar src={form.mode === 'add' ? newPicture?.url ?? null : form.visitor.pictureUrl ?? null} size={40} />
+        <div><strong>Profile image (optional)</strong><span class="muted small">PNG, JPEG, or WebP. It is made small before it is saved.</span></div>
+        <button class="btn" type="button" onclick={() => { picturing = form?.mode === 'edit' ? form.visitor : 'new'; }} disabled={busy}>{(form.mode === 'add' ? newPicture : form.visitor.pictureUrl) ? 'Change picture' : 'Choose file'}</button>
+      </div>
+      <p class="muted small">{form.mode === 'add' ? 'After saving, generate a single-use QR code from the guest list.' : 'Guest details and QR actions are managed separately.'}</p>
+    </form>
+    {#snippet footer()}
+      <button class="btn" type="button" onclick={closeForm} disabled={busy}>Cancel</button>
+      <button class="btn btn--primary" type="submit" form="guest-form" disabled={busy}>{busy ? 'Saving...' : form?.mode === 'add' ? 'Add guest' : 'Save changes'}</button>
+    {/snippet}
+  </Drawer>
+{/if}
+
+{#if pasteDrawer && session}
+  <Drawer eyebrow="{client?.name ?? ''} / Guests &amp; QR" title="Paste a list" lead="Add many guests at once. Names already on the list are skipped." {busy} testid="paste-drawer" onClose={() => { if (!busy) pasteDrawer = false; }}>
+    <div class="gq__form">
+      <div class="field">
+        <label class="field__label" for="paste-names">Paste names</label>
+        <textarea id="paste-names" class="input" rows="8" bind:value={pasted} placeholder={'One name per line, or separated by commas. A group may follow a bar:\nJordan Lee | Finance\nCasey Park, Morgan Day'} disabled={busy || ended} aria-describedby="paste-summary"></textarea>
+        <span id="paste-summary" class="muted small" data-testid="paste-summary">{pasted.trim() ? `${pasteSummary(parsed)} Commas separate names, so write "Jordan Lee", not "Lee, Jordan". A name is kept to ${MAX_GUEST_NAME} characters.` : `One name per line, or separated by commas. Names already on the list are skipped. A name is kept to ${MAX_GUEST_NAME} characters.`}</span>
+      </div>
+      <label class="field"><span class="field__label">Group for lines with none (optional)</span><input class="input" bind:value={pasteGroup} maxlength={MAX_GUEST_GROUP} autocomplete="off" disabled={busy || ended} /></label>
+      {#if report && report.level !== 'success'}<p class="guests-report guests-report--{report.level}" role="status">{report.text}</p>{/if}
+    </div>
+    {#snippet footer()}
+      <button class="btn" type="button" onclick={() => { pasteDrawer = false; }} disabled={busy}>Cancel</button>
+      <button class="btn btn--primary" type="button" onclick={() => void addPasted()} disabled={busy || ended || parsed.names.length === 0}>{parsed.names.length > 0 ? `Add ${plural(parsed.names.length, 'guest', 'guests')}` : 'Add guests'}</button>
+    {/snippet}
+  </Drawer>
+{/if}
+
+{#if qrDisplay}
+  {@const shown = rows.find((entry) => entry.visitor.id === qrDisplay?.visitor.id)}
+  <Modal title="Guest QR code" lead={[qrDisplay.visitor.displayName, qrDisplay.visitor.guestGroup].filter(Boolean).join(' · ')} width={484} testid="guest-qr" onClose={() => { const id = qrDisplay?.visitor.id; qrDisplay = null; if (id) refocus(id); }}>
+    <div class="gq__qr">
+      <img class="gq__qr-image" src={qrDisplay.image} alt={`Single-use check-in QR code for ${qrDisplay.visitor.displayName}`} />
+      {#if shown && session}<p class="gq__qr-line">{qrLine(shown, session)}</p>{/if}
+    </div>
+    <label class="field__label" for="guest-qr-url">Participant link</label>
+    <input id="guest-qr-url" class="input" readonly value={qrDisplay.url} />
+    <p class="muted small">This code can be used once. Share it only with the guest it belongs to.</p>
+    {#snippet actions()}
+      <button class="btn btn--primary" type="button" data-autofocus onclick={() => void copyLink()}>Copy link</button>
+      <button class="btn" type="button" onclick={() => qrDisplay && downloadPng(qrDisplay.visitor, qrDisplay.image)}>Download PNG</button>
+      <button class="btn" type="button" onclick={() => qrDisplay && printCode(qrDisplay.visitor, qrDisplay.image)}>Print</button>
+      <button class="btn" type="button" onclick={() => { const id = qrDisplay?.visitor.id; qrDisplay = null; if (id) refocus(id); }}>Close</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+{#if deletingCode}
+  <ConfirmDialog title="Delete this QR code?" lead={deleteCodeLead(deletingCode.visitor.displayName)} confirmLabel="Delete QR code" tone="danger" {busy}
+    onConfirm={() => void deleteCode()} onCancel={() => { deletingCode = null; }} />
+{/if}
+
+{#if howOpen}
+  <Modal title="How guests and QR codes work" width={520} onClose={() => { howOpen = false; }}>
+    <ol class="gq__steps">
+      <li>Add each guest you expect, by name. A group, an industry and a region are optional; Results can filter by them.</li>
+      <li>Generate their codes: each guest gets one single-use code for this session.</li>
+      <li>Print the QR sheet, or show or send each guest their own code. A code works once; a scanned guest who needs another gets a new visit code.</li>
+    </ol>
+    {#snippet actions()}<button class="btn btn--primary" type="button" onclick={() => { howOpen = false; }}>Got it</button>{/snippet}
+  </Modal>
+{/if}
+
 {#if picturing}
   <GuestPicture
     name={picturing === 'new' ? visitorName : picturing.displayName}
@@ -484,3 +709,358 @@
     onclose={() => { picturing = null; }}
   />
 {/if}
+
+<style>
+  .gq__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--adm-s3);
+    margin-bottom: var(--adm-s5);
+  }
+
+  .gq__head h2,
+  .gq__head p {
+    margin: 0;
+  }
+
+  .gq__head h2 {
+    font-size: var(--adm-fs-title);
+    line-height: var(--adm-lh-title);
+  }
+
+  .gq__head p {
+    margin-top: var(--adm-s1);
+  }
+
+  .gq__tools,
+  .gq__card-tools,
+  .gq__live-tools,
+  .gq__empty-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--adm-s2);
+  }
+
+  .gq__live {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--adm-s3) var(--adm-s4);
+    margin-bottom: var(--adm-s4);
+    padding: var(--adm-s3) var(--adm-s4);
+    border-radius: var(--adm-radius);
+    background: var(--adm-primary-wash);
+  }
+
+  .gq__live-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--adm-s2);
+    padding: 0.25rem 0.625rem;
+    border-radius: 999px;
+    background: var(--adm-surface);
+    color: var(--adm-primary-deep);
+    font-size: var(--adm-fs-label);
+    font-weight: var(--fw-bold);
+    text-transform: uppercase;
+  }
+
+  .gq__dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--adm-primary);
+  }
+
+  .gq__live-words {
+    display: grid;
+    flex: 1 1 16rem;
+    color: var(--adm-primary-deep);
+    font-size: var(--adm-fs-small);
+  }
+
+  .gq__live-words strong {
+    font-size: var(--adm-fs-body);
+  }
+
+  .gq__stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--adm-s3);
+    margin-bottom: var(--adm-s4);
+  }
+
+  @media (max-width: 700px) {
+    .gq__stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .gq__stat {
+    display: grid;
+    gap: var(--adm-s1);
+    padding: var(--adm-s4);
+    border: 1px solid var(--adm-card-line);
+    border-radius: var(--adm-radius);
+    background: var(--adm-card);
+  }
+
+  .gq__stat strong {
+    font-size: var(--adm-fs-figure);
+    line-height: var(--adm-lh-figure);
+  }
+
+  .gq__stat span {
+    color: var(--adm-text-2);
+    font-size: var(--adm-fs-small);
+  }
+
+  .gq__stat--warn {
+    border-color: var(--adm-warn-line);
+    background: var(--adm-warn-wash);
+  }
+
+  .gq__stat--warn strong,
+  .gq__stat--warn span {
+    color: var(--adm-warn-ink);
+  }
+
+  .gq__card {
+    margin-bottom: var(--adm-s4);
+    border: 1px solid var(--adm-card-line);
+    border-radius: var(--adm-radius);
+    background: var(--adm-card);
+    overflow: hidden;
+  }
+
+  .gq__card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--adm-s3);
+    padding: var(--adm-s4) var(--adm-s4) var(--adm-s2);
+  }
+
+  .gq__card-head h3,
+  .gq__card-head p {
+    margin: 0;
+  }
+
+  .gq__card-head h3 {
+    font-size: var(--adm-fs-h2);
+    line-height: var(--adm-lh-h2);
+  }
+
+  .gq__generate {
+    border-color: transparent;
+    background: var(--adm-primary-wash);
+    color: var(--adm-primary-deep);
+  }
+
+  .gq__pad {
+    margin: 0;
+    padding: 0 var(--adm-s4);
+  }
+
+  .gq__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--adm-s2);
+    padding: var(--adm-s2) var(--adm-s4) var(--adm-s3);
+  }
+
+  .gq__search {
+    display: flex;
+    align-items: center;
+    gap: var(--adm-s2);
+    flex: 0 1 15rem;
+    padding-left: var(--adm-s3);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface-2);
+  }
+
+  .gq__search .input {
+    border: 0;
+    background: transparent;
+  }
+
+  .gq__status {
+    width: auto;
+  }
+
+  .gq__rows {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .gq__rows th,
+  .gq__rows td {
+    padding: var(--adm-s2) var(--adm-s4);
+    border-top: 1px solid var(--adm-line);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  .gq__rows thead th {
+    background: var(--adm-surface-2);
+    color: var(--adm-muted);
+    font-size: var(--adm-fs-head);
+    font-weight: var(--fw-bold);
+    text-transform: uppercase;
+  }
+
+  .gq__rows tbody th {
+    font-weight: var(--fw-bold);
+  }
+
+  .gq__rows tbody tr[data-status='none'] {
+    background: var(--adm-warn-row);
+  }
+
+  .gq__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--adm-s2);
+  }
+
+  .gq__actions .guests__qr {
+    min-width: 8rem;
+  }
+
+  .gq__make {
+    border-color: transparent;
+    background: var(--adm-primary-wash);
+    color: var(--adm-primary-deep);
+  }
+
+  .gq__gap {
+    min-width: 8rem;
+  }
+
+  .gq__chip {
+    gap: var(--adm-s1);
+  }
+
+  .gq__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--adm-s2);
+    padding: var(--adm-s3) var(--adm-s4);
+    border-top: 1px solid var(--adm-line);
+  }
+
+  .gq__foot p {
+    margin: 0;
+  }
+
+  .gq__empty {
+    display: grid;
+    justify-items: center;
+    gap: var(--adm-s3);
+    padding: var(--adm-s7) var(--adm-s4);
+    text-align: center;
+  }
+
+  .gq__empty h3,
+  .gq__empty p {
+    margin: 0;
+  }
+
+  .gq__empty h3 {
+    font-size: var(--adm-fs-title);
+  }
+
+  .gq__empty-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 3.75rem;
+    height: 3.75rem;
+    border-radius: var(--adm-radius);
+    background: var(--adm-primary-wash);
+    color: var(--adm-primary-deep);
+  }
+
+  .gq__how {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--adm-s1);
+    padding: var(--adm-s1);
+    border: 0;
+    background: none;
+    color: var(--adm-primary-deep);
+    font: inherit;
+    font-weight: var(--fw-bold);
+    cursor: pointer;
+  }
+
+  .gq__form {
+    display: grid;
+    gap: var(--adm-s4);
+  }
+
+  .gq__form .field {
+    display: grid;
+    gap: var(--adm-s1);
+  }
+
+  .gq__pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--adm-s3);
+  }
+
+  .gq__pair .select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .gq__picture {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--adm-s3);
+    padding: var(--adm-s3) var(--adm-s4);
+    border-radius: var(--adm-radius);
+    background: var(--adm-surface-2);
+  }
+
+  .gq__picture div {
+    display: grid;
+  }
+
+  .gq__qr {
+    display: grid;
+    justify-items: center;
+    gap: var(--adm-s2);
+    margin-bottom: var(--adm-s3);
+    padding: var(--adm-s4);
+    border-radius: var(--adm-radius);
+    background: var(--adm-surface-2);
+  }
+
+  .gq__qr-image {
+    width: 12rem;
+    height: 12rem;
+    padding: var(--adm-s3);
+    border-radius: var(--adm-radius);
+    background: var(--adm-paper);
+  }
+
+  .gq__qr-line {
+    margin: 0;
+    color: var(--adm-primary-deep);
+    font-weight: var(--fw-bold);
+  }
+
+  .gq__steps {
+    display: grid;
+    gap: var(--adm-s2);
+    margin: 0;
+    padding-left: 1.25rem;
+  }
+</style>

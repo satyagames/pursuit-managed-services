@@ -52,9 +52,10 @@ export function openingScreen<T extends string>(hash: string, shown: readonly { 
 }
 
 /** The tab an arrow, Home or End moves to in the bar (Left and Right wrap); null for any other key. */
-export function tabKeyTarget(key: string, index: number, count: number): number | null {
-  if (key === 'ArrowRight') return (index + 1) % count;
-  if (key === 'ArrowLeft') return (index - 1 + count) % count;
+export function tabKeyTarget(key: string, index: number, count: number, vertical = false): number | null {
+  // (Prompt 52, Phase 4: tabs listed down a sidebar, a client's workspace's, move with the up and down arrows instead.)
+  if (key === (vertical ? 'ArrowDown' : 'ArrowRight')) return (index + 1) % count;
+  if (key === (vertical ? 'ArrowUp' : 'ArrowLeft')) return (index - 1 + count) % count;
   if (key === 'Home') return 0;
   if (key === 'End') return count - 1;
   return null;

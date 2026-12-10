@@ -57,15 +57,15 @@ describe('Show the plan: a site with nothing on it', () => {
       assert.deepEqual(made.columns.filter((item) => item.key === key).map((item) => item.name), columnsOf(key).map((column) => column.name).filter((name) => name !== 'Title'),
         `${key}: every column of META, in its order, but SharePoint's own Title (the activities' title is that column, and every list is made with it)`);
     }
-    assert.equal(made.columns.length, 143); // (141 until Prompt 23) (89 until Phase 20 added PMSActivities.Kind and PMSClientSessions.ConfidenceCheck; 91 until Prompt 21 added the three access lists' 28 and the settings' 2; 121 until its Phase 3 added a session's StartTime, Sequence, Period and PlannedDate, its title being the built-in Title; 126 until its Phase 5 added PMSSessionSummary's 13 and the clients' Industry and Region)
+    assert.equal(made.columns.length, 147); // (141 until Prompt 23; 143 until Prompt 52, Phase 3) (89 until Phase 20 added PMSActivities.Kind and PMSClientSessions.ConfidenceCheck; 91 until Prompt 21 added the three access lists' 28 and the settings' 2; 121 until its Phase 3 added a session's StartTime, Sequence, Period and PlannedDate, its title being the built-in Title; 126 until its Phase 5 added PMSSessionSummary's 13 and the clients' Industry and Region)
     const settings = (kind) => made.settings.filter((item) => item.kind === kind).map((item) => `${item.key}.${item.column ?? ''}`);
     assert.deepEqual(settings('index'), KEYS.flatMap((key) => columnsOf(key).filter((column) => column.indexed).map((column) => `${key}.${column.name}`)));
-    assert.equal(settings('index').length, 30, 'AppId on sixteen lists and the fourteen columns the app filters on (23 until Prompt 21: its three lists\' AppId and UserKey; 27 until its Phase 5: the summaries\' AppId, ClientId and Period)');
+    assert.equal(settings('index').length, 31, 'AppId on sixteen lists and the fifteen columns the app filters on (30 until Prompt 52, Phase 3: an activity\'s SessionId; 23 until Prompt 21: its three lists\' AppId and UserKey; 27 until its Phase 5: the summaries\' AppId, ClientId and Period)');
     assert.deepEqual(settings('unique'), KEYS.map((key) => `${key}.${ID}`));
     assert.deepEqual(settings('list'), KEYS.map((key) => `${key}.`));
     assert.ok(made.settings.filter((item) => item.kind === 'list').every((item) => JSON.stringify(item.changes) === '{"EnableAttachments":false,"EnableModeration":false}'), 'attachments off and content approval off; version history left as it is');
     assert.deepEqual(made.untouched, []);
-    assert.equal(made.summary, '17 lists, 143 columns, 62 settings to create'); // (141 until Prompt 23) (13, 91 and 47 until Prompt 21; 121 columns until its Phase 3; 16, 126 and 57 until its Phase 5)
+    assert.equal(made.summary, '17 lists, 147 columns, 63 settings to create'); // (141 until Prompt 23; 143 and 62 until Prompt 52, Phase 3) (13, 91 and 47 until Prompt 21; 121 columns until its Phase 3; 16, 126 and 57 until its Phase 5)
   });
 
   it('each column is defined as META says: its internal name three times, its type, required for AppId alone, plain text, Date & Time, a Yes/No that starts as No', () => {
@@ -266,10 +266,10 @@ describe('Create: a site with nothing on it', () => {
     const { made, result, progress } = await createNow(site, { gapMs: null });
     assert.equal(result.ok, true, result.failure?.words);
     console.log(`  a whole site on the mocked SharePoint, at the real pace (3 lists at a time, 120 ms between one lane's writes): ${result.writes} writes and ${site.fake.count()} requests in ${(result.ms / 1000).toFixed(1)} s`);
-    assert.deepEqual([result.done.lists.length, result.done.columns.length, result.done.settings.length], [17, 143, 62]);
-    assert.equal(result.writes, 222, '17 lists, 143 columns, 62 settings: one write each (220 until Prompt 23; 151 until Prompt 21; 194 until its Phase 3; 198 until its Phase 4; 199 until its Phase 5)');
+    assert.deepEqual([result.done.lists.length, result.done.columns.length, result.done.settings.length], [17, 147, 63]);
+    assert.equal(result.writes, 227, '17 lists, 147 columns, 63 settings: one write each (220 until Prompt 23; 222 until Prompt 52, Phase 3; 151 until Prompt 21; 194 until its Phase 3; 198 until its Phase 4; 199 until its Phase 5)');
     const log = writes(site.fake);
-    assert.equal(log.length, 222); // (220 until Prompt 23; 149 until Phase 20; 151 until Prompt 21; 194 until its Phase 3; 199 until its Phase 5)
+    assert.equal(log.length, 227); // (220 until Prompt 23; 222 until Prompt 52, Phase 3; 149 until Phase 20; 151 until Prompt 21; 194 until its Phase 3; 199 until its Phase 5)
     const last = (prefix) => log.findLastIndex((line) => line.startsWith(prefix));
     const first = (prefix) => log.findIndex((line) => line.startsWith(prefix));
     assert.ok(last('create list') < first('create column'), 'the lists first');
@@ -279,11 +279,11 @@ describe('Create: a site with nothing on it', () => {
       const appId = log.filter((line) => line === `change column ${key}.${ID}`);
       assert.equal(appId.length, 2, `${key}.AppId: its index, then its uniqueness, in two steps`);
     }
-    assert.equal(site.fake.count((entry) => entry.method === 'GET' && /\/fields\/getbyid\(/.test(entry.path)), 143, 'each column read back once');
+    assert.equal(site.fake.count((entry) => entry.method === 'GET' && /\/fields\/getbyid\(/.test(entry.path)), 147, 'each column read back once');
     assert.ok(site.fake.requests.every((entry) => ['GET', 'POST', 'MERGE'].includes(entry.method)), 'no DELETE, ever');
-    assert.ok(progress.includes(`Creating ${site.titles.sections}: 4 of 8 columns...`), progress.join('\n')); // (of 7 until Phase 20 added Kind)
+    assert.ok(progress.includes(`Creating ${site.titles.sections}: 4 of 9 columns...`), progress.join('\n')); // (of 7 until Phase 20 added Kind; of 8 until Prompt 52, Phase 3, added SessionId)
     assert.equal(progress.at(-1), result.summary);
-    assert.match(result.summary, /^Created 17 lists, 143 columns and 62 settings in [\d.]+ s \(222 writes\)\.$/);
+    assert.match(result.summary, /^Created 17 lists, 147 columns and 63 settings in [\d.]+ s \(227 writes\)\.$/);
     assert.deepEqual(made.untouched, []);
     for (const key of KEYS) assert.deepEqual(site.fake.listSettings(key), { EnableAttachments: false, EnableModeration: false, EnableVersioning: true, Description: `${META[key].purpose} ${MADE_BY}` });
     assert.equal(site.fake.libraryPresent, true);
@@ -409,20 +409,20 @@ describe('Create: when SharePoint makes something else, refuses, or fails part-w
     assert.equal(result.failure.created, `Made before it stopped: the lists ${site.titles.appsettings} and ${site.titles.adminusers}; AppId, ActiveSessionId, ActiveClientId, ActivatedAt, SchemaVersion, FiscalYearStartMonth and MinSample of ${site.titles.appsettings}; AppId of ${site.titles.adminusers}. Press Show the plan, then Create, to carry on from there.`);
   });
 
-  it('a failure part-way (the 44th write; the 40th until Prompt 21, the 43rd until its Phase 5), then a second run: the same site as one clean run', async () => {
+  it('a failure part-way (the 47th write; the 40th until Prompt 21, the 43rd until its Phase 5, the 44th until Prompt 52 Phase 3), then a second run: the same site as one clean run', async () => {
     const clean = await siteWith({ without: EVERYTHING, traps: ALL_TRAPS });
     await createNow(clean);
     const broken = await siteWith({ without: EVERYTHING, traps: ALL_TRAPS });
-    // (The 44th write: the column the 40th was until Prompt 21 made three lists more first, and the 43rd until its Phase 5 made one list more, so the run still
-    // stops at the same column, AppId of PMSActivityQuestions.)
-    broken.fake.failWrite({ at: 44 });
+    // (The 47th write: the column the 40th was until Prompt 21 made three lists more first, the 43rd until its Phase 5 made one list more, and the 44th until
+    // Prompt 52, Phase 3, gave the sessions and the activities a column more each before it, so the run still stops at the same column, AppId of PMSActivityQuestions.)
+    broken.fake.failWrite({ at: 47 });
     const first = await createNow(broken);
     assert.equal(first.result.ok, false);
     assert.match(first.result.failure.words, /^Create stopped at: create the column \w+ of \w+\. SharePoint said: Something went wrong\. \(an injected failure\)$/);
     assert.match(first.result.failure.created, /Press Show the plan, then Create, to carry on from there\.$/);
     const second = await createNow(broken);
     assert.equal(second.result.ok, true, second.result.failure?.words);
-    assert.ok(second.result.writes < 220 && second.result.writes > 140, `it carried on: ${second.result.writes} writes`); // (a full run is 220 since Prompt 21, Phase 5; 199, 198, 194 and 151 before)
+    assert.ok(second.result.writes < 227 && second.result.writes > 140, `it carried on: ${second.result.writes} writes`); // (a full run is 227 since Prompt 52, Phase 3; 222 since Prompt 23; 220 since Prompt 21, Phase 5; 199, 198, 194 and 151 before)
     assert.deepEqual(stateOf(broken.fake), stateOf(clean.fake));
     assert.equal((await plan(broken)).summary, 'Nothing to create');
   });

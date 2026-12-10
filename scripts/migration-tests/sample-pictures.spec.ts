@@ -5,6 +5,7 @@ import { SAMPLE_PICTURES } from '../../migration/src/lib/setup/sample-pictures.j
 import { seedSampleClients } from '../../migration/src/lib/setup/sample-seed.js';
 import { another, ds, openAdmin, participantUrl, startLocal, stopLocal, today, type Local } from './admin-local.js';
 import { pickTodayClient, plannedSession } from './today-support.js';
+import { openBrand } from './workspace-support.js';
 import { newFake, onSite, pageUrl, serveSharePoint } from './sharepoint.js';
 
 // Phase 10f: the sample clients have VJR's pictures (a logo, a hero and a background each), stored as Brand Studio stores them. On the local
@@ -56,10 +57,9 @@ test.describe('on the local server (server/data and its uploads)', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const client of CLIENTS) {
       await openAdmin(page, local, 'Clients');
-      await page.locator('.client-card').filter({ hasText: client.name }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
-      await expect(page.getByRole('heading', { name: new RegExp(`Brand · ${client.name}`) })).toBeVisible();
+      await openBrand(page, client.name); // (Prompt 52: the workspace's Brand customization, Assets shown)
       for (const slot of SLOTS) {
-        const card = page.locator(`section.asset[data-slot="${slot}"]`);
+        const card = page.locator(`section.asset-row[data-slot="${slot}"]`);
         await expect(card.getByTestId(`${slot}-status`)).toHaveText('Saved');
         const image = card.locator('img').first();
         await expect(image).toHaveAttribute('src', new RegExp(`/${SAMPLE_PICTURES[client.id][slot].name.replace('.', '\\.')}$`));

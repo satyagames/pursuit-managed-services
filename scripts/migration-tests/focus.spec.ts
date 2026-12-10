@@ -102,7 +102,7 @@ test("Setup (Prompt 50): a rail item moves focus to its card's heading, with not
   await rail.getByRole('link', { name: /^Admins/ }).press('Enter');
   await expect(page.getByRole('heading', { name: 'Admins', exact: true })).toBeFocused();
   // (Setup carries the admin page's sheets: its ring is the admin page's, 2 px of the primary.)
-  expect(await focusedHeading(page)).toMatchObject({ outline: 'solid 2px rgb(0, 89, 62)', marked: true, text: 'Admins' });
+  expect(await focusedHeading(page)).toMatchObject({ outline: 'solid 2px rgb(18, 97, 63)', marked: true, text: 'Admins' });
 });
 
 test('in an activity: the question and the completion heading take the ring after Enter, and nothing after a click', async ({ page }) => {

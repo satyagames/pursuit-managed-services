@@ -1,6 +1,7 @@
 import * as dataService from '../data/dataService.js';
 import { readSessionResults } from '../results/session-results.js';
 import { confirmedTheme } from './sample-notice.js';
+import { activitiesOf } from './session-activities.js';
 import { withMotion } from '../brand/client-theme.js';
 
 /**
@@ -117,7 +118,7 @@ export function orphanNote({ answers, unreadable }: { answers: number; unreadabl
 
 type GuestSession = { id: string; clientId: string; date?: string; status: string; participationMode?: string };
 type GuestClient = { id: string; name: string };
-export type GuestVisitor = { id: string; sessionId: string; displayName: string; enabled?: boolean; guestGroup?: string | null; pictureUrl?: string | null };
+export type GuestVisitor = { id: string; sessionId: string; displayName: string; enabled?: boolean; guestGroup?: string | null; pictureUrl?: string | null; industry?: string | null; region?: string | null };
 export type GuestToken = { id: string; sessionId: string; visitorId?: string | null; used?: boolean; expiredAt?: string | null; createdAt?: string };
 type GuestTrack = { id: string; visitorId?: string | null; createdAt?: string };
 type GuestVisit = { id: string; sessionId?: string | null; entryMode?: string; displayName?: string; visitorName?: string; visitedAt?: string };
@@ -166,7 +167,8 @@ export async function loadGuestState(): Promise<GuestState | null> {
   ]) as unknown as [GuestSession[], GuestVisitor[], GuestToken[], GuestTrack[], GuestVisit[], GuestSection[] | undefined, GuestClient[] | undefined];
   const session = sessions[0] ?? null;
   return {
-    activeSessionId, session, client: clients?.[0] ?? null, visitors, tokens, tracks, visits, sections: sections ?? [],
+    // (Prompt 52, Phase 3: a guest has finished when the SESSION's live activities are done; the read is of the client's rows, the session's are the ones it lists.)
+    activeSessionId, session, client: clients?.[0] ?? null, visitors, tokens, tracks, visits, sections: activitiesOf(sections ?? [], session ?? { sectionIds: [] }),
     responses: session ? await guestResponses(session.id, visitors, tracks) : [],
   };
 }

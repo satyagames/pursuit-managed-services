@@ -1,6 +1,6 @@
 <script lang="ts">
   import { errorText } from '../lib/admin/session-notice.js';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { effectiveSlug } from '../lib/admin/admin-clients.js';
   import { assetFileName, isOwnUpload } from '../lib/brand/asset-names.js';
@@ -10,16 +10,14 @@
   import { deviceById } from '../lib/brand/brand-devices.js';
   import { SCENES } from '../lib/brand/brand-sample.js';
   import {
-    OPEN_PAGES_NOTE, brandReport, changesForSave, cloneDraft, copyColoursFrom, draftFromClient, parseColour, resetColours, sameDraft,
+    OPEN_PAGES_NOTE, brandReport, changesForSave, cloneDraft, copyColoursFrom, customLook, draftFromClient, parseColour, resetColours, sameDraft,
     type Draft, type LogoStats,
   } from '../lib/brand/brand-studio.js';
   import { motionEnabled, resolveClientTheme } from '../lib/brand/client-theme.js';
-  import { DEFAULT_PRIMARY } from '../lib/brand/theme.js';
   import { participantPageUrl, qrImage } from '../lib/admin/admin-links.js';
   import { mayLeave, revealer, setLeaveGuard } from '../lib/admin/unsaved.js';
-  import { viewById } from '../lib/admin/admin-content-views.js';
   import {
-    displayUrl as display, lookOf, pageGradient, previewAddress, savedMessage, slotStatus,
+    barWords, displayUrl as display, footNote, hasAssets, lookOf, pageGradient, previewAddress, savedMessage, slotStatus,
   } from '../lib/admin/brand-studio-view.js';
   import AssetUploader from './AssetUploader.svelte';
   import BrandColours from './BrandColours.svelte';
@@ -81,6 +79,8 @@
   /** The address that shows the SAVED look on a real device, before the client is live (`index.html?preview=<id>`). */
   let deviceUrl = $state('');
   let deviceQr = $state('');
+  /** (Prompt 52, Phase 6) The editor card's two parts: the pictures, or the colours, plate, checks and Animations. */
+  let part = $state<'assets' | 'appearance'>('assets');
 
   const slug = $derived(effectiveSlug(dataService, record));
   const dirty = $derived(!sameDraft(draft, saved) || BRAND_SLOTS.some((slot) => pending[slot] !== null));
@@ -88,6 +88,7 @@
   const device = $derived(deviceById(deviceId));
   const scene = $derived(SCENES.find((entry) => entry.id === sceneId) ?? SCENES[0]);
   const gradient = $derived(pageGradient(report.theme.tokens));
+  const custom = $derived(customLook(draft));
 
   // The words are the client's own, as a participant's page resolves them.
   const words = $derived(resolveClientTheme(record).copy);
@@ -190,11 +191,15 @@
     onToast('Back to the saved look', 'info');
   }
 
-  function resetToStandard() {
+  /** The Reset button goes once the look is standard, so its focus moves to Copy brand beside it. */
+  let copyButton: HTMLButtonElement | undefined = $state();
+  async function resetToStandard() {
     draft = { ...resetColours(draft) };
     primaryTyped = null;
     accentTyped = null;
     touched();
+    await tick();
+    copyButton?.focus();
   }
 
   function copyFrom(other: Client) {
@@ -285,70 +290,85 @@
       </div>
     {/if}
     <div class="brand__title">
-      {#if embedded}
-        <h3 id="brand-title">{viewById('brand').label} · {record.name}</h3>
-      {:else}
-        <h2 id="brand-title">Brand Studio · {record.name}</h2>
-      {/if}
-      <p class="muted">Colours, logo, hero art and background for what this client's participants see. The preview shows the real screens, from your unsaved changes.</p>
+      <h2 id="brand-title">{embedded ? 'Brand customization' : `Brand Studio · ${record.name}`}</h2>
+      <p class="muted">Customize the participant experience and check it at each device size.</p>
     </div>
-    <span class="pill" class:pill--in-progress={dirty} class:pill--completed={!dirty} data-testid="brand-status">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
   </header>
 
-  <!-- (Prompt 40: edit on the left, the preview on the right, as in the earlier design; Pictures, then Colours, then the folded rest. Save and
-       Revert are the sticky bar's.) -->
+  <!-- (Prompt 52, Phase 6, design pages 33 to 36: one card on the left with Assets and Appearance, the preview card on the right; Save and Revert
+       are the bar's under both.) -->
   <div class="brand__grid">
     <div class="brand__controls">
-      <section class="brand__pictures" aria-labelledby="brand-pictures">
-        <h3 id="brand-pictures">Pictures</h3>
-        <p class="muted small">Welcome shows the hero badge if there is one; otherwise the logo on the plate; otherwise the name in type. The background sits behind every screen. Pictures are cropped and shrunk to the right size here, in your browser, and uploaded when you save.</p>
-        {#each BRAND_SLOTS as slot (slot)}
-          <AssetUploader
-            spec={slotSpec(slot)}
-            url={display(draft.assets[slot])}
-            status={statusFor(slot)}
-            disabled={busy}
-            focus={slot === 'background' ? draft.focus : null}
-            onpick={(prepared) => pick(slot, prepared)}
-            onremove={() => remove(slot)}
-            onfocus={slot === 'background' ? (point) => { draft.focus = point; touched(); } : undefined}
-          />
-        {/each}
-      </section>
-
-      <section class="card brand__card" aria-labelledby="brand-colours">
-        <h3 id="brand-colours">Colours</h3>
-        <BrandColours
-          {draft} {primaryTyped} {accentTyped} {report} {gradient}
-          onTypePrimary={typePrimary} onPrimaryBlur={() => { primaryTyped = null; }} onSetPrimary={setPrimary}
-          onTypeAccent={typeAccent} onAccentBlur={() => { accentTyped = null; }} onSetAccent={setAccent}
-          onPlate={(plate) => { draft.plate = plate; touched(); }}
-        />
-      </section>
-
-      <details class="card brand__card adm-fold brand__fold" data-testid="brand-motion-fold">
-        <summary><Icon name="chevron-right" /><span id="brand-motion">Animations</span> <span class="adm-fold__summary">{motionEnabled(record.theme) ? 'On' : 'Off'} for participants</span></summary>
-        <MotionSwitch client={record} help onSaved={(written) => { record = { ...record, theme: written.theme }; onSaved(record); }} {onToast} />
-      </details>
-
-      <div class="brand__actions card" role="group" aria-label="Save">
-        <div class="brand__buttons">
-          <button class="btn" type="button" onclick={resetToStandard} disabled={busy}>Reset to standard blue</button>
-          <button class="btn" type="button" onclick={() => { copying = true; }} disabled={busy}>Copy brand from another client...</button>
+      <div class="card brand__editor">
+        <div class="brand__parts" role="group" aria-label="Brand settings">
+          <button class="btn brand__part" type="button" aria-pressed={part === 'assets'} aria-controls="brand-assets" onclick={() => { part = 'assets'; }}>Assets</button>
+          <button class="btn brand__part" type="button" aria-pressed={part === 'appearance'} aria-controls="brand-appearance" onclick={() => { part = 'appearance'; }}>Appearance</button>
         </div>
-        {#if error}<p class="error" role="alert">{error}</p>{/if}
-        {#if justSaved}<p class="notice" role="status" data-testid="saved-note">{OPEN_PAGES_NOTE}</p>{/if}
-        <p class="muted small">Standard blue is {DEFAULT_PRIMARY}. Resetting changes the colours and the plate, not the pictures.</p>
+
+        <section id="brand-assets" class="brand__pictures" aria-labelledby="brand-pictures" hidden={part !== 'assets'}>
+          <h3 id="brand-pictures" class="sr-only">Pictures</h3>
+          {#if !hasAssets(draft)}
+            <div class="brand__state" data-testid="brand-no-assets"><strong>No assets uploaded</strong><span class="muted">Upload pictures below to brand the participant experience. Each is cropped and shrunk here, in your browser, and uploaded when you save.</span></div>
+          {/if}
+          {#each BRAND_SLOTS as slot (slot)}
+            <AssetUploader
+              row
+              spec={slotSpec(slot)}
+              url={display(draft.assets[slot])}
+              status={statusFor(slot)}
+              disabled={busy}
+              focus={slot === 'background' ? draft.focus : null}
+              onpick={(prepared) => pick(slot, prepared)}
+              onremove={() => remove(slot)}
+              onfocus={slot === 'background' ? (point) => { draft.focus = point; touched(); } : undefined}
+            />
+          {/each}
+        </section>
+
+        <section id="brand-appearance" class="brand__look" aria-label="Appearance" hidden={part !== 'appearance'}>
+          {#if !custom}
+            <div class="brand__state" data-testid="brand-no-look"><strong>No custom appearance yet</strong><span class="muted">The participant preview uses the standard blue theme.</span></div>
+          {/if}
+          <BrandColours
+            {draft} {primaryTyped} {accentTyped} {report} {gradient} {custom}
+            onTypePrimary={typePrimary} onPrimaryBlur={() => { primaryTyped = null; }} onSetPrimary={setPrimary}
+            onTypeAccent={typeAccent} onAccentBlur={() => { accentTyped = null; }} onSetAccent={setAccent}
+            onPlate={(plate) => { draft.plate = plate; touched(); }}
+          />
+          <details class="adm-fold brand__fold" data-testid="brand-motion-fold">
+            <summary><Icon name="chevron-right" /><span id="brand-motion">Animations</span> <span class="adm-fold__summary">{motionEnabled(record.theme) ? 'On' : 'Off'} for participants</span></summary>
+            <MotionSwitch client={record} help onSaved={(written) => { record = { ...record, theme: written.theme }; onSaved(record); }} {onToast} />
+          </details>
+        </section>
+
+        <div class="brand__actions" role="group" aria-label="Colours">
+          <div class="brand__buttons">
+            {#if custom}<button class="btn" type="button" onclick={resetToStandard} disabled={busy}>Reset to standard blue</button>{/if}
+            <button class="btn" type="button" bind:this={copyButton} onclick={() => { copying = true; }} disabled={busy}>Copy brand from another client...</button>
+          </div>
+          <p class="muted small">{footNote({ custom })}</p>
+          {#if error}<p class="error" role="alert">{error}</p>{/if}
+          {#if justSaved}<p class="notice" role="status" data-testid="saved-note">{OPEN_PAGES_NOTE}</p>{/if}
+        </div>
       </div>
     </div>
+    <!-- (Prompt 52, Phase 8: the preview alone in the sticky column, so it stays in view beside the long Appearance part; the real-iPad card
+         under it, in the grid's second row.) -->
     <aside class="brand__preview" aria-label="Preview">
-      <BrandPreviewPanel
-        {look} tokens={report.theme.tokens} {device} {scene} {deviceId} {sceneId} clientName={record.name} {deviceUrl} {deviceQr}
+      <BrandPreviewPanel part="preview"
+        {look} tokens={report.theme.tokens} {device} {scene} {deviceId} {sceneId} clientName={record.name} primary={draft.primary} {deviceUrl} {deviceQr}
         onDevice={(id) => { deviceId = id; }} onScene={(id) => { sceneId = id; }} onShowQr={() => void showDeviceQr()} {onToast}
       />
     </aside>
+    <div class="brand__device-slot">
+      <BrandPreviewPanel part="device"
+        {look} tokens={report.theme.tokens} {device} {scene} {deviceId} {sceneId} clientName={record.name} primary={draft.primary} {deviceUrl} {deviceQr}
+        onDevice={(id) => { deviceId = id; }} onScene={(id) => { sceneId = id; }} onShowQr={() => void showDeviceQr()} {onToast}
+      />
+    </div>
   </div>
-  <StickyBar label="Brand" icon={dirty ? 'alert-triangle' : 'check-circle'} tone={dirty ? 'warn' : 'ok'} context={busy ? 'Saving...' : dirty ? 'Changes not saved' : 'All changes saved'}
+  <span class="sr-only" aria-hidden="true" data-testid="brand-status">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
+  <StickyBar label="Brand" icon={dirty ? 'alert-triangle' : justSaved ? 'check-circle' : 'check'} tone={dirty ? 'warn' : 'ok'} context={barWords({ busy, dirty, saved: justSaved })}
     primary={{ label: busy ? 'Saving...' : 'Save brand', icon: 'check', onclick: () => void save(), disabled: busy || !dirty }}
     secondary={{ label: 'Revert to saved', icon: 'rotate-left', onclick: revert, disabled: busy || !dirty }} />
 </section>
@@ -400,54 +420,78 @@
   }
 
   .brand__title h2,
-  .brand__title h3,
   .brand__title p {
     margin: 0;
   }
 
-  /* Prompt 45 (design page 10): the controls 7 of the page's 12 columns on the left, the preview 5 on the right (Prompt 40 had 5 and 7). */
+  .brand__title h2 {
+    font-size: var(--adm-fs-title);
+    line-height: var(--adm-lh-title);
+  }
+
+  .brand__title p {
+    margin-top: var(--adm-s1);
+  }
+
+  .brand__editor {
+    display: grid;
+    min-width: 0;
+    padding: 0;
+    overflow: clip;
+  }
+
+  .brand__parts {
+    display: flex;
+    gap: var(--adm-s2);
+    padding: var(--adm-s3) var(--adm-s4);
+  }
+
+  .brand__part[aria-pressed='true'] {
+    border-color: transparent;
+    background: var(--adm-primary-wash);
+    color: var(--adm-primary-deep);
+  }
+
+  .brand__state {
+    display: grid;
+    gap: var(--adm-s1);
+    padding: var(--adm-s5);
+    border-top: 1px solid var(--adm-line);
+  }
+
+  .brand__state strong {
+    font-size: var(--adm-fs-h3);
+  }
+
+  .brand__fold {
+    padding: var(--adm-s3) var(--adm-s5);
+    border-top: 1px solid var(--adm-line);
+  }
+
+  /* Prompt 52, Phase 6 (design pages 33 to 36): the editor card a little wider than the preview card (550 and 497 px at 1360). */
   .brand__grid {
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: var(--adm-gutter);
+    grid-template-columns: minmax(0, 11fr) minmax(0, 10fr);
+    gap: var(--adm-s4);
     align-items: start;
   }
 
-  .brand__grid > .brand__preview {
-    grid-column: span 5;
-  }
-
-  .brand__grid > .brand__controls {
-    grid-column: span 7;
-  }
-
-  .brand__controls,
-  .brand__pictures {
+  .brand__controls {
     display: grid;
     gap: 1rem;
     min-width: 0;
   }
 
-  .brand__pictures > h3,
-  .brand__pictures > p {
-    margin: 0;
-  }
-
-  .brand__card {
-    display: grid;
-    gap: 1rem;
-    padding: var(--adm-s5); /* (Prompt 45 recheck: a card's 24 px, design page 10) */
-    min-width: 0;
-  }
-
-  .brand__card h3 {
-    margin: 0;
+  .brand__pictures[hidden],
+  .brand__look[hidden] {
+    display: none;
   }
 
   .brand__actions {
     display: grid;
-    gap: 0.6rem;
-    padding: var(--adm-s5);
+    gap: var(--adm-s2);
+    padding: var(--adm-s4) var(--adm-s5);
+    border-top: 1px solid var(--adm-line);
   }
 
   .brand__actions p {
@@ -468,6 +512,12 @@
     min-width: 0;
   }
 
+  .brand__device-slot {
+    display: grid;
+    grid-column: 2;
+    min-width: 0;
+  }
+
   .error {
     color: var(--adm-bad-ink);
   }
@@ -478,13 +528,12 @@
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .brand__grid > .brand__preview,
-    .brand__grid > .brand__controls {
-      grid-column: 1 / -1;
-    }
-
     .brand__preview {
       position: static;
+    }
+
+    .brand__device-slot {
+      grid-column: auto;
     }
 
     .brand__head {

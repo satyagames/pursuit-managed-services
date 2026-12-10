@@ -47,7 +47,9 @@ async function site(live: string | null = null, guests = 0) {
 }
 
 /** Opens the admin page on a tab (via the address), unlocks it, and leaves the fake's log empty for what comes next. */
-async function openOn(page: Page, fake: Fake, tab = 'content') {
+// (Prompt 52, Phase 5: Activities shows one session's activities or the client's template; the live session of a site seeded before version 10
+// owns none, so Content's budgets are measured on Kroger's template, the client's whole list, by its address.)
+async function openOn(page: Page, fake: Fake, tab = 'clients/kroger/activities?session=template') {
   const served = await serveSharePoint(page, fake);
   await page.goto(`${pageUrl('admin.html')}#${tab}`);
   await page.getByRole('textbox', { name: 'PIN' }).fill(PIN);
@@ -73,8 +75,10 @@ function watchInFlight(page: Page) {
 }
 
 const quiet = (page: Page) => page.waitForTimeout(400);
-const titles = (page: Page) => page.locator('.content-activities > ul .activity__select .row__title');
-const dialogOf = (page: Page) => page.getByRole('dialog');
+const titles = (page: Page) => page.locator('.acts__rows .acts__select .acts__title');
+// (Prompt 52: Add activity is a drawer; the copy dialog is its own.)
+const dialogOf = (page: Page) => page.getByTestId('activity-drawer');
+const copyOf = (page: Page) => page.getByRole('dialog', { name: /^Copy activities to / });
 
 test('Content loads in 3 requests from the PIN, and an activity or a client picked costs one each, on SharePoint', async ({ page }) => {
   const fake = await site('c-kroger');
@@ -82,7 +86,7 @@ test('Content loads in 3 requests from the PIN, and an activity or a client pick
   // the page opens, so the PIN no longer does: 4 requests from the PIN until then, 3 since. Prompt 22 found this test still expecting 4.)
   const served = await serveSharePoint(page, fake);
   fake.reset(); // (the seeding's own requests)
-  await page.goto(`${pageUrl('admin.html')}#content`);
+  await page.goto(`${pageUrl('admin.html')}#clients/kroger/activities?session=template`);
   await page.getByRole('textbox', { name: 'PIN' }).fill(PIN);
   const opening = fake.requests.map(shape);
   expect(opening.filter((entry) => /contextinfo/.test(entry)), `the write token is asked for once, as the page opens: ${opening.join(' | ')}`).toHaveLength(1);
@@ -90,7 +94,7 @@ test('Content loads in 3 requests from the PIN, and an activity or a client pick
   await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(titles(page).first()).toBeVisible();
   await expect(page.locator('[data-activity="sec-trivia"]')).toBeVisible();
-  await expect(page.locator('.content-detail .row').first()).toBeVisible();
+  await expect(page.locator('.acts__detail .questions__row').first()).toBeVisible();
   await quiet(page);
   const load = fake.requests.map(shape);
   // The PIN check, one $batch of AppSettings, Clients and Sections, one of the first activity's questions and options (the write token was asked before).
@@ -103,8 +107,8 @@ test('Content loads in 3 requests from the PIN, and an activity or a client pick
   measured.contentLoadFromPin = { requests: load.length, breakdown: load };
 
   fake.reset();
-  await page.locator('[data-activity="sec-guess-the-brand"] .activity__select').click();
-  await expect(page.locator('.content-detail')).toContainText('home-cooked meals');
+  await page.locator('[data-activity="sec-guess-the-brand"] .acts__select').click();
+  await expect(page.locator('.acts__detail')).toContainText('home-cooked meals');
   await quiet(page);
   expect(fake.requests.map(shape), 'one batch of questions and options').toEqual(['POST /$batch']);
   expect(fake.requests[0].parts!.map(shape)).toEqual(['GET questions', 'GET options']);
@@ -113,7 +117,7 @@ test('Content loads in 3 requests from the PIN, and an activity or a client pick
   fake.reset();
   await page.evaluate(() => { window.location.hash = '#clients/dominos/activities'; }); // (Prompt 45: a client is opened by its address)
   await expect(titles(page).first()).toHaveText("Domino's History");
-  await expect(page.locator('.content-detail .row').first()).toContainText("Domino's");
+  await expect(page.locator('.acts__detail .questions__row').first()).toContainText("Domino's");
   await quiet(page);
   expect(fake.requests.map(shape), 'the new client\'s first activity: one batch').toEqual(['POST /$batch']);
   measured.switchClient = { requests: 1 };
@@ -154,19 +158,19 @@ test('copying two activities on SharePoint: every record once, the activity last
 
   fake.reset();
   await page.getByRole('button', { name: 'Copy from another client...' }).click();
-  await expect(dialogOf(page).getByRole('checkbox', { name: /^Kroger's History/ })).toBeVisible();
+  await expect(copyOf(page).getByRole('checkbox', { name: /^Kroger's History/ })).toBeVisible();
   await quiet(page);
   const opening = fake.requests.map(shape);
   expect(opening, 'choosing the source: one batch of its questions and options').toEqual(['POST /$batch']);
-  await dialogOf(page).getByRole('checkbox', { name: /^Kroger's History/ }).check();
-  await dialogOf(page).getByRole('checkbox', { name: /^Guess the Brand/ }).check();
-  await expect(dialogOf(page).getByTestId('copy-summary')).toContainText("Copying 2 activities, 6 questions, 24 options to Domino's.");
+  await copyOf(page).getByRole('checkbox', { name: /^Kroger's History/ }).check();
+  await copyOf(page).getByRole('checkbox', { name: /^Guess the Brand/ }).check();
+  await expect(copyOf(page).getByTestId('copy-summary')).toContainText("Copying 2 activities, 6 questions, 24 options to Domino's.");
 
   const seen = watchInFlight(page);
   fake.reset();
   const started = Date.now();
-  await dialogOf(page).getByRole('button', { name: 'Copy 2 activities' }).click();
-  await expect(dialogOf(page).getByTestId('copy-result')).toContainText("Copied 2 activities to Domino's. They are not live yet.", { timeout: 30_000 });
+  await copyOf(page).getByRole('button', { name: 'Copy 2 activities' }).click();
+  await expect(copyOf(page).getByTestId('copy-result')).toContainText("Copied 2 activities to Domino's. They are not live yet.", { timeout: 30_000 });
   const elapsed = Date.now() - started;
   const writes = fake.requests.filter((entry) => entry.method === 'POST' && ['options', 'questions', 'sections'].includes(entry.list ?? ''));
   expect(writes.map((entry) => entry.list).filter((list) => list === 'options')).toHaveLength(24);
@@ -180,7 +184,7 @@ test('copying two activities on SharePoint: every record once, the activity last
   const others = fake.requests.filter((entry) => !writes.includes(entry)).map(shape);
   expect(total - writes.length, `besides the 32 writes: ${others.join(' | ')}`).toBeLessThanOrEqual(14);
   measured.copyTwoActivities = { records: 32, requests: total, writes: writes.length, others: others.length, maxInFlight: seen.max, ms: elapsed, otherRequests: others, pacing: '3 lanes, 120 ms between one lane\'s writes, Retry-After honoured by the adapter' };
-  await dialogOf(page).getByRole('button', { name: 'Close' }).click();
+  await copyOf(page).getByRole('button', { name: 'Close' }).click();
   await expect(titles(page)).toHaveText(["Domino's History", 'Guess the Innovation', "Kroger's History", 'Guess the Brand']);
   // Whole, and not live.
   expect(fake.item('sections', 'sec-trivia~c-dominos')).toMatchObject({ ClientId: 'c-dominos', Enabled: false, SortOrder: 3 });
@@ -193,19 +197,19 @@ test('a failed write in a copy on SharePoint leaves nothing of that activity, an
   await page.evaluate(() => { window.location.hash = '#clients/dominos/activities'; });
   await expect(titles(page).first()).toHaveText("Domino's History");
   await page.getByRole('button', { name: 'Copy from another client...' }).click();
-  await dialogOf(page).getByRole('checkbox', { name: /^Kroger's History/ }).check();
-  await dialogOf(page).getByRole('checkbox', { name: /^Guess the Brand/ }).check();
+  await copyOf(page).getByRole('checkbox', { name: /^Kroger's History/ }).check();
+  await copyOf(page).getByRole('checkbox', { name: /^Guess the Brand/ }).check();
   let options = 0;
   fake.failNext({ status: 503, times: 1, when: (entry) => entry.method === 'POST' && entry.list === 'options' && (options += 1) === 8 });
-  await dialogOf(page).getByRole('button', { name: 'Copy 2 activities' }).click();
-  await expect(dialogOf(page).getByTestId('copy-result')).toContainText('Not copied: "Kroger\'s History"', { timeout: 30_000 });
+  await copyOf(page).getByRole('button', { name: 'Copy 2 activities' }).click();
+  await expect(copyOf(page).getByTestId('copy-result')).toContainText('Not copied: "Kroger\'s History"', { timeout: 30_000 });
   expect(fake.item('sections', 'sec-trivia~c-dominos')).toBeUndefined();
   expect(fake.lists.get('options')!.filter((row) => row.AppId.endsWith('~c-dominos') && row.AppId.includes('trivia'))).toEqual([]);
   expect(fake.lists.get('questions')!.filter((row) => row.AppId.endsWith('~c-dominos') && row.AppId.includes('trivia'))).toEqual([]);
   expect(fake.item('sections', 'sec-guess-the-brand~c-dominos')).toBeTruthy();
   fake.reset();
-  await dialogOf(page).getByRole('button', { name: 'Run it again' }).click();
-  await expect(dialogOf(page).getByTestId('copy-result')).toContainText("Copied 1 activity to Domino's", { timeout: 30_000 });
+  await copyOf(page).getByRole('button', { name: 'Run it again' }).click();
+  await expect(copyOf(page).getByTestId('copy-result')).toContainText("Copied 1 activity to Domino's", { timeout: 30_000 });
   const writes = fake.requests.filter((entry) => entry.method === 'POST' && ['options', 'questions', 'sections'].includes(entry.list ?? ''));
   expect(writes).toHaveLength(26);
   measured.copyRerunAfterFailure = { writes: writes.length, requests: fake.requests.length };
@@ -222,7 +226,7 @@ test('Generate all codes on SharePoint: one write per code, three at a time, not
   const seen = watchInFlight(page);
   fake.reset();
   const started = Date.now();
-  await page.getByRole('button', { name: /^Make (\d+ )?QR codes?$/ }).click();
+  await page.getByRole('button', { name: /^Generate \d+ missing codes?$/ }).click(); // (Prompt 52, design page 40)
   await expect(page.getByTestId('guest-report')).toHaveText('Made 12 codes. Everyone who can scan has one.', { timeout: 30_000 });
   const elapsed = Date.now() - started;
   const posts = fake.requests.filter((entry) => entry.method === 'POST' && entry.list === 'qrtokens');
@@ -233,13 +237,11 @@ test('Generate all codes on SharePoint: one write per code, three at a time, not
   expect(others.length, `besides the 12 writes: ${others.join(' | ')}`).toBeLessThanOrEqual(9);
   measured.generateAllCodes = { guests: 12, requests: fake.requests.length, writes: posts.length, others: others.length, otherRequests: others, maxInFlight: seen.max, ms: elapsed, pacing: '3 lanes, 120 ms between one lane\'s writes, Retry-After honoured by the adapter' };
 
-  await page.getByRole('button', { name: 'Refresh' }).click();
-  await expect(page.getByRole('button', { name: 'Make QR codes' })).toBeDisabled();
+  // (Prompt 52: no Refresh button, the roster follows on its own; with nobody missing a code there is nothing to generate.)
+  await expect(page.getByRole('button', { name: /^Generate \d+ missing codes?$/ })).toHaveCount(0);
   fake.reset();
-  await page.getByRole('button', { name: 'Refresh' }).click();
   await page.waitForTimeout(400);
   expect(fake.requests.filter((entry) => entry.method === 'POST' && entry.list === 'qrtokens'), 'nothing is made when nobody is missing a code').toHaveLength(0);
-  measured.refresh = { requests: fake.requests.length, breakdown: fake.requests.map(shape) };
 
   // The print sheet: the cards carry the participant page of THIS site and the code, and the picture is the QR of exactly that address.
   fake.reset();
@@ -264,7 +266,7 @@ test('Generate all codes on SharePoint: one write per code, three at a time, not
 test('adding a pasted list on SharePoint writes one item per new name and counts the requests', async ({ page }) => {
   const fake = await site('c-kroger', 0);
   await openOn(page, fake, 'guests');
-  await page.locator('summary', { hasText: 'Add many at once' }).click(); // (Prompt 38: the folded bulk tool)
+  await page.getByRole('button', { name: 'Paste a list' }).first().click(); // (Prompt 38: the folded bulk tool; Prompt 52: its own drawer)
   await expect(page.getByLabel('Paste names')).toBeVisible();
   await page.waitForTimeout(400);
   await page.getByLabel('Paste names').fill(Array.from({ length: 10 }, (_, index) => `Pasted ${index + 1}`).join('\n') + '\nPasted 1');
@@ -296,24 +298,25 @@ test('smoke: Content, a new activity, the copy dialog, and Guests with its print
   await page.evaluate(() => { window.location.hash = '#clients/dominos/activities'; });
   await expect(page.locator('#workspace-heading')).toHaveText("Domino's");
   await expect(titles(page)).toHaveText(["Domino's History", 'Guess the Innovation']);
-  await page.getByRole('button', { name: 'Add activity' }).click();
-  await dialogOf(page).getByLabel('Name', { exact: true }).fill('Menu Deep Dive');
-  await dialogOf(page).getByRole('button', { name: 'Add activity' }).click();
+  await page.getByRole('button', { name: 'Add activity' }).first().click();
+  await dialogOf(page).getByLabel(/^Activity name/).fill('Menu Deep Dive');
+  await dialogOf(page).getByRole('button', { name: 'Add activity', exact: true }).click();
   await expect(titles(page).last()).toHaveText('Menu Deep Dive');
   expect(fake.item('sections', fake.lists.get('sections')!.find((row) => row.Title === 'Menu Deep Dive')!.AppId)).toMatchObject({ ClientId: 'c-dominos', Enabled: false, SortOrder: 3 });
   await page.getByRole('button', { name: 'Copy from another client...' }).click();
-  await dialogOf(page).getByRole('checkbox', { name: /^Guess the Brand/ }).check();
-  await dialogOf(page).getByRole('button', { name: 'Copy 1 activity' }).click();
-  await expect(dialogOf(page).getByTestId('copy-result')).toContainText('Copied 1 activity', { timeout: 30_000 });
-  await dialogOf(page).getByRole('button', { name: 'Close' }).click();
-  // The preview is the Domino's look.
-  await page.locator('[data-activity="sec-dominos-history"]').getByRole('button', { name: /^Preview/ }).click();
+  await copyOf(page).getByRole('checkbox', { name: /^Guess the Brand/ }).check();
+  await copyOf(page).getByRole('button', { name: 'Copy 1 activity' }).click();
+  await expect(copyOf(page).getByTestId('copy-result')).toContainText('Copied 1 activity', { timeout: 30_000 });
+  await copyOf(page).getByRole('button', { name: 'Close' }).click();
+  // The preview is the Domino's look. (Prompt 52: Preview is in the selected activity's head.)
+  await page.locator('[data-activity="sec-dominos-history"] .acts__select').click();
+  await page.locator('.acts__detail').getByRole('button', { name: /^Preview/ }).click();
   await expect(page.locator('dialog button.pill').first()).toBeVisible();
   expect(await page.locator('.preview__frame').evaluate((element) => (element as HTMLElement).dataset.themeSource)).toBe('stored');
   await page.keyboard.press('Escape');
 
   await chooseTab(page, 'Guests and QR');
-  await page.getByRole('button', { name: /^Make (\d+ )?QR codes?$/ }).click();
+  await page.getByRole('button', { name: /^Generate \d+ missing codes?$/ }).click();
   await expect(page.getByTestId('guest-report')).toHaveText('Made 14 codes. Everyone who can scan has one.', { timeout: 30_000 });
   await page.getByRole('button', { name: /^Print QR sheet/ }).click();
   await expect(page.locator('[data-card]')).toHaveCount(14);

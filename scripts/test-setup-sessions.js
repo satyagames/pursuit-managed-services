@@ -192,6 +192,8 @@ describe('Sessions on the mocked SharePoint (Prompt 50, Phase B)', () => {
   });
 
   it('deleting several sessions removes only their items: the other sessions and the content stay', async () => {
+    const templateBefore = (await ds.listClientSections('c-kroger')).map((section) => section.id);
+    assert.ok(templateBefore.length > 0);
     const preview = await previewSessionDelete([ENDED, OLD]);
     const steps = [];
     const result = await runSessionDelete(preview, { ...FAST, onProgress: (step) => steps.push(step) });
@@ -203,7 +205,9 @@ describe('Sessions on the mocked SharePoint (Prompt 50, Phase B)', () => {
     assert.equal((await holding(LIVE_ID)).tracks, 1);
     assert.ok((await ds.listClients()).some((client) => client.id === 'c-kroger'), 'the client stays');
     assert.equal(steps.at(-1).done, steps.at(-1).total, 'progress reaches the end');
-    assert.ok(fake.writes().every((entry) => SESSION_OWNED.some(({ list }) => list === entry.list)), 'only the lists a session owns are written to');
+    // (Prompt 52, Phase 3: a session owns its copy of the activities, so their questions and options go with it. The client's template stays.)
+    assert.ok(fake.writes().every((entry) => ['questions', 'options'].includes(entry.list) || SESSION_OWNED.some(({ list }) => list === entry.list)), 'only the lists a session owns, and its own activities\' questions and options, are written to');
+    assert.deepEqual((await ds.listClientSections('c-kroger')).map((section) => section.id), templateBefore, 'the client\'s template stays');
   });
 
   it('numbers that changed since the preview stop the run before that session is touched, with the new numbers', async () => {

@@ -5,8 +5,8 @@ import * as dataService from '../data/dataService.js';
 // which every page carries, so they are two small generic calls and the rules are here, below the screen, where only the admin page carries them).
 //
 // The delete is permanent (the owner's decision, 19 Oct 2026): no soft delete, archive or undo. It removes every item keyed by the session's id in
-// the lists of SESSION_OWNED and nothing else: the client, its activities, questions, options and their pictures, Brand settings, the admins and the
-// settings item are never touched, and a report somebody downloaded is theirs. The picture files of the session's guests go too (Prompt 23: a face is personal data). A session id is `<client>-<date>`, so Today can make the same id
+// the lists of SESSION_OWNED and nothing else: the client, its template of activities with their questions, options and pictures, Brand settings, the
+// admins and the settings item are never touched (Prompt 52, Phase 3: the session's OWN activities, the copy it was given when it was planned, go with it), and a report somebody downloaded is theirs. The picture files of the session's guests go too (Prompt 23: a face is personal data). A session id is `<client>-<date>`, so Today can make the same id
 // again the same day: everything keyed by it goes, and a session made again under it starts empty.
 
 /**
@@ -23,6 +23,9 @@ export const SESSION_OWNED = Object.freeze([
   Object.freeze({ list: 'qrtokens', key: 'sessionId', what: 'guest codes' }),
   // (Prompt 21, Phase 5: the session's summary for the dashboard, keyed by the session's id, holds its totals and a few comments with their author.)
   Object.freeze({ list: 'sessionsummary', key: 'id', what: 'dashboard summary' }),
+  // (Prompt 52, Phase 3: the session's own activities, each with its questions and their options, through the data layer's deleteActivity. An activity
+  // with no SessionId is the client's template and is never found here.)
+  Object.freeze({ list: 'sections', key: 'sessionId', what: 'its own activities' }),
   Object.freeze({ list: 'sessions', key: 'id', what: 'the session' }),
 ]);
 
@@ -42,7 +45,7 @@ export const DELETE_SESSION = Object.freeze({
   cancel: 'Cancel',
   retry: 'Try again',
   keepFirst: 'Download the leader report first if you want to keep the results:',
-  kept: 'The client, its activities and questions are kept.',
+  kept: 'The client and its template of activities are kept. This session\'s own copy of the activities is deleted with it.',
   inProgress: 'This session was never ended, but it is not the live one, so it can be deleted.',
   live: 'This session is live. End it in Today first.',
   missing: 'This session is already gone.',
@@ -156,7 +159,8 @@ export async function deleteSessionData(sessionId, { expected = null, onProgress
     if (found.length === 0) continue;
     console.info(`Results: delete session, ${list}`, found.length);
     const { results } = await data.runPaced(found, async (/** @type {{ key: unknown }} */ item) => {
-      await data.deleteByKey(list, item.key);
+      // (An activity goes with its questions and their options; the session is going too, so its list of activities is not written again.)
+      if (list === 'sections') await data.deleteActivity(/** @type {any} */ (item).id, { unlist: false }); else await data.deleteByKey(list, item.key);
       done += 1;
       onProgress({ done, total: plan.total });
     }, { ...(concurrency ? { concurrency } : {}), gapMs });

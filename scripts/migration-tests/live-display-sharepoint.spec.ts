@@ -7,6 +7,9 @@ import { resultsToCsv } from '../../migration/src/lib/exports/resultsExport.js';
 import { readSessionResults } from '../../migration/src/lib/results/session-results.js';
 import { advance, calls, freezeClock, gaps, lookTimes, looks, partsOf, quiet, recordFetches, setHidden, takeClock } from './polling-support.js';
 import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, shape, type Fake } from './sharepoint.js';
+import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
+// (Prompt 52, Phase 3: a session made by Go live answers its own copy of the client's template, each id `<template id>~<session id>`.)
+const own = (id: string, sessionId = `kroger-${DAY}`) => copyIdFor(id, sessionId);
 
 // Phase 7: the facilitator's Live display, the Results tab and the other admin polls on SharePoint, measured in a real browser: the BUILT admin page
 // served at the approved host's address against the mocked REST (scripts/sharepoint-fake.js, which counts every request), with Playwright's clock in
@@ -36,9 +39,9 @@ async function site() {
       trackId, sessionId: session.id, clientId: 'c-kroger',
       responses: Object.entries(picks).map(([questionId, answer]) => ({ questionId, answer, firstAnswer: answer, attempts: 1, correct: null, answeredAt: '2026-10-11T12:00:00.000Z' })),
     });
-    await give(tracks[0].id, { 'q-trivia-1': 'o-trivia-1-b', 'q-trivia-2': 'o-trivia-2-a' });
-    await give(tracks[1].id, { 'q-trivia-1': 'o-trivia-1-b' });
-    await give(tracks[2].id, { 'q-trivia-1': 'o-trivia-1-a' });
+    await give(tracks[0].id, { [own('q-trivia-1')]: own('o-trivia-1-b'), [own('q-trivia-2')]: own('o-trivia-2-a') });
+    await give(tracks[1].id, { [own('q-trivia-1')]: own('o-trivia-1-b') });
+    await give(tracks[2].id, { [own('q-trivia-1')]: own('o-trivia-1-a') });
   });
   return { fake, session };
 }
@@ -139,7 +142,7 @@ test('the display follows answers: a new one moves the tally on the next refresh
   await freezeClock(page, fake);
   await onSite(fake, async (ds) => {
     const [track] = await ds.listClientTracks(session.id);
-    await ds.saveParticipantResponses({ trackId: track.id, sessionId: session.id, clientId: 'c-kroger', responses: ['q-trivia-1', 'q-trivia-2', 'q-trivia-3'].map((questionId) => ({ questionId, answer: 'o-trivia-1-b', firstAnswer: 'o-trivia-1-b', attempts: 1, correct: null, answeredAt: '2026-10-11T12:05:00.000Z' })) });
+    await ds.saveParticipantResponses({ trackId: track.id, sessionId: session.id, clientId: 'c-kroger', responses: [own('q-trivia-1'), own('q-trivia-2'), own('q-trivia-3')].map((questionId) => ({ questionId, answer: own('o-trivia-1-b'), firstAnswer: own('o-trivia-1-b'), attempts: 1, correct: null, answeredAt: '2026-10-11T12:05:00.000Z' })) });
   });
   fake.reset();
   await advance(page, 13_000);

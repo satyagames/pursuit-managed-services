@@ -6,10 +6,14 @@
 import { EXTRAS } from './access-matrix.js';
 import { extrasOf } from './can.js';
 import { grantRole } from './grants.js';
+import { removeRole, setExtras } from './people-ops.js';
 import { dayWords, sessionLabel } from './people.js';
 
 /** The roles a client's team is made of, in the order the panel offers them. */
 export const TEAM_ROLES = Object.freeze(['Producer', 'Designer', 'Leadership']);
+/** (Prompt 52, Phase 4; design page 19) What each team role does, as the Add and Edit access drawers say it. An Admin is not a team role: People gives it. */
+/** @type {Readonly<Record<string, string>>} */
+export const ROLE_NOTES = Object.freeze({ Producer: 'Run sessions', Designer: 'Customize the participant brand', Leadership: 'View results' });
 /** The extra the Add form may switch on, a Designer's only (decision A). */
 const EDIT_ACTIVITIES = 'content.edit';
 
@@ -98,4 +102,42 @@ export function sessionTeamWords(assignments, users, session) {
   const own = team.filter((row) => row.scopeType === 'session' && row.sessionId === session.id).map((row) => `${nameOf(users, row.userKey)} (${row.role})`);
   if (!whole && !own.length) return 'No team yet';
   return [whole ? `Client team (${whole})` : '', own.join('; ')].filter(Boolean).join(', and ');
+}
+
+/**
+ * (Prompt 52, Phase 4) The Edit access form as one row of the team opens it: its role, its place (the whole client, or its one session) and its extra.
+ * @param {any} assignment
+ * @returns {{ role: string, scope: 'client' | 'sessions', sessionIds: string[], editActivities: boolean }}
+ */
+export const accessForm = (assignment) => ({
+  role: assignment.role, scope: assignment.scopeType === 'session' ? 'sessions' : 'client', sessionIds: assignment.scopeType === 'session' ? [assignment.sessionId] : [],
+  editActivities: extrasOf(assignment.extras).includes(EDIT_ACTIVITIES),
+});
+
+/**
+ * (Prompt 52, Phase 4; design page 17's Edit access) Changes one row of a client's team to the form's role, place and extra. The new places are given
+ * first (addToTeam, each with its audit line), and the old row is removed after (removeRole), so a person is never left with neither; when the new
+ * places still hold the old row (the same role on the same place) it is kept, and only its extra changes (setExtras). Resolves to { added, removed }.
+ * @param {any} dataService @param {any} access
+ * @param {Omit<TeamForm, 'userKey'> & { assignment: any, clientId: string }} form @param {any[]} all every assignment on the site (the screen's)
+ * @param {{ now?: Date }} [options]
+ */
+export async function changeTeamAccess(dataService, access, form, all, { now = new Date() } = {}) {
+  const { assignment } = form;
+  const problems = Object.values(teamProblems({ ...form, userKey: assignment.userKey }));
+  if (problems.length) throw new Error(problems[0]);
+  const keeps = form.role === assignment.role && (form.scope === 'sessions'
+    ? assignment.scopeType === 'session' && form.sessionIds.includes(assignment.sessionId)
+    : assignment.scopeType === 'client' && assignment.clientId === form.clientId);
+  const wanted = form.editActivities && form.role === 'Designer';
+  if (keeps) {
+    if (wanted !== accessForm(assignment).editActivities) await setExtras(dataService, access, assignment, wanted ? [EDIT_ACTIVITIES] : [], all, { now });
+    const more = form.scope === 'sessions' ? form.sessionIds.filter((id) => id !== assignment.sessionId) : [];
+    if (!more.length) return { added: 0, removed: 0 };
+    const { added } = await addToTeam(dataService, access, { ...form, userKey: assignment.userKey, sessionIds: more }, { now });
+    return { added, removed: 0 };
+  }
+  const { added } = await addToTeam(dataService, access, { ...form, userKey: assignment.userKey }, { now });
+  const { removed } = await removeRole(dataService, access, assignment, all, { now });
+  return { added, removed: removed ? 1 : 0 };
 }

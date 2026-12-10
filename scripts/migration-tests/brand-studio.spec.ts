@@ -9,7 +9,8 @@ import { assetFileName } from '../../migration/src/lib/brand/asset-names.js';
 import { SCRIM_ALPHA } from '../../migration/src/lib/brand/scrim.js';
 import { SAMPLE_PICTURES, SAMPLE_PICTURE_NAMES } from '../../migration/src/lib/setup/sample-pictures.js';
 import { contrastRatio, deriveTheme, relativeLuminance } from '../../migration/src/lib/brand/theme.js';
-import { PIN, adminUrl, another, ds, expectFits, openAdmin, participantUrl, shoot, startLocal, stopLocal, today, viewports, type Local } from './admin-local.js';
+import { PIN, adminUrl, another, chooseTemplate, ds, expectFits, openAdmin, participantUrl, shoot, startLocal, stopLocal, today, viewports, type Local } from './admin-local.js';
+import { brandPart, openBrand as openStudio } from './workspace-support.js';
 
 // Phase 6: Brand Studio end to end. The BUILT admin and participant pages against the REAL local server on a scratch
 // copy of server/data (one server per test, uploads in the scratch folder too). Screenshots go to test-results/admin/
@@ -19,14 +20,15 @@ let local: Local;
 test.beforeEach(async () => { local = await startLocal(); });
 test.afterEach(async () => { await stopLocal(local); });
 
-export async function openBrand(page: Page, name = 'Kroger') {
+/** A client's Brand customization (Prompt 52: the workspace's Brand tab, on Assets), and its Appearance part when asked (colours, plate, contrast). */
+export async function openBrand(page: Page, name = 'Kroger', part?: 'Appearance') {
   await openAdmin(page, local, 'Clients');
-  await page.locator('.client-card').filter({ hasText: name }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
-  await expect(page.getByRole('heading', { name: new RegExp(`Brand · ${name}`) })).toBeVisible();
+  await openStudio(page, name);
+  if (part) await brandPart(page, part);
 }
 
 const slotInput = (page: Page, slot: string) => page.locator(`input[type="file"][data-slot="${slot}"]`);
-const card = (page: Page, slot: string) => page.locator(`section.asset[data-slot="${slot}"]`);
+const card = (page: Page, slot: string) => page.locator(`section.asset-row[data-slot="${slot}"]`);
 const crop = (page: Page) => page.getByRole('dialog', { name: /Crop and fit/ });
 
 async function choose(page: Page, slot: string, buffer: Buffer, name = 'picture.png', mimeType = 'image/png') {
@@ -160,7 +162,7 @@ test('the preview is read-only: nothing in it can be clicked, it writes nothing,
 // ---- Colours ------------------------------------------------------------------------------------------------
 
 test('colours: hex, picker, presets and accent drive the preview and the contrast table; light primaries say "adjusted for readability" with before and after, and auto-fix', async ({ page }) => {
-  await openBrand(page);
+  await openBrand(page, 'Kroger', 'Appearance');
   const primary = page.getByLabel('Primary', { exact: true });
   await expect(primary).toHaveValue('#045BCC');
   const frameBackground = () => previewFrame(page).locator('.shell').evaluate((element) => getComputedStyle(element).backgroundImage);
@@ -226,7 +228,7 @@ test('colours: hex, picker, presets and accent drive the preview and the contras
 });
 
 test('Revert returns to the saved look, Reset goes to the standard blue and keeps the pictures, and Copy brings another client\'s colours', async ({ page }) => {
-  await openBrand(page, "Domino's");
+  await openBrand(page, "Domino's", 'Appearance');
   const primary = page.getByLabel('Primary', { exact: true });
   await expect(primary).toHaveValue('#0B648F');
   await expect(page.getByLabel('Accent (optional)')).toHaveValue('#E21737');
@@ -552,11 +554,12 @@ test('Save uploads each new picture under <slug>-<slot>-<hash>, writes the theme
   await pickPicture(page, 'logo', await makeImage(page, { width: 1200, height: 600, type: 'image/png', paint: 'logo' }), 'logo.png');
   await pickPicture(page, 'background', await makeImage(page, { width: 1800, height: 2400, type: 'image/jpeg', paint: 'photo' }), 'bg.jpg', 'image/jpeg');
   // The focal point: a click on the picture (and the safe-area guide moves with it).
-  const frame = card(page, 'background').locator('.asset__frame');
+  const frame = card(page, 'background').locator('.asset-row__thumb'); // (Prompt 52: the picture of the v2 row)
   const box = (await frame.boundingBox())!;
   await frame.click({ position: { x: box.width * 0.25, y: box.height * 0.75 } });
   await expect(card(page, 'background').getByLabel('Focal point across (%)')).toHaveValue(/^2[45](\.\d)?$/);
   await expect(card(page, 'background').getByLabel('Focal point down (%)')).toHaveValue(/^7[45](\.\d)?$/);
+  await brandPart(page, 'Appearance'); // (Prompt 52: the colours and the plate are in Appearance)
   await page.getByLabel('Primary', { exact: true }).fill('#2B6E3F');
   await page.getByLabel('Dark plate').check();
   expect(await uploads(), 'nothing is uploaded before Save').toEqual([]);
@@ -627,6 +630,7 @@ test('Save uploads each new picture under <slug>-<slot>-<hash>, writes the theme
 
   // Replace the hero: a new name, and the old file is removed once the new one is in use.
   const oldHero = path.basename(client.theme.assets.hero);
+  await brandPart(page, 'Assets'); // (Prompt 52: the pictures are in Assets)
   await pickPicture(page, 'hero', await makeImage(page, { width: 1300, height: 1300, type: 'image/png', paint: 'marker' }), 'badge-2.png');
   await save(page).click();
   await expect(status(page)).toHaveText('All changes saved');
@@ -641,7 +645,9 @@ test('Save uploads each new picture under <slug>-<slot>-<hash>, writes the theme
 
   // Remove the hero: Welcome shows the logo on the (dark) plate, and the file goes.
   await card(page, 'hero').getByRole('button', { name: 'Remove' }).click();
-  await expect(card(page, 'hero').getByTestId('hero-status')).toHaveText('Not set');
+  // (Prompt 52, design page 34: an empty row says "No image" and carries no chip.)
+  await expect(card(page, 'hero').locator('.asset-row__thumb')).toContainText('No image');
+  await expect(card(page, 'hero').getByTestId('hero-status')).toHaveCount(0);
   await save(page).click();
   await expect(status(page)).toHaveText('All changes saved');
   const noHero = await ds.getClient('c-dominos');
@@ -679,6 +685,7 @@ test('a client that only has the older logo keeps it through a Save, and choosin
   expect(before.logoUrl).toBe(OLDER);
   // The older logo is shown and counts as saved.
   await expect(card(page, 'logo').getByTestId('logo-status')).toHaveText('Saved');
+  await brandPart(page, 'Appearance'); // (Prompt 52: the presets are in Appearance)
   await page.getByRole('button', { name: /Slate/ }).click();
   await save(page).click();
   await expect(status(page)).toHaveText('All changes saved');
@@ -688,6 +695,7 @@ test('a client that only has the older logo keeps it through a Save, and choosin
   expect(saved.primaryColor).toBe(legacyColours({ primary: '#3C4A5E' }).primaryColor);
   expect(await uploads()).toEqual([]);
   // A new logo replaces it in both places; the seeded file is not ours to remove.
+  await brandPart(page, 'Assets'); // (Prompt 52: the pictures are in Assets)
   await pickPicture(page, 'logo', await makeImage(page, { width: 900, height: 450, type: 'image/png', paint: 'logo' }), 'new-logo.png');
   await save(page).click();
   await expect(status(page)).toHaveText('All changes saved');
@@ -747,6 +755,7 @@ test('the unsaved-changes guard: leaving by tab, by Back or by Lock asks first; 
   await openBrand(page);
   const beforeUnload = () => page.evaluate(() => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; });
   expect(await beforeUnload(), 'nothing unsaved: no prompt').toBe(false);
+  await brandPart(page, 'Appearance'); // (Prompt 52: the presets are in Appearance)
   await page.getByRole('button', { name: /Plum/ }).click();
   expect(await beforeUnload(), 'unsaved: the browser asks before closing or reloading').toBe(true);
 
@@ -768,7 +777,7 @@ test('the unsaved-changes guard: leaving by tab, by Back or by Lock asks first; 
   await page.getByRole('tab', { name: 'Clients', exact: true }).click();
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Keep editing' }).click();
-  await expect(page.getByRole('heading', { name: /Brand · Kroger/ })).toBeVisible();
+  await expect(page.locator('#brand-title')).toHaveText('Brand customization');
 
   await page.getByRole('tab', { name: 'Today' }).click();
   await dialog.getByRole('button', { name: 'Leave without saving' }).click();
@@ -776,7 +785,8 @@ test('the unsaved-changes guard: leaving by tab, by Back or by Lock asks first; 
   expect((await ds.getClient('c-kroger')).theme.primary, 'nothing was saved').toBe('#045BCC');
   // And once saved there is nothing to ask.
   await page.getByRole('tab', { name: 'Clients' }).click();
-  await page.locator('.client-card').filter({ hasText: 'Kroger' }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
+  await openBrand(page, 'Kroger'); // (Prompt 52: the workspace's Brand customization)
+  await brandPart(page, 'Appearance'); // (Prompt 52: the presets are in Appearance)
   await page.getByRole('button', { name: /Plum/ }).click();
   await save(page).click();
   await expect(status(page)).toHaveText('All changes saved');
@@ -788,6 +798,7 @@ test('the unsaved-changes guard: leaving by tab, by Back or by Lock asks first; 
 test('if someone else saved this client\'s look while it was open, Save says so and only overwrites if told to', async ({ page }) => {
   await openBrand(page);
   await ds.updateClient('c-kroger', { themeVersion: 7 });
+  await brandPart(page, 'Appearance'); // (Prompt 52: the presets are in Appearance)
   await page.getByRole('button', { name: /Teal/ }).click();
   await save(page).click();
   const dialog = page.getByRole('dialog', { name: 'Someone else changed this look' });
@@ -810,6 +821,7 @@ test('what an open participant page does after a save is what Brand Studio says:
   expect(await mid()).toBe('#0B648F');
   const seen = guest.requests.length;
   await openBrand(page, "Domino's");
+  await brandPart(page, 'Appearance'); // (Prompt 52: the presets are in Appearance)
   await page.getByRole('button', { name: /Plum/ }).click();
   await save(page).click();
   await expect(page.getByTestId('saved-note')).toContainText('already open keep the old look until they are reloaded');
@@ -1085,10 +1097,14 @@ test('an answer tile\'s picture can be uploaded in Content: cropped to 480 x 320
   await openAdmin(page, local, 'Content');
   await page.evaluate(() => { window.location.hash = '#clients/dominos/activities'; }); // (Prompt 45: a client is opened by its address)
   await expect(page.locator('#workspace-heading')).toHaveText("Domino's");
+  // (Prompt 52: the activity is the client template's, which listClientSections reads; a question is edited in the question drawer, its row's
+  // Edit question N.)
+  await chooseTemplate(page);
+  const editPizza = () => page.locator('.questions__row').filter({ hasText: 'pizza logo' }).getByRole('button', { name: /^Edit question / }).click();
   await page.getByRole('button', { name: 'Add activity' }).click();
-  await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill('Which logo?');
-  await page.getByRole('dialog').getByRole('button', { name: 'Add activity' }).click();
-  await expect(page.locator('.content-activities > ul .activity__select .row__title').last()).toHaveText('Which logo?');
+  await page.getByRole('dialog').getByLabel(/^Activity name/).fill('Which logo?');
+  await page.getByRole('dialog').getByRole('button', { name: 'Add activity', exact: true }).click();
+  await expect(page.locator('.acts__rows .acts__select .acts__title').last()).toHaveText('Which logo?');
   await page.getByRole('button', { name: 'Add question' }).click();
   await page.getByLabel('Question', { exact: true }).fill('Which of these is the pizza logo?');
   await page.getByLabel('Option 1 text').fill('Alpha');
@@ -1131,15 +1147,15 @@ test('an answer tile\'s picture can be uploaded in Content: cropped to 480 x 320
   expect(await uploads()).toEqual([path.basename(secondUrl)]);
 
   // Replace it on a saved question: the old file goes after the save. Cancelling an upload removes it.
-  await page.locator('.content-detail .row').filter({ hasText: 'pizza logo' }).getByRole('button', { name: 'Edit' }).click();
+  await editPizza();
   await pick(1, await makeImage(page, { width: 900, height: 600, type: 'image/png', paint: 'marker' }), 'tile-3.png');
   await expect(first).not.toHaveValue(secondUrl);
   const thirdUrl = await first.inputValue();
   await expect.poll(async () => (await uploads()).length).toBe(2);
   expect((await uploads()).sort()).toEqual([path.basename(secondUrl), path.basename(thirdUrl)].sort());
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByTestId('question-drawer').getByRole('button', { name: 'Cancel' }).click(); // (Cancel discards; Escape and Close ask)
   await expect.poll(uploads).toEqual([path.basename(secondUrl)]);
-  await page.locator('.content-detail .row').filter({ hasText: 'pizza logo' }).getByRole('button', { name: 'Edit' }).click();
+  await editPizza();
   await pick(1, await makeImage(page, { width: 900, height: 600, type: 'image/png', paint: 'marker' }), 'tile-3.png');
   await expect(first).not.toHaveValue(secondUrl);
   const fourthUrl = await first.inputValue();
@@ -1149,7 +1165,7 @@ test('an answer tile\'s picture can be uploaded in Content: cropped to 480 x 320
   expect(await ds.getOption(question.optionIds[0])).toMatchObject({ imageUrl: fourthUrl });
   // A duplicate of the activity shows the same file: replacing the picture here must leave the file for the duplicate.
   expect((await ds.duplicateActivity(section.id)).copied).toHaveLength(1);
-  await page.locator('.content-detail .row').filter({ hasText: 'pizza logo' }).getByRole('button', { name: 'Edit' }).click();
+  await editPizza();
   await pick(1, await makeImage(page, { width: 900, height: 600, type: 'image/png', paint: 'logo' }), 'tile-5.png');
   await expect(first).not.toHaveValue(fourthUrl);
   const fifthUrl = await first.inputValue();
@@ -1162,7 +1178,7 @@ test('an answer tile\'s picture can be uploaded in Content: cropped to 480 x 320
   expect((await uploads()).sort(), 'the file the duplicate shows is still there').toEqual([path.basename(fourthUrl), path.basename(fifthUrl)].sort());
   expect(byPicture, 'no read filtered on a picture address').toEqual([]);
   // A refused picture shows its reason beside the option, not as a crash.
-  await page.locator('.content-detail .row').filter({ hasText: 'pizza logo' }).getByRole('button', { name: 'Edit' }).click();
+  await editPizza();
   await option(2).locator('input[type="file"]').setInputFiles({ name: 'x.svg', mimeType: 'image/svg+xml', buffer: SVG });
   await expect(option(2).getByRole('alert')).toContainText('SVG drawings are not accepted');
 });

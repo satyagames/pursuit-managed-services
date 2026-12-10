@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
 import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
+import { openWorkspace } from './workspace-support.js';
 
 // Prompt 40: what is chosen and what it opens stay side by side. The BUILT admin page, signed in as a Super admin (the six tabs), against the
 // mocked SharePoint REST, with the sample clients, Kroger with seven activities and eight sessions in all. At 1280, 1440 and 1920 px:
@@ -74,9 +75,9 @@ test.describe('the selection and what it opens stay side by side (Prompt 40)', (
       if (width === 1440) await page.locator('.shell__bar').screenshot({ path: `${pictures}header-${width}.png` });
 
       // 2. Clients: a client opens its own workspace (Prompt 45, design page 5; the list beside it, Prompt 39, is gone), its name the heading.
+      // (Prompt 52: by its row's Open workspace.)
       await tab(page, 'Clients');
-      await page.getByRole('button', { name: 'View details: Kroger' }).click();
-      await expect(page.locator('#workspace-heading')).toHaveText('Kroger');
+      await openWorkspace(page, 'Kroger');
       await expect(page.locator('.workspace')).toHaveAttribute('aria-busy', 'false');
       await expect(page.getByRole('heading', { name: 'Sessions', exact: true })).toBeVisible();
       await page.screenshot({ path: `${pictures}clients-open-${width}.png` });
@@ -84,33 +85,37 @@ test.describe('the selection and what it opens stay side by side (Prompt 40)', (
       // 3. Activities: the last activity's questions open beside it, in the window, with no jump to the top.
       await page.locator('#ws-tab-activities').click();
       await expect(page.locator('#admin-panel [aria-busy="true"]')).toHaveCount(0);
-      const rows = page.locator('.content-activities > ul .activity__select');
+      const rows = page.locator('.acts__rows .acts__select');
       expect(await rows.count(), `${width}: six or more activities`).toBeGreaterThanOrEqual(6);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await rows.last().scrollIntoViewIfNeeded();
       const before = await page.evaluate(() => window.scrollY);
       await rows.last().click();
-      await expect(page.getByTestId('questions-title')).toHaveText(new RegExp(`^${await rows.count()} · `));
+      // (Prompt 52, design page 22: the detail's heading is the activity's title, its place the eyebrow above it.)
+      await expect(page.getByTestId('questions-title')).toHaveText((await rows.last().locator('.acts__title').textContent())!);
       await expect(rows.last()).toBeFocused();
       expect(await page.evaluate(() => window.scrollY), `${width}: the page did not move`).toBe(before);
       if (before > 0) expect(await page.evaluate(() => window.scrollY), `${width}: no jump to the top`).not.toBe(0);
-      expect(await inWindow(page, '.content-detail'), `${width}: the questions are in the window`).toBe(true);
-      expect(await inWindow(page, '.questions__head'), `${width}: Add question is in the window`).toBe(true);
-      await expect(page.locator('.activity--selected .activity__select')).toHaveText(new RegExp((await rows.last().locator('.row__title').textContent())!));
+      expect(await inWindow(page, '.acts__detail'), `${width}: the questions are in the window`).toBe(true);
+      expect(await inWindow(page, '.questions__bar'), `${width}: Add question is in the window`).toBe(true);
+      await expect(page.locator('.acts__row--selected .acts__select')).toHaveText(new RegExp((await rows.last().locator('.acts__title').textContent())!));
       await page.screenshot({ path: `${pictures}content-activities-scrolled-${width}.png` });
 
-      // 4. Brand: Pictures, then Colours; edit on the left, the preview on the right, which stays in view.
+      // 4. Brand: Assets, then Appearance (Prompt 52, design pages 33 to 36: two parts, Assets shown first); edit on the left, the preview on
+      // the right, which stays in view.
       await page.evaluate(() => window.scrollTo(0, 0));
-      await page.locator('.ws__tab[data-view="brand"]').click();
+      await page.locator('#ws-tab-brand').click();
       await expect(page.locator('.brand__preview')).toBeVisible();
-      const groups = await page.locator('.brand__controls > :is(section, details)').evaluateAll((parts) => parts.map((part) => ({
-        name: part.querySelector('h3, summary')?.textContent?.trim().split(/\s/)[0], top: part.getBoundingClientRect().top })));
-      expect(groups.slice(0, 2).map((group) => group.name), `${width}: Pictures first, Colours second, in the page`).toEqual(['Pictures', 'Colours']);
-      expect(groups[0].top, `${width}: Pictures above Colours on the screen`).toBeLessThan(groups[1].top);
+      await expect(page.locator('.brand__parts button'), `${width}: Assets first, Appearance second`).toHaveText(['Assets', 'Appearance']);
+      await expect(page.locator('#brand-assets'), `${width}: Assets shown first`).toBeVisible();
+      await expect(page.locator('#brand-appearance')).toBeHidden();
       const [controls, preview] = await Promise.all([page.locator('.brand__controls').boundingBox(), page.locator('.brand__preview').boundingBox()]);
       expect(controls!.x, `${width}: the controls left of the preview`).toBeLessThan(preview!.x);
-      expect(await page.locator('.brand__grid > *').evaluateAll((parts) => parts.map((part) => part.className.split(' ')[0])), `${width}: controls then preview in the page`).toEqual(['brand__controls', 'brand__preview']);
-      await page.evaluate(() => window.scrollBy(0, 600));
+      expect(await page.locator('.brand__grid > *').evaluateAll((parts) => parts.map((part) => part.className.split(' ')[0])), `${width}: controls then preview in the page`).toEqual(['brand__controls', 'brand__preview', 'brand__device-slot']); // (Prompt 52: Test on a device is its own cell under the preview, so the preview card stays in sight)
+      // (Prompt 52: the preview card and Test on a device under it are taller than Assets, so the page is scrolled over Appearance, the longer
+      // part, and by less than the controls outrun the preview.)
+      await page.locator('.brand__parts button', { hasText: 'Appearance' }).click();
+      await page.evaluate(() => window.scrollBy(0, 300));
       await page.waitForTimeout(150);
       expect(await inWindow(page, '.brand__preview'), `${width}: the preview stays in view`).toBe(true);
       await page.screenshot({ path: `${pictures}brand-${width}.png` });

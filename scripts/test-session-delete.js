@@ -54,13 +54,15 @@ describe('what a session delete removes, and in which order (Phase 16)', () => {
 
   it('children first, the session item last: answers, visit log, iPads, guest list, guest codes, the dashboard summary, then the session', () => {
     // (Prompt 21, Phase 5: the summary holds a few comments with their author, so it goes with the session's data.)
-    assert.deepEqual(SESSION_OWNED.map((entry) => entry.list), ['responses', 'uservisitlogs', 'tracks', 'visitorroster', 'qrtokens', 'sessionsummary', 'sessions']);
+    assert.deepEqual(SESSION_OWNED.map((entry) => entry.list), ['responses', 'uservisitlogs', 'tracks', 'visitorroster', 'qrtokens', 'sessionsummary', 'sections', 'sessions']);
+    // (Prompt 52, Phase 3: a session's own activities, keyed by their SessionId, go with it, after its answers and before the session item.)
     assert.equal(SESSION_OWNED.at(-1).key, 'id');
   });
 
-  it('never names a content list, the admins, the settings or the pictures', () => {
+  it('never names a content list, the admins, the settings or the pictures: of the activities, only the session\'s own (keyed by SessionId), never the client\'s template', () => {
     const owned = SESSION_OWNED.map((entry) => entry.list);
-    for (const list of CONTENT) assert.ok(!owned.includes(list), `${list} is never deleted from`);
+    for (const list of CONTENT.filter((each) => each !== 'sections')) assert.ok(!owned.includes(list), `${list} is never deleted from`);
+    assert.equal(SESSION_OWNED.find((entry) => entry.list === 'sections').key, 'sessionId', 'an activity with no SessionId (the template) is never found');
   });
 });
 
@@ -131,7 +133,8 @@ async function holding(sessionId) {
 /** Every item of the content lists, by key: what a delete must never change. */
 async function content() {
   const out = {};
-  for (const list of CONTENT) out[list] = (await ds.readLists([{ list }]))[0].map((row) => JSON.stringify(row)).sort();
+  // (Prompt 52, Phase 3: less the copies a session owns, whose ids end in `~<session id>`; those go with their session.)
+  for (const list of CONTENT) out[list] = (await ds.readLists([{ list }]))[0].filter((row) => !String(row.id).includes('~')).map((row) => JSON.stringify(row)).sort();
   return out;
 }
 /** The data service with one list's deletes failing (`status`), as a part-way stop. */
@@ -150,7 +153,10 @@ function behaves(name, setUp) {
     it('removes every item keyed by the session in every list it owns, and nothing else', async () => {
       await site.fresh();
       await scene();
-      assert.deepEqual(await holding(KROGER), { responses: 2, uservisitlogs: 2, tracks: 3, visitorroster: 1, qrtokens: 1, sessionsummary: 1, sessions: 1 });
+      // (Prompt 52, Phase 3, owner's decision 3: the session owns a copy of each of its client's activities, made when it went live.)
+      const own = (await ds.getSession(KROGER)).sectionIds.length;
+      assert.ok(own > 0);
+      assert.deepEqual(await holding(KROGER), { responses: 2, uservisitlogs: 2, tracks: 3, visitorroster: 1, qrtokens: 1, sessionsummary: 1, sections: own, sessions: 1 });
       const before = await content();
       const other = await holding(DOMINOS);
       const plan = await planSessionDelete(KROGER);
@@ -158,15 +164,16 @@ function behaves(name, setUp) {
       assert.equal(plan.live, false);
       const steps = [];
       const result = await deleteSessionData(KROGER, { expected: plan.counts, onProgress: (step) => steps.push(step), ...FAST });
-      assert.deepEqual(result.deleted, { responses: 2, uservisitlogs: 2, tracks: 3, visitorroster: 1, qrtokens: 1, sessionsummary: 1, sessions: 1 });
-      assert.equal(result.total, 11); // (10 until Prompt 21, Phase 5: the summary)
+      assert.deepEqual(result.deleted, { responses: 2, uservisitlogs: 2, tracks: 3, visitorroster: 1, qrtokens: 1, sessionsummary: 1, sections: own, sessions: 1 });
+      assert.equal(result.total, 11 + own); // (10 until Prompt 21, Phase 5: the summary; Prompt 52, Phase 3: and the session's own activities)
       assert.equal(result.left, 0);
       assert.deepEqual(result.leftovers, []);
-      assert.deepEqual(steps[0], { done: 0, total: 11 });
-      assert.deepEqual(steps.at(-1), { done: 11, total: 11 });
+      assert.deepEqual(steps[0], { done: 0, total: 11 + own });
+      assert.deepEqual(steps.at(-1), { done: 11 + own, total: 11 + own });
       assert.deepEqual(await holding(KROGER), empty);
       assert.equal(await ds.getSession(KROGER), null);
-      assert.deepEqual(await content(), before, 'the client, activities, questions, options, admins and settings are untouched');
+      assert.deepEqual(await content(), before, 'the client, its template activities, questions, options, admins and settings are untouched');
+      for (const list of ['sections', 'questions', 'options']) assert.equal((await ds.readLists([{ list }]))[0].filter((row) => String(row.id).endsWith(`~${KROGER}`)).length, 0, `the session's own ${list} are gone`);
       assert.deepEqual(await holding(DOMINOS), other, "the other session's data is untouched");
     });
 
@@ -209,14 +216,15 @@ function behaves(name, setUp) {
       await scene();
       await deleteSessionData(KROGER, FAST);
       await ds.activateClient('c-kroger', DAY); // (the same id: kroger-<day>)
-      assert.deepEqual(await holding(KROGER), { ...empty, sessions: 1 });
+      assert.deepEqual(await holding(KROGER), { ...empty, sections: (await ds.getSession(KROGER)).sectionIds.length, sessions: 1 }); // (its own copies, made anew: Prompt 52, Phase 3)
       assert.deepEqual((await ds.readSessionResponses(KROGER)), []);
       assert.deepEqual(await ds.listClientTracks(KROGER), []);
       // ...and it is the live one now, so it is refused.
       await assert.rejects(deleteSessionData(KROGER, FAST), (error) => error.code === 'session-live');
     });
 
-    for (const [at, { list }] of SESSION_OWNED.entries()) {
+    // (Prompt 52, Phase 3: this scene's session owns no activity, so a stop at `sections` is scripts/test-session-activities.js's.)
+    for (const [at, { list }] of [...SESSION_OWNED.entries()].filter(([, entry]) => entry.list !== 'sections')) {
       it(`a delete that fails at ${list} stops there, keeps the session on Results, and a second run removes the rest`, async () => {
         await site.fresh();
         await scene();
@@ -224,7 +232,7 @@ function behaves(name, setUp) {
         assert.ok(result.left > 0, 'something is left');
         assert.ok(result.leftovers.length > 0 && result.leftovers.every((entry) => entry.list === list), 'what is left is named');
         const now = await holding(KROGER);
-        for (const later of SESSION_OWNED.slice(at)) assert.ok(now[later.list] > 0, `${later.list} is not reached`);
+        for (const later of SESSION_OWNED.slice(at).filter((entry) => entry.list !== 'sections')) assert.ok(now[later.list] > 0, `${later.list} is not reached`);
         for (const earlier of SESSION_OWNED.slice(0, at)) assert.equal(now[earlier.list], 0, `${earlier.list} went first`);
         assert.equal(now.sessions, 1, 'the session item is still there, so Results still shows it');
         const rest = await deleteSessionData(KROGER, FAST);
@@ -316,8 +324,9 @@ describe('the requests of a session delete, on the mocked SharePoint (Phase 16)'
       assert.equal(result.total, count * 5 + 2); // (+ 1 until Prompt 21, Phase 5: the session alone)
       const reads = fake.requests.filter((entry) => entry.method === 'GET');
       const writes = fake.writes();
-      // Five child lists, the summary and the session, one read each (another for every 200 items more), the answers once more for the numbers, the settings item.
-      assert.equal(reads.length, 5 * pages(count) + 2 + pages(count) + 1, reads.map((entry) => `${entry.method} ${entry.list}`).join('\n'));
+      // Five child lists, the summary and the session, one read each (another for every 200 items more), the answers once more for the numbers, the settings item;
+      // and (Prompt 52, Phase 3) one read of the session's own activities, by their indexed SessionId: this session owns none.
+      assert.equal(reads.length, 5 * pages(count) + 2 + pages(count) + 1 + 1, reads.map((entry) => `${entry.method} ${entry.list}`).join('\n'));
       assert.equal(writes.length, count * 5 + 2, 'one delete for each item');
       assert.ok(writes.every((entry) => SESSION_OWNED.some(({ list }) => list === entry.list)), 'only the lists a session owns are written to');
       assert.equal(fake.count({ method: 'POST', list: null }) - writes.filter((entry) => entry.list === null).length <= 1, true, 'one write token at most');

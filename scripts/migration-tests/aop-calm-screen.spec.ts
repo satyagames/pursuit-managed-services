@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { localDate } from '../../migration/src/lib/admin/admin-today.js';
 import { DEFAULT_CRITERIA } from '../../migration/src/lib/admin/aop-editor.js';
 import { encodeAnswer } from '../../migration/src/lib/participant/aop-answer.js';
+import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
 import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
 import { installAudioStub, installConfettiSpy, readAudio, readConfetti, resetConfetti } from './effects-support.js';
 import { CUES, toneSignature } from '../../migration/src/lib/effects/sound-cues.js';
@@ -627,7 +628,8 @@ test.describe('the Art of Possibility, one calm screen (Prompt 35)', () => {
     await page.getByRole('button', { name: /^Send/ }).click();
     await expect(page.getByRole('heading', { name: /Nice work/ })).toBeVisible();
     const [record] = saved(fake);
-    const all = Object.fromEntries(OPTION_IDS.map((id) => [id, Object.fromEntries(CRITERIA.map((criterion) => [criterion.id, 3]))]));
+    // (Prompt 52, Phase 3: the session rates its own copy of the rows, each id `<template id>~<session id>`.)
+    const all = Object.fromEntries(OPTION_IDS.map((id) => [copyIdFor(id, `kroger-${today}`), Object.fromEntries(CRITERIA.map((criterion) => [criterion.id, 3]))]));
     expect(record.answer).toEqual(encodeAnswer(all));
 
     // (Prompt 42) The hub: the finished activity has no mosaic any more, and nothing about the ratings is requested.

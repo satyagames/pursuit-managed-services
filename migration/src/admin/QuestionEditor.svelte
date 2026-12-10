@@ -39,7 +39,9 @@
   type OptionDraft = { key: string; id?: string; label: string; correct: boolean; imageUrl: string; storedImage: string | null; people: string };
   type Layout = 'text-list' | 'image-grid';
 
-  let { question, held = [], sectionId, clientId = null, siblings = 0, clientSlug, id, labelledBy, seed = null, busy = $bindable(false), onToast, onChanged, onSaved, onCancel, onDirty, onGone }: {
+  let { question, held = [], sectionId, clientId = null, siblings = 0, clientSlug, id, labelledBy, seed = null, busy = $bindable(false), framed = false, onToast, onChanged, onSaved, onCancel, onDirty, onGone }: {
+    /** (Prompt 52, Phase 5) Drawn in the drawer, which has the title: no card of its own, its heading for screen readers only. */
+    framed?: boolean;
     /** The question edited, or null for a new one. */
     question: Question | null;
     /** Its options as the list read them. */
@@ -368,8 +370,9 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape is a shortcut for Cancel; the buttons stay the way to do it) -->
-<section bind:this={editor} class="content-editor content-editor--inline" {id} aria-labelledby={labelledBy} onkeydown={onKeydown}>
-  <h4 id={`${id}-heading`} class="content-editor__title">{editing ? 'Edit question' : 'Add question'}{#if dirty}<span class="pill pill--in-progress" data-testid="question-status">Unsaved changes</span>{/if}</h4>
+<section bind:this={editor} class="content-editor content-editor--inline" class:content-editor--framed={framed} {id} aria-labelledby={labelledBy} onkeydown={onKeydown}>
+  <!-- (Prompt 52: framed, the editor sits in the question drawer under its h2, so its own heading is an h3; axe's heading-order.) -->
+  <svelte:element this={framed ? 'h3' : 'h4'} id={`${id}-heading`} class="content-editor__title" class:sr-only={framed}>{editing ? 'Edit question' : 'Add question'}{#if dirty}<span class="pill pill--in-progress" data-testid="question-status">Unsaved changes</span>{/if}</svelte:element>
   <form class="editor-form" onsubmit={saveQuestion}>
     <!-- (Prompt 38: the basics first, the question, its type and its answers; the layout is folded under them, with a line of what it is now.) -->
     <label class="field"><span class="field__label">Question</span><textarea bind:this={field} class="input" rows="2" bind:value={prompt} oninput={() => { promptIsDefault = false; }} disabled={busy}></textarea></label>
@@ -439,6 +442,21 @@
     flex: 1 0 100%;
     margin-top: 0.75rem;
     scroll-margin-bottom: 1rem;
+  }
+
+  .content-editor--framed {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .content-editor--framed :global(.opt__line) {
+    flex-wrap: nowrap;
+  }
+
+  .content-editor--framed :global(.opt__line .input) {
+    flex: 1 1 0;
   }
 
   .content-editor__title {

@@ -8,11 +8,12 @@
 
 import { contentModes, tabAllowed } from '../access/scope.js';
 
-/** The tab cards, in their order. `segment` is the address after #clients/<key>/ ('' for Session and team). */
+/** The tab cards, in their order. `segment` is the address after #clients/<key>/ ('' for Session and team). Prompt 52, Phase 4: the v2 design's
+ * sidebar lists them (design page 17), and names two anew: Sessions & team, Brand customization. */
 export const WORKSPACE_TABS = Object.freeze([
-  Object.freeze({ id: 'team', label: 'Session and team', meaning: 'Dates, sessions and team', segment: '' }),
+  Object.freeze({ id: 'team', label: 'Sessions & team', meaning: 'Dates, sessions and team', segment: '' }),
   Object.freeze({ id: 'activities', label: 'Activities', meaning: 'What people answer', segment: 'activities' }),
-  Object.freeze({ id: 'brand', label: 'Brand', meaning: 'How it looks: logo, colours and fonts', segment: 'brand' }),
+  Object.freeze({ id: 'brand', label: 'Brand customization', meaning: 'How it looks: logo, colours and fonts', segment: 'brand' }),
   Object.freeze({ id: 'guests', label: 'Guests & QR', meaning: 'Visitors and their QR codes', segment: 'guests' }),
 ]);
 
@@ -37,10 +38,21 @@ export function workspaceOfHash(hash) {
   return { key: decodeURIComponent(match[1]), view, activity: view === 'activities' && match[3] ? decodeURIComponent(match[3]) : null };
 }
 
-/** The address of a client's tab (and its open activity). @param {string} key @param {string} view @param {string | null} [activity] */
-export function workspaceHash(key, view, activity = null) {
+/**
+ * The address of a client's tab (and its open activity). (Prompt 52, Phase 4) Under Activities, `session` names the session whose activities to
+ * show, after the address: `?session=<id>`.
+ * @param {string} key @param {string} view @param {string | null} [activity] @param {string | null} [session]
+ */
+export function workspaceHash(key, view, activity = null, session = null) {
   const segment = WORKSPACE_TABS.find((tab) => tab.id === view)?.segment ?? '';
-  return `#clients/${encodeURIComponent(key)}${segment ? `/${segment}` : ''}${segment === 'activities' && activity ? `/${encodeURIComponent(activity)}` : ''}`;
+  const activities = segment === 'activities';
+  return `#clients/${encodeURIComponent(key)}${segment ? `/${segment}` : ''}${activities && activity ? `/${encodeURIComponent(activity)}` : ''}${activities && session ? `?session=${encodeURIComponent(session)}` : ''}`;
+}
+
+/** (Prompt 52, Phase 4) The session an Activities address names, or null. @param {string} hash */
+export function sessionOfHash(hash) {
+  const value = new URLSearchParams(hash.split('?')[1] ?? '').get('session');
+  return value ? value : null;
 }
 
 /** The old addresses (Content and Guests and QR were top tabs until Prompt 45; People's address is #users): where each lands now. */

@@ -9,18 +9,6 @@
   margin: 0 0 0.35rem;
 }
 
-.guests-add {
-  display: grid;
-  gap: 0.6rem;
-  justify-items: start;
-  margin: 0.75rem 0 1rem;
-  max-width: 40rem;
-}
-
-.guests-add .field {
-  width: 100%;
-}
-
 .qr__url--short {
   grid-template-columns: minmax(0, 1fr) auto;
 }
@@ -164,11 +152,6 @@
   .opt__picture {
     grid-template-columns: 1fr;
   }
-
-  /* A guest's name gets the whole line; their buttons sit under it. */
-  .guests-panel .row__actions {
-    flex: 1 0 100%;
-  }
 }
 
 @media print {
@@ -209,141 +192,4 @@
     background: none;
     box-shadow: none;
   }
-}
-
-/* ---- Prompt 45 (design pages 14 to 16): Guests & QR inside a client ------------------------------- */
-.guests-top {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--adm-s2);
-}
-
-.guests-why {
-  margin: 0;
-  text-align: end;
-}
-
-.guests-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: var(--adm-s4);
-}
-
-.guests-stats span {
-  color: var(--adm-text-2);
-  font-size: var(--adm-fs-label);
-}
-
-.guests-stats__warn {
-  color: var(--adm-warn-ink);
-}
-
-.guests-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--adm-s4);
-  align-items: start;
-  margin-top: var(--adm-s5); /* (design page 15: 24 px under the four figures) */
-}
-
-@media (min-width: 1100px) {
-  .guests-grid {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
-  }
-}
-
-.guests-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--adm-s3);
-  min-width: 0;
-  padding: var(--adm-s5);
-}
-
-/* The guest list starts on Add guest's top line (the roster's older margin and rule are for People's set-up). */
-.guests-grid > .guests-card.user-setup__roster {
-  margin-top: 0;
-  padding-top: var(--adm-s5);
-  border-top: 1px solid var(--adm-line);
-}
-
-.guests-card > h3 {
-  margin: 0;
-  font-size: var(--adm-fs-display);
-  line-height: var(--adm-lh-display);
-}
-
-.guests-card > p {
-  margin: 0;
-}
-
-.guests-empty {
-  display: grid;
-  justify-items: center;
-  gap: var(--adm-s2);
-  padding: var(--adm-s6, 48px) var(--adm-s4);
-  text-align: center;
-}
-
-.guests-empty__mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--adm-primary-wash-2);
-  color: var(--adm-primary);
-}
-
-.guests-empty strong {
-  font-size: var(--adm-fs-title);
-}
-
-.guests__actions {
-  flex-wrap: nowrap;
-  align-items: center;
-}
-
-/* (Design page 15: Show QR and Generate QR are outlined in the primary. Two classes, so the look's ink edge on every .btn, loaded later, does not
-   win.) */
-.guests__actions .guests__qr {
-  border-color: var(--adm-primary);
-  color: var(--adm-primary);
-}
-
-/* (Design page 15: the guest's name is the row's strongest words.) */
-.guests__table tbody th .row__title {
-  font-weight: var(--fw-semibold);
-}
-
-.guests__code {
-  display: block;
-}
-
-.guests-qr__png {
-  justify-self: start;
-}
-
-/* The list's head on the grey band in the words as written; a guest's name in the body's type, not a head's. */
-.guests__table thead th {
-  background: var(--adm-surface-2);
-  color: var(--adm-ink);
-  font-size: var(--adm-fs-label);
-  font-weight: var(--fw-semibold);
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-.guests__table tbody th {
-  font-size: var(--adm-fs-body);
-  font-weight: var(--fw-semibold);
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--adm-ink);
-}
-
-.guests__table tbody th .guests__code {
-  font-weight: 400;
 }

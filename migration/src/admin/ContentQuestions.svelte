@@ -11,13 +11,16 @@
   import Icon, { type IconName } from './Icon.svelte';
   import { TYPE_ICON } from './icons.js';
   import QuestionEditor, { QUESTION_SPECS, type Draft, type Option, type Question, type QuestionType } from './QuestionEditor.svelte';
+  import Drawer from './ui/Drawer.svelte';
 
   type Section = { id: string; title: string; clientId?: string | null; questionIds?: string[] };
 
-  let { section, place = 0, clientSlug, onToast, onChanged }: {
+  let { section, clientName = '', live = false, clientSlug, onToast, onChanged }: {
     section: Section;
-    /** (Prompt 40) The activity's place in its client's list (1 is the first; 0 for the confidence check): the panel's title repeats it. */
-    place?: number;
+    /** (Prompt 52, Phase 5) The client's name, for the drawer's eyebrow. */
+    clientName?: string;
+    /** The activity is live: the drawer and the delete dialog say so. */
+    live?: boolean;
     /** The activity's client's slug, for the name a picture is stored under. */
     clientSlug: string;
     onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
@@ -36,9 +39,8 @@
   let optionsByQuestion = $state<Record<string, Option[]>>({});
   let busy = $state(false);
 
-  // ---- The editor, in place (Phase 16) ------------------------------------------------------------------------------------------
-  // Edit opens the question's editor inside its own row, under its text, and Add question in a new row at the end of the list, where the
-  // question will appear: one at a time. The draft is the editor's (QuestionEditor.svelte), so a refresh of the list never resets it.
+  // ---- The editor (Phase 16; in the v2 design's drawer since Prompt 52, Phase 5) ---------------------------------------------------
+  // Edit opens the question's editor in the drawer, and Add question a new one there: one at a time. The draft is the editor's (QuestionEditor.svelte), so a refresh of the list never resets it.
   /** The new question's slot. */
   const NEW = 'new';
   /** Which question is being edited: its id, NEW, or nothing. */
@@ -146,19 +148,32 @@
     if (!draft) onToast('That question was deleted by someone else.', 'info');
   }
 
-  async function deleteQuestion(question: Question) {
+  /** (Prompt 52, Phase 5; design page 31) Delete: the answers it holds are read, then the dialog asks. */
+  let deleting = $state<{ question: Question; warning: string } | null>(null);
+  async function askDelete(question: Question) {
     if (busy) return;
     busy = true;
     try {
       const answers = await answersToQuestions({ id: sectionId, clientId: section.clientId }, [question.id]);
+      deleting = { question, warning: orphanNote(answers).trim() };
+    } catch (cause) {
+      onToast(cause instanceof Error ? cause.message : 'Could not delete this question.', 'error');
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function deleteQuestion(question: Question) {
+    if (busy) return;
+    busy = true;
+    try {
       const options = optionsByQuestion[question.id] ?? [];
-      const warning = orphanNote(answers);
-      if (!window.confirm(`Delete "${question.prompt}" and its ${options.length} options?${warning}`)) return;
       const current = await dataService.getSection(question.sectionId) as Section | null;
       const questionIds = (current?.questionIds ?? []).filter((id) => id !== question.id);
       if (current) await dataService.updateSection(current.id, { questionIds });
       await dataService.deleteQuestion(question.id);
       for (const option of options) await dataService.deleteOption(option.id);
+      deleting = null;
       onToast('Question deleted', 'success');
       onChanged(sectionId, questionIds);
       await refresh();
@@ -172,18 +187,17 @@
 
 {#snippet editorFor(question: Question | null)}
   {@const key = question?.id ?? NEW}
-  <QuestionEditor bind:this={editor} bind:busy={editorBusy} {question} held={question ? optionsByQuestion[question.id] ?? [] : []} {sectionId} clientId={section.clientId ?? null} siblings={questions.filter((other) => other.id !== question?.id).length} {clientSlug}
-    id={editorId(key)} labelledBy={question ? `${editorId(key)}-heading question-title-${key}` : `${editorId(key)}-heading`} seed={question ? null : seed}
+  <QuestionEditor bind:this={editor} bind:busy={editorBusy} framed {question} held={question ? optionsByQuestion[question.id] ?? [] : []} {sectionId} clientId={section.clientId ?? null} siblings={questions.filter((other) => other.id !== question?.id).length} {clientSlug}
+    id={editorId(key)} labelledBy={`${editorId(key)}-heading`} seed={question ? null : seed}
     {onToast} {onChanged} onSaved={saved} onCancel={cancelled} onDirty={(now, draft) => { dirty = now; typed = draft; }} onGone={questionGone} />
 {/snippet}
 
+<!-- (Prompt 52, Phase 5; design pages 22 and 30) The questions under a bar with their count and Add question; each row its place, its words, its
+     kind, Edit and Delete. Add and Edit open the editor in the drawer, one at a time. -->
 <div class="questions" aria-busy={loader.loading || busy || editorBusy}>
-  <div class="panel__head questions__head">
-    <div>
-      <h3 id="questions-heading" data-testid="questions-title">{place ? `${place} · ` : ''}{section.title}</h3>
-      <p class="muted small">Its questions. Changes to a live activity are live for participants.</p>
-    </div>
-    <button class="btn btn--with-icon" type="button" data-add-question aria-expanded={editingId === NEW} aria-controls={editingId === NEW ? editorId(NEW) : undefined} onclick={() => request(NEW)} disabled={busy || loader.loading || editorBusy}><Icon name="plus" />Add question</button>
+  <div class="questions__bar">
+    <h4 id="questions-heading">Questions ({questions.length})</h4>
+    <button class="btn btn--primary btn--with-icon" type="button" data-add-question aria-expanded={editingId === NEW} onclick={() => request(NEW)} disabled={busy || loader.loading || editorBusy}><Icon name="plus" />Add question</button>
   </div>
 
   {#if gone}
@@ -193,28 +207,43 @@
     </div>
   {/if}
 
-  <AsyncPanel {loader} none={questions.length === 0 && editingId !== NEW}>
-  {#snippet skeleton()}<p role="status">Loading content...</p>{/snippet}
-  {#snippet empty()}<p class="muted">This activity has no questions yet.</p>{/snippet}
+  <AsyncPanel {loader} none={questions.length === 0}>
+  {#snippet skeleton()}<p role="status" class="questions__pad">Loading content...</p>{/snippet}
+  {#snippet empty()}<p class="muted questions__pad">This activity has no questions yet.</p>{/snippet}
   {#snippet content()}
-    <ul class="rows" aria-labelledby="questions-heading">
-      {#each questions as question (question.id)}
+    <ol class="questions__rows" aria-labelledby="questions-heading">
+      {#each questions as question, at (question.id)}
         {@const questionOptions = optionsByQuestion[question.id] ?? []}
-        {@const open = editingId === question.id}
-        <li class="row" class:row--open={open} data-question={question.id}>
-          <div class="row__main"><span class="row__title" id={`question-title-${question.id}`}>{question.prompt}</span><span class="muted"><span class="tag chip chip--primary"><Icon name={(TYPE_ICON[question.type as keyof typeof TYPE_ICON] ?? 'info') as IconName} size={16} />{questionKind(question)}</span> {specs[question.type as QuestionType]?.options === 'none' || question.type === 'art-of-the-possible' ? '' : `${questionOptions.length} options`}{questionLayout({ ...question, options: questionOptions } as never) === 'image-grid' && layoutApplies(question.type) ? ' · picture tiles' : ''}</span></div>
-          <button class="btn" type="button" data-edit-question={question.id} aria-expanded={open} aria-controls={open ? editorId(question.id) : undefined} onclick={() => request(question.id)} disabled={busy || editorBusy}>Edit</button>
-          <button class="btn btn--danger" type="button" onclick={() => void deleteQuestion(question)} disabled={busy || editorBusy || open}>Delete</button>
-          {#if open}{@render editorFor(question)}{/if}
+        <li class="questions__row" data-question={question.id}>
+          <span class="questions__place" aria-hidden="true">{at + 1}</span>
+          <div class="questions__words">
+            <span class="questions__prompt" id={`question-title-${question.id}`}>{question.prompt}</span>
+            <span class="muted small questions__kind"><Icon name={(TYPE_ICON[question.type as keyof typeof TYPE_ICON] ?? 'info') as IconName} size={14} />{[questionKind(question), specs[question.type as QuestionType]?.options === 'none' || question.type === 'art-of-the-possible' ? '' : `${questionOptions.length} options`, questionLayout({ ...question, options: questionOptions } as never) === 'image-grid' && layoutApplies(question.type) ? 'picture tiles' : ''].filter(Boolean).join(' · ')}</span>
+          </div>
+          <button class="btn" type="button" data-edit-question={question.id} aria-label={`Edit question ${at + 1}`} aria-expanded={editingId === question.id} onclick={() => request(question.id)} disabled={busy || editorBusy}>Edit</button>
+          <button class="btn btn--danger" type="button" aria-label={`Delete question ${at + 1}`} onclick={() => void askDelete(question)} disabled={busy || editorBusy}>Delete</button>
         </li>
       {/each}
-      {#if editingId === NEW}
-        <li class="row row--open row--new" data-question="new">{@render editorFor(null)}</li>
-      {/if}
-    </ul>
+    </ol>
   {/snippet}
   </AsyncPanel>
 </div>
+
+{#if editingId}
+  {@const editing = editingId === NEW ? null : questions.find((question) => question.id === editingId) ?? null}
+  <Drawer eyebrow="{clientName} / Activities" title={editing ? 'Edit question' : 'Add question'} busy={editorBusy} testid="question-drawer" onClose={() => { if (editingId) request(editingId); }}
+    lead={`${editing ? 'Change a question of' : 'Add a question to'} ${section.title}.${live ? ' This activity is live.' : ''}`}>
+    {@render editorFor(editing)}
+  </Drawer>
+{/if}
+
+{#if deleting}
+  <ConfirmDialog title="Delete this question?" lead={live ? 'This activity is live, so participants will see the change straight away.' : 'Its options go with it.'}
+    points={deleting.warning ? [deleting.warning] : []} confirmLabel="Delete question" tone="danger" {busy}
+    onConfirm={() => void deleteQuestion(deleting!.question)} onCancel={() => { deleting = null; }}>
+    <p class="questions__what">{deleting.question.prompt}</p>
+  </ConfirmDialog>
+{/if}
 
 {#if asking}
   <ConfirmDialog
@@ -241,19 +270,85 @@
 {/if}
 
 <style>
-  /* (Phase 16) The row of the question being edited holds its editor under its text: the row wraps, and the editor takes the whole width. */
-  .row--open {
-    flex-wrap: wrap;
+  .questions__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--adm-s3);
+    padding: var(--adm-s2) var(--adm-s4);
+    border-bottom: 1px solid var(--adm-line);
+    background: var(--adm-surface-2);
   }
 
-  .row--new {
-    display: block;
+  .questions__bar h4 {
+    margin: 0;
+    color: var(--adm-muted);
+    font-size: var(--adm-fs-head);
+    font-weight: var(--fw-bold);
+    text-transform: uppercase;
+  }
+
+  .questions__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .questions__row {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    align-items: center;
+    gap: var(--adm-s3);
+    padding: var(--adm-s3) var(--adm-s4);
+  }
+
+  .questions__row + .questions__row {
+    border-top: 1px solid var(--adm-line);
+  }
+
+  .questions__place {
+    display: inline-grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 999px;
+    background: var(--adm-surface-2);
+    font-size: var(--adm-fs-small);
+  }
+
+  .questions__words {
+    display: grid;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+
+  .questions__kind {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--adm-s1);
+  }
+
+  .questions__prompt {
+    font-weight: var(--fw-bold);
+  }
+
+  .questions__pad {
+    margin: 0;
+    padding: var(--adm-s4);
+  }
+
+  .questions__what {
+    margin: 0;
+    padding: var(--adm-s3) var(--adm-s4);
+    border-radius: var(--adm-radius);
+    background: var(--adm-surface-2);
+    font-weight: var(--fw-bold);
   }
 
   .questions__gone {
     display: grid;
     gap: 0.5rem;
-    margin-bottom: 1rem;
+    margin: var(--adm-s3) var(--adm-s4);
   }
 
   .questions__gone p {

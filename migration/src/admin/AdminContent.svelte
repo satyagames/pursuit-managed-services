@@ -17,7 +17,13 @@
   type Section = { id: string; title: string; enabled: boolean; order?: number; questionIds?: string[]; clientId?: string | null; description?: string | null };
   type Settings = { id: string; activeSessionId?: string | null; activeClientId?: string | null };
 
-  let { access = null, onToast, adminName = '', view = DEFAULT_VIEW, clientRequest = null, rows = null, onView = () => {}, onBrandDirty = () => {} }: {
+  let { access = null, onToast, adminName = '', view = DEFAULT_VIEW, clientRequest = null, rows = null, onView = () => {}, onBrandDirty = () => {}, sessions = [], sessionRequest = null, onSession = () => {} }: {
+    /** (Prompt 52, Phase 5) The client's sessions as Clients read them, for Activities' session picker. */
+    sessions?: { id: string; clientId?: string; date?: string; startTime?: string; status?: string }[];
+    /** The session the address names (?session=; 'template' for the client's template), or null. */
+    sessionRequest?: string | null;
+    /** The person chose another session in Activities: the address keeps it. */
+    onSession?: (id: string) => void;
     /** (Prompt 45) Always drawn inside a client's workspace (AdminClients.svelte), whose tab cards are its strip. */
     embedded?: boolean;
     onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
@@ -46,6 +52,8 @@
   let clients = $state<Client[]>([]);
   let sections = $state<Section[]>([]);
   let liveClientId = $state<string | null>(null);
+  /** The session AppSettings names live, for the session picker's "Live session". */
+  let liveSessionId = $state<string | null>(null);
   let clientId = $state('');
   /** The Activities view is changing something: the picker waits. */
   let busy = $state(false);
@@ -113,6 +121,7 @@
     clients = [...clientRows].sort(byName);
     sections = sectionRows;
     liveClientId = live;
+    liveSessionId = settings?.activeSessionId ?? null;
     const asked = untrack(() => clientRequest);
     clientId = asked && clients.some((entry) => entry.id === asked) ? asked : defaultClientId({ clients, liveClientId: live, last: lastClientId(live) });
     rememberClient(clientId, live);
@@ -158,7 +167,7 @@
           {#if opened.includes(entry.id) || view === entry.id}
             {#if entry.component === 'activities'}
               <ViewOnly readOnly={modes.activities !== 'edit'} words={`Your role can look at ${client.name}'s activities but not change them. Ask an admin if you need to.`}>
-                <ContentActivities bind:clients bind:sections bind:busy {client} shown={view === entry.id} {look} {onToast} {adminName} {access}
+                <ContentActivities bind:clients bind:sections bind:busy {client} shown={view === entry.id} {look} {onToast} {adminName} {access} {sessions} {sessionRequest} {onSession} {liveSessionId}
                   onEditBrand={() => void show('brand')} />
               </ViewOnly>
             {:else if entry.component === 'brand'}

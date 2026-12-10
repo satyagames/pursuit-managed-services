@@ -145,7 +145,8 @@ describe('on the site as it was seen (ClientId left out of a read that names no 
     const first = await goLive(ds, { clientId: 'c-kroger', date: DAY });
     assert.equal(first.verified, true);
     assert.equal(first.session.clientId, 'c-kroger', 'the session as the create returned it');
-    assert.deepEqual(first.session.sectionIds, KROGER);
+    // (Prompt 52, Phase 3, the owner's decision 3: the session holds its own copy of both activities, under ids made from the session's.)
+    assert.deepEqual(first.session.sectionIds, KROGER.map((id) => ds.copyIdFor(id, `kroger-${DAY}`)));
     assert.equal(fake.item('sessions', `kroger-${DAY}`).ClientId, 'c-kroger');
     const again = await goLive(ds, { clientId: 'c-kroger', date: DAY });
     assert.equal(again.verified, true, 'the session read back is Kroger\'s');
@@ -160,7 +161,7 @@ describe('on the site as it was seen (ClientId left out of a read that names no 
     await ds.beginVisit(crypto.randomUUID(), `kroger-${DAY}`, 'c-kroger');
     const results = await readSessionResults(`kroger-${DAY}`);
     assert.equal(results.session.clientId, 'c-kroger');
-    assert.deepEqual(results.sections.map((section) => section.id), KROGER);
+    assert.deepEqual(results.sections.map((section) => section.id), KROGER.map((id) => ds.copyIdFor(id, `kroger-${DAY}`)), 'the session\'s own copies (Prompt 52, Phase 3)');
     assert.deepEqual((await ds.listSessions()).map((session) => [session.id, session.clientId]), [[`kroger-${DAY}`, 'c-kroger']]);
     assert.deepEqual((await ds.listClientTracks(`kroger-${DAY}`)).map((track) => track.clientId), ['c-kroger']);
   });
@@ -249,7 +250,7 @@ describe('every item read the data layer and Setup can send names its columns', 
   });
 
   it('selectOf names SharePoint\'s Id, AppId and every column of the list, once, and nothing else', () => {
-    assert.equal(selectOf('sections'), '$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind'); // (Kind: Phase 20)
+    assert.equal(selectOf('sections'), '$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId'); // (Kind: Phase 20; SessionId: Prompt 52, Phase 3)
     assert.equal(selectOf('responses'), '$select=Id,AppId,SessionId,ResponsesJson,TrackId,ClientId');
     for (const key of Object.keys(LISTS)) {
       const named = selectOf(key).slice('$select='.length).split(',');
@@ -259,7 +260,7 @@ describe('every item read the data layer and Setup can send names its columns', 
     }
   });
 
-  it('the longest addresses, on the real site\'s address: naming the columns adds the same to every read of a list (at most 171 characters since Prompt 21 Phase 3; 164 before); printed', async () => {
+  it('the longest addresses, on the real site\'s address: naming the columns adds the same to every read of a list (at most 179 characters since Prompt 52 Phase 3, which added EndTime; 171 since Prompt 21 Phase 3; 164 before); printed', async () => {
     const fake = await site({ siteUrl: 'https://internal.global.deloitteonline.com/sites/PCOE' });
     // The reads that carry the most ids (lib/data/read-groups.js, admin-clients.js, admin-results.js), each id as long as it can be: a session id is a slug of
     // 40, a date, a start time and the last try of a duplicate (Prompt 21, Phase 3: <slug>-<yyyy-mm-dd>-<hhmm>-9, 58 characters; 51 before), a question id a
@@ -284,7 +285,7 @@ describe('every item read the data layer and Setup can send names its columns', 
     // (Prompt 21, Phase 3: a session's five columns of version 6 make PMSClientSessions the list that names the most; until then it was the visits'.)
     assert.ok(Object.keys(LISTS).every((key) => selectOf(key).length <= selectOf('sessions').length), 'the sessions name the most columns');
     assert.equal(selectOf('tracks').length + 1, 164);
-    assert.equal(selectOf('sessions').length + 1, 171);
+    assert.equal(selectOf('sessions').length + 1, 179);
   });
 });
 

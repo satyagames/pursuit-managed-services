@@ -7,6 +7,9 @@
   // Prompt 49: each row has Edit, in the same form: the date, start time and title of an upcoming or ended session (an ended one's new date or time
   // is confirmed), the title only of one that runs; the id never changes (lib/admin/session-edit.js writes). One form is open at a time, and one with
   // changes asks before it is left. An archived client's sessions are not edited.
+  // Prompt 52, Phase 4 (design pages 17 and 18): the list is the design's card of rows (Date & time on two lines, View activities, and Edit as a
+  // column of its own, the owner's answer 6), and Add and Edit session are its drawer (admin/ui/Drawer.svelte), with the end time (optional,
+  // after the start), the period the date falls in, and the team.
   import { onMount, tick } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { focusHeading } from '../lib/common/focus.js';
@@ -15,14 +18,14 @@
   import { dayWords, sessionLabel, sessionTitle } from '../lib/access/people.js';
   import { errorText } from '../lib/admin/session-notice.js';
   import { localDate } from '../lib/admin/admin-today.js';
-  import { editProblems, editableFields, needsConfirm, periodChange, planProblems, planSessionFor, sessionRows, stageOf } from '../lib/admin/session-plan.js';
+  import { editProblems, editableFields, needsConfirm, periodChange, periodOf, planProblems, planSessionFor, sessionRows, stageOf } from '../lib/admin/session-plan.js';
   import { saveSessionEdit, sessionChanges } from '../lib/admin/session-edit.js';
   import { mayLeave, setLeaveGuard } from '../lib/admin/unsaved.js';
   import { nextFreeDate, pageStorage, prefsKeyOf, recall, remember } from '../lib/admin/admin-defaults.js';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
-  import StickyBar from './ui/StickyBar.svelte';
+  import Drawer from './ui/Drawer.svelte';
 
-  let { open = $bindable(false), client, access = null, sessions, settings, users, assignments, fiscalStartMonth, onPlanned, onSaved, onStale, onEditing, onReveal, onToast }: {
+  let { open = $bindable(false), client, access = null, sessions, settings, users, assignments, fiscalStartMonth, onPlanned, onSaved, onStale, onEditing, onReveal, onToast, onActivities }: {
     client: { id: string; name: string; slug?: string; status?: string };
     access?: any;
     /** The client's sessions. */
@@ -44,11 +47,12 @@
     onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
     /** (Prompt 33) Whether Add session is open: the client's breadcrumb names it. */
     open?: boolean;
+    /** (Prompt 52, Phase 4) Opens the session's activities; absent for a person whose role does not reach Activities. */
+    onActivities?: (sessionId: string) => void;
   } = $props();
   /** (Prompt 33) The session just added, marked in the list for this visit. */
   let fresh = $state<string | null>(null);
   let planForm = $state<HTMLFormElement>();
-  let formHeading = $state<HTMLElement>();
   let sessionsList = $state<HTMLTableElement>();
   /** (Prompt 49) The session being edited, the one just saved (marked for this visit), and what is being asked. */
   let editingId = $state<string | null>(null);
@@ -67,17 +71,21 @@
 
   let date = $state(localDate());
   let startTime = $state('');
+  let endTime = $state('');
   let title = $state('');
   let clientTeam = $state(true);
   let submitted = $state(false);
   let busy = $state(false);
   let formError = $state('');
   /** The form as it was opened: Save, and the question before leaving, go by what differs from it. */
-  let initial = $state({ date: '', startTime: '', title: '', clientTeam: true });
+  let initial = $state({ date: '', startTime: '', endTime: '', title: '', clientTeam: true });
   const problems = $derived(editing
-    ? editProblems({ date, startTime, title }, { sessions, session: editing, clientId: client.id })
-    : planProblems({ date, startTime, title }, { sessions, clientId: client.id }));
-  const dirty = $derived(formOpen && (date !== initial.date || startTime !== initial.startTime || title.trim() !== initial.title || clientTeam !== initial.clientTeam));
+    ? editProblems({ date, startTime, endTime, title }, { sessions, session: editing, clientId: client.id })
+    : planProblems({ date, startTime, endTime, title }, { sessions, clientId: client.id }));
+  const dirty = $derived(formOpen && (date !== initial.date || startTime !== initial.startTime || endTime !== initial.endTime || title.trim() !== initial.title || clientTeam !== initial.clientTeam));
+  /** The team Add session offers: the client's team as the Team column counts it. */
+  const clientTeamWords = $derived(sessionTeamWords(assignments, users, { id: '', clientId: client.id }));
+  const period = $derived(periodOf(date, fiscalStartMonth));
   $effect(() => { onEditing?.(Boolean(editing)); return () => onEditing?.(false); });
 
   onMount(() => setLeaveGuard(() => {
@@ -87,8 +95,8 @@
   }, () => dirty));
   const answer = (go: boolean) => { const done = leaving; leaving = null; done?.(go); };
 
-  function reset(values: { date: string; startTime: string; title: string }) {
-    ({ date, startTime, title } = values);
+  function reset(values: { date: string; startTime: string; endTime: string; title: string }) {
+    ({ date, startTime, endTime, title } = values);
     clientTeam = true;
     initial = { ...values, clientTeam: true };
     submitted = false;
@@ -103,7 +111,7 @@
     if (dirty && !(await mayLeave())) return;
     editingId = null;
     open = true;
-    reset({ date: nextFreeDate(sessions, client.id, localDate()), startTime: String(recall(pageStorage(), prefsKey, 'startTime')), title: '' });
+    reset({ date: nextFreeDate(sessions, client.id, localDate()), startTime: String(recall(pageStorage(), prefsKey, 'startTime')), endTime: '', title: '' });
   }
 
   async function openEdit(session: any) {
@@ -111,11 +119,8 @@
       if (dirty && !(await mayLeave())) return;
       open = false;
       editingId = session.id;
-      reset({ date: session.date ?? '', startTime: session.startTime ?? '', title: sessionTitle(session) });
+      reset({ date: session.date ?? '', startTime: session.startTime ?? '', endTime: session.endTime ?? '', title: sessionTitle(session) });
     }
-    await tick();
-    formHeading?.scrollIntoView({ block: 'nearest' });
-    focusHeading(formHeading);
   }
 
   /** Back to the row's Edit button, brought into sight if the row has left the screen. */
@@ -126,14 +131,18 @@
     button?.focus({ preventScroll: true });
   }
 
-  function cancel() {
+  /** Cancel, the drawer's Close and Escape: a changed form asks first (Prompt 52, Phase 8: the drawer is modal, so this is where it is left). */
+  async function cancel(): Promise<boolean> {
+    if (dirty && !(await mayLeave())) return false;
     const id = editingId;
     open = false;
     editingId = null;
     if (id) void toRow(id);
+    return true;
   }
 
-  function toTeam() {
+  async function toTeam() {
+    if (!(await cancel())) return;
     const heading = document.getElementById('team-heading');
     heading?.scrollIntoView({ block: 'start' });
     focusHeading(heading);
@@ -142,9 +151,9 @@
   function save(event: SubmitEvent) {
     event.preventDefault();
     if (busy || !editing) return;
-    if (Object.keys(sessionChanges({ session: editing, form: { date, startTime, title }, sessions, fiscalStartMonth })).length === 0) return;
+    if (Object.keys(sessionChanges({ session: editing, form: { date, startTime, endTime, title }, sessions, fiscalStartMonth })).length === 0) return;
     submitted = true;
-    const first = problems.date ?? problems.startTime ?? problems.title;
+    const first = problems.date ?? problems.startTime ?? problems.endTime ?? problems.title;
     if (first) { formError = first; return; }
     if (needsConfirm(stage, editing, { date, startTime })) {
       const period = periodChange(editing.date ?? '', date, fiscalStartMonth, editing.period ?? '');
@@ -161,7 +170,7 @@
     busy = true;
     formError = '';
     try {
-      const { renumbered } = await saveSessionEdit(dataService, { session, stage, form: { date, startTime, title }, sessions, fiscalStartMonth });
+      const { renumbered } = await saveSessionEdit(dataService, { session, stage, form: { date, startTime, endTime, title }, sessions, fiscalStartMonth });
       const words = `Session updated: ${date}${startTime ? ` at ${startTime}` : ''}`;
       editingId = null;
       fresh = null;
@@ -187,12 +196,12 @@
     event.preventDefault();
     if (busy) return;
     submitted = true;
-    const first = problems.date ?? problems.startTime ?? problems.title;
+    const first = problems.date ?? problems.startTime ?? problems.endTime ?? problems.title;
     if (first) { formError = first; return; }
     busy = true;
     formError = '';
     try {
-      const fields = planSessionFor(dataService, client, { date, startTime, title }, { sessions, fiscalStartMonth });
+      const fields = planSessionFor(dataService, client, { date, startTime, endTime, title }, { sessions, fiscalStartMonth });
       const made = await dataService.planSession(fields) as { id: string };
       remember(pageStorage(), prefsKey, 'startTime', startTime);
       open = false;
@@ -209,51 +218,14 @@
 
 <section class="part" aria-labelledby="sessions-heading">
   <div class="part__head">
-    <h3 id="sessions-heading">Sessions</h3>
+    <div class="part__words">
+      <h3 id="sessions-heading">Sessions</h3>
+      <p class="part__intro">Plan and review this client’s visits.</p>
+    </div>
     {#if mayPlan}<button class="btn btn--primary btn--with-icon" type="button" onclick={() => void openForm()} disabled={busy || open}><Icon name="plus" /> Add session</button>{/if}
   </div>
-  <p class="part__intro">Sessions: each time you run the app for this client.</p>
-  {#if !mayPlan}<p class="muted small">Sessions are planned by an Admin. A Producer starts them on Today.</p>{/if}
-
-  {#if mayPlan && archived}<p class="muted small">Restore the client to edit its sessions.</p>{/if}
-
-  {#if formOpen}
-    <form bind:this={planForm} class="editor-form plan" onsubmit={editing ? save : plan} novalidate aria-labelledby="plan-heading">
-      <h4 id="plan-heading" bind:this={formHeading} tabindex="-1">{editing ? `Edit session for ${client.name}` : `Add a session to ${client.name}`}</h4>
-      {#if !editable.includes('date')}<p class="muted small" id="plan-fixed">The session is running, so its date and time are fixed.</p>{/if}
-      <div class="plan__fields">
-        {#if !editable.includes('date')}
-          <div class="field"><span class="field__label">Date</span><span data-testid="fixed-date">{dayWords(date) || '-'}</span></div>
-          <div class="field"><span class="field__label">Start time</span><span data-testid="fixed-time">{startTime || '-'}</span></div>
-        {:else}
-        <div class="field"><span class="field__line"><label class="field__label" for="plan-date">Date</label><span class="field__required">Required</span></span>
-          <input id="plan-date" class="input" type="date" bind:value={date} disabled={busy} required aria-invalid={submitted && Boolean(problems.date)} aria-describedby={submitted && problems.date ? 'plan-date-problem' : undefined} />
-          {#if submitted && problems.date}<span id="plan-date-problem" class="error small">{problems.date}</span>{/if}
-        </div>
-        <div class="field"><span class="field__line"><label class="field__label" for="plan-time">Start time</label><span class="field__required">Required</span></span>
-          <input id="plan-time" class="input" type="time" bind:value={startTime} disabled={busy} required aria-invalid={submitted && Boolean(problems.startTime)} aria-describedby={submitted && problems.startTime ? 'plan-time-problem' : undefined} />
-          {#if submitted && problems.startTime}<span id="plan-time-problem" class="error small">{problems.startTime}</span>{/if}
-        </div>
-        {/if}
-        <div class="field plan__title"><label class="field__label" for="plan-title">Title</label>
-          <input id="plan-title" class="input" bind:value={title} maxlength={255} disabled={busy} placeholder="{client.name} session" aria-invalid={submitted && Boolean(problems.title)} aria-describedby="plan-title-help" />
-          <span id="plan-title-help" class="small" class:muted={!(submitted && problems.title)} class:error={submitted && Boolean(problems.title)}>{submitted && problems.title ? problems.title : `Optional. Without a title, Today calls it ${client.name} session.`}</span>
-        </div>
-      </div>
-      {#if editing}
-        <p class="plan__team">Team: {sessionTeamWords(assignments, users, editing)}. <button class="link plan__to-team" type="button" onclick={toTeam}>Change team below</button></p>
-      {:else}
-        <label class="check"><input type="checkbox" bind:checked={clientTeam} disabled={busy} /> Use the client team</label>
-        <p class="muted small">{clientTeam ? 'Everyone on the client\'s team can work on this session.' : 'Once it is planned, choose who works on this session below.'}</p>
-      {/if}
-      {#if formError}<p class="error" role="alert">{formError}</p>{/if}
-    </form>
-    <StickyBar label={editing ? 'Edit session' : 'New session'} icon="calendar-check" context={`${editing ? 'Edit' : 'New'} session for ${client.name}${date ? ` on ${date}` : ''}`}
-      primary={editing
-        ? { label: busy ? 'Saving...' : 'Save changes', icon: 'check', onclick: () => planForm?.requestSubmit(), disabled: busy || !dirty, testid: 'save-session' }
-        : { label: busy ? 'Creating...' : 'Create session', icon: 'plus', onclick: () => planForm?.requestSubmit(), disabled: busy, testid: 'create-session' }}
-      secondary={{ label: 'Cancel', icon: 'close', onclick: cancel, disabled: busy }} />
-  {/if}
+  {#if !mayPlan}<p class="muted small part__note">Sessions are planned by an Admin. A Producer starts them on Today.</p>{/if}
+  {#if mayPlan && archived}<p class="muted small part__note">Restore the client to edit its sessions.</p>{/if}
 
   {#if rows.length === 0}
     <div class="adm-empty"><Icon name="calendar-check" /><p>No sessions yet. {mayPlan ? `Add the first one for ${client.name}.` : 'An Admin adds them.'}</p>{#if mayPlan && !open}<button class="btn btn--with-icon" type="button" onclick={() => void openForm()}><Icon name="plus" />Add session</button>{/if}</div>
@@ -261,17 +233,18 @@
     <div class="sessions__scroll">
       <table bind:this={sessionsList} class="sessions" data-testid="client-sessions">
         <caption class="sr-only">Sessions of {client.name}</caption>
-        <thead><tr><th scope="col">Date and time</th><th scope="col">Title</th><th scope="col">Period</th><th scope="col">Status</th><th scope="col">Team</th>{#if mayEdit}<th class="sessions__actions" scope="col"><span class="sr-only">Actions</span></th>{/if}</tr></thead>
+        <thead><tr><th scope="col">Date &amp; time</th><th scope="col">Title</th><th scope="col">Period</th><th scope="col">Status</th><th scope="col">Team</th>{#if onActivities}<th scope="col">Activities</th>{/if}{#if mayEdit}<th class="sessions__actions" scope="col"><span class="sr-only">Actions</span></th>{/if}</tr></thead>
         <tbody>
           {#each rows as row (row.session.id)}
             {@const mark = row.session.id === editingId ? 'Editing' : row.session.id === updated ? 'Just updated' : row.session.id === fresh ? 'Just added' : ''}
             <tr data-session-id={row.session.id} class:sessions__fresh={Boolean(mark)}>
-              <td>{row.when}{#if mark}<span class="sessions__new">{mark}</span>{/if}{#if row.sequence}<span class="muted small sessions__order">{row.sequence}</span>{/if}</td>
-              <td>{row.title || '-'}</td>
-              <td class="sessions__period">{row.period || '-'}</td>
-              <td><span class="chip" data-kind={row.stage === 'Live' ? 'live' : row.stage === 'Upcoming' ? 'upcoming' : undefined}>{row.stage}</span></td>
+              <td><span class="sessions__day">{row.day || row.when}</span>{#if row.time}<span class="sessions__time">{row.time}</span>{/if}{#if mark}<span class="sessions__new">{mark}</span>{/if}{#if row.sequence}<span class="muted small sessions__order">{row.sequence}</span>{/if}</td>
+              <td>{row.title || '—'}</td>
+              <td class="sessions__period">{row.period || '—'}</td>
+              <td><span class="chip" data-kind={row.stage === 'Live' ? 'live' : row.stage === 'Upcoming' ? 'upcoming' : row.stage === 'Ended' ? 'ended' : undefined}>{row.stage}</span></td>
               <td>{sessionTeamWords(assignments, users, row.session)}</td>
-              {#if mayEdit}<td class="sessions__actions"><button class="btn btn--with-icon" type="button" aria-label="Edit session {row.when}" disabled={busy} onclick={() => void openEdit(row.session)}><Icon name="pencil" />Edit</button></td>{/if}
+              {#if onActivities}<td class="sessions__actions"><button class="btn btn--with-icon" type="button" aria-label="View activities of {row.when}" onclick={() => onActivities(row.session.id)}>View activities<Icon name="arrow-right" size={16} /></button></td>{/if}
+              {#if mayEdit}<td class="sessions__actions"><button class="btn btn--with-icon" type="button" aria-label="Edit session {row.when}" disabled={busy} onclick={() => void openEdit(row.session)}><Icon name="pencil" size={16} />Edit</button></td>{/if}
             </tr>
           {/each}
         </tbody>
@@ -279,6 +252,67 @@
     </div>
   {/if}
 </section>
+
+{#if formOpen}
+  <Drawer eyebrow="{client.name} / Sessions &amp; team" title={editing ? 'Edit session' : 'Add session'} busy={busy} testid="session-drawer"
+    lead={editing ? 'Change when this visit happens and what it is called.' : 'Plan a client visit and confirm which team will run it.'} onClose={() => void cancel()}>
+    <form bind:this={planForm} id="plan-form" class="editor-form drawer-form plan" onsubmit={editing ? save : plan} novalidate aria-labelledby="plan-heading">
+      <h3 id="plan-heading" class="sr-only">{editing ? `Edit session for ${client.name}` : `Add a session to ${client.name}`}</h3>
+      <div class="field"><label class="field__label" for="plan-title">Session title</label>
+        <input id="plan-title" class="input" bind:value={title} maxlength={255} disabled={busy} placeholder="e.g. Client workshop" aria-invalid={submitted && Boolean(problems.title)} aria-describedby="plan-title-help" />
+        <span id="plan-title-help" class="small" class:muted={!(submitted && problems.title)} class:error={submitted && Boolean(problems.title)}>{submitted && problems.title ? problems.title : `Optional. Without a title, Today calls it ${client.name} session.`}</span>
+      </div>
+      {#if !editable.includes('date')}
+        <p class="muted small" id="plan-fixed">The session is running, so its date and time are fixed.</p>
+        <div class="plan__pair">
+          <div class="field"><span class="field__label">Visit date</span><span class="plan__value" data-testid="fixed-date">{dayWords(date) || '—'}</span></div>
+          <div class="field"><span class="field__label">Start time</span><span class="plan__value" data-testid="fixed-time">{startTime || '—'}</span></div>
+        </div>
+        <div class="field"><span class="field__label">End time</span><span class="plan__value" data-testid="fixed-end">{endTime || '—'}</span></div>
+      {:else}
+        <div class="plan__pair">
+          <div class="field"><label class="field__label" for="plan-date">Visit date <span class="field__star" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
+            <input id="plan-date" class="input" type="date" bind:value={date} disabled={busy} required aria-invalid={submitted && Boolean(problems.date)} aria-describedby={submitted && problems.date ? 'plan-date-problem' : undefined} />
+            {#if submitted && problems.date}<span id="plan-date-problem" class="error small">{problems.date}</span>{/if}
+          </div>
+          <div class="field"><label class="field__label" for="plan-time">Start time <span class="field__star" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
+            <input id="plan-time" class="input" type="time" bind:value={startTime} disabled={busy} required aria-invalid={submitted && Boolean(problems.startTime)} aria-describedby={submitted && problems.startTime ? 'plan-time-problem' : undefined} />
+            {#if submitted && problems.startTime}<span id="plan-time-problem" class="error small">{problems.startTime}</span>{/if}
+          </div>
+        </div>
+        <div class="plan__pair">
+          <div class="field"><label class="field__label" for="plan-end">End time</label>
+            <input id="plan-end" class="input" type="time" bind:value={endTime} disabled={busy} aria-invalid={submitted && Boolean(problems.endTime)} aria-describedby={submitted && problems.endTime ? 'plan-end-problem' : 'plan-end-help'} />
+            {#if submitted && problems.endTime}<span id="plan-end-problem" class="error small">{problems.endTime}</span>{:else}<span id="plan-end-help" class="muted small">Optional. Today shows the time range.</span>{/if}
+          </div>
+          <div class="field"><span class="field__label">Period</span><span class="plan__value" data-testid="plan-period">{period || '—'}</span><span class="muted small">From the visit date.</span></div>
+        </div>
+      {/if}
+      {#if editing}
+        <div class="field"><span class="field__label">Team</span><span class="plan__value">{sessionTeamWords(assignments, users, editing)}</span>
+          <button class="link plan__to-team" type="button" onclick={() => void toTeam()}>Change the team in Team access</button></div>
+      {:else}
+        <div class="field"><label class="field__label" for="plan-team">Assigned team</label>
+          <select id="plan-team" class="select select--block" value={clientTeam ? 'client' : 'own'} onchange={(event) => { clientTeam = (event.currentTarget as HTMLSelectElement).value === 'client'; }} disabled={busy} aria-describedby="plan-team-help">
+            <option value="client">{clientTeamWords === 'No team yet' ? 'Client team (nobody yet)' : clientTeamWords}</option>
+            <option value="own">Choose people once it is added</option>
+          </select>
+          <span id="plan-team-help" class="muted small">{clientTeam ? 'Everyone on the client\'s team can work on this session.' : 'Once it is planned, choose who works on this session in Team access.'}</span>
+        </div>
+      {/if}
+      <p class="muted small">A Producer starts the session from Today when the visit begins.</p>
+      {#if formError}<p class="error" role="alert">{formError}</p>{/if}
+    </form>
+    {#snippet footer()}
+      <button class="btn" type="button" onclick={() => void cancel()} disabled={busy}>Cancel</button>
+      {#if editing}
+        <button class="btn btn--primary" type="submit" form="plan-form" disabled={busy || !dirty} data-testid="save-session">{busy ? 'Saving...' : 'Save changes'}</button>
+      {:else}
+        <button class="btn btn--primary" type="submit" form="plan-form" disabled={busy} data-testid="create-session">{busy ? 'Adding...' : 'Add session'}</button>
+      {/if}
+    {/snippet}
+  </Drawer>
+{/if}
 
 {#if leaving}
   <ConfirmDialog title="Leave without saving?" lead="You have changes that are not saved." points={['Leaving now discards them.']}
@@ -290,18 +324,46 @@
 {/if}
 
 <style>
-  /* Prompt 46: a period such as FY27-Q2 never breaks at its hyphen. */
-  .sessions__period {
-    white-space: nowrap;
+  /* (Prompt 52, Phase 4; design page 17) A card: the head with its words and the action at the right, then the rows to the card's edges, their
+     head row on the grey band in small capitals. The card's own frame is ClientWorkspace.svelte's .part rule. */
+  .part {
+    display: grid;
+    padding: 0;
+    overflow: hidden;
   }
 
-  .sessions__fresh td {
-    background: var(--adm-green-wash);
+  .part__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--adm-s3);
+    padding: var(--adm-s5) var(--adm-s5) var(--adm-s4);
   }
 
-  .sessions__new {
-    margin-inline-start: 0.5rem;
+  .part__words {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .part__words h3 {
+    margin: 0;
+    font-size: var(--adm-fs-h2);
     font-weight: var(--fw-semibold);
+  }
+
+  .part__intro,
+  .part__note {
+    margin: 0;
+    color: var(--adm-text-2);
+  }
+
+  .part__note {
+    padding: 0 var(--adm-s5) var(--adm-s4);
+  }
+
+  .part > .adm-empty {
+    margin: 0 var(--adm-s5) var(--adm-s5);
   }
 
   .btn--with-icon {
@@ -310,72 +372,10 @@
     gap: 0.5rem;
   }
 
-  .part {
-    display: grid;
-    gap: 0.9rem;
-  }
-
-  .part__head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  h3,
-  h4 {
-    margin: 0;
-  }
-
-  .plan {
-    display: grid;
-    gap: 0.75rem;
-    padding: 1rem;
-    border: 1px solid var(--adm-line);
-    border-radius: 0.75rem;
-  }
-
-  .plan__fields {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    gap: 0.9rem;
-  }
-
-  .check {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    min-height: 2.75rem;
-  }
-
-  .check input {
-    width: 1.25rem;
-    height: 1.25rem;
-  }
-
-  /* (Prompt 45, design page 5) The sessions in their own edge, the head row on the grey band, its words as written. */
   .sessions__scroll {
-    overflow-x: auto;
-    border: 1px solid var(--adm-line);
-    border-radius: var(--adm-radius-sm);
-  }
-
-  .sessions th {
-    background: var(--adm-surface-2);
-    color: var(--adm-ink);
-    font-size: var(--adm-fs-label);
-    font-weight: var(--fw-semibold);
-    text-transform: none;
-    letter-spacing: 0;
-  }
-
-  .sessions tbody tr:last-child td {
-    border-bottom: 0;
-  }
-
-  .sessions td {
-    vertical-align: middle;
+  /* (Its own containing block, so a hidden header word stays inside the scrolled box and never widens the page.) */
+  position: relative;
+  overflow-x: auto;
   }
 
   .sessions {
@@ -385,14 +385,51 @@
 
   .sessions th,
   .sessions td {
-    padding: var(--adm-s3) var(--adm-s4);
-    border-bottom: 1px solid var(--adm-line);
+    padding: var(--adm-s3) var(--adm-s5);
+    border-top: 1px solid var(--adm-line);
     text-align: left;
-    vertical-align: top;
+    vertical-align: middle;
   }
 
+  .sessions th {
+    background: var(--adm-surface-2);
+    color: var(--adm-text-2);
+    font-size: var(--adm-fs-head);
+    font-weight: var(--fw-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .sessions td {
+    height: 3.75rem;
+  }
+
+  .sessions__day,
+  .sessions__time,
   .sessions__order {
     display: block;
+  }
+
+  .sessions__time {
+    color: var(--adm-text-2);
+    font-size: var(--adm-fs-small);
+  }
+
+  /* Prompt 46: a period such as FY27-Q2 never breaks at its hyphen. */
+  .sessions__period {
+    white-space: nowrap;
+  }
+
+  .sessions__fresh td {
+    background: var(--adm-primary-wash);
+  }
+
+  .sessions__new {
+    display: inline-block;
+    margin-top: 0.15rem;
+    font-size: var(--adm-fs-small);
+    font-weight: var(--fw-semibold);
   }
 
   .sessions__actions {
@@ -400,16 +437,48 @@
     white-space: nowrap;
   }
 
-  .sessions__actions button,
-  .plan__to-team {
-    min-height: 2.75rem;
+  .sessions__actions + .sessions__actions {
+    padding-inline-start: 0;
   }
 
-  .plan__team {
+  /* The drawer's form: two fields a row where the design pairs them, a value that cannot be typed in on the grey field. */
+  .plan {
+    display: grid;
+    gap: var(--adm-s4);
+  }
+
+  .plan__pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--adm-s3);
+  }
+
+  .plan__value {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 0.8rem;
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface-2);
+  }
+
+  .plan__to-team {
+    justify-self: start;
+    margin-top: 0.25rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--adm-primary);
+    font: inherit;
+    font-weight: var(--fw-semibold);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .plan p {
     margin: 0;
   }
-
-
 
   .error {
     color: var(--adm-bad-ink);

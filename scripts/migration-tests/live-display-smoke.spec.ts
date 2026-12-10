@@ -2,6 +2,9 @@ import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { addActivity, ds, openAdmin, startLocal, stopLocal, today, useServer, adminUrl, PIN, type Local } from './admin-local.js';
+import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
+// (Prompt 52, Phase 3: a session made by Go live answers its own copy of the client's template, each id `<template id>~<session id>`.)
+const own = (id: string, sessionId = `kroger-${today}`) => copyIdFor(id, sessionId);
 
 // A smoke test of the Live display on Chromium AND WebKit (the engine of every iPad browser): the display itself, its charts, Full screen, and the
 // three exports, which run jsPDF and PptxGenJS (with the HTML and SVG paths of jsPDF left out of the admin build) in the engine that matters.
@@ -17,10 +20,10 @@ test('smoke: the Live display shows the tally, goes full screen and leaves it, a
     { prompt: 'Rank these', type: 'ranked-voting', options: [['A', null], ['B', null], ['C', null]] },
     { prompt: 'Say something', type: 'open-text-feedback', options: [] },
   ] });
-  await ds.addSectionsToLiveSession('c-kroger', [extra]);
+  await ds.updateSession(session.id, { sectionIds: [...(session.sectionIds ?? []), extra] }); // (Prompt 52, Phase 3: a session lists its own activities; nothing joins it by itself)
   const track = await ds.beginVisit(crypto.randomUUID(), session.id, 'c-kroger');
   await ds.saveParticipantResponses({ trackId: track.id, sessionId: session.id, clientId: 'c-kroger', responses: [
-    { questionId: 'q-trivia-1', answer: 'o-trivia-1-b', firstAnswer: 'o-trivia-1-b', attempts: 1, correct: true, answeredAt: new Date().toISOString() },
+    { questionId: own('q-trivia-1'), answer: own('o-trivia-1-b'), firstAnswer: own('o-trivia-1-b'), attempts: 1, correct: true, answeredAt: new Date().toISOString() },
     { questionId: `${extra}-q0`, answer: [`${extra}-q0-o1`, `${extra}-q0-o0`, `${extra}-q0-o2`], firstAnswer: 'x', attempts: 1, correct: null, answeredAt: new Date().toISOString() },
     { questionId: `${extra}-q1`, answer: 'Lovely day', firstAnswer: 'x', attempts: 1, correct: null, answeredAt: new Date().toISOString() },
   ] });

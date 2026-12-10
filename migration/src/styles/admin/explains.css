@@ -49,41 +49,11 @@
   overflow-x: auto;
 }
 
-.guests__table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.guests__table th,
-.guests__table td {
-  padding: var(--adm-s2) var(--adm-s3);
-  border-bottom: 1px solid var(--adm-line);
-  text-align: left;
-  vertical-align: middle;
-}
-
-.guests__table thead th {
-  white-space: nowrap;
-}
-
-.guests__table tbody th {
-  font-weight: var(--fw-regular);
-}
-
 .guests__who {
   display: flex;
   align-items: center;
   gap: var(--adm-s3);
   min-width: 12rem;
-}
-
-.guests__code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  white-space: nowrap;
-}
-
-.guests__table .row__actions {
-  justify-content: flex-end;
 }
 
 .step {

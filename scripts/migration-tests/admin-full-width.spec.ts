@@ -5,6 +5,7 @@ import { encodeAnswer } from '../../migration/src/lib/participant/aop-answer.js'
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
 import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
+import { openWorkspace } from './workspace-support.js';
 
 // Prompt 39: the admin page on the whole width of a PC or Mac window. The BUILT admin page, signed in as a Super admin (the six tabs and the chip),
 // against the mocked SharePoint REST, with the sample clients, eight sessions (so Results has a second page), answers in Kroger's newest session
@@ -176,7 +177,7 @@ test.describe('the admin page on the whole width', () => {
 
       // (Prompt 45: a client opens its own workspace, with four tab cards of one width; Activities, Brand and Guests & QR are three of them.)
       await tab(page, 'Clients');
-      await page.getByRole('button', { name: 'View details: Kroger' }).click();
+      await openWorkspace(page, 'Kroger');
       await expect(page.locator('.workspace')).toBeVisible();
       const cards = await page.locator('.ws__tab').evaluateAll((parts) => parts.map((part) => part.getBoundingClientRect().width));
       expect(Math.max(...cards) - Math.min(...cards), `the workspace at ${width}: its tab cards one width`).toBeLessThanOrEqual(1);
@@ -184,7 +185,7 @@ test.describe('the admin page on the whole width', () => {
       await shoot(page, width, 'clients-open');
 
       await page.locator('#ws-tab-activities').click();
-      await expect(page.locator('.content-activities')).toBeVisible();
+      await expect(page.locator('.acts__order')).toBeVisible();
       await check(page, `Activities at ${width}`);
       await shoot(page, width, 'content-activities');
       await page.locator('#ws-tab-brand').click();

@@ -1,19 +1,17 @@
 // A client's Industry and Region (Prompt 22, Part 2): two optional tags the Leadership dashboard filters by (PMSClients.Industry, Region), set on the
 // client's page by whoever has clients.manage (a Super admin, an Admin), saved with the client update and written to the audit list. A tag is plain
 // text, trimmed, its spaces single, at most 60 characters (lib/access/field-values.js, which the write guard asks again); empty is allowed. The screen
-// suggests the values already in use. Plain JS with no DOM (scripts/test-reporting-settings.js); admin/ClientAbout.svelte shows it.
+// suggests the values already in use. Plain JS with no DOM (scripts/test-reporting-settings.js); Clients' drawer shows it (Prompt 52: Add client, Edit client details; admin/ClientAbout.svelte until Phase 4).
 
 import { AccessDenied } from '../access/access-denied.js';
 import { writeAudit } from '../access/audit.js';
 import { can } from '../access/can.js';
 import { TAG_MAX } from '../access/field-values.js';
+import { INDUSTRIES } from '../schema/industries.js';
 
 export { TAG_MAX };
-/**
- * Deloitte's six industries (the owner, 9 Dec 2026), the Industry field's choices in the Add and Edit client drawers (Prompt 52). A client's older
- * word is still kept and shown (lib/admin/clients-list.js industryChoices). Phase 3 gives guests the same words: when it lands, this is the one list.
- */
-export const INDUSTRIES = Object.freeze(['Consumer', 'Energy, Resources & Industrials', 'Financial Services', 'Government & Public Services', 'Life Sciences & Health Care', 'Technology, Media & Telecommunications']);
+/** Deloitte's six industries (the owner, 9 Dec 2026), the Industry field's choices: one list, for clients and guests (lib/schema/industries.js; Prompt 52, Phase 3). A client's older word is still kept and shown (lib/admin/clients-list.js industryChoices). */
+export { INDUSTRIES };
 
 /** The two tags, in the order the screens show them, with their words. */
 export const TAGS = Object.freeze([Object.freeze({ key: 'industry', label: 'Industry' }), Object.freeze({ key: 'region', label: 'Region' })]);

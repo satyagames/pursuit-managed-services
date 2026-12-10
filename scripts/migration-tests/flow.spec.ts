@@ -705,7 +705,14 @@ test('admin preview steps through the questions, shows the right answers, and ne
   // Content opens on the live client, whose activities these are.
   await page.evaluate(() => { window.location.hash = '#content'; }); // (Prompt 45: Content is Activities inside the client; its old address opens it)
   await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
-  await page.locator('.row').filter({ hasText: "Alpha's History" }).getByRole('button', { name: 'Preview' }).click();
+  // (Prompt 52, Phase 3 and design page 22: the fixture's session lists the client's activities, as before version 10, and owns none, so they are
+  // the client template's; an activity's Preview is in the panel beside the list, for the activity selected.)
+  await page.locator('#acts-session').selectOption({ label: 'Client template' });
+  const preview = async (title: string) => {
+    await page.locator('.acts__rows .acts__select').filter({ hasText: title }).click();
+    await page.locator('.acts__detail').getByRole('button', { name: `Preview ${title}`, exact: true }).click();
+  };
+  await preview("Alpha's History");
 
   const dialog = page.locator('dialog');
   await expect(dialog.getByRole('heading', { level: 1, name: "Alpha's History" })).toBeVisible();
@@ -733,7 +740,7 @@ test('admin preview steps through the questions, shows the right answers, and ne
 
   // Logo tiles preview with the right tile marked.
   await page.keyboard.press('Escape');
-  await page.locator('.row').filter({ hasText: 'Guess the Brand' }).getByRole('button', { name: 'Preview' }).click();
+  await preview('Guess the Brand');
   await expect(dialog.locator('button.tile[data-state="correct"]')).toHaveCount(1);
   await expect(dialog.locator('button.tile')).toHaveCount(4);
   await page.keyboard.press('Escape');

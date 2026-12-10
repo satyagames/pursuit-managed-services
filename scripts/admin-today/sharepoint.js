@@ -131,8 +131,19 @@ describe('on SharePoint (mocked)', () => {
     assert.equal(fake.requests.at(-1).method === 'GET' && fake.requests.at(-1).list === 'appsettings', true, 'the last request is the read-back');
     const writes = fake.requests.filter((entry) => entry.method !== 'GET' && entry.path !== '/_api/contextinfo' && !entry.path.endsWith('/contextinfo'));
     // (Since Phase 10c-2b the AppSettings item is there before the first Go live: Setup makes it with the lists' version. Go live updates it.)
-    assert.deepEqual(writes.map(shape), ['POST sessions', 'MERGE appsettings'], 'a session, and the AppSettings item updated: nothing else is written');
-    measured.push(['Go live, first of the day (new session, the AppSettings item updated)', fake.requests.length, '']);
+    // (Prompt 52, Phase 3, the owner's decision 3: the day's new session takes its own copy of the client's template. Until then: a session and the
+    // AppSettings item, nothing else. Now: the session, which lists nothing yet; one batch that reads the template's questions and options; a row for
+    // each option, question and activity of the template; the session's list of the copies, last; then the AppSettings item.)
+    const template = fake.lists.get('sections').filter((row) => row.ClientId === 'c-kroger' && !row.SessionId);
+    const questionIds = template.flatMap((row) => JSON.parse(row.QuestionIds));
+    const optionCount = fake.lists.get('questions').filter((row) => questionIds.includes(row.AppId)).flatMap((row) => JSON.parse(row.OptionIds)).length;
+    const shapes = writes.map(shape);
+    assert.deepEqual([shapes[0], shapes[1], ...shapes.slice(-2)], ['POST sessions', 'POST /$batch [questions, options]', 'MERGE sessions', 'MERGE appsettings']);
+    const copies = shapes.slice(2, -2);
+    assert.deepEqual([...new Set(copies)].sort(), ['POST options', 'POST questions', 'POST sections']);
+    assert.deepEqual(['options', 'questions', 'sections'].map((list) => copies.filter((each) => each === `POST ${list}`).length), [optionCount, questionIds.length, template.length], 'one row for each row of the template, and nothing else is written');
+    assert.ok(template.length >= 2 && questionIds.length >= 2, 'Kroger has a template to copy');
+    measured.push(['Go live, first of the day (new session with its copy of the template, the AppSettings item updated)', fake.requests.length, `${copies.length} of them the copy's rows`]);
 
     fake.reset();
     await goLive(page, { clientId: 'c-dominos', date: DAY });
