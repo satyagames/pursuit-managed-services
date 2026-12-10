@@ -4,7 +4,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  dayKind, daySchedule, firstOfDay, longDay, navDay, openingPick, pageLines, passedWords, readinessChip, readyWords, scheduleLine, scheduledWords,
+  dayKind, daySchedule, firstOfDay, landing, longDay, navDay, openingPick, pageLines, passedWords, readinessChip, readyWords, scheduleLine, scheduledWords,
   selectedPhase, settingsState, shiftDay, startWords, timeRange, toLine, zoneShort,
 } from '../migration/src/lib/admin/today-day.js';
 
@@ -108,11 +108,32 @@ describe('the day schedule (design pages 3 and 8 to 10)', () => {
 describe('the page opens on today (Prompt 47\'s default pick, kept inside the day)', () => {
   const sessions = [s('a', 'k', '2026-12-08', '09:00'), s('b', 'k', '2026-12-12', '09:00')];
   const mayRun = () => true;
-  it('keeps the pick when it is today\'s; else selects today\'s first; a day with nothing keeps the pick and shows its day', () => {
+  const none = { clientId: '', sessionId: '' };
+  it('keeps the pick when it is today\'s; else selects today\'s first', () => {
     assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-08', liveId: null, mayRun, pick: { clientId: 'k', sessionId: 'a' } }), { day: '2026-12-08', pick: { clientId: 'k', sessionId: 'a' } });
     assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-08', liveId: null, mayRun, pick: { clientId: 'k', sessionId: 'b' } }), { day: '2026-12-08', pick: { clientId: 'k', sessionId: 'a' } });
-    assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-10', liveId: null, mayRun, pick: { clientId: 'k', sessionId: 'b' } }), { day: '2026-12-12', pick: { clientId: 'k', sessionId: 'b' } });
-    assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-20', liveId: null, mayRun, pick: { clientId: '', sessionId: '' } }), { day: '2026-12-20', pick: { clientId: '', sessionId: '' } });
+  });
+
+  // (Prompt 55, the owner on 10 Dec 2026: Today always opens on today's date. This case pinned the old rule, "a day with nothing keeps the pick
+  // and shows its day", which opened on the remembered session's day: "Wednesday, 2 December" for an old Kroger session on 10 December.)
+  it('a day with nothing opens on today with nothing selected', () => {
+    assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-10', liveId: null, mayRun, pick: { clientId: 'k', sessionId: 'b' } }), { day: '2026-12-10', pick: none });
+    assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-10', liveId: null, mayRun, pick: { clientId: 'k', sessionId: 'a' } }), { day: '2026-12-10', pick: none });
+    assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-20', liveId: null, mayRun, pick: none }), { day: '2026-12-20', pick: none });
+  });
+
+  it('an address that names a session (or a client) still opens on that session\'s day', () => {
+    const where = { sessions, nameOf, today: '2026-12-10', liveId: null, mayRun, shown: '2026-12-10', keep: false };
+    assert.deepEqual(landing({ ...where, linked: true, pick: { clientId: 'k', sessionId: 'a' } }), { day: '2026-12-08', pick: { clientId: 'k', sessionId: 'a' } });
+    assert.deepEqual(landing({ ...where, linked: true, pick: { clientId: 'k', sessionId: 'b' } }), { day: '2026-12-12', pick: { clientId: 'k', sessionId: 'b' } });
+    assert.deepEqual(landing({ ...where, linked: false, pick: { clientId: 'k', sessionId: 'b' } }), { day: '2026-12-10', pick: none }, 'a remembered pick is not a link');
+  });
+
+  it('a re-check keeps the day the person chose: nothing selected on an empty day, else that day\'s first', () => {
+    const where = { sessions, nameOf, today: '2026-12-10', liveId: null, mayRun, keep: true, linked: false, pick: none };
+    assert.deepEqual(landing({ ...where, shown: '2026-12-15' }), { day: '2026-12-15', pick: none });
+    assert.deepEqual(landing({ ...where, shown: '2026-12-12' }), { day: '2026-12-12', pick: { clientId: 'k', sessionId: 'b' } });
+    assert.deepEqual(landing({ ...where, shown: '2026-12-10' }), { day: '2026-12-10', pick: none }, 'on today: the opening rule');
   });
 });
 

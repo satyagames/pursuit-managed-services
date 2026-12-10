@@ -322,47 +322,50 @@ async function openActivities(page: Page, name: string) {
   await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
 }
 
-test('Clients and Content say "Sample content" for the two seeded clients until somebody confirms, which records who and when; a client made by hand shows none (SAM-2)', async ({ page }) => {
+// (Prompt 55, the owner on 10 Dec 2026: the Clients list shows no sample notice, confirmed or not; it said both until then. Activities, where the
+// content is edited, still says it and still confirms.)
+test('Activities says "Sample content" for the two seeded clients until somebody confirms, which records who and when; a client made by hand shows none; the Clients list shows neither (SAM-2)', async ({ page }) => {
   const { fake } = await sampleSite();
   await openAdmin(page, fake, '');
   await page.getByRole('tab', { name: 'Clients', exact: true }).click();
   await expect(clientRow(page, 'Kroger')).toBeVisible();
-  for (const name of ['Kroger', "Domino's"]) await expect(clientRow(page, name).getByTestId('sample-notice')).toHaveText(new RegExp(`^${SAMPLE_NOTICE}\\s*Mark as confirmed$`));
-  await expect(clientRow(page, 'Acme Foods').getByTestId('sample-notice')).toHaveCount(0);
-  await expect(clientRow(page, 'Acme Foods').getByTestId('sample-confirmed')).toHaveCount(0);
+  for (const name of ['Kroger', "Domino's", 'Acme Foods']) await expect(clientRow(page, name).locator('[data-testid^="sample-"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Mark as confirmed' })).toHaveCount(0);
+
+  // Activities: the notice for each sample client, none for one made by hand.
+  await chooseTab(page, 'Content');
+  for (const name of ['Kroger', "Domino's"]) {
+    await openActivities(page, name);
+    await expect(page.getByTestId('sample-notice')).toHaveText(new RegExp(`^${SAMPLE_NOTICE}\\s*Mark as confirmed$`));
+  }
+  await openActivities(page, 'Acme Foods');
+  await expect(page.locator('[data-testid^="sample-"]')).toHaveCount(0);
 
   // Confirm Kroger: who (the admin and the signed-in account) and when are written to its ThemeJson, and nothing else about it changes.
+  await openActivities(page, 'Kroger');
   const before = JSON.parse(fake.lists.get('clients')!.find((row) => row.AppId === 'c-kroger')!.ThemeJson);
-  await clientRow(page, 'Kroger').getByRole('button', { name: 'Mark as confirmed' }).click();
-  await expect(clientRow(page, 'Kroger').getByTestId('sample-confirmed')).toContainText(/^Confirmed by Facilitator \(Casey Example\) on /);
-  await expect(clientRow(page, 'Kroger').getByTestId('sample-notice')).toHaveCount(0);
-  await expect(clientRow(page, "Domino's").getByTestId('sample-notice')).toBeVisible();
+  await page.getByTestId('sample-notice').getByRole('button', { name: 'Mark as confirmed' }).click();
+  await expect(page.getByTestId('sample-confirmed')).toContainText(/^Confirmed by Facilitator \(Casey Example\) on /);
+  await expect(page.getByTestId('sample-notice')).toHaveCount(0);
   const stored = fake.lists.get('clients')!.find((row) => row.AppId === 'c-kroger')!;
   const after = JSON.parse(stored.ThemeJson);
   expect(after.sample).toMatchObject({ source: 'Seed sample clients', confirmedBy: 'Facilitator (Casey Example)' });
   expect(Date.now() - Date.parse(after.sample.confirmedAt)).toBeLessThan(60_000);
   expect({ ...after, sample: undefined }, 'nothing else in the theme changed').toEqual({ ...before, sample: undefined });
   expect(stored.ThemeVersion, 'and its version did not move').toBe(1);
-
-  // Content: the same notice for the client chosen there.
-  await chooseTab(page, 'Content');
   await openActivities(page, "Domino's");
-  await expect(page.getByTestId('sample-notice')).toHaveText(new RegExp(`^${SAMPLE_NOTICE}\\s*Mark as confirmed$`));
-  await openActivities(page, 'Kroger');
-  await expect(page.getByTestId('sample-notice')).toHaveCount(0);
-  await expect(page.getByTestId('sample-confirmed')).toContainText('Confirmed by Facilitator (Casey Example)');
-  await openActivities(page, 'Acme Foods');
-  await expect(page.locator('[data-testid^="sample-"]')).toHaveCount(0);
-  // Confirm Domino's from Content, and the list agrees after a reload (it is stored, not remembered by the page).
-  await openActivities(page, "Domino's");
+  await expect(page.getByTestId('sample-notice')).toBeVisible();
+  // Confirm Domino's too; after a reload Activities still says so (it is stored, not remembered by the page), and the Clients list says nothing.
   await page.getByTestId('sample-notice').getByRole('button', { name: 'Mark as confirmed' }).click();
   await expect(page.getByTestId('sample-confirmed')).toContainText('Confirmed by');
   await page.reload();
   await page.getByRole('textbox', { name: 'PIN' }).fill(PIN);
   await page.getByRole('button', { name: 'Unlock' }).click();
+  await openActivities(page, 'Kroger');
+  await expect(page.getByTestId('sample-confirmed')).toContainText('Confirmed by Facilitator (Casey Example)');
   await page.getByRole('tab', { name: 'Clients', exact: true }).click();
-  await expect(page.locator('[data-testid="sample-notice"]')).toHaveCount(0);
-  await expect(page.locator('[data-testid="sample-confirmed"]')).toHaveCount(2);
+  await expect(clientRow(page, 'Kroger')).toBeVisible();
+  await expect(page.locator('[data-testid^="sample-"]')).toHaveCount(0);
 });
 
 test('a site seeded before Phase 9b: Kroger shows its name in type, not the drawn logo, on Welcome, the Clients list and the Live display, and readiness warns (SAM-1)', async ({ page, browser }) => {
@@ -386,13 +389,14 @@ test('a site seeded before Phase 9b: Kroger shows its name in type, not the draw
   await todaysKroger(page);
   await expect(page.locator('[data-check="logo"]')).toHaveAttribute('data-level', 'warning');
   await expect(page.locator('[data-check="logo"]')).toContainText('has no logo or hero image');
-  // Clients: no picture in the row; the sample notice is there although this site has no marker (the seeds' id and date say so).
+  // Clients: no picture in the row. (Prompt 45, design page 4: a client's card draws no logo, so no card has one, a client made by hand included.)
   await page.getByRole('tab', { name: 'Clients', exact: true }).click();
   await expect(clientRow(page, 'Kroger')).toBeVisible();
   await expect(clientRow(page, 'Kroger').locator('img.logo')).toHaveCount(0);
-  await expect(clientRow(page, 'Kroger').getByTestId('sample-notice')).toBeVisible();
-  // (Prompt 45, design page 4: a client's card draws no logo, so no card has one, a client made by hand included.)
   await expect(page.locator('tr.client-row img')).toHaveCount(0);
+  // Activities: the sample notice is there although this site has no marker (the seeds' id and date say so; Prompt 55: not on the Clients list).
+  await openActivities(page, 'Kroger');
+  await expect(page.getByTestId('sample-notice')).toBeVisible();
   // The Live display: no logo chip.
   await page.goto(`${pageUrl('admin.html')}#live-display/${session.id}`);
   await expect(page.locator('.live__client')).toHaveText('Kroger');
@@ -411,10 +415,10 @@ test('the leader report\'s cover says "Sample content, not yet confirmed with th
   const first = await inspectPdf((await download(page, 'Leader report (PDF)', here)).bytes);
   expect(squash(first.pages[0].text)).toContain(squash('Sample content, not yet confirmed with the client.'));
   expect(first.pages[0].items.find((item) => squash(item.text).startsWith(squash('Sample content, not yet')))!.font).toBe('OpenSans-Bold');
-  // Confirmed on Clients; the next report does not carry it.
-  await page.getByRole('tab', { name: 'Clients', exact: true }).click();
-  await clientRow(page, 'Kroger').getByRole('button', { name: 'Mark as confirmed' }).click();
-  await expect(clientRow(page, 'Kroger').getByTestId('sample-confirmed')).toBeVisible();
+  // Confirmed on Activities (Prompt 55: the Clients list no longer offers it); the next report does not carry it.
+  await openActivities(page, 'Kroger');
+  await page.getByTestId('sample-notice').getByRole('button', { name: 'Mark as confirmed' }).click();
+  await expect(page.getByTestId('sample-confirmed')).toBeVisible();
   await page.getByRole('tab', { name: 'Results', exact: true }).click();
   await page.locator(`[data-open-session="${session.id}"]`).click(); // (Results opens on the session it shows first: the planned one is opened again)
   await expect(card(page, session.id)).toBeVisible();
@@ -462,15 +466,13 @@ test('axe finds nothing on the new states: the notices, the Remove buttons, the 
   await todaysKroger(admin);
   await expect(admin.locator('[data-check="staff-signin"]')).toBeVisible();
   await look(admin, 'Today with the staff-mode warning in the readiness list');
-  await admin.getByRole('tab', { name: 'Clients', exact: true }).click();
-  await expect(clientRow(admin, 'Kroger').getByTestId('sample-notice')).toBeVisible();
-  await look(admin, 'Clients with the sample notice');
-  await clientRow(admin, 'Kroger').getByRole('button', { name: 'Mark as confirmed' }).click();
-  await expect(clientRow(admin, 'Kroger').getByTestId('sample-confirmed')).toBeVisible();
-  await look(admin, 'Clients with a confirmed sample');
+  // (Prompt 55: the Clients list shows no sample notice; Activities shows it and its confirmed line.)
   await openActivities(admin, "Domino's");
   await expect(admin.getByTestId('sample-notice')).toBeVisible();
   await look(admin, 'Content with the sample notice');
+  await admin.getByTestId('sample-notice').getByRole('button', { name: 'Mark as confirmed' }).click();
+  await expect(admin.getByTestId('sample-confirmed')).toBeVisible();
+  await look(admin, 'Content with a confirmed sample');
   // Today with the warning beside "How people are identified" (Kroger's session today, in staff mode: Prompt 52, its settings are set before
   // Go live).
   await admin.getByRole('tab', { name: 'Today', exact: true }).click();

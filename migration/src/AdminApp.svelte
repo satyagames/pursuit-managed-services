@@ -298,7 +298,8 @@
     followRedirect();
     const tab = tabFromHash();
     if (tab === 'clients' && activeTab === 'clients' && liveDisplay === null) { clientsHash = window.location.hash; return; }
-    if (tab && (tab !== activeTab || liveDisplay !== null)) void open(tab === 'clients' ? window.location.hash.slice(1) : tab);
+    // (Prompt 55: Today's address is followed whole, like Clients', so a #today?session=<id> link keeps its session for the next load.)
+    if (tab && (tab !== activeTab || liveDisplay !== null)) void open(tab === 'clients' || tab === 'today' ? window.location.hash.slice(1) : tab);
   }
 
   function onTabKeydown(event: KeyboardEvent, index: number) {

@@ -678,7 +678,7 @@ in `migration/src/`, not by editing them, so that what the tests measure stays w
 - **Sample content (SAM-1, SAM-2).** `lib/brand/retired-logos.js`: the drawn Kroger address counts as no logo wherever a logo is read (`withoutRetiredLogo` in `client-theme.js`,
   `brand-studio.js`, `admin-today.js`, `master-brand.ts`, `live-view.js` (the Live display), `AdminClients`); the file itself left with the legacy app in Phase 10c-1, and so did the three modules
   that inlined pictures from `public/assets/images` into the pages (`test:bundle` fails if the stand-in is in a built page, and a test fails if a module globs `public/assets` again). `lib/admin/sample-notice.js`: a client is a sample
-  when `theme.sample` exists or its id and `createdAt` are the seeds' (`SAMPLE_ORIGINS`); `Mark as confirmed` (`adminData.confirmSampleClient`) writes `theme.sample.confirmedBy`
+  when `theme.sample` exists or its id and `createdAt` are the seeds' (`SAMPLE_ORIGINS`); `Mark as confirmed` (`adminData.confirmSampleClient`, on Activities only: since Prompt 55 the Clients list shows no sample notice) writes `theme.sample.confirmedBy`
   and `confirmedAt` into `Clients.ThemeJson` after re-reading the client (no new column, no version bump), and **`buildClientTheme` carries `sample` over, so every writer that
   rebuilds a theme must pass it** (`reviseClientTheme` and Brand Studio's `changesForSave` do). The leader report's cover says "Sample content, not yet confirmed with the client." until then.
 - **Check Lists (DEP-1), since Phase 10c-2b strict.** Phase 9b listed apart, "Please check by eye", what the strict check did not compare; since schema v2
@@ -2245,7 +2245,8 @@ The record is [REFACTOR-47.md](REFACTOR-47.md); the design is pages 1 and 2 of [
   one. "Live since" is its tooltip. There is no meta row (client, date, session, participants, live since) and no session id on Today.
 - **The default selection** (`defaultPick`): the live session; else the next upcoming; else the person's remembered choice (`rememberPick`,
   localStorage `todayPick` per person, memory when storage is refused); else nothing. Never a session the person may not run. A choice made
-  while a load is reading wins over what that load chose.
+  while a load is reading wins over what that load chose. Since Prompt 52 the page opens on today and keeps that choice only when it is
+  today's; since Prompt 55 an empty today selects nothing rather than opening on the choice's day (`openingPick`, `landing`).
 - **Addresses**: links the app writes use `#today?session=<id>` (`todayHash`); the old `#today?client=&date=` still selects that day's session,
   and a link to a session the person cannot open says so (`linkPick`).
 - **The ready card** offers Check again and End session while the selected session is the live one, else Check again and Go live; Check again
@@ -2368,6 +2369,15 @@ The decisions are in [DECISIONS.md](DECISIONS.md#brand-templates-prompt-54); the
   look names a source. Do not add a read of them to a screen's opening.
 - **None of it is on the participant page** beyond the schema's list and the data layer's calls: the templates' rules, the starters and the
   painter are the admin page's and Setup's (`npm run test:bundle`).
+
+## Rules from Prompt 55 (keep them holding)
+
+- **Today opens on today.** `landing` (`lib/admin/today-day.js`) decides where a load lands: a re-check with nothing held keeps the day the
+  person is on; an address that names a session or a client opens on that session's day; else `openingPick`, whose day is always today. Do
+  not open on a remembered or default session's day.
+- **A Today address is followed whole.** A hash change to `#today?session=<id>` on an open page keeps its query (`onHashChange` in
+  `AdminApp.svelte` passes it to `open`, as for Clients); before Prompt 55 it was cut to `#today` and the old opening rule hid it.
+- **The Clients list draws no sample notice.** `SampleNotice` is drawn by Activities alone; `theme.sample` and the report's cover line stay.
 
 ## Architecture (Prompt 44; keep it holding)
 

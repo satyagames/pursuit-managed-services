@@ -15,7 +15,7 @@ import { defaultClientId, lastClientId, rememberClient } from './admin-content.j
 import { LAST, LIVE, WORKSPACE_TABS, clientKey, clientOfKey, sessionOfHash, workspaceHash, workspaceOfHash, workspaceTabsFor, workspaceView } from './workspace.js';
 import { tabKeyTarget } from './router.js';
 import { reachOf, readQueries, tabAllowed } from '../access/scope.js';
-import { confirmSampleClient, readSessionResponses } from './adminData.js';
+import { readSessionResponses } from './adminData.js';
 import {
   archiveConfirm, clientProblems, clientRows, clientUsage, clientUsedBy, createClientRecord, defaultEventTitle, formOf, isClientLive, qrAddress,
   qrFailureText, recentCodes, setClientStatus, slugProblem, statusToast, tabHeadingId, updateClientRecord, usedByText,
@@ -251,21 +251,6 @@ export function createClients(props: ClientsProps) {
     liveClientId = status.live ? status.client.id : null;
   }
 
-  /** "Mark as confirmed" on a sample client (Phase 9b, SAM-2): who and when are stored in its ThemeJson. */
-  async function confirmSample(client: Client) {
-    if (busy) return;
-    busy = true;
-    try {
-      await confirmSampleClient(client.id, adminName);
-      await loader.refresh();
-      onToast(`${client.name}: sample content confirmed`, 'success');
-    } catch (cause) {
-      onToast(cause instanceof Error ? cause.message : 'Could not record the confirmation.', 'error');
-    } finally {
-      busy = false;
-    }
-  }
-
   function openEditor(client: Client | null) {
     editing = client;
     const form = formOf(client);
@@ -453,7 +438,7 @@ export function createClients(props: ClientsProps) {
     get statusFilter() { return statusFilter; }, set statusFilter(value) { statusFilter = value; page = 1; },
     get industry() { return industry; }, set industry(value) { industry = value; }, get region() { return region; }, set region(value) { region = value; },
     get slugLocked() { return slugLocked; }, get slugText() { return slugText; }, get problems() { return problems; },
-    get loader() { return loader; }, confirmSample, openEditor, nameChanged, saveClient, changeStatus, removeClient, generateQr, paintQr,
+    get loader() { return loader; }, openEditor, nameChanged, saveClient, changeStatus, removeClient, generateQr, paintQr,
     createNewToken, copyQrLink, statusOf, get onToast() { return onToast; }, get adminName() { return adminName; }, get access() { return access; },
     get onNavigate() { return onNavigate; }, get onPrint() { return onPrint; },
   };

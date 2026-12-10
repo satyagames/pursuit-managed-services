@@ -124,6 +124,41 @@ test('an empty day: No sessions scheduled and the link to Clients; a session add
   expect((await ds.getSession(made.id)).status).toBe('completed');
 });
 
+// (Prompt 55, the owner on 10 Dec 2026: Today opened on the remembered session's day, "Wednesday, 2 December" for an old Kroger session; it opens on
+// today's date, whatever was chosen before, and the navigator goes to other days.)
+test('with only a past session, remembered from an earlier visit, Today opens on today: its date, an empty day, 0 0 0 0, nothing selected', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // The seed's one session, on 18 Sep 2026, opened by its address and chosen (Today remembers the choice in this browser).
+  await openAdmin(page, local!);
+  await page.evaluate(() => { window.location.hash = '#today?session=s-kroger-kickoff'; });
+  await page.reload();
+  await page.getByRole('textbox', { name: 'PIN' }).fill('1234');
+  await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.getByTestId('today-date')).toHaveAttribute('aria-label', /18 September 2026/);
+  await page.locator('.slots button.slot[data-session="s-kroger-kickoff"]').click();
+  await expect(selectedRow(page)).toHaveAttribute('data-session', 's-kroger-kickoff');
+
+  // Opened again without an address: today's date, nothing selected, the empty day, no error.
+  await page.evaluate(() => { window.location.hash = '#today'; });
+  await page.reload();
+  await page.getByRole('textbox', { name: 'PIN' }).fill('1234');
+  await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.getByTestId('today-date')).toHaveAttribute('aria-label', new RegExp(longDay(today)));
+  await expect(page.getByTestId('today-today')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('today-title')).toHaveText('Today');
+  await expect(page.getByTestId('today-line')).toHaveText('View the day’s sessions and prepare each one to go live.');
+  await expect(page.getByTestId('schedule-empty')).toContainText('No sessions scheduled');
+  for (const name of ['Total sessions', 'Live now', 'Upcoming', 'Ended']) await expect(stat(page, name)).toHaveText('0');
+  await expect(selectedRow(page)).toHaveCount(0);
+  await expect(goLive(page)).toHaveCount(0);
+  await expect(page.getByText(/Could not load Today/)).toHaveCount(0);
+
+  // The navigator still reaches the old session's day.
+  await page.locator('input.datenav__field').evaluate((field: HTMLInputElement) => { field.value = '2026-09-18'; field.dispatchEvent(new Event('change', { bubbles: true })); });
+  await expect(page.getByTestId('today-date')).toHaveAttribute('aria-label', /18 September 2026/);
+  await expect(selectedRow(page)).toHaveAttribute('data-session', 's-kroger-kickoff');
+});
+
 test('links: the old #today?client=&date= still selects that session, #today?session= is the new form, and one the person cannot open says so', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const day = later(3);

@@ -300,6 +300,15 @@ describe('SAM-2: sample clients say so until somebody confirms them (E)', () => 
     assert.equal(SAMPLE_NOTICE, 'Sample content: confirm with the client team before real use');
   });
 
+  // (Prompt 55, the owner on 10 Dec 2026: the Clients list shows no sample notice, confirmed or not. Activities, where the content is edited, and
+  // the report's cover still say it; the marker in the theme stays.)
+  it('the Clients list never draws the sample notice or the confirmed line; Activities still does', async () => {
+    const [clients, activities] = await Promise.all([source('migration/src/admin/AdminClients.svelte'), source('migration/src/admin/ContentActivities.svelte')]);
+    assert.doesNotMatch(clients, /SampleNotice|sample-notice|sample-confirmed|confirmSample/, 'no notice, line or Mark as confirmed in a Clients row');
+    assert.match(activities, /import SampleNotice from '\.\/SampleNotice\.svelte'/);
+    assert.match(activities, /<SampleNotice client=\{client as never\} \{busy\} onConfirm=/);
+  });
+
   it('an edit never wipes the marker: Brand Studio\'s save and the Clients edit carry it over, and the look does not read it', () => {
     const client = krogerPack();
     const confirmed = { ...client, theme: confirmedTheme(client.theme, { by: 'Casey', at: '2026-10-13T09:30:00.000Z' }) };

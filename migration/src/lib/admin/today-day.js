@@ -127,8 +127,9 @@ export function firstOfDay(schedule) {
 }
 
 /**
- * The day the page opens on and what is selected there. Prompt 47's pick (live, else the next upcoming, else the remembered one) is kept when it
- * is today's; else today's own first session is selected; when today has none the pick stays and the page opens on its day.
+ * The day the page opens on and what is selected there: always today (Prompt 55, the owner on 10 Dec 2026; the navigator goes to other days).
+ * Prompt 47's pick (live, else the next upcoming, else the remembered one) is kept when it is today's; else today's own first session is
+ * selected; when today has none nothing is selected (the remembered pick stays in storage), the empty day any date can show.
  * @param {{ sessions: any[], nameOf: (id: string) => string, today: string, liveId: string | null, mayRun: (target: object) => boolean,
  *   pick: { clientId: string, sessionId: string } }} input
  */
@@ -137,7 +138,24 @@ export function openingPick({ sessions, nameOf, today, liveId, mayRun, pick }) {
   if (picked?.date === today) return { day: today, pick };
   const first = firstOfDay(daySchedule({ sessions, nameOf, day: today, today, liveId, clientId: '', mayRun }));
   if (first) return { day: today, pick: { clientId: first.clientId, sessionId: first.id } };
-  return { day: picked?.date || today, pick };
+  return { day: today, pick: { clientId: '', sessionId: '' } };
+}
+
+/**
+ * Where a load lands (Prompt 55). A re-check with nothing held, while the person is on another day, keeps that day (its first session, if one
+ * has appeared, else nothing; a held session is kept by keptPick before this is asked). An address that names a session or a client opens on
+ * that session's day. Else openingPick: today.
+ * @param {{ sessions: any[], nameOf: (id: string) => string, today: string, liveId: string | null, mayRun: (target: object) => boolean,
+ *   shown: string, keep: boolean, linked: boolean, pick: { clientId: string, sessionId: string } }} input
+ */
+export function landing({ sessions, nameOf, today, liveId, mayRun, shown, keep, linked, pick }) {
+  if (keep && shown !== today) {
+    const first = firstOfDay(daySchedule({ sessions, nameOf, day: shown, today, liveId, clientId: '', mayRun }));
+    return { day: shown, pick: first ? { clientId: first.clientId, sessionId: first.id } : { clientId: '', sessionId: '' } };
+  }
+  const asked = linked ? sessions.find((session) => session.id === pick.sessionId) : undefined;
+  if (asked) return { day: asked.date || today, pick };
+  return openingPick({ sessions, nameOf, today, liveId, mayRun, pick });
 }
 
 /**
