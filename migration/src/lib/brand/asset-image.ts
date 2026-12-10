@@ -12,6 +12,7 @@ import { compressToCap, type Compressed, type Encoded } from './asset-compress.j
 import type { SlotSpec } from './asset-specs.js';
 import { drawPlan, type View } from './crop-math.js';
 import { logoStats, type LogoStats } from './brand-studio.js';
+import { sniffImage } from './image-sniff.js';
 
 export type Decoded = {
   img: HTMLImageElement;
@@ -127,6 +128,18 @@ export async function prepareAsset(decoded: Decoded, spec: SlotSpec, view: View)
   const { data, ...rest } = result;
   const blob = data as Blob;
   return { ...rest, blob, url: URL.createObjectURL(blob) };
+}
+
+/**
+ * A stored picture kept byte for byte as a picture to upload again (Prompt 54: a template's or another client's background, which becomes a
+ * file of this client's own). It was prepared when it was first stored, so it is not drawn again; it is opened once, to be sure it is a picture.
+ */
+export async function preparedCopy(file: Blob): Promise<Prepared> {
+  const { kind, mime } = sniffImage(new Uint8Array(await file.arrayBuffer()));
+  if (!mime || !['png', 'jpeg', 'webp'].includes(kind)) throw new PictureError('That background is not a PNG, JPEG or WebP picture, so it could not be copied. Upload a picture instead.', 'damaged');
+  const blob = new Blob([file], { type: mime });
+  const decoded = await decodeImage(blob);
+  return { mime, bytes: blob.size, width: decoded.width, height: decoded.height, quality: null, scaledDown: false, encodes: 0, blob, url: decoded.url };
 }
 
 /**

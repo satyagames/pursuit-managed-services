@@ -30,7 +30,7 @@
 <dialog bind:this={dialog} class="copy" aria-labelledby="{uid}-title" onclose={onCancel}>
   <form class="copy__body" onsubmit={(event) => { event.preventDefault(); const client = clients.find((entry) => entry.id === chosen); if (client) onChoose(client); }}>
     <h2 id="{uid}-title">Copy brand from another client</h2>
-    <p class="muted">Copies the colours and the logo plate. Pictures are not copied: each client keeps its own files. You can still change anything before you save.</p>
+    <p class="muted">Copies colours and the background picture. The logo, the welcome picture and the name stay as they are.</p>
     {#if clients.length === 0}
       <p>There is no other client to copy from.</p>
     {:else}
@@ -47,7 +47,7 @@
     {/if}
     <div class="copy__actions">
       <button class="btn" type="button" onclick={() => dialog?.close()}>Cancel</button>
-      <button class="btn btn--primary" type="submit" disabled={!chosen}>Copy colours</button>
+      <button class="btn btn--primary" type="submit" disabled={!chosen}>Copy brand</button>
     </div>
   </form>
 </dialog>

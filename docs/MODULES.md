@@ -86,7 +86,7 @@ flowchart LR
 | `migration/src/routes/` | The participant page's screens: Welcome, the Activities hub, the quiz route, the finale, "not live", the preview, and the old addresses that redirect. | 10 |
 | `migration/src/setup/` | Setup's pieces (Svelte): the copy panel, where the lists are, the plan view, and the sample pictures as data. | 28 |
 | `migration/src/unsupported/` | The "needs a recent browser" notice: a page and an ES5 check, put into each HTML shell at build time. | 1 |
-| `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 207 |
+| `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 208 |
 | `scripts/admin-today/` | The parts of `scripts/test-admin-today.js`, by theme (Prompt 51, Phase F): its harness (`fixtures.js`), the rules, the requests on the mocked SharePoint and on the local server. That file runs them in one process, in this order. | 4 |
 | `scripts/local-site/` | The local PCOE stand-in (`npm run local:site`), its scenarios and VJR's dummy dataset, the screenshot harness and the measurements. | 11 |
 | `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 115 |
@@ -194,22 +194,22 @@ A client's look: deriving a readable theme from a colour, the stored theme, Bran
 
 - **Imports from:** `lib/common`, `lib/data`, `lib/participant`
 - **Imported by:** `lib/admin`, `lib/data`, `lib/exports`, `lib/participant`, `lib/setup`, `src/admin`, `src/components`, `src/dev`
-- **Node suites that import it:** `test-admin-look.js`, `test-admin-palette.js`, `test-admin-today.js`, `test-brand-storage.js`, `test-brand-view.js`, `test-brand.js`, `test-guest-picture.js`, `test-hub-look.js`, `test-live-view.js`, `test-motion-switch.js`, `test-participant-contrast.js`, `test-results-palette.js`, `test-review-9b.js`, `test-sample-pictures.js`, `test-schema-11.js`, `test-seeds.js`, `test-sharepoint.js`, `test-templates-data.js`, `test-theme.js`
+- **Node suites that import it:** `test-admin-look.js`, `test-admin-palette.js`, `test-admin-today.js`, `test-brand-look.js`, `test-brand-storage.js`, `test-brand-view.js`, `test-brand.js`, `test-guest-picture.js`, `test-hub-look.js`, `test-live-view.js`, `test-motion-switch.js`, `test-participant-contrast.js`, `test-results-palette.js`, `test-review-9b.js`, `test-sample-pictures.js`, `test-schema-11.js`, `test-seeds.js`, `test-sharepoint.js`, `test-templates-data.js`, `test-theme.js`
 
 | Module | What it is (its header) | Exports |
 |---|---|---|
 | `asset-compress.js` | "Compress to the size cap": the finished picture must be at most a slot's size in bytes, ending at exactly the slot's pixel size whenever that is possible. | `QUALITIES`, `SCALE_STEPS`, `CompressError`, `compressToCap` |
-| `asset-image.ts` | The browser half of picture handling: decode a chosen file, draw the cropped view to a canvas of exactly the slot's size, and encode it under the size cap. | `PictureError`, `decodeImage`, `prepareAsset`, `hasTransparency`, `measureLogo` |
+| `asset-image.ts` | The browser half of picture handling: decode a chosen file, draw the cropped view to a canvas of exactly the slot's size, and encode it under the size cap. | `PictureError`, `decodeImage`, `prepareAsset`, `preparedCopy`, `hasTransparency`, `measureLogo` |
 | `asset-names.js` | File names for uploaded pictures, and the hash behind them. | `sha256Hex`, `HASH_LENGTH`, `assetFileName`, `guestPictureName`, `fileNameOf`, `isOwnUpload`, `TEMPLATE_PICTURE_NAME`, `templatePictureName`, `isTemplatePicture` |
 | `asset-specs.js` | The picture slots Brand Studio fills, and what each one accepts (PMS-IMPLEMENTATION-PLAN.md 4.4, in git history at 7347c72). | `KB`, `MAX_INPUT_BYTES`, `MAX_UPSCALE`, `MIN_SCALE_SHARE`, `SLOTS`, `BRAND_SLOTS`, `slotSpec`, `extensionOf`, `formatBytes`, `describeSpec`, `fitScale`, `minimumWidth`, `checkDimensions`, `ACCEPT` |
 | `assets.js` | Where a picture's address points: relative to the page's own folder, or to a copy the page carries inline (globalThis.CEC_ASSETS). | `assetLocation`, `assetUrl`, `embeddedAssetUrl` |
 | `brand-devices.js` | The screens Brand Studio previews, and the geometry that goes with them. | `DEVICES`, `deviceById`, `fitToWidth`, `fitToBox`, `visibleShare`, `safeArea` |
 | `brand-look.ts` | One client's look as Brand Studio's draft has it: what the participant screens read from today's live experience, here handed in so the real screens can be drawn from a draft (BrandPreviewStage.svelte). |  |
 | `brand-sample.js` | What Brand Studio's preview shows a client's look on: made-up, client-neutral content, so a preview reads the same for every client and never shows another client's words. | `SAMPLE_NAME`, `SAMPLE_PILLS`, `SAMPLE_ACTIVITY`, `SAMPLE_FINALE`, `SCENES` |
-| `brand-studio.js` | What Brand Studio decides: a client's look as a draft, the checks on it, what a save writes and what the older screens read. | 20 exports |
+| `brand-studio.js` | What Brand Studio decides: a client's look as a draft, the checks on it, what a save writes and what the older screens read. | 21 exports |
 | `brand.svelte.ts` | The client the participant is looking at, as the screens need it: the name for "Welcome to the {Client} experience." and the hub title, and the logo for the Welcome hero plate. | `clientView` |
 | `branding.js` | Per-client branding, applied once at the page root so no screen has to do it. | `DEFAULT_BRAND`, `loadBrand`, `applyBrand` |
-| `client-theme.js` | A client's stored look (Clients.ThemeJson) turned into what the participant page applies. | `safeImageUrl`, `safeFocus`, `safePlate`, `motionEnabled`, `withMotion`, `resolveClientTheme`, `buildClientTheme`, `reviseClientTheme` |
+| `client-theme.js` | A client's stored look (Clients.ThemeJson) turned into what the participant page applies. | `safeImageUrl`, `safeFocus`, `safeSource`, `safePlate`, `motionEnabled`, `withMotion`, `resolveClientTheme`, `buildClientTheme`, `reviseClientTheme` |
 | `crop-math.js` | The maths behind "Crop and fit": a picture is moved and zoomed inside a frame whose shape is locked to a slot's, and the result is drawn to exactly the slot's size. | `MAX_ZOOM`, `coverScale`, `containScale`, `scaleRange`, `fitView`, `clampView`, `panBy`, `zoomTo`, `sliderOf`, `scaleOf`, `drawPlan`, `keyboardView` |
 | `image-sniff.js` | What a picked file really is, from its first bytes (not its name or the type the browser guessed). | `sniffImage`, `isTruncated`, `inspectFile` |
 | `legacy-colours.js` | The older colour fields (Clients.PrimaryColor and SecondaryColor) that the Master screen, the exports and the legacy app read, and how they follow a client's stored theme. | `hexOrNull`, `legacyColours`, `masterColours` |

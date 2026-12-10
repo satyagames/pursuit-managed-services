@@ -19,7 +19,7 @@ import { CompressError, QUALITIES, SCALE_STEPS, compressToCap } from '../migrati
 import { SCRIM_ALPHA, SCRIM_COLOUR, minimumScrimAlpha, worstTextContrast } from '../migration/src/lib/brand/scrim.js';
 import { assetFileName, fileNameOf, isOwnUpload, sha256Hex } from '../migration/src/lib/brand/asset-names.js';
 import {
-  DARK_PIXEL, LIGHT_PIXEL, MOSTLY, OPEN_PAGES_NOTE, PRESETS, brandReport, changesForSave, contrastRows, copyColoursFrom, draftFromClient,
+  DARK_PIXEL, LIGHT_PIXEL, MOSTLY, OPEN_PAGES_NOTE, PRESETS, applyLookFrom, brandReport, changesForSave, contrastRows, draftFromClient,
   legacyColours, logoStats, logoUrlChange, masterColours, plateAdvice, resetColours, sameDraft,
 } from '../migration/src/lib/brand/brand-studio.js';
 import { DEVICES, deviceById, fitToWidth, safeArea, visibleShare } from '../migration/src/lib/brand/brand-devices.js';
@@ -653,7 +653,7 @@ describe('a client\'s draft', () => {
     assert.equal(kroger.assets.hero, null);
     const dominos = draftFromClient(clients['c-dominos']);
     assert.deepEqual([dominos.primary, dominos.accent], ['#0B648F', '#E21737']);
-    assert.deepEqual(draftFromClient({ name: 'Plain', primaryColor: '#008044' }), { primary: DEFAULT_PRIMARY, accent: null, plate: 'light', assets: { hero: null, logo: null, background: null }, focus: null }, 'its older colour was chosen for the legacy pages and is not carried over');
+    assert.deepEqual(draftFromClient({ name: 'Plain', primaryColor: '#008044' }), { primary: DEFAULT_PRIMARY, accent: null, plate: 'light', assets: { hero: null, logo: null, background: null }, focus: null, source: null, copy: null, art: null }, 'its older colour was chosen for the legacy pages and is not carried over'); // (Prompt 54: a draft also says the template it started from, a background still to be copied, and a template's drawn background: none here)
     assert.equal(draftFromClient(null).primary, DEFAULT_PRIMARY);
     assert.equal(draftFromClient({ theme: { primary: 'nope', accent: 'blue', plate: 'green', assets: 'x' } }).plate, 'light');
     assert.ok(sameDraft(kroger, draftFromClient(withOlderLogo)));
@@ -666,7 +666,8 @@ describe('a client\'s draft', () => {
     const reset = resetColours(draft);
     assert.deepEqual([reset.primary, reset.accent, reset.plate], [DEFAULT_PRIMARY, null, 'light']);
     assert.equal(reset.assets.hero, draft.assets.hero);
-    const copied = copyColoursFrom(draftFromClient({ ...clients['c-kroger'], logoUrl: '/assets/images/clients/acme-logo.png' }), clients['c-dominos']);
+    // (Prompt 54, decision 2: applyLookFrom replaced copyColoursFrom; it copies the background too, scripts/test-brand-look.js.)
+    const copied = applyLookFrom(draftFromClient({ ...clients['c-kroger'], logoUrl: '/assets/images/clients/acme-logo.png' }), clients['c-dominos'], { from: 'client' });
     assert.deepEqual([copied.primary, copied.accent], ['#0B648F', '#E21737']);
     assert.equal(copied.assets.logo, '/assets/images/clients/acme-logo.png', 'a client keeps its own logo');
   });

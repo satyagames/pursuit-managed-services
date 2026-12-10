@@ -133,7 +133,7 @@ Overview. The version-11 upgrade is the existing one (Show the plan, Create, Che
   (the three changed rows and the new write rows), a new `scripts/test-templates-data.js` (the calls on the fake SharePoint and the local server,
   the guard's refusals role by role, the apply path, a missing list), the request baselines (amended for the new list only), the data surface,
   `scripts/validate-data.js`, boundaries and unused exports.
-- **Phase 2:** a new suite, test-brand-look: `applyLookFrom` field by field, no mutation, the source note's rules, what a save writes, the
+- **Phase 2:** `scripts/test-brand-look.js`: `applyLookFrom` field by field, no mutation, the source note's rules, what a save writes, the
   template picture's name; a mutation (copying the logo must fail a test).
 - **Phase 3:** a new suite, test-templates-list (sections, order, move, hide, the note past 12), the router and the tab per role, a Playwright
   spec on the local server (create, edit, hide, reorder, delete), axe.
@@ -169,3 +169,20 @@ Filled in phase by phase below.
   that is proposed, not granted (section 3). Admin 823,411 B to 824,319 B of 830,000 B.
 - **Checks.** `npm test` 2,802 tests, none failing; `npm run check:svelte` 592 files, no errors; `npm run docs:check` clean; `npm run test:bundle`
   72 pass.
+
+### Phase 2: what a look copies
+
+- **`applyLookFrom(draft, source, { from })`** (`lib/brand/brand-studio.js`) replaces `copyColoursFrom`: the colours, the plate, the background
+  and its focal point, from a template or from another client; never the logo, the welcome picture, the words or the name. It changes nothing
+  it is handed. **A source with no background leaves the client's own background where it is** (a choice of this work: the brief does not say).
+- **A background is never kept by address.** The draft marks it `copy`; `BrandStudio.svelte` reads its bytes (`readPictureBytes`), keeps them
+  as a picture waiting to be saved, and Save uploads them under the client's own name. `changesForSave` refuses a draft still marked.
+- **The note** (`source` inside ThemeJson: template id, name, industry, when): read by `safeSource` (`lib/brand/client-theme.js`), written by a
+  save, carried over by an edit of the client's words and by the Animations switch, cleared by a copy from a client, marked `customised` by a
+  hand edit of a colour, the plate, the background or its focal point.
+- **Words changed:** the copy dialog now says "Copies colours and the background picture. The logo, the welcome picture and the name stay as
+  they are.", its button "Copy brand", its toast "Brand copied from <client>. Save to keep it."
+- **Tests, first and failing:** `scripts/test-brand-look.js` (18), with the mutation (a copy that takes the logo is caught). Two pins of
+  `scripts/test-brand.js` follow the change on purpose.
+- **Sizes.** Participant still +438 B (the six industry names were kept off it); admin 825,449 B of 830,000 B.
+- **Checks.** `npm test` 2,820 tests, none failing; `npm run check:svelte` clean; `npm run test:bundle` 72 pass.

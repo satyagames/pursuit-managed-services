@@ -4,13 +4,13 @@
   import * as dataService from '../lib/data/dataService.js';
   import { effectiveSlug } from '../lib/admin/admin-clients.js';
   import { assetFileName, isOwnUpload } from '../lib/brand/asset-names.js';
-  import { measureLogo, type Prepared } from '../lib/brand/asset-image.js';
+  import { measureLogo, preparedCopy, type Prepared } from '../lib/brand/asset-image.js';
   import { BRAND_SLOTS, slotSpec } from '../lib/brand/asset-specs.js';
   import type { Look } from '../lib/brand/brand-look.js';
   import { deviceById } from '../lib/brand/brand-devices.js';
   import { SCENES } from '../lib/brand/brand-sample.js';
   import {
-    OPEN_PAGES_NOTE, brandReport, changesForSave, cloneDraft, copyColoursFrom, customLook, draftFromClient, parseColour, resetColours, sameDraft,
+    OPEN_PAGES_NOTE, applyLookFrom, brandReport, changesForSave, cloneDraft, customLook, customised, draftFromClient, parseColour, resetColours, sameDraft,
     type Draft, type LogoStats,
   } from '../lib/brand/brand-studio.js';
   import { motionEnabled, resolveClientTheme } from '../lib/brand/client-theme.js';
@@ -136,30 +136,32 @@
   // ---- Editing ---------------------------------------------------------------------------------------
 
   const touched = () => { justSaved = false; error = ''; };
+  /** A change of the look made by hand (a colour, the plate, the background or its focal point): a look that started from a template says so. */
+  const edited = () => { draft = customised(draft); touched(); };
 
   function setPrimary(hex: string) {
     draft.primary = hex;
     primaryTyped = null;
-    touched();
+    edited();
   }
 
   function typePrimary(value: string) {
     primaryTyped = value;
     const hex = parseColour(value);
-    if (hex) { draft.primary = hex; touched(); }
+    if (hex) { draft.primary = hex; edited(); }
   }
 
   function setAccent(hex: string | null) {
     draft.accent = hex;
     accentTyped = null;
-    touched();
+    edited();
   }
 
   function typeAccent(value: string) {
     accentTyped = value;
-    if (value.trim() === '') { draft.accent = null; touched(); return; }
+    if (value.trim() === '') { draft.accent = null; edited(); return; }
     const hex = parseColour(value);
-    if (hex) { draft.accent = hex; touched(); }
+    if (hex) { draft.accent = hex; edited(); }
   }
 
   function release(slot: Slot) {
@@ -172,14 +174,13 @@
     pending[slot] = prepared;
     draft.assets[slot] = prepared.url;
     if (slot === 'background' && !draft.focus) draft.focus = { x: 50, y: 50 };
-    touched();
+    if (slot === 'background') edited(); else touched();
   }
 
   function remove(slot: Slot) {
     release(slot);
     draft.assets[slot] = null;
-    if (slot === 'background') draft.focus = null;
-    touched();
+    if (slot === 'background') { draft.focus = null; edited(); } else touched();
   }
 
   function revert() {
@@ -197,18 +198,44 @@
     draft = { ...resetColours(draft) };
     primaryTyped = null;
     accentTyped = null;
-    touched();
+    edited();
     await tick();
     copyButton?.focus();
   }
 
-  function copyFrom(other: Client) {
-    copying = false;
-    draft = { ...copyColoursFrom(draft, other) };
+  /**
+   * Brings a look onto the draft (Prompt 54): a template's or another client's. Its background is never kept by its address: its bytes are read
+   * here and wait, like a picture just chosen, to be uploaded on Save under this client's own name. If they cannot be read, nothing changes.
+   */
+  async function bringLook(next: Draft, said: string) {
+    let prepared: Prepared | null = null;
+    if (next.copy) {
+      busy = true;
+      try {
+        if (!('url' in next.copy)) throw new Error('That background cannot be drawn here.');
+        prepared = await preparedCopy(await (dataService.readPictureBytes as (url: string) => Promise<Blob>)(next.copy.url));
+      } catch (cause) {
+        onToast(errorText(cause, 'Could not copy the background picture.'), 'error');
+        return;
+      } finally {
+        busy = false;
+      }
+    }
+    draft = { ...next, copy: null };
+    if (prepared) {
+      release('background');
+      pending.background = prepared;
+      draft.assets.background = prepared.url;
+    }
     primaryTyped = null;
     accentTyped = null;
     touched();
-    onToast(`Colours copied from ${other.name}. Save to keep them.`, 'info');
+    onToast(said, 'info');
+  }
+
+  function copyFrom(other: Client) {
+    copying = false;
+    void bringLook(applyLookFrom(cloneDraft(draft), other, { from: 'client' }), `Brand copied from ${other.name}. Save to keep it.`);
   }
 
   // ---- Save --------------------------------------------------------------------------------------------
@@ -320,7 +347,7 @@
               focus={slot === 'background' ? draft.focus : null}
               onpick={(prepared) => pick(slot, prepared)}
               onremove={() => remove(slot)}
-              onfocus={slot === 'background' ? (point) => { draft.focus = point; touched(); } : undefined}
+              onfocus={slot === 'background' ? (point) => { draft.focus = point; edited(); } : undefined}
             />
           {/each}
         </section>
@@ -333,7 +360,7 @@
             {draft} {primaryTyped} {accentTyped} {report} {gradient} {custom}
             onTypePrimary={typePrimary} onPrimaryBlur={() => { primaryTyped = null; }} onSetPrimary={setPrimary}
             onTypeAccent={typeAccent} onAccentBlur={() => { accentTyped = null; }} onSetAccent={setAccent}
-            onPlate={(plate) => { draft.plate = plate; touched(); }}
+            onPlate={(plate) => { draft.plate = plate; edited(); }}
           />
           <details class="adm-fold brand__fold" data-testid="brand-motion-fold">
             <summary><Icon name="chevron-right" /><span id="brand-motion">Animations</span> <span class="adm-fold__summary">{motionEnabled(record.theme) ? 'On' : 'Off'} for participants</span></summary>
