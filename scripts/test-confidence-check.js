@@ -407,7 +407,7 @@ describe('Part 1: two columns and schema version 4', async () => {
   const { META, columnNamesAt, columnsOf } = await import('../migration/src/lib/schema/pms-schema-meta.js');
 
   it('PMSActivities.Kind (text) and PMSClientSessions.ConfidenceCheck (Yes/No) are read with every item, and the lists are version 4', () => {
-    assert.equal(VERSION, 10); // (Prompt 21 raised it again, and its Phases 3, 4 and 5, Prompt 23, and Prompt 52's Phase 3: scripts/test-schema-10.js, scripts/test-access.js, scripts/test-sessions-plan.js)
+    assert.equal(VERSION, 11); // (Prompt 21 raised it again, and its Phases 3, 4 and 5, Prompt 23, Prompt 52's Phase 3 and Prompt 54: scripts/test-schema-10.js, scripts/test-access.js, scripts/test-sessions-plan.js)
     assert.deepEqual(LISTS.sections.fields.kind, { column: 'Kind', kind: 'text' });
     assert.deepEqual(LISTS.sessions.fields.confidenceCheck, { column: 'ConfidenceCheck', kind: 'yesno' });
     assert.match(selectOf('sections'), /,Kind,SessionId$/); // (Prompt 52, Phase 3: version 10's SessionId follows it)
@@ -435,7 +435,7 @@ describe('Part 1: two columns and schema version 4', async () => {
 });
 
 describe('Part 1: Setup brings a site of version 3 to version 4 (5 since Prompt 21) without losing anything', async () => {
-  const { PHASE_20_COLUMNS, PHASE_21_COLUMNS, PHASE_21C_COLUMNS, PHASE_21D_COLUMNS, PHASE_21E_COLUMNS, PHASE_21E_LISTS, PHASE_21_LISTS, PHASE_23_COLUMNS, PHASE_52_COLUMNS } = await import('./sharepoint-fake.js');
+  const { PHASE_20_COLUMNS, PHASE_21_COLUMNS, PHASE_21C_COLUMNS, PHASE_21D_COLUMNS, PHASE_21E_COLUMNS, PHASE_21E_LISTS, PHASE_21_LISTS, PHASE_23_COLUMNS, PHASE_52_COLUMNS, PHASE_54_LISTS } = await import('./sharepoint-fake.js');
   const { VERSION } = await import('../migration/src/lib/schema/pms-schema.js');
   const { create, markReady, planLines, showPlan, siteApi } = await import('../migration/src/lib/setup/provision.js');
   const { schemaSpecs } = await import('../migration/src/lib/setup/setup-checks.js');
@@ -479,12 +479,13 @@ describe('Part 1: Setup brings a site of version 3 to version 4 (5 since Prompt 
       const { plan } = await showPlan(api, titles);
       // (Prompt 21: version 5's three lists, with every column of theirs, and the settings item's two columns come with the plan as well.)
       // (Prompt 21, Phase 5: and version 8's summaries, with the clients' two tags.)
-      const NEW_LISTS = [...PHASE_21_LISTS, ...PHASE_21E_LISTS];
+      // (Prompt 54: and version 11's brand templates.)
+      const NEW_LISTS = [...PHASE_21_LISTS, ...PHASE_21E_LISTS, ...PHASE_54_LISTS];
       const newLists = NEW_LISTS.map((key) => titles[key]);
       assert.deepEqual(plan.columns.filter((item) => !newLists.includes(item.list)).map((item) => `${item.list}.${item.name}`).sort(),
         [`${titles.sessions}.ConfidenceCheck`, `${titles.sessions}.StartTime`, `${titles.sessions}.Sequence`, `${titles.sessions}.Period`, `${titles.sessions}.PlannedDate`, `${titles.sections}.Kind`, `${titles.appsettings}.FiscalYearStartMonth`, `${titles.appsettings}.MinSample`, `${titles.visitorroster}.GuestGroup`, `${titles.clients}.Industry`, `${titles.clients}.Region`, `${titles.questions}.Criteria`, `${titles.visitorroster}.PictureUrl`, `${titles.sections}.SessionId`, `${titles.sessions}.EndTime`, `${titles.visitorroster}.Industry`, `${titles.visitorroster}.Region`].sort());
       assert.deepEqual(plan.lists.map((item) => item.list ?? item.title ?? item.key), newLists);
-      assert.equal(plan.summary, '4 lists, 58 columns, 16 settings to create'); // (3, 37 and 10 until Prompt 21, Phase 5; 54 columns and 15 settings until Prompt 52, Phase 3: the index on an activity's SessionId)
+      assert.equal(plan.summary, '5 lists, 66 columns, 19 settings to create'); // (4, 58 and 16 until Prompt 54; 3, 37 and 10 until Prompt 21, Phase 5; 54 columns and 15 settings until Prompt 52, Phase 3: the index on an activity's SessionId)
       assert.deepEqual(planLines(plan).filter((line) => !newLists.some((title) => line.startsWith(title)) && !line.startsWith('  ') && !/to create$/.test(line)),
         [`${titles.clients} (exists)`, `${titles.sessions} (exists)`, `${titles.sections} (exists)`, `${titles.questions} (exists)`, `${titles.appsettings} (exists)`, `${titles.visitorroster} (exists)`]);
       fake.reset();
@@ -494,8 +495,8 @@ describe('Part 1: Setup brings a site of version 3 to version 4 (5 since Prompt 
         // (Prompt 21, Phase 5: compared as a set; the clients' two columns move the others in the interleaving.)
         ['POST appsettings FiscalYearStartMonth', 'POST appsettings MinSample', 'POST clients Industry', 'POST clients Region', 'POST questions Criteria', 'POST sections Kind', 'POST sessions ConfidenceCheck', 'POST sessions Period', 'POST sessions PlannedDate', 'POST sessions Sequence', 'POST sessions StartTime', 'POST visitorroster GuestGroup', 'POST visitorroster PictureUrl', 'MERGE sections SessionId', 'POST sections SessionId', 'POST sessions EndTime', 'POST visitorroster Industry', 'POST visitorroster Region'].sort());
       const ready = await markReady(api, titles, { check: () => page.checkSharePointSchema({ specs: schemaSpecs }) });
-      assert.deepEqual([ready.ready, ready.wrote, ready.words], [true, 'raised', 'Raised the lists from version 3 to version 10.']);
-      assert.equal(fake.item('appsettings', 'default').SchemaVersion, 10);
+      assert.deepEqual([ready.ready, ready.wrote, ready.words], [true, 'raised', 'Raised the lists from version 3 to version 11.']);
+      assert.equal(fake.item('appsettings', 'default').SchemaVersion, 11);
       // Nothing was lost, and the session made before reads as one without the check.
       const after = await pageOn(fake);
       const read = await after.page.getSession(session.id);

@@ -12,6 +12,7 @@ import { addAdmin, adminRows, changeAdminPin, previewAdminRemoval, removeAdmin }
 import { applyPermissions, permissionPlan, readPermissionState, removalPlan, removeSiteGroups, setSiteGroupsSync } from './list-permissions.js';
 import { adminsInSeed, importSeed } from './setup-import.js';
 import { evidenceLine } from '../data/session.js';
+import { installStarters, readStarters } from './starter-templates.js';
 
 type SetupListCheck = { list: string; status: string };
 export type SetupImportResult = { list: string; id: string; status: string };
@@ -137,3 +138,8 @@ export const listAdminRows = () => adminRows(dataService) as Promise<{ id: strin
 export const changePin = (input: { id: string; pin: string; again: string }) => changeAdminPin(dataService, input) as Promise<{ name: string }>;
 export const previewRemoval = (id: string) => previewAdminRemoval(dataService, id);
 export const removeAnAdmin = (preview: Awaited<ReturnType<typeof previewAdminRemoval>>) => removeAdmin(dataService, preview);
+
+/** (Prompt 54) Starter templates: Check (one read, nothing written) and Install (adds the looks that are missing; never writes to one that is there). */
+export type StartersFound = Awaited<ReturnType<typeof readStarters>>;
+export const checkStarterTemplates = () => readStarters(dataService);
+export const installStarterTemplates = (found: StartersFound | null, onProgress: (step: { done: number; total: number }) => void) => installStarters(dataService, { found, onProgress });

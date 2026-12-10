@@ -10,7 +10,7 @@
 // stay right; the Master screen reads the stored theme when there is one (masterColours) and the legacy
 // fields otherwise.
 
-import { buildClientTheme, safeFocus, safeImageUrl, safePlate } from './client-theme.js';
+import { buildClientTheme, safeFocus, safeImageUrl, safePlate, safeSource } from './client-theme.js';
 import { withoutRetiredLogo } from './retired-logos.js';
 import { hexOrNull, legacyColours, masterColours } from './legacy-colours.js';
 import {
@@ -43,6 +43,10 @@ const VERY_DARK = 0.012;
  * @property {'light' | 'dark'} plate
  * @property {{ hero: string | null, logo: string | null, background: string | null }} assets  Saved addresses, or a picture just chosen (not yet uploaded).
  * @property {{ x: number, y: number } | null} focus  Background focal point, percentages.
+ * @property {ReturnType<typeof safeSource>} [source]  The brand template the look started from (Prompt 54), or none.
+ * @property {{ url: string } | { art: string } | null} [copy]  A background of a template or of another client, shown but still to be brought in as
+ *   a file of this client's own (the screen reads its bytes, or draws it, and uploads it on Save): never saved while it is here.
+ * @property {string | null} [art]  A template's own draft only: the key of a background drawn in code (lib/brand's starters). A client's is always null.
  */
 
 
@@ -66,8 +70,23 @@ export function draftFromClient(client) {
       background: safeImageUrl(assets.background),
     },
     focus: safeFocus(assets.backgroundFocus),
+    source: safeSource(theme.source),
+    copy: null,
+    art: null,
   };
 }
+
+/** The key of a background drawn in code, as a template's stored look names it: a short slug, or none. @param {unknown} value */
+const safeArt = (value) => (typeof value === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value) && value.length <= 60 ? value : null);
+
+/**
+ * The draft of a brand template (Prompt 54): its colours, plate, background and focal point, or the key of its drawn background. It has no
+ * logo, no welcome picture and no words. @param {any} template @returns {Draft}
+ */
+export const draftFromTemplate = (template) => {
+  const draft = draftFromClient({ theme: template?.theme });
+  return { ...draft, assets: { hero: null, logo: null, background: draft.assets.background }, source: null, art: draft.assets.background ? null : safeArt(template?.theme?.art) };
+};
 
 /** Are two drafts the same look? @param {Draft} a @param {Draft} b */
 export const sameDraft = (a, b) => JSON.stringify(normalised(a)) === JSON.stringify(normalised(b));
@@ -75,6 +94,8 @@ const normalised = (draft) => ({
   primary: draft.primary.toUpperCase(), accent: draft.accent?.toUpperCase() ?? null, plate: draft.plate,
   assets: { hero: draft.assets.hero ?? null, logo: draft.assets.logo ?? null, background: draft.assets.background ?? null },
   focus: draft.assets.background ? draft.focus : null,
+  source: draft.source ? [draft.source.templateId, draft.source.customised === true] : null,
+  art: draft.art ?? null,
 });
 
 /** The standard look, keeping the pictures. @param {Draft} draft @returns {Draft} */
@@ -84,11 +105,52 @@ export const resetColours = (draft) => ({ ...draft, primary: DEFAULT_PRIMARY, ac
  * not count. @param {Pick<Draft, 'primary' | 'accent' | 'plate'>} draft */
 export const customLook = (draft) => draft.primary.toUpperCase() !== DEFAULT_PRIMARY || draft.accent !== null || draft.plate === 'dark';
 
-/** Another client's colours and plate (never its pictures: a file belongs to one client). @param {Draft} draft @param {any} other @returns {Draft} */
-export function copyColoursFrom(draft, other) {
-  const from = draftFromClient(other);
-  return { ...draft, primary: from.primary, accent: from.accent, plate: from.plate };
+/**
+ * What a template stores as its look (Prompt 54): the colours, the dark plate when it is the plate, and the background with its focal point,
+ * or the key of a drawn background while there is no picture. No logo, no welcome picture, no words, no tokens. @param {Draft} draft
+ */
+export const themeOfTemplate = (draft) => ({
+  primary: draft.primary, accent: draft.accent ?? null, ...(draft.plate === 'dark' ? { plate: 'dark' } : {}),
+  assets: { background: draft.assets.background ?? null, ...(draft.assets.background ? { backgroundFocus: safeFocus(draft.focus) ?? { x: 50, y: 50 } } : {}) },
+  ...(!draft.assets.background && draft.art ? { art: draft.art } : {}),
+});
+
+/**
+ * A look brought onto a draft (Prompt 54, decisions 1, 2 and 3b), from a brand template or from another client: its colours, its plate, and its
+ * background with the focal point. Never the logo, the welcome picture, the words or the name, which stay this client's. A source with no
+ * background leaves this client's own where it is, unless `replaceBackground` asks for it to be taken off. A background is marked `copy`: it is shown, and the screen makes it a file of this client's
+ * own before a save (a file belongs to one client; changesForSave refuses one that is still another's). From a template the draft notes where
+ * it started; from a client the note is cleared. Nothing handed in is changed.
+ * @param {Draft} draft @param {any} source A template or a client record.
+ * @param {{ from: 'template' | 'client', now?: Date, replaceBackground?: boolean }} options
+ * @returns {Draft}
+ */
+export function applyLookFrom(draft, source, { from: kind, now = new Date(), replaceBackground = false }) {
+  const from = kind === 'template' ? draftFromTemplate(source) : draftFromClient(source);
+  const copy = from.assets.background ? { url: from.assets.background } : from.art ? { art: from.art } : null;
+  const own = replaceBackground ? null : draft.assets.background;
+  return {
+    ...draft,
+    primary: from.primary, accent: from.accent, plate: from.plate,
+    assets: { ...draft.assets, background: copy && 'url' in copy ? copy.url : copy ? null : own },
+    focus: copy ? from.focus ?? { x: 50, y: 50 } : own && draft.focus ? { ...draft.focus } : null,
+    source: kind === 'template' ? safeSource({ templateId: source?.id, name: source?.name, industry: source?.industry, appliedAt: now.toISOString() }) : null,
+    copy,
+    art: null,
+  };
 }
+
+/** The three tones of a draft's page, top to bottom, as a participant sees them (a card's swatches, a drawn background). @param {Draft} draft @returns {string[]} */
+export function tonesOf(draft) {
+  const { tokens } = brandReport(draft).theme;
+  return [tokens['--bg-top'], tokens['--bg-mid'], tokens['--bg-bottom']];
+}
+
+/** What a draft's drawn background is painted from (lib/brand/template-starters.js `paintArt`): its kind, the page's tones and the accent. @param {Draft} draft */
+export const artLookOf = (draft) => ({ art: draft.art ?? null, tones: tonesOf(draft), accent: draft.accent });
+
+/** A draft whose look was changed by hand: the note of its template, if it has one, says "customised since". @param {Draft} draft @returns {Draft} */
+export const customised = (draft) => (draft.source && !draft.source.customised ? { ...draft, source: { ...draft.source, customised: true } } : draft);
 
 // ---- Checks ---------------------------------------------------------------------------------------
 
@@ -233,6 +295,7 @@ export function logoUrlChange(draft, saved) {
  * @returns {{ theme: any, themeVersion: number, primaryColor: string, secondaryColor: string, logoUrl?: string }}
  */
 export function changesForSave(client, draft, saved) {
+  if (draft.copy) throw new Error('The background is not yet copied into a file of this client\'s own.');
   const stored = client?.theme && typeof client.theme === 'object' && !Array.isArray(client.theme) ? client.theme : {};
   const storedAssets = stored.assets && typeof stored.assets === 'object' ? stored.assets : {};
   const version = (Number.isInteger(client?.themeVersion) ? client.themeVersion : 0) + 1;
@@ -246,6 +309,7 @@ export function changesForSave(client, draft, saved) {
     copy: stored.copy && typeof stored.copy === 'object' ? stored.copy : {},
     sample: stored.sample,
     motion: stored.motion,
+    source: draft.source ?? undefined,
     assets: {
       hero: draft.assets.hero,
       logo: legacyOnly ? null : draft.assets.logo,
@@ -269,6 +333,9 @@ export const cloneDraft = (draft) => ({
   primary: draft.primary, accent: draft.accent, plate: draft.plate,
   assets: { hero: draft.assets.hero, logo: draft.assets.logo, background: draft.assets.background },
   focus: draft.focus ? { x: draft.focus.x, y: draft.focus.y } : null,
+  source: draft.source ? { ...draft.source } : null,
+  copy: draft.copy ? { ...draft.copy } : null,
+  art: draft.art ?? null,
 });
 
 /** '#rgb', 'rrggbb' and the like as '#RRGGBB', or null when it is not a colour. @param {string} text @returns {string | null} */

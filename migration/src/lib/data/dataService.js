@@ -34,6 +34,8 @@
  *                     on a duplicate), and the Producer's Start, the only thing that makes a planned session live
  *    summaries.js     section 15 (Prompt 21, Phase 5), the sessions' summaries: one written (made, or written over), and the Leadership
  *                     dashboard's read of those a role holds, by client, session or fiscal period
+ *    templates.js     section 16 (Prompt 54), the brand templates: the industry looks read whole and written one at a time, a picture's bytes
+ *                     read by its address, and the apply path, the one write of a client's look for a person who may only apply looks
  *
  * Since Phase 10c-1 it belongs to the pages in migration/ alone. Until then the legacy pages were built from this same file, so it
  * was only ever allowed to grow; they left the branch (the tag legacy-final holds them), that rule went with them, and so did the
@@ -120,3 +122,6 @@ export {
 export {
   saveSessionSummary, readSessionSummaries,
 } from './summaries.js';
+export {
+  listBrandTemplates, createBrandTemplate, updateBrandTemplate, deleteBrandTemplate, readPictureBytes, applyClientLook,
+} from './templates.js';

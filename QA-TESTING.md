@@ -57,6 +57,10 @@
 33. Items **475 to 484** (Prompt 52, Phases 1 to 8: the v2 admin look on the SharePoint single-file page: Inter with no network request, a day on
    Today across time zones, the drawers on a laptop and an iPad, a session's own activities edited from its picker, Brand's preview, Guests & QR's
    dialogs and CSV, Results and People in the new shell, the 36 px buttons with a mouse, a trackpad and a finger). At the end of this file.
+34. Items **485 to 496** (Prompt 54: brand templates on a COPY of the live site first: the upgrade to version 11 and the starter looks, the
+   Templates tab, a Producer applying a look on a laptop and the guests' iPads showing it, a template's picture copied, the drawn backgrounds
+   on a real iPad and the projector, Change template, Backup and Moving content, the site groups' permissions on the new list). At the end of
+   this file. Item 485 first: the upgrade.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2168,3 +2172,44 @@ the local build are in `docs/design/REFACTOR-52-compare/`.
      every button easy to hit; note any that is missed more than once (the participant page keeps its 44 px targets).
 484. **The contrast of the v2 colours.** *(Still to see.)* On the projector and a laptop in daylight, read the chips (Live, Upcoming, Unused,
      Scanned), the amber banners and the disabled buttons. **Expect** every word readable; note any that is not, with the screen.
+
+### Prompt 54: brand templates
+
+Only a real site shows these. Do them on a copy of the live site first. The record is `docs/REFACTOR-54.md`.
+
+485. **The upgrade to version 11.** *(Still to see.)* On the copy, at version 10: open `setup.html` of the new package, Lists, Show the plan.
+     **Expect** one list to create, `PMSBrandTemplates` with nine columns, and nothing else. Leave "Install the starter templates..." ticked,
+     Create. **Expect** "Raised the lists from version 10 to version 11." and "Starter templates: 18 looks, 18 new: 18 starter looks added."
+     Until then `index.html` and `admin.html` of the new package stop with PMS-LST-011, and the old package's pages keep working.
+486. **Starter templates, again.** *(Still to see.)* In Setup, Starter templates: Check, then Install. **Expect** "18 looks, 0 new: every starter
+     look is here already. Nothing was changed.", and the Overview's Templates line "18 starter looks present, 0 custom". Edit one starter's
+     name on the Templates tab, delete another, Install again: **expect** one look added and the edited one as you left it.
+487. **The Templates tab.** *(Still to see.)* As a Super admin and as an Admin: six industries, three looks each, each card with its drawn
+     background. Add an option with an uploaded picture (at least 1536 by 2048), set its focal point, Save template; Move, Hide, Duplicate,
+     Delete. **Expect** each to hold after a reload, a hidden look not offered on a client, and SharePoint's own list to show one item for each.
+     As a Producer, a Designer and Leadership: **expect** no Templates tab.
+488. **A Producer applies a look.** *(Still to see.)* As a Producer on a client they hold: Brand customization, Use an industry template...
+     **Expect** the dialog to open on the client's industry, the preview to show the client's own name and logo, the colour fields switched off
+     with the line that says why, and after Use this look and Save brand: "Started from: ..." under the title, a new background file in the
+     picture library named for the client, and one line in History of changes.
+489. **The guests see it.** *(Still to see.)* With that client live, open the participant page on an iPad and a phone. **Expect** the new colours
+     and background after a reload, the words readable over the drawn background on every screen, and the logo and welcome words unchanged.
+490. **A template with a picture.** *(Still to see.)* Apply the look of item 487 to two clients. **Expect** two new files in the picture library,
+     one named for each client, and the template's own file still there. Delete the template: **expect** both clients' backgrounds to stay.
+491. **The drawn backgrounds on real screens.** *(Still to see.)* Apply each kind (bands, rings, lattice, dunes, arcs, dots) to a test client
+     and look on an iPad, a phone and the projector. **Expect** no banding or blur that distracts, and the words at least as readable as on the
+     plain page. Note any look to redraw.
+492. **The accent on a light plate.** *(Still to see.)* Apply Fresh Green and Trust Navy and compare the logo plate. **Expect** no accent ring on
+     Fresh Green (the contrast report says so) and one on Trust Navy. Tell the owner if a ring is wanted on the light-plate looks: their
+     accents would have to change.
+493. **Change template, and a look with no background.** *(Still to see.)* On a client with its own uploaded background, apply a look that has
+     none (add one on the Templates tab). **Expect** the client's background kept and the dialog saying so; with Replace background ticked,
+     removed. Then Change template...: **expect** the present look marked Current.
+494. **A template that is gone.** *(Still to see.)* Hide, then delete, the template a client started from. **Expect** "(template no longer
+     available)" on that client's Brand screen and its look unchanged on the participant page.
+495. **Backup and Moving content.** *(Still to see.)* Download a backup, then import it on another copy of the app. **Expect** the file to hold
+     `brandtemplates`, the import to add the templates that are missing and change none, and a template's picture address to point at the
+     first site (the file is not moved): upload it again there.
+496. **The site groups.** *(Still to see.)* On a site whose groups Setup applied before version 11, run Apply again. **Expect** `PMSBrandTemplates`
+     to gain its own permissions: PMS staff Contribute and nobody else but the owners. As an account in PMS participants only, ask
+     `/_api/web/lists/getbytitle('PMSBrandTemplates')/items`: **expect** to be refused. As a Producer, open the dialog: **expect** the looks.

@@ -77,7 +77,7 @@
   }
 </script>
 
-<SetupCard id="backup-heading" title="Backup" lead="Download the site's clients, activities and sessions, with their answers, as one file that Moving content can bring back.">
+<SetupCard id="backup-heading" title="Backup" lead="Download the site's clients, activities, sessions and brand templates, with the answers, as one file that Moving content can bring back.">
   {#if gateNow.words}
     <p class="setup-status setup-status--error" data-testid="manage-refused">{gateNow.words}</p>
   {/if}

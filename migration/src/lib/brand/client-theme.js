@@ -4,7 +4,7 @@
 // The stored shape (PMS-IMPLEMENTATION-PLAN.md 4.2 and 4.4, in git history at 7347c72), written by the seeds now and by Brand
 // Studio later:
 //   { version, primary, accent, plate, tokens, assets: { hero, logo, background, backgroundFocus, tile },
-//     copy: { eventTitle, eventSubtitle, welcomeLine, logoText }, motion?: { enabled } }
+//     copy: { eventTitle, eventSubtitle, welcomeLine, logoText }, motion?: { enabled }, source?: { templateId, name, industry, appliedAt } }
 // `plate` is 'dark' for the plate a white logo needs; absent means the light plate. `backgroundFocus` is the
 // point of the background picture that stays in view, { x, y } as percentages, present only with a background.
 // `assets.tile` is reserved and unused. `motion` (Phase 15) is the client's Animations switch: `{ enabled: false }` turns the
@@ -65,6 +65,25 @@ export function safeFocus(value) {
   if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return null;
   const clamp = (n) => Math.round(Math.min(100, Math.max(0, n)) * 10) / 10;
   return { x: clamp(x), y: clamp(y) };
+}
+
+/**
+ * The note of the brand template a look started from (Prompt 54, decision 3b), as a stored theme may hold it: the template's id, its name and
+ * industry as they were then, when it was applied, and `customised` once the look was changed by hand after. Anything else, or a note with no
+ * id or name, is no note. Brand Studio reads and writes it; nothing that paints a page does.
+ * @param {unknown} value
+ * @returns {{ templateId: string, name: string, industry: string, appliedAt: string, customised?: true } | null}
+ */
+export function safeSource(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { templateId, name, industry, appliedAt, customised } = /** @type {Record<string, unknown>} */ (value);
+  if (typeof templateId !== 'string' || !templateId.trim() || templateId.length > 80 || typeof name !== 'string' || !name.trim()) return null;
+  return {
+    templateId, name: name.trim().slice(0, 120),
+    industry: typeof industry === 'string' ? industry.trim().slice(0, 60) : '',
+    appliedAt: typeof appliedAt === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(appliedAt) ? appliedAt : '',
+    ...(customised === true ? { customised: /** @type {true} */ (true) } : {}),
+  };
 }
 
 /** @param {unknown} value @returns {'light' | 'dark'} */
@@ -170,9 +189,10 @@ export function resolveClientTheme(client) {
  * carried over by every writer that rebuilds a theme, so an edit does not wipe it. Nothing that paints a page reads it.
  * `motion` is the Animations switch: written only when given (a theme that never had one is stored exactly as before Phase 15), and carried
  * over by every writer that rebuilds a theme, like `sample`.
- * @param {{ primary: string, accent?: string | null, plate?: 'light' | 'dark', version?: number, copy?: Partial<ThemeCopy>, assets?: Partial<ThemeAssets>, sample?: Record<string, any>, motion?: unknown }} choices
+ * `source` is the note of the brand template the look started from (safeSource): written only when there is a whole one, and carried over like the two above.
+ * @param {{ primary: string, accent?: string | null, plate?: 'light' | 'dark', version?: number, copy?: Partial<ThemeCopy>, assets?: Partial<ThemeAssets>, sample?: Record<string, any>, motion?: unknown, source?: unknown }} choices
  */
-export function buildClientTheme({ primary, accent = null, plate = 'light', version = 1, copy = {}, assets = {}, sample = undefined, motion = undefined }) {
+export function buildClientTheme({ primary, accent = null, plate = 'light', version = 1, copy = {}, assets = {}, sample = undefined, motion = undefined, source = undefined }) {
   const theme = deriveTheme(primary, accent ?? undefined, { plate: safePlate(plate) });
   return {
     version,
@@ -192,6 +212,7 @@ export function buildClientTheme({ primary, accent = null, plate = 'light', vers
     },
     ...(sample && typeof sample === 'object' && !Array.isArray(sample) ? { sample } : {}),
     ...(motion && typeof motion === 'object' && !Array.isArray(motion) ? { motion: { enabled: motionEnabled({ motion }) } } : {}),
+    ...(safeSource(source) ? { source: safeSource(source) } : {}),
   };
 }
 
@@ -206,7 +227,7 @@ export function buildClientTheme({ primary, accent = null, plate = 'light', vers
  */
 export function reviseClientTheme(stored, { version, copy }) {
   const old = stored && typeof stored === 'object' && !Array.isArray(stored) ? /** @type {Record<string, any>} */ (stored) : {};
-  const choices = { version, copy, assets: old.assets && typeof old.assets === 'object' ? old.assets : {}, sample: old.sample, motion: old.motion };
+  const choices = { version, copy, assets: old.assets && typeof old.assets === 'object' ? old.assets : {}, sample: old.sample, motion: old.motion, source: old.source };
   try {
     return buildClientTheme({ primary: old.primary ?? DEFAULT_PRIMARY, accent: old.accent ?? null, plate: safePlate(old.plate), ...choices });
   } catch {

@@ -17,6 +17,7 @@
   import ResultsTab from './admin/ResultsTab.svelte';
   import AdminToday from './admin/AdminToday.svelte';
   import AdminPeople from './admin/AdminPeople.svelte';
+  import AdminTemplates from './admin/AdminTemplates.svelte';
   import LiveDisplay from './admin/LiveDisplay.svelte';
   import PrintSheet from './admin/PrintSheet.svelte';
   import SessionBanner from './admin/SessionBanner.svelte';
@@ -283,7 +284,7 @@
     wallPage = false;
     if (next === 'clients') clientsHash = address;
     // (Prompt 47: Today's address keeps the session it is asked to select, #today?session=<id>, and the old ?client= and ?date=.)
-    try { window.history.replaceState(window.history.state, '', next === 'clients' || next === 'today' ? address : hashOfTab(next)); } catch { /* the tab still switches */ }
+    try { window.history.replaceState(window.history.state, '', next === 'clients' || next === 'today' || (next === 'templates' && address.startsWith('#templates')) ? address : hashOfTab(next)); } catch { /* the tab still switches */ }
     await tick();
     document.getElementById(`admin-tab-${next}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     return true;
@@ -378,6 +379,8 @@
           onNavigate={(tab: string) => void open(tab)} onPrint={openPrintSheet} />
       {:else if activeTab === 'users'}
         <AdminPeople {access} onToast={showToast} />
+      {:else if activeTab === 'templates'}
+        <AdminTemplates {access} onToast={showToast} />
       {:else if activeTab === 'results'}
         {#if liveDisplay !== null}
           {#key `${liveDisplay}|${wallPage}`}

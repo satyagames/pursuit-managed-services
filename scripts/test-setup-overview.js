@@ -42,7 +42,7 @@ describe('the rail: each area in a word', () => {
   it('a ready site: Overview, This copy and Lists ready, Admins ready, the optional ones optional', () => {
     const states = areaStatuses(READY);
     assert.deepEqual(Object.fromEntries(Object.entries(states).map(([id, state]) => [id, state.word])), {
-      overview: 'Ready', copy: 'Ready', lists: 'Ready', admins: 'Ready', samples: 'Optional', selftest: 'Optional', move: 'Optional', sessions: 'Not checked', clients: 'Not checked', cleanup: 'Not checked', backup: 'Optional', pins: 'Ready', activity: 'Optional',
+      overview: 'Ready', copy: 'Ready', lists: 'Ready', admins: 'Ready', samples: 'Optional', templates: 'Optional', selftest: 'Optional', move: 'Optional', sessions: 'Not checked', clients: 'Not checked', cleanup: 'Not checked', backup: 'Optional', pins: 'Ready', activity: 'Optional',
     });
     assert.deepEqual(Object.values(STATUS_WORDS), ['Ready', 'Needs attention', 'Optional', 'Not checked']);
   });
@@ -68,7 +68,7 @@ describe('the rail: each area in a word', () => {
 
   it('every area the rail names has an id, a title and a group, and the Set up group is in today\'s order', () => {
     assert.deepEqual(AREAS.filter((area) => area.group === 'setup').map((area) => area.title),
-      ['This copy', 'Lists', 'Admins', 'Sample clients', 'Self-test', 'Move content']);
+      ['This copy', 'Lists', 'Admins', 'Sample clients', 'Starter templates', 'Self-test', 'Move content']); // (Starter templates: Prompt 54, Phase 5)
     assert.equal(AREAS[0].id, 'overview');
     for (const area of AREAS) assert.match(area.target, /^[a-z-]+-heading$/, `${area.id} points at its card's heading`);
   });

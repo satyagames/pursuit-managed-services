@@ -41,11 +41,12 @@ export const accessOf = (role, scopeType = 'global', more = {}) => ({
 });
 
 describe('the admin page\'s tabs (lib/admin/tabs.js, Prompt 45)', () => {
-  it('are the design\'s four, in its order, with its words and no icons', () => {
-    assert.deepEqual(ADMIN_TABS.map(({ id, title }) => [id, title]), [['today', 'Today'], ['clients', 'Clients'], ['results', 'Results'], ['users', 'People']]);
+  // (Prompt 54: Templates is the fifth, between Results and People; whoever may not keep templates sees the four as before.)
+  it('are the design\'s four and Templates, in order, with their words and no icons', () => {
+    assert.deepEqual(ADMIN_TABS.map(({ id, title }) => [id, title]), [['today', 'Today'], ['clients', 'Clients'], ['results', 'Results'], ['templates', 'Templates'], ['users', 'People']]);
     for (const tab of ADMIN_TABS) assert.equal('icon' in tab, false, `${tab.id}: words only`);
     assert.equal(DEFAULT_TAB, 'today');
-    assert.deepEqual(ids(legacyTabs()), ['today', 'clients', 'results'], 'the PIN\'s legacy admin: all but People, as before');
+    assert.deepEqual(ids(legacyTabs()), ['today', 'clients', 'results'], 'the PIN\'s legacy admin: all but People, as before, and no Templates');
   });
 
   it('hold the role matrix\'s screens (TAB_ACTIONS), each screen in exactly one tab; Clients holds the old Content and Guests and QR', () => {
@@ -62,7 +63,8 @@ describe('the admin page\'s tabs (lib/admin/tabs.js, Prompt 45)', () => {
       for (const tab of ADMIN_TABS) assert.equal(now.includes(tab.id), tab.screens.some((screen) => before.includes(screen)), `${role}: ${tab.id}`);
       assert.equal(tabShown(access, 'clients'), now.includes('clients'));
     }
-    assert.deepEqual(ids(tabsShown(accessOf('Super admin'))), ['today', 'clients', 'results', 'users']);
+    assert.deepEqual(ids(tabsShown(accessOf('Super admin'))), ['today', 'clients', 'results', 'templates', 'users']);
+    assert.deepEqual(ids(tabsShown(accessOf('Admin'))), ['clients', 'templates', 'users'], 'an Admin keeps templates too (Prompt 54)');
     assert.deepEqual(ids(tabsShown(accessOf('Producer', 'client', { clientId: 'acme' }))), ['today', 'clients', 'results']);
     assert.deepEqual(ids(tabsShown(accessOf('Designer', 'client', { clientId: 'acme' }))), ['clients']);
     assert.deepEqual(ids(tabsShown(accessOf('Leadership', 'client', { clientId: 'acme' }))), ['results'], 'Leadership: Results only, no Clients tab');

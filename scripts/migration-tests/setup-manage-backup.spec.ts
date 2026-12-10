@@ -60,16 +60,17 @@ test('Download a backup: read back, then the seed file Moving content imports, n
   const { name, file } = await takeBackup(page);
   expect(name).toMatch(/^pms-backup-[a-z0-9-]+-\d{4}-\d{2}-\d{2}-\d{4}\.json$/);
   expect(Object.keys(file)).toEqual(['version', 'data']);
-  expect(Object.keys(file.data)).toEqual(['clients', 'sections', 'questions', 'options', 'sessions', 'tracks', 'responses']);
+  // (Prompt 54, Phase 5: the brand templates are content too.)
+  expect(Object.keys(file.data)).toEqual(['clients', 'sections', 'questions', 'options', 'sessions', 'brandtemplates', 'tracks', 'responses']);
   expect(file.data.clients.map((client: { id: string }) => client.id).sort()).toEqual(['c-dominos', 'c-kroger']);
   expect(JSON.stringify(file)).not.toContain(HASH);
-  await expect(backup(page).getByTestId('backup-status')).toHaveText(new RegExp(`^Backup ready: 2 clients, \\d+ activities, \\d+ questions, \\d+ answer options, 2 sessions, 1 iPad, \\d+ answer items?\\. Saved as ${name.replace(/\./g, '\\.')}\\.$`));
+  await expect(backup(page).getByTestId('backup-status')).toHaveText(new RegExp(`^Backup ready: 2 clients, \\d+ activities, \\d+ questions, \\d+ answer options, 2 sessions, 0 templates, 1 iPad, \\d+ answer items?\\. Saved as ${name.replace(/\./g, '\\.')}\\.$`));
   await expect(backup(page).getByTestId('backup-taken')).toBeVisible();
   await expect(rail(page).getByRole('link', { name: /^Backup/ })).toContainText('Ready');
   expect(fake.requests.filter((entry) => !isRead(entry)), 'a backup writes nothing').toEqual([]);
   await backup(page).getByRole('checkbox', { name: 'Include answers' }).uncheck();
   const without = await takeBackup(page);
-  expect(Object.keys(without.file.data)).toEqual(['clients', 'sections', 'questions', 'options', 'sessions']);
+  expect(Object.keys(without.file.data)).toEqual(['clients', 'sections', 'questions', 'options', 'sessions', 'brandtemplates']);
 });
 
 test('the backup line in a delete leads to Backup; once a backup is taken, a client is deleted for good, children first', async ({ page }) => {

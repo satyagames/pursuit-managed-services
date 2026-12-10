@@ -17,6 +17,9 @@ const IMPORTED = {
   sessions: ['getSession', 'createSession'],
 };
 
+/** (Prompt 54) The brand templates: read whole once, since no call reads one. A file from before version 11 has none. */
+const TEMPLATES = 'brandtemplates';
+
 /** How many admins a seed file holds (the page says that they were left out). */
 export const adminsInSeed = (seed) => (Array.isArray(seed?.data?.adminusers) ? seed.data.adminusers.length : 0);
 
@@ -32,8 +35,9 @@ export async function importSeed(dataService, seed, onProgress = () => {}) {
   if (seed?.version !== 1 || !seed.data || typeof seed.data !== 'object' || Array.isArray(seed.data)) {
     throw new Error('Select a seed file produced by npm run export:sharepoint.');
   }
-  for (const list of Object.keys(IMPORTED)) {
-    const records = seed.data[list];
+  for (const list of [...Object.keys(IMPORTED), TEMPLATES]) {
+    // (Prompt 54: a file made before version 11 holds no templates, and is accepted as it always was.)
+    const records = list === TEMPLATES ? seed.data[list] ?? [] : seed.data[list];
     if (!Array.isArray(records)) throw new Error(`Seed file is missing ${list}.`);
     const ids = new Set();
     for (const record of records) {
@@ -62,6 +66,26 @@ export async function importSeed(dataService, seed, onProgress = () => {}) {
         }
       }
       const result = { list: titles[list], id: record.id, status };
+      results.push(result);
+      onProgress(result);
+    }
+  }
+  // (Prompt 54) The brand templates, where the file holds any: one read of those that are here, then each missing one. A template's picture is an
+  // address, as a client's is: the file itself is not moved.
+  const templates = seed.data[TEMPLATES] ?? [];
+  if (templates.length) {
+    const here = new Set((await dataService.listBrandTemplates()).map((template) => template.id));
+    for (const record of templates) {
+      let status = 'Skipped existing';
+      if (!here.has(record.id)) {
+        try {
+          await dataService.createBrandTemplate({ ...record });
+          status = 'Imported';
+        } catch (error) {
+          if (error.status !== 409) throw error;
+        }
+      }
+      const result = { list: titles[TEMPLATES], id: record.id, status };
       results.push(result);
       onProgress(result);
     }

@@ -12,6 +12,8 @@ import { compressToCap, type Compressed, type Encoded } from './asset-compress.j
 import type { SlotSpec } from './asset-specs.js';
 import { drawPlan, type View } from './crop-math.js';
 import { logoStats, type LogoStats } from './brand-studio.js';
+import { sniffImage } from './image-sniff.js';
+import { paintArt } from './template-starters.js';
 
 export type Decoded = {
   img: HTMLImageElement;
@@ -130,6 +132,18 @@ export async function prepareAsset(decoded: Decoded, spec: SlotSpec, view: View)
 }
 
 /**
+ * A stored picture kept byte for byte as a picture to upload again (Prompt 54: a template's or another client's background, which becomes a
+ * file of this client's own). It was prepared when it was first stored, so it is not drawn again; it is opened once, to be sure it is a picture.
+ */
+export async function preparedCopy(file: Blob): Promise<Prepared> {
+  const { kind, mime } = sniffImage(new Uint8Array(await file.arrayBuffer()));
+  if (!mime || !['png', 'jpeg', 'webp'].includes(kind)) throw new PictureError('That background is not a PNG, JPEG or WebP picture, so it could not be copied. Upload a picture instead.', 'damaged');
+  const blob = new Blob([file], { type: mime });
+  const decoded = await decodeImage(blob);
+  return { mime, bytes: blob.size, width: decoded.width, height: decoded.height, quality: null, scaledDown: false, encodes: 0, blob, url: decoded.url };
+}
+
+/**
  * Whether a picture has any see-through part (so it is fitted whole by default and drawn on a checkerboard).
  * Looked at on a small copy.
  */
@@ -165,4 +179,29 @@ export async function measureLogo(source: string): Promise<LogoStats | null> {
   } catch {
     return null;
   }
+}
+
+/** A look whose background is drawn in code (Prompt 54): the kind of drawing, the page's three tones and the accent. */
+export type ArtLook = { art: string | null; tones: string[]; accent?: string | null };
+
+function artCanvas(look: ArtLook, width: number, height: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  paintArt(canvas.getContext('2d'), width, height, look);
+  return canvas;
+}
+
+/** A drawn background as a small picture to show (a card, a preview): a data address, nothing stored. */
+export const artUrl = (look: ArtLook, width = 360, height = 480): string => artCanvas(look, width, height).toDataURL('image/jpeg', 0.8);
+
+/**
+ * A drawn background as a picture ready to be saved as a client's or a template's own file (Prompt 54): painted at the size the slot is made
+ * for, as a JPEG. A file belongs to one owner, so each use paints one of its own.
+ */
+export async function preparedArt(look: ArtLook, spec: SlotSpec): Promise<Prepared> {
+  const canvas = artCanvas(look, spec.width, spec.height);
+  const blob = await new Promise<Blob | null>((done) => { canvas.toBlob(done, 'image/jpeg', 0.86); });
+  if (!blob) throw new PictureError('That background could not be drawn in this browser. Upload a picture instead.', 'encode');
+  return preparedCopy(blob);
 }

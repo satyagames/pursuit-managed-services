@@ -264,7 +264,7 @@ export const META = {
     columns: {
       AppId: id('audit-<UUID>'),
       Actor: text('Who did it (a Users.AppId).', { personal: true }),
-      Action: words('What was done; settings (a reporting setting) and client (a client\'s Industry or Region) since Prompt 22, in this text column, so no new version.',['grant', 'revoke', 'add-user', 'disable', 'enable', 'migrate', 'settings', 'client', 'picture', 'site-add', 'site-remove', 'access-email']),
+      Action: words('What was done; settings (a reporting setting) and client (a client\'s Industry or Region) since Prompt 22, in this text column, so no new version; template (a brand template made, changed, removed or applied) since Prompt 54.',['grant', 'revoke', 'add-user', 'disable', 'enable', 'migrate', 'settings', 'client', 'picture', 'site-add', 'site-remove', 'access-email', 'template']),
       TargetUser: text('To whom (a Users.AppId).', { personal: true }),
       Role: text('The role, for a grant or a removal.'),
       ClientId: text('The client, when the role was for one.'),
@@ -291,6 +291,22 @@ export const META = {
       MeanBefore: column('Number', 'The mean of every Before score; empty when there is none.', { default: 'empty: not measured' }),
       MeanAfter: column('Number', 'The mean of every After score (the confidence index\'s mean); empty when there is none.', { default: 'empty: not measured' }),
       SummaryJson: note('The rest as JSON (lib/results/session-summary.js): the title, start time and writer, the paired means and scale, moved to confident, the Before and After steps, first choices, kinds of question, guest groups, Survey feedback themes and up to five comments with their author. A few thousand characters at most.', { default: '{}' }),
+    },
+  },
+  brandtemplates: {
+    purpose: 'One item for each brand template (Prompt 54): an industry look, colours and a background, that a Producer copies onto a client in Brand customization. A copy is a copy: changing or deleting a template never changes a client that used it.',
+    reads: [ADMIN, SETUP], writes: [ADMIN, SETUP], since: 11,
+    growth: { perEvent: '0', perYear: 'tens in total (18 starter looks, and what Super admins and Admins add)' },
+    columns: {
+      AppId: id('tpl-<starter key> for a starter look Setup installs, tpl-<10 random characters> for one made on the Templates tab'),
+      Title: text('The look\'s name, as its card shows it ("Fresh Green"): the built-in Title.', { max: 60 }),
+      Industry: words('The industry the look is filed under, one of Deloitte\'s six (lib/schema/industries.js).', ['Consumer', 'Energy, Resources & Industrials', 'Financial Services', 'Government & Public Services', 'Life Sciences & Health Care', 'Technology, Media & Telecommunications']),
+      SortOrder: column('Number', 'The look\'s place among its industry\'s looks, lowest first.'),
+      Status: words('Whether the look is offered in Brand customization: a hidden one is kept, and shown on the Templates tab only.', ['Active', 'Hidden'], { default: 'empty reads as Active' }),
+      ThemeJson: note('The look as JSON: { primary, accent, plate?, assets: { background, backgroundFocus? }, art? }. No words, no logo and no hero: those are a client\'s own. `art` names a background drawn in code (lib/brand/template-starters.js), used while the look has no picture of its own.', { default: '{}' }),
+      ThemeVersion: column('Number', 'Raised by one on every save of the look.'),
+      Kind: words('Whether Setup installed the look or a person made it: Setup never writes over a look, and installs only the starters that are missing.', ['Starter', 'Custom']),
+      StarterKey: text('A starter look\'s key (consumer-fresh-green): how Install starter templates knows it is there. Empty for a look a person made.', { default: 'empty: not a starter', max: 80 }),
     },
   },
 };
@@ -327,7 +343,7 @@ export const LIBRARY_META = {
   purpose: 'The clients\' pictures (hero badge, logo, background, answer tiles), each stored once under a name made from its content.',
   // Setup reads the library's files and adds the sample clients' pictures (Phase 10f, "Seed sample clients").
   reads: [PARTICIPANT, ADMIN, SETUP], writes: [ADMIN, SETUP],
-  naming: '<client slug>-<hero|logo|background|tile>-<10 hex of the SHA-256 of the file>.<png|webp|jpg>, flat in the library\'s root folder',
+  naming: '<client slug>-<hero|logo|background|tile>-<10 hex of the SHA-256 of the file>.<png|webp|jpg>, flat in the library\'s root folder; a brand template\'s own background is t-<template id>-bg-<10 hex>.<ext> (Prompt 54)',
 };
 
 /**

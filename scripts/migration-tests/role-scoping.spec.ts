@@ -75,12 +75,13 @@ test.describe('the menu is the role matrix\'s', () => {
     await expect(page.getByRole('button', { name: 'Live display' })).toHaveCount(0);
     await expect(page.locator('[data-delete-session]')).toHaveCount(0);
   });
-  test('an Admin: Clients and People; a Super admin: everything', async ({ page }) => {
+  // (Prompt 54: both keep the brand templates, so both have the Templates tab.)
+  test('an Admin: Clients, Templates and People; a Super admin: everything', async ({ page }) => {
     await open(page, await site(me('pulmathur', 'Mathur, Pulkit'), 'Admin', 'global'));
-    expect(await tabs(page)).toEqual(['Clients', 'People']);
+    expect(await tabs(page)).toEqual(['Clients', 'Templates', 'People']);
     const all = await page.context().newPage();
     await open(all, await site(me('vsatyadev', 'Satyadev, Vedala Venkata'), 'Super admin', 'global'));
-    expect(await tabs(all)).toEqual(['Today', 'Clients', 'Results', 'People']);
+    expect(await tabs(all)).toEqual(['Today', 'Clients', 'Results', 'Templates', 'People']);
   });
 });
 
@@ -105,14 +106,20 @@ test.describe('Content: view only is shown, not hidden', () => {
     await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
     await expect(shown(page)).toHaveCount(0);
   });
-  test('a Producer edits the activities and looks at the brand, switched off', async ({ page }) => {
+  // (Prompt 54, the owner's decision 3: a Producer no longer only looks at the brand. They change it by using an industry template or copying
+  // another client's look, and by nothing else: the screen says so, offers the two buttons, and keeps the colours and pictures switched off.)
+  test('a Producer edits the activities; on the brand they may apply a look, and the colours and pictures are switched off', async ({ page }) => {
     await open(page, await site(me('raedla', 'Aedla, Rajeshwar'), 'Producer', 'client', { ClientId: 'c-kroger' }));
     await page.evaluate(() => { window.location.hash = '#clients/kroger/activities'; }); // (Prompt 45)
     await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
     await expect(shown(page)).toHaveCount(0);
     await page.locator('#ws-tab-brand').click();
-    await expect(shown(page)).toContainText('look');
-    await axe(page, 'Content, brand view only');
+    await expect(shown(page)).toHaveCount(0);
+    await expect(page.getByTestId('apply-only')).toContainText('by using an industry template or by copying another client\'s brand');
+    await expect(page.getByTestId('use-template-button')).toBeEnabled();
+    await expect(page.locator('fieldset.brand__lock')).toHaveAttribute('disabled', '');
+    await expect(page.locator('fieldset.brand__lock input').first()).toBeDisabled();
+    await axe(page, 'Content, brand apply only');
   });
 });
 

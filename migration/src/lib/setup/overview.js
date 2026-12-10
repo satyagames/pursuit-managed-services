@@ -19,6 +19,7 @@ export const AREAS = Object.freeze([
   { id: 'lists', title: 'Lists', group: 'setup', target: 'lists-heading' },
   { id: 'admins', title: 'Admins', group: 'setup', target: 'admins-heading' },
   { id: 'samples', title: 'Sample clients', group: 'setup', target: 'clients-heading' },
+  { id: 'templates', title: 'Starter templates', group: 'setup', target: 'templates-heading' },
   { id: 'selftest', title: 'Self-test', group: 'setup', target: 'selftest-heading' },
   { id: 'move', title: 'Move content', group: 'setup', target: 'import-heading' },
   { id: 'sessions', title: 'Sessions', group: 'manage', target: 'sessions-heading' },
@@ -61,6 +62,7 @@ export function sizeRows(sizes) {
  * @typedef {{ local: boolean, blocked: boolean, version: 'reading' | 'ok' | 'problem' | 'error',
  *   check: { lists: number, problems: number, listsWithProblems: number } | null, admins: number | null,
  *   sizes: { key: string, title: string, count: number | null }[] | null, selfTest: 'passed' | 'failed' | null,
+ *   templates?: { state: string, present: number, total: number } | null,
  *   manage?: { allowed: boolean, read: boolean, clients?: boolean, orphans?: number | null, backup?: boolean, activity?: number, without?: number | null } }} Facts
  *   (`without`: how many sessions have no activities of their own, once Sessions' own activities has checked: Prompt 52, Phase 3)
  */
@@ -87,6 +89,8 @@ export function areaStatuses(facts) {
     lists: word(lists),
     admins: word(facts.admins === null ? 'unchecked' : facts.admins === 0 ? 'attention' : 'ready'),
     samples: word('optional'),
+    // (Prompt 54) Optional until every starter look is found here; a site whose templates list is not made needs its lists first.
+    templates: word(facts.templates?.state === 'no-list' ? 'attention' : facts.templates && facts.templates.present >= facts.templates.total ? 'ready' : 'optional'),
     selftest: word(facts.selfTest === 'passed' ? 'ready' : facts.selfTest === 'failed' ? 'attention' : 'optional'),
     move: word('optional'),
     sessions: word(facts.manage?.allowed === false ? 'optional' : facts.manage?.without ? 'attention' : facts.manage?.read ? 'ready' : 'unchecked'),

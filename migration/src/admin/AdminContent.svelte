@@ -12,6 +12,7 @@
   import ContentView from './ContentView.svelte';
   import ViewOnly from './ViewOnly.svelte';
   import { contentModes, readQueries, reachOf } from '../lib/access/scope.js';
+  import { can } from '../lib/access/can.js';
 
   type Client = { id: string; name: string; status?: string; theme?: unknown; themeVersion?: number | null; logoUrl?: string | null };
   type Section = { id: string; title: string; enabled: boolean; order?: number; questionIds?: string[]; clientId?: string | null; description?: string | null };
@@ -70,6 +71,7 @@
   const client = $derived(clients.find((entry) => entry.id === clientId) ?? null);
   /** Which views of this client the person may change; the rest are shown to read (a role with no access sees every client's content as 'edit': the page had no roles). */
   const modes = $derived(access && clientId ? contentModes(access, clientId) : { activities: 'edit', brand: 'edit' });
+  const mayUse = $derived(Boolean(access && clientId) && can(access, 'templates.use', { clientId }));
   const owned = $derived(activitiesOfClient(sections, clientId));
   const look = $derived(lookWord(client));
   const bridgeSection = $derived(owned.find((section) => section.id === bridgeId) ?? owned[0] ?? null);
@@ -171,8 +173,9 @@
                   onEditBrand={() => void show('brand')} />
               </ViewOnly>
             {:else if entry.component === 'brand'}
-              <ViewOnly readOnly={modes.brand !== 'edit'} words={`Your role can look at ${client.name}'s look but not change it. Ask an admin if you need to.`}>
-                <BrandStudio embedded client={client as never} clients={clients as never} {onToast} onDirty={(dirty) => { brandDirty = dirty; onBrandDirty(dirty); }}
+              <!-- (Prompt 54) Whoever may use a template but not edit the brand (a Producer) gets the screen with its two copy buttons alone. -->
+              <ViewOnly readOnly={modes.brand !== 'edit' && !mayUse} words={`Your role can look at ${client.name}'s look but not change it. Ask an admin if you need to.`}>
+                <BrandStudio embedded client={client as never} clients={clients as never} {access} applyOnly={modes.brand !== 'edit' && mayUse} {onToast} onDirty={(dirty) => { brandDirty = dirty; onBrandDirty(dirty); }}
                   onSaved={(record) => { clients = clients.map((item) => (item.id === record.id ? { ...item, ...record } : item)); }} />
               </ViewOnly>
               <section class="card content-bridge" aria-labelledby="content-bridge-title">

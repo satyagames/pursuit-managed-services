@@ -24,7 +24,7 @@ const grant = (role, scopeType = 'global', more = {}) => ({
 const accessOf = (...grants) => ({
   person: { key: 'x@deloitte.com', email: 'x@deloitte.com', name: 'X', loginName: '' }, owner: false, legacy: false, user: { id: 'x@deloitte.com', status: 'Active' }, assignments: grants,
 });
-const TABS = [{ id: 'today' }, { id: 'clients' }, { id: 'content' }, { id: 'guests' }, { id: 'results' }, { id: 'users' }];
+const TABS = [{ id: 'today' }, { id: 'clients' }, { id: 'content' }, { id: 'guests' }, { id: 'results' }, { id: 'templates' }, { id: 'users' }];
 const ids = (list) => list.map((entry) => entry.id);
 
 const clients = [{ id: 'acme', name: 'Acme' }, { id: 'globex', name: 'Globex' }, { id: 'kroger', name: 'Kroger' }, { id: 'dayone', name: 'Day one' }];
@@ -41,8 +41,8 @@ describe('the menu is built from the role matrix', () => {
   it('a Producer: Events (Today, Guests and QR), Content and Results', () => assert.deepEqual(menu(producerOnAcme), ['today', 'content', 'guests', 'results']));
   it('a Designer: Content only', () => assert.deepEqual(menu(accessOf(grant('Designer', 'client', { clientId: 'acme' }))), ['content']));
   it('Leadership: Results only', () => assert.deepEqual(menu(accessOf(grant('Leadership', 'client', { clientId: 'acme' }))), ['results']));
-  it('an Admin: Clients and People', () => assert.deepEqual(menu(accessOf(grant('Admin'))), ['clients', 'users']));
-  it('a Super admin: everything', () => assert.deepEqual(menu(accessOf(grant('Super admin'))), ['today', 'clients', 'content', 'guests', 'results', 'users']));
+  it('an Admin: Clients, Content (the brand: Prompt 54, decision 3) and People, and Templates', () => assert.deepEqual(menu(accessOf(grant('Admin'))), ['clients', 'content', 'templates', 'users']));
+  it('a Super admin: everything', () => assert.deepEqual(menu(accessOf(grant('Super admin'))), ['today', 'clients', 'content', 'guests', 'results', 'templates', 'users']));
   it('a PIN\'s legacy admin: everything but People, as before the switch-over', () => assert.deepEqual(menu(legacyAccess(null)), ['today', 'clients', 'content', 'guests', 'results']));
   it('the first tab is the first the role may open, and none when it may open none', () => {
     assert.equal(firstTab(accessOf(grant('Leadership', 'client', { clientId: 'acme' })), TABS), 'results');
@@ -71,9 +71,9 @@ describe('Content: view only is shown, not hidden', () => {
     const onSession = accessOf(grant('Designer', 'session', { sessionId: 'acme-1', clientId: 'acme', extras: 'content.edit' }));
     assert.deepEqual(contentModes(onSession, 'acme'), { activities: 'view', brand: 'view' });
   });
-  it('a Super admin edits both; an Admin and Leadership have no Content', () => {
+  it('a Super admin edits both; an Admin edits the brand and sees the activities (Prompt 54, decision 3: none until then); Leadership has no Content', () => {
     assert.deepEqual(contentModes(accessOf(grant('Super admin')), 'acme'), { activities: 'edit', brand: 'edit' });
-    assert.deepEqual(contentModes(accessOf(grant('Admin')), 'acme'), { activities: 'none', brand: 'none' });
+    assert.deepEqual(contentModes(accessOf(grant('Admin')), 'acme'), { activities: 'view', brand: 'edit' });
     assert.deepEqual(contentModes(accessOf(grant('Leadership', 'client', { clientId: 'acme' })), 'acme'), { activities: 'none', brand: 'none' });
   });
 });

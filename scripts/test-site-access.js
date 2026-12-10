@@ -56,9 +56,14 @@ describe('desiredGroups: what the app wants of a person', () => {
 });
 
 describe('the list matrix', () => {
-  it('covers the sixteen lists, the picture library and the pages', () => {
-    assert.equal(Object.keys(GROUP_MATRIX).length, 18);
+  it('covers the seventeen lists (sixteen until Prompt 54), the picture library and the pages', async () => {
+    const { LISTS } = await import('../migration/src/lib/schema/pms-schema.js');
+    assert.equal(Object.keys(GROUP_MATRIX).length, 19);
     assert.ok(GROUP_MATRIX.pages && GROUP_MATRIX.logoLibrary);
+    assert.deepEqual(Object.keys(LISTS).filter((key) => !GROUP_MATRIX[key]), [], 'no list of the schema is left out of the matrix');
+  });
+  it('the brand templates (Prompt 54): staff Contribute, and nobody else: the participant page and Leadership never read them', () => {
+    assert.deepEqual(GROUP_MATRIX.brandtemplates, { staff: 'contribute' });
   });
   it('the five secret lists are closed to participants', () => {
     assert.deepEqual([...SECRET_LISTS].sort(), ['adminusers', 'auditlog', 'roleassignments', 'sessionsummary', 'users']);
@@ -76,7 +81,7 @@ describe('the list matrix', () => {
   });
   it('prints as a table, one row each', () => {
     const table = matrixTable({ users: 'PMSUsers' });
-    assert.equal(table.rows.length, 18);
+    assert.equal(table.rows.length, 19); // (18 until Prompt 54: the brand templates)
     assert.deepEqual(table.rows.find((row) => row[0] === 'PMSUsers').slice(1), ['None', 'Read', 'Contribute', 'Read']);
   });
 });

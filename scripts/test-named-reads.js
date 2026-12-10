@@ -210,6 +210,7 @@ describe('every item read the data layer and Setup can send names its columns', 
     // (Prompt 21) the admin page's sign-in: the person's row and assignments; Setup's list of Super admins and its copy of the old admins.
     await ds.readAccessRows('pulmathur@deloitte.com');
     for (const key of ['users', 'roleassignments', 'auditlog']) await ds.listAccessRecords(key);
+    await ds.listBrandTemplates(); // (Prompt 54: the Templates tab's and Brand customization's one read)
     const ready = await markReady(siteApi(ds), ds.sharePointListTitles(), { check: () => ds.checkSharePointSchema({ specs: schemaSpecs }) });
     assert.equal(ready.ready, true, ready.words);
 
@@ -343,9 +344,9 @@ describe('Setup\'s self-test asks what this site leaves out of a read that names
     await ds.beginVisit(crypto.randomUUID(), `kroger-${DAY}`, 'c-kroger');
     const { detail, requests } = await run(fake);
     assert.equal(detail, `Left out of a read that names no columns: ${TITLE.sessions}: ClientId; ${TITLE.sections}: ClientId; ${TITLE.tracks}: ClientId. `
-      + `Read one item of 7 lists; empty, so not read again: ${TITLE.qrtokens}, ${TITLE.visitorroster}, ${TITLE.uservisitlogs}, ${TITLE.adminusers}, ${TITLE.responses}, ${TITLE.users}, ${TITLE.roleassignments}, ${TITLE.auditlog}, ${TITLE.sessionsummary}. `
+      + `Read one item of 7 lists; empty, so not read again: ${TITLE.qrtokens}, ${TITLE.visitorroster}, ${TITLE.uservisitlogs}, ${TITLE.adminusers}, ${TITLE.responses}, ${TITLE.users}, ${TITLE.roleassignments}, ${TITLE.auditlog}, ${TITLE.sessionsummary}, ${TITLE.brandtemplates}. `
       + 'The app names its columns in every read (Phase 10h), so nothing depends on this answer.');
-    assert.equal(requests.length, 16 + 7, 'one read of each list (fifteen since Prompt 21, sixteen since its Phase 5), and a second of each that has an item');
+    assert.equal(requests.length, 17 + 7, 'one read of each list (fifteen since Prompt 21, sixteen since its Phase 5, seventeen since Prompt 54), and a second of each that has an item');
     assert.ok(requests.every((entry) => entry.method === 'GET'), 'it only reads');
   });
 

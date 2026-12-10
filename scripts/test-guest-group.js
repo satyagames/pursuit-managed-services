@@ -11,7 +11,7 @@ import { createSharePointFake } from './sharepoint-fake.js';
 
 describe('schema version 7: PMSGuestList.GuestGroup', () => {
   it('the version is 7 and the roster\'s optional GuestGroup is not indexed, since 7', () => {
-    assert.equal(VERSION, 10); // (7 until Prompt 21, Phase 5, 8 until Prompt 23, 9 until Prompt 52, Phase 3)
+    assert.equal(VERSION, 11); // (7 until Prompt 21, Phase 5, 8 until Prompt 23, 9 until Prompt 52, Phase 3, 10 until Prompt 54)
     const fields = Object.values(LISTS.visitorroster.fields);
     assert.deepEqual(fields.map((field) => field.column), ['AppId', 'SessionId', 'GuestName', 'Enabled', 'GuestGroup', 'PictureUrl', 'Industry', 'Region']); // (Prompt 23 added PictureUrl; Prompt 52, Phase 3, Industry and Region)
     assert.ok(!LISTS.visitorroster.fields.guestGroup.indexed, 'the app filters on it in Phase 5, which indexes it then');

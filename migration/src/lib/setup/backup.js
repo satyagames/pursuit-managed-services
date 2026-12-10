@@ -6,14 +6,14 @@ import { slugify } from '../data/dataService.js';
 
 /** The lists a backup holds: the content Moving content imports, in its order, and the answers, when asked. */
 export const BACKUP_LISTS = Object.freeze({
-  content: Object.freeze(['clients', 'sections', 'questions', 'options', 'sessions']),
+  content: Object.freeze(['clients', 'sections', 'questions', 'options', 'sessions', 'brandtemplates']),
   answers: Object.freeze(['tracks', 'responses']),
 });
 
 /** What each list's records are called, one and many. */
 const WHAT = Object.freeze({
   clients: ['client', 'clients'], sections: ['activity', 'activities'], questions: ['question', 'questions'], options: ['answer option', 'answer options'],
-  sessions: ['session', 'sessions'], tracks: ['iPad', 'iPads'], responses: ['answer item', 'answer items'],
+  sessions: ['session', 'sessions'], brandtemplates: ['template', 'templates'], tracks: ['iPad', 'iPads'], responses: ['answer item', 'answer items'],
 });
 const counted = (/** @type {string} */ list, /** @type {number} */ count) => `${count} ${WHAT[/** @type {keyof typeof WHAT} */ (list)]?.[count === 1 ? 0 : 1] ?? list}`;
 

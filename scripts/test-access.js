@@ -46,8 +46,8 @@ const person = (email, more = {}) => ({ key: email, email, name: email, loginNam
 const accessOf = (grants, more = {}) => ({ person: person('x@deloitte.com'), owner: false, legacy: false, user: row({ id: 'x@deloitte.com' }), assignments: grants, ...more });
 
 describe('schema version 5: three lists and two settings', () => {
-  it('the version is 10 (9 until Prompt 52 Phase 3, 8 until Prompt 23, 7 until Prompt 21 Phase 5, 6 until its Phase 4, 5 until its Phase 3) and the three lists hold the columns of the brief, the access lists keyed by AppId', () => {
-    assert.equal(VERSION, 10);
+  it('the version is 11 (10 until Prompt 54, 9 until Prompt 52 Phase 3, 8 until Prompt 23, 7 until Prompt 21 Phase 5, 6 until its Phase 4, 5 until its Phase 3) and the three lists hold the columns of the brief, the access lists keyed by AppId', () => {
+    assert.equal(VERSION, 11);
     const columns = (key) => Object.values(LISTS[key].fields).map((field) => field.column);
     assert.equal(LISTS.users.title, 'PMSUsers');
     assert.deepEqual(columns('users'), ['AppId', 'FullName', 'Email', 'LoginName', 'JobTitle', 'Status', 'Source', 'AddedBy']);
@@ -105,7 +105,10 @@ describe('the role matrix (board 10): reviewed data', () => {
       'guests.manage | Yes | - | Yes | - | -',
       'qr.manage | Yes | - | Yes | - | -',
       'content.edit | Yes | - | Yes | Option | -',
-      'brand.edit | Yes | - | View | Yes | -',
+      // (Prompt 54, decision 3: the brand is an Admin's to edit too; the templates are a Super admin's and an Admin's to keep, and all but Leadership's to use.)
+      'brand.edit | Yes | Yes | View | Yes | -',
+      'templates.manage | Yes | Yes | - | - | -',
+      'templates.use | Yes | Yes | Yes | Yes | -',
       'results.view | Yes | - | Yes | - | Yes',
       'results.export | Yes | - | Yes | - | Yes',
       'results.live | Yes | - | Yes | - | -',
@@ -445,6 +448,11 @@ describe('grants, their guards and the audit list', () => {
 
   it('(Prompt 28) access-email is an action, with the schema\'s words', () => {
     assert.ok(AUDIT_ACTIONS.includes('access-email'), 'an email prepared about an access change is a line of its own');
+    assert.deepEqual(AUDIT_ACTIONS, META.auditlog.columns.Action.values);
+  });
+
+  it('(Prompt 54) template is an action, with the schema\'s words: a brand template made, changed, removed or applied is a line', () => {
+    assert.ok(AUDIT_ACTIONS.includes('template'));
     assert.deepEqual(AUDIT_ACTIONS, META.auditlog.columns.Action.values);
   });
 

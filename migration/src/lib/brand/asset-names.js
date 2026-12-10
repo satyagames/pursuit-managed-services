@@ -92,3 +92,26 @@ export function isOwnUpload(url, slug) {
   const match = NAME.exec(fileNameOf(url));
   return match !== null && match[1] === slug;
 }
+
+// ---- A brand template's own picture (Prompt 54) ------------------------------------------------------------------------------------------
+// `t-<the template's id without tpl->-bg-<10 hex of the bytes>.<ext>`: `bg` is no client's slot, so no client's slug, whatever it is, owns such a
+// file, and a guest's picture starts g-. Deleting a template removes this file and nothing else; a client that used the look has a file of its own.
+
+/** A template's id: tpl- and lower-case words. */
+const TEMPLATE_ID = /^tpl-([a-z0-9]+(?:-[a-z0-9]+)*)$/;
+/** The only name a template's own picture is stored under. */
+export const TEMPLATE_PICTURE_NAME = /^t-([a-z0-9]+(?:-[a-z0-9]+)*)-bg-[0-9a-f]{10}\.(png|webp|jpg)$/;
+
+/** The stored name of a template's background. @param {string} templateId tpl-... @param {Uint8Array} bytes @param {string} mime */
+export function templatePictureName(templateId, bytes, mime) {
+  const match = TEMPLATE_ID.exec(templateId);
+  if (!match) throw new TypeError(`Not a template id: ${JSON.stringify(templateId)}`);
+  return `t-${match[1]}-bg-${sha256Hex(bytes).slice(0, HASH_LENGTH)}.${extensionOf(mime)}`;
+}
+
+/** Is this address the template's own upload (so it is the template's to remove)? @param {string | null | undefined} url @param {string} templateId */
+export function isTemplatePicture(url, templateId) {
+  if (!url) return false;
+  const match = TEMPLATE_PICTURE_NAME.exec(fileNameOf(url));
+  return match !== null && `tpl-${match[1]}` === templateId;
+}

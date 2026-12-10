@@ -251,10 +251,10 @@ test('Revert returns to the saved look, Reset goes to the standard blue and keep
   await expect(dialog.getByRole('radio')).toHaveCount(1);
   await expect(dialog.getByText('Kroger')).toBeVisible();
   await dialog.getByRole('radio', { name: /Kroger/ }).check();
-  await dialog.getByRole('button', { name: 'Copy colours' }).click();
+  await dialog.getByRole('button', { name: 'Copy brand' }).click();
   await expect(primary).toHaveValue('#045BCC');
   await expect(page.getByLabel('Accent (optional)')).toHaveValue('');
-  await expect(page.locator('.toast')).toContainText('Colours copied from Kroger');
+  await expect(page.locator('.toast')).toContainText('Brand copied from Kroger');
   expect((await ds.getClient('c-dominos')).theme.primary, 'nothing was saved by copying').toBe('#0B648F');
 });
 

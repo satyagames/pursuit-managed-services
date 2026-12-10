@@ -253,6 +253,21 @@ The dashboard reads totals, never answers ([RULES.md](RULES.md) has the rules):
 3. **A session's answers and the Live feed** ask the page's read check before their first request (`askRead`): a scoped role's refused read sends
    nothing, as the plain reads already did since Phase 4.
 
+## Brand templates (Prompt 54)
+
+1. **The Templates tab** (a Super admin or an Admin) reads `PMSBrandTemplates` whole, once, as it opens (`listBrandTemplates`; a site without
+   the list answers none) and orders the rows in the page, by industry and `SortOrder`. Saving a template with a new picture stores the picture
+   first (`t-<id>-bg-<hash>` in the picture library), then the item, then removes the picture it replaced. Move, Hide, Show, Duplicate and Delete
+   are one write of the list each (Duplicate also a read and a save of the picture) and one line in `PMSAuditLog`. No client is read or written.
+2. **A client's Brand screen** reads the templates only when the client's look names a source (once, to say "no longer available"), and when
+   **Use an industry template...** is opened. Choosing a look writes nothing: it fills the draft. A template's picture, if it has one, is read
+   then by its address (`readPictureBytes`, one GET); a starter's drawing is painted in the page. Either is held in the page until Save.
+3. **Save brand, after a look was applied:** the held picture is uploaded under the client's own name, as any background is; then the client's
+   item is written on the client as it is now, by `updateClientWith` for a person who may edit the brand, or by `applyClientLook` (the look's
+   columns alone, after the write guard) for one who may only apply; then one line in `PMSAuditLog`. The participant page reads the client's theme as it always did, and never a template.
+4. **Setup's Starter templates:** Check is one read of the list; Install is that read and one create for each missing look. Backup reads the
+   list with the content lists in the same request.
+
 ## How often each open page looks
 
 | Page | Every | Notes |

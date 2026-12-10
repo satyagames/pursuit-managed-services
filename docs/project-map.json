@@ -159,7 +159,7 @@
     }
   ],
   "sharePoint": {
-    "schemaVersion": 10,
+    "schemaVersion": 11,
     "lists": [
       {
         "key": "clients",
@@ -240,6 +240,11 @@
         "key": "sessionsummary",
         "title": "PMSSessionSummary",
         "purpose": "One item for each session that has ended (Prompt 21, Phase 5): its totals, written when it ends and by the dashboard's Rebuild, so that the Leadership dashboard reads one item a session and never every answer. Its numbers are the leader report's (first answers only); it holds no answer but a few Survey feedback comments."
+      },
+      {
+        "key": "brandtemplates",
+        "title": "PMSBrandTemplates",
+        "purpose": "One item for each brand template (Prompt 54): an industry look, colours and a background, that a Producer copies onto a client in Brand customization. A copy is a copy: changing or deleting a template never changes a client that used it."
       }
     ],
     "library": "PMSClientImages",

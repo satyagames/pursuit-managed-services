@@ -123,10 +123,10 @@
     }
   }
 
-  /** Back to the row's Edit button, brought into sight if the row has left the screen. */
+  /** Back to the row's Edit button (by its mark: View activities comes before it in the row), brought into sight if the row has left the screen. */
   async function toRow(id: string) {
     await tick();
-    const button = sessionsList?.querySelector<HTMLButtonElement>(`tr[data-session-id="${CSS.escape(id)}"] button`);
+    const button = sessionsList?.querySelector<HTMLButtonElement>(`tr[data-session-id="${CSS.escape(id)}"] button[data-edit-session]`);
     button?.scrollIntoView({ block: 'nearest' });
     button?.focus({ preventScroll: true });
   }
@@ -244,7 +244,7 @@
               <td><span class="chip" data-kind={row.stage === 'Live' ? 'live' : row.stage === 'Upcoming' ? 'upcoming' : row.stage === 'Ended' ? 'ended' : undefined}>{row.stage}</span></td>
               <td>{sessionTeamWords(assignments, users, row.session)}</td>
               {#if onActivities}<td class="sessions__actions"><button class="btn btn--with-icon" type="button" aria-label="View activities of {row.when}" onclick={() => onActivities(row.session.id)}>View activities<Icon name="arrow-right" size={16} /></button></td>{/if}
-              {#if mayEdit}<td class="sessions__actions"><button class="btn btn--with-icon" type="button" aria-label="Edit session {row.when}" disabled={busy} onclick={() => void openEdit(row.session)}><Icon name="pencil" size={16} />Edit</button></td>{/if}
+              {#if mayEdit}<td class="sessions__actions"><button class="btn btn--with-icon" type="button" aria-label="Edit session {row.when}" data-edit-session disabled={busy} onclick={() => void openEdit(row.session)}><Icon name="pencil" size={16} />Edit</button></td>{/if}
             </tr>
           {/each}
         </tbody>

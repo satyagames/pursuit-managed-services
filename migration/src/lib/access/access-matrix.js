@@ -15,8 +15,8 @@ export const ROLES = Object.freeze(['Super admin', 'Admin', 'Producer', 'Designe
  */
 export const ROLE_SUMMARY = Object.freeze({
   'Super admin': 'Everything, including access, settings and deleting results',
-  Admin: 'Clients, sessions and their teams; may also add people',
-  Producer: 'Runs the day: sessions, guests, QR codes, content and results',
+  Admin: 'Clients, sessions, their teams and their brand, and the brand templates; may also add people',
+  Producer: 'Runs the day: sessions, guests, QR codes, content and results; applies a brand template',
   Designer: 'The brand; may also edit activities',
   Leadership: 'Results and their exports, to read',
 });
@@ -46,6 +46,8 @@ export const ACTIONS = Object.freeze({
   'qr.manage': Object.freeze({ what: 'manage QR codes', module: 'events' }),
   'content.edit': Object.freeze({ what: 'edit activities and questions', module: 'content' }),
   'brand.edit': Object.freeze({ what: 'edit the brand', module: 'content' }),
+  'templates.manage': Object.freeze({ what: 'create or change brand templates', module: 'content' }),
+  'templates.use': Object.freeze({ what: 'apply a brand template or copy another client\'s look', module: 'content' }),
   'results.view': Object.freeze({ what: 'see results', module: 'results' }),
   'results.export': Object.freeze({ what: 'export results', module: 'results' }),
   'results.live': Object.freeze({ what: 'open the Live display', module: 'results' }),
@@ -70,7 +72,12 @@ export const MATRIX = Object.freeze({
   'guests.manage': row('yes', 'no', 'yes', 'no', 'no'),
   'qr.manage': row('yes', 'no', 'yes', 'no', 'no'),
   'content.edit': row('yes', 'no', 'yes', 'option', 'no'),
-  'brand.edit': row('yes', 'no', 'view', 'yes', 'no'),
+  // (Prompt 54, decision 3: an Admin edits a client's brand too. A Producer still only looks at it, and changes it by applying a look: templates.use.)
+  'brand.edit': row('yes', 'yes', 'view', 'yes', 'no'),
+  // (Prompt 54: the library of industry looks is kept by Super admins and Admins; everyone who works on a client's look may apply one, or copy
+  // another client's. Leadership neither. The data layer writes a client's look for templates.use through the apply path alone: guard.js `look`.)
+  'templates.manage': row('yes', 'yes', 'no', 'no', 'no'),
+  'templates.use': row('yes', 'yes', 'yes', 'yes', 'no'),
   'results.view': row('yes', 'no', 'yes', 'no', 'yes'),
   'results.export': row('yes', 'no', 'yes', 'no', 'yes'),
   'results.live': row('yes', 'no', 'yes', 'no', 'no'),
@@ -127,7 +134,9 @@ export const LIST_WRITES = Object.freeze({
   roleassignments: ops(['roles.global', 'team.assign']),
   auditlog: Object.freeze({ create: 'anyone', update: Object.freeze([]), delete: Object.freeze([]) }),
   // (Prompt 23: a guest's picture is a file of the library too: added by whoever may manage guests, removed with them or with the session's data. No new action.)
-  library: ops(['brand.edit', 'content.edit', 'guests.manage'], ['brand.edit', 'content.edit', 'guests.manage'], ['brand.edit', 'content.edit', 'guests.manage', 'results.delete']),
+  // (Prompt 54: a template's own background, templates.manage's, and the copy of a background a look brings to a client, templates.use's.)
+  library: ops(['brand.edit', 'content.edit', 'guests.manage', 'templates.manage', 'templates.use'], ['brand.edit', 'content.edit', 'guests.manage', 'templates.manage', 'templates.use'],
+    ['brand.edit', 'content.edit', 'guests.manage', 'results.delete', 'templates.manage', 'templates.use']),
   // (Prompt 21, Phase 5: a session's summary is written by whoever ends the session or rebuilds it, a Producer's or a Super admin's run of it, and deleted
   // with the session's data.)
   // (Prompt 49: an Admin who moves an ended session moves its summary's period and day with it; saveSessionSummary tries a create first.)
@@ -135,7 +144,15 @@ export const LIST_WRITES = Object.freeze({
   // (Prompt 27, Part 4: who is in PMS access managers, PMS staff and PMS leadership, and ensureuser before an add, a Super admin's alone; the guard also
   // refuses any group but those three, whose ids lib/access/site-access.js learned. A group's settings and its making stay Setup's.)
   sitegroup: ops(['roles.global'], [], ['roles.global']),
+  // (Prompt 54: the brand templates, a Super admin's and an Admin's. Setup, which installs the starter looks, has no guard.)
+  brandtemplates: ops(['templates.manage']),
 });
+
+/**
+ * Prompt 54, the apply path: the fields of a client a look brings (its theme, the version, and the older colours a save writes from the theme). A person
+ * with templates.use and no brand.edit writes these and nothing else of a client, and only through dataService.applyClientLook (guard.js `look`).
+ */
+export const LOOK_FIELDS = Object.freeze(['theme', 'themeVersion', 'primaryColor', 'secondaryColor']);
 
 /**
  * Prompt 22: the columns a list's rule above does not decide alone, by list key and field: writing one needs this action as well (for the client or

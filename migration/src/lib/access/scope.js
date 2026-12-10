@@ -16,6 +16,8 @@ export const TAB_ACTIONS = Object.freeze({
   guests: Object.freeze(['guests.manage', 'qr.manage']),
   results: Object.freeze(['results.view']),
   users: Object.freeze(['users.view']),
+  // (Prompt 54: the library of industry looks. Applying one is not here: that is a button in a client's Brand customization.)
+  templates: Object.freeze(['templates.manage']),
 });
 
 /** Whether the person's role opens the tab. @param {any} access @param {string} id @param {{ now?: Date }} [options] */

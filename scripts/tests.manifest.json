@@ -13,6 +13,7 @@
       "scripts/test-column-names.js",
       "scripts/test-schema-upgrade.js",
       "scripts/test-schema-10.js",
+      "scripts/test-schema-11.js",
       "scripts/test-list-namespace.js"
     ],
     "data": [
@@ -30,7 +31,8 @@
       "scripts/test-request-baseline.js",
       "scripts/test-polling.js",
       "scripts/test-page-watch.js",
-      "scripts/test-fake-site.js"
+      "scripts/test-fake-site.js",
+      "scripts/test-templates-data.js"
     ],
     "admin": [
       "scripts/test-admin-today.js",
@@ -103,6 +105,10 @@
     "brand": [
       "scripts/test-theme.js",
       "scripts/test-brand.js",
+      "scripts/test-brand-look.js",
+      "scripts/test-templates-list.js",
+      "scripts/test-template-starters.js",
+      "scripts/test-template-use.js",
       "scripts/test-brand-studio-view.js",
       "scripts/test-brand-studio-embedded.js",
       "scripts/test-brand-storage.js",
@@ -127,6 +133,7 @@
       "scripts/test-setup-backup.js",
       "scripts/test-setup-activity.js",
       "scripts/test-setup-own-activities.js",
+      "scripts/test-setup-starters.js",
       "scripts/test-text-limits.js",
       "scripts/test-site-access-words.js",
       "scripts/test-site-access.js",
@@ -217,6 +224,10 @@
     ],
     "test:brand": [
       "scripts/test-brand.js",
+      "scripts/test-brand-look.js",
+      "scripts/test-templates-list.js",
+      "scripts/test-template-starters.js",
+      "scripts/test-template-use.js",
       "scripts/test-brand-studio-view.js",
       "scripts/test-brand-storage.js"
     ],

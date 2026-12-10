@@ -42,6 +42,10 @@
 // and PMSGuestList gains Industry and Region (optional tags, not indexed). A site of version 9 lacks the four, and every read of those three lists
 // names them, so a page of this build stops there (PMS-LST-011) until Setup has added them.
 //
+// Schema version 11 (Prompt 54): the brand templates. One list, PMSBrandTemplates (an industry look a Producer can copy onto a client: its name in the
+// built-in Title, its industry, its place, whether it is shown, and its look as JSON), read whole and ordered in the page, so only AppId is indexed. A
+// site of version 10 lacks it; a page of this build stops there (PMS-LST-011) until Setup has made it.
+//
 // A list is its title before any prefix (the settings may put one in front, or name the list outright) and its fields: the
 // property of a record, then the internal name of the column that holds it, then its kind when it is not text: `number`,
 // `yesno`, `date`, `array` (a JSON list kept as plain text) or `object` (a JSON object kept as plain text); then `indexed` for a
@@ -52,11 +56,11 @@
 /** The column every list is keyed by: the app's own id of a record, never SharePoint's numeric ID. Indexed and unique. */
 export const ID = 'AppId';
 /**
- * The version of the lists this build is made for (Phase 10c-2b: schema v2; Phase 10i: 3; Phase 20: 4; Prompt 21: 5; Prompt 21, Phase 3: 6; Phase 4: 7; Phase 5: 8; Prompt 23: 9; Prompt 52, Phase 3: 10). The site says its own in PMSAppSettings.SchemaVersion,
+ * The version of the lists this build is made for (Phase 10c-2b: schema v2; Phase 10i: 3; Phase 20: 4; Prompt 21: 5; Prompt 21, Phase 3: 6; Phase 4: 7; Phase 5: 8; Prompt 23: 9; Prompt 52, Phase 3: 10; Prompt 54: 11). The site says its own in PMSAppSettings.SchemaVersion,
  * which Setup writes when it makes the lists, and raises once it has added what a newer version needs; a page on lists of another version stops
  * (dataService, PMS-LST-010 to 012).
  */
-export const VERSION = 10;
+export const VERSION = 11;
 /** The picture library's title before any prefix. */
 export const LIBRARY = 'PMSClientImages';
 
@@ -130,6 +134,11 @@ export const LISTS = {
     id: ID, clientId: 'ClientId indexed', period: 'Period indexed', sessionDate: 'SessionDate date', guests: 'Guests number', answers: 'Answers number',
     completed: 'Completed number', beforeCount: 'BeforeCount number', afterCount: 'AfterCount number', pairedCount: 'PairedCount number',
     meanBefore: 'MeanBefore number', meanAfter: 'MeanAfter number', summaryJson: 'SummaryJson object',
+  }),
+  // Prompt 54: an industry look a Producer can copy onto a client (lib/brand/brand-studio.js applyLookFrom). Read whole: nothing filters on it.
+  brandtemplates: list('PMSBrandTemplates', {
+    id: ID, name: 'Title', industry: 'Industry', order: 'SortOrder number', status: 'Status', theme: 'ThemeJson object', themeVersion: 'ThemeVersion number',
+    kind: 'Kind', starterKey: 'StarterKey',
   }),
 };
 

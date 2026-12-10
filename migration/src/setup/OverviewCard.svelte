@@ -8,6 +8,7 @@
   import { VERSION } from '../lib/schema/pms-schema.js';
   import { LOCK_LINE, checkSummary, liveLine, ownActivitiesLine, sizeRows, type areaStatuses } from '../lib/setup/overview.js';
   import { CHECK_OWN_ACTIVITIES } from '../lib/setup/setup-checks.js';
+  import { templatesLine } from '../lib/setup/starter-templates.js';
   import { message, page, readTheSizes, refreshOverview } from '../lib/setup/setup-state.svelte.js';
   import SetupStatus from './SetupStatus.svelte';
 
@@ -94,6 +95,7 @@
     <div><dt>Build</dt><dd data-testid="overview-build">{BUILD}</dd></div>
     <div><dt>Admins</dt><dd data-testid="overview-admins">{admins}</dd></div>
     <div><dt>Live session</dt><dd data-testid="overview-live">{live}</dd></div>
+    <div><dt>Templates</dt><dd data-testid="overview-templates">{templatesLine(page.templates)}</dd></div>
     <div><dt>{CHECK_OWN_ACTIVITIES}</dt><dd data-testid="overview-own-activities">{ownActivitiesLine(page.ownActivities)}</dd></div>
   </dl>
 

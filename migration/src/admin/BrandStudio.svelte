@@ -4,13 +4,13 @@
   import * as dataService from '../lib/data/dataService.js';
   import { effectiveSlug } from '../lib/admin/admin-clients.js';
   import { assetFileName, isOwnUpload } from '../lib/brand/asset-names.js';
-  import { measureLogo, type Prepared } from '../lib/brand/asset-image.js';
+  import { artUrl, measureLogo, preparedArt, preparedCopy, type Prepared } from '../lib/brand/asset-image.js';
   import { BRAND_SLOTS, slotSpec } from '../lib/brand/asset-specs.js';
   import type { Look } from '../lib/brand/brand-look.js';
   import { deviceById } from '../lib/brand/brand-devices.js';
   import { SCENES } from '../lib/brand/brand-sample.js';
   import {
-    OPEN_PAGES_NOTE, brandReport, changesForSave, cloneDraft, copyColoursFrom, customLook, draftFromClient, parseColour, resetColours, sameDraft,
+    OPEN_PAGES_NOTE, applyLookFrom, artLookOf, brandReport, changesForSave, cloneDraft, customLook, customised, draftFromClient, draftFromTemplate, parseColour, resetColours, sameDraft,
     type Draft, type LogoStats,
   } from '../lib/brand/brand-studio.js';
   import { motionEnabled, resolveClientTheme } from '../lib/brand/client-theme.js';
@@ -19,23 +19,44 @@
   import {
     barWords, displayUrl as display, footNote, hasAssets, lookOf, pageGradient, previewAddress, savedMessage, slotStatus,
   } from '../lib/admin/brand-studio-view.js';
+  import { INDUSTRIES, MAX_TEMPLATE_NAME, templateProblems } from '../lib/admin/templates-list.js';
+  import { saveTemplate } from '../lib/admin/templates-ops.js';
+  import { applyAuditWords, startedFromWords, useButtonLabel } from '../lib/admin/template-use.js';
+  import { can } from '../lib/access/can.js';
+  import { writeAudit } from '../lib/access/audit.js';
+  import { focusHeading } from '../lib/common/focus.js';
   import AssetUploader from './AssetUploader.svelte';
   import BrandColours from './BrandColours.svelte';
   import BrandPreviewPanel from './BrandPreviewPanel.svelte';
   import StickyBar from './ui/StickyBar.svelte';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import CopyBrandDialog from './CopyBrandDialog.svelte';
+  import UseTemplateDialog from './UseTemplateDialog.svelte';
   import MotionSwitch from './MotionSwitch.svelte';
   import Icon from './Icon.svelte';
 
   type Client = {
     id: string; name: string; slug?: string; status?: string; logoUrl?: string | null; primaryColor?: string; secondaryColor?: string;
-    theme?: unknown; themeVersion?: number;
+    theme?: unknown; themeVersion?: number; industry?: string;
   };
   type Slot = (typeof BRAND_SLOTS)[number];
 
-  let { client, clients, embedded = false, onClose = () => {}, onSaved, onToast, onDirty }: {
+  let { client, clients, embedded = false, access = null, template = null, applyOnly = false, onClose = () => {}, onSaved, onToast, onDirty }: {
+    /** The client whose look this is; in the Templates tab (`template`), the brand template instead. */
     client: Client;
+    /** The signed-in person's access: whose name an audit line carries. */
+    access?: unknown;
+    /**
+     * (Prompt 54) The screen edits a brand template, not a client: its name, industry and status, its colours, plate and background, and
+     * nothing of a client (no logo, no welcome picture, no words, no Animations, no real-device card). `templates` are all of them (a new one
+     * goes last in its industry); `fresh` is one not stored yet.
+     */
+    template?: { templates: Client[]; fresh: boolean } | null;
+    /**
+     * (Prompt 54, decision 3) A Producer's Brand: the look is changed only by using an industry template or copying another client's brand.
+     * The colours and pictures are shown and cannot be changed by hand; a save writes the look's columns alone (dataService.applyClientLook).
+     */
+    applyOnly?: boolean;
     /** Every client, to copy a look from. */
     clients: Client[];
     /**
@@ -55,7 +76,7 @@
 
   // Read once, when Brand Studio opens for this client (the screen is made afresh for each).
   function open() {
-    const base = draftFromClient(client);
+    const base = template ? draftFromTemplate(client) : draftFromClient(client);
     return { record: { ...client } as Client, saved: base, draft: cloneDraft(base) };
   }
   const first = open();
@@ -74,6 +95,12 @@
   let justSaved = $state(false);
   let conflict = $state(false);
   let copying = $state(false);
+  /** (Prompt 54) The "Use an industry template" dialog; the templates once they were read; the look just used, for the audit line of its save. */
+  let using = $state(false);
+  let templatesRead = $state<{ id: string }[] | null>(null);
+  let used: { id: string; name: string; industry: string } | null = null;
+  let useButton = $state<HTMLButtonElement>();
+  let heading = $state<HTMLElement>();
   let leaving = $state<((ok: boolean) => void) | null>(null);
   let logoStats = $state<LogoStats | null>(null);
   /** The address that shows the SAVED look on a real device, before the client is live (`index.html?preview=<id>`). */
@@ -82,22 +109,36 @@
   /** (Prompt 52, Phase 6) The editor card's two parts: the pictures, or the colours, plate, checks and Animations. */
   let part = $state<'assets' | 'appearance'>('assets');
 
-  const slug = $derived(effectiveSlug(dataService, record));
-  const dirty = $derived(!sameDraft(draft, saved) || BRAND_SLOTS.some((slot) => pending[slot] !== null));
+  /** A template's own fields (Prompt 54), and what stops its save, in words. */
+  let name = $state(first.record.name ?? '');
+  let industry = $state(first.record.industry ?? '');
+  let status = $state(first.record.status === 'Hidden' ? 'Hidden' : 'Active');
+  const slots = $derived<readonly Slot[]>(template ? ['background'] : BRAND_SLOTS);
+
+  const slug = $derived(template ? '' : effectiveSlug(dataService, record));
+  const fieldsDirty = $derived(!!template && (template.fresh || name !== (record.name ?? '') || industry !== (record.industry ?? '') || status !== (record.status === 'Hidden' ? 'Hidden' : 'Active')));
+  const dirty = $derived(fieldsDirty || !sameDraft(draft, saved) || BRAND_SLOTS.some((slot) => pending[slot] !== null));
   const report = $derived(brandReport(draft, { logo: logoStats }));
   const device = $derived(deviceById(deviceId));
   const scene = $derived(SCENES.find((entry) => entry.id === sceneId) ?? SCENES[0]);
   const gradient = $derived(pageGradient(report.theme.tokens));
   const custom = $derived(customLook(draft));
+  const mayUse = $derived(!template && can(access as never, 'templates.use', { clientId: record.id }));
+  const started = $derived(template ? '' : startedFromWords(draft.source, templatesRead));
+  const problems = $derived(template ? templateProblems({ name, industry }, report) : []);
 
   // The words are the client's own, as a participant's page resolves them.
-  const words = $derived(resolveClientTheme(record).copy);
+  const SAMPLE_CLIENT = 'Sample client';
+  const words = $derived(resolveClientTheme(template ? { name: SAMPLE_CLIENT } : record).copy);
   const look = $state<Look>({
     scene: 'welcome', clientName: '', eventTitle: '', eventSubtitle: '', welcomeLine: '', logoText: '', heroUrl: null, logoUrl: null,
     plate: 'light', backgroundUrl: null, backgroundFocus: null, motion: true,
   });
+  /** (Prompt 54) A starter look's background, drawn in code while the template stores no picture: painted for the preview. */
+  const artPicture = $derived(template && draft.art && !draft.assets.background ? artUrl(artLookOf(draft), 768, 1024) : null);
   $effect(() => {
-    Object.assign(look, lookOf({ scene: sceneId, clientName: record.name, words, draft, motion: motionEnabled(record.theme) }));
+    const shown = artPicture ? { ...draft, assets: { ...draft.assets, background: artPicture } } : draft;
+    Object.assign(look, lookOf({ scene: sceneId, clientName: template ? SAMPLE_CLIENT : record.name, words, draft: shown, motion: motionEnabled(record.theme) }));
   });
 
   // How light or dark the logo is, for the plate advice. Measured again when the logo changes.
@@ -112,7 +153,10 @@
   // ---- Leaving with unsaved changes -----------------------------------------------------------------
 
   onMount(() => {
-    void participantPageUrl().then((base) => {
+    if (template) focusHeading(heading);
+    // A look that started from a template: the templates are read once, to say when that one is no longer there. No other client reads them here.
+    if (mayUse && draft.source) void (dataService.listBrandTemplates() as Promise<{ id: string }[]>).then((rows) => { templatesRead = rows; }).catch(() => {});
+    if (!template) void participantPageUrl().then((base) => {
       deviceUrl = previewAddress(base, client.id);
     });
     const remove = setLeaveGuard(() => (dirty ? reveal().then(() => new Promise<boolean>((resolve) => { leaving = resolve; })) : true), () => dirty);
@@ -136,30 +180,32 @@
   // ---- Editing ---------------------------------------------------------------------------------------
 
   const touched = () => { justSaved = false; error = ''; };
+  /** A change of the look made by hand (a colour, the plate, the background or its focal point): a look that started from a template says so. */
+  const edited = () => { draft = customised(draft); touched(); };
 
   function setPrimary(hex: string) {
     draft.primary = hex;
     primaryTyped = null;
-    touched();
+    edited();
   }
 
   function typePrimary(value: string) {
     primaryTyped = value;
     const hex = parseColour(value);
-    if (hex) { draft.primary = hex; touched(); }
+    if (hex) { draft.primary = hex; edited(); }
   }
 
   function setAccent(hex: string | null) {
     draft.accent = hex;
     accentTyped = null;
-    touched();
+    edited();
   }
 
   function typeAccent(value: string) {
     accentTyped = value;
-    if (value.trim() === '') { draft.accent = null; touched(); return; }
+    if (value.trim() === '') { draft.accent = null; edited(); return; }
     const hex = parseColour(value);
-    if (hex) { draft.accent = hex; touched(); }
+    if (hex) { draft.accent = hex; edited(); }
   }
 
   function release(slot: Slot) {
@@ -172,14 +218,13 @@
     pending[slot] = prepared;
     draft.assets[slot] = prepared.url;
     if (slot === 'background' && !draft.focus) draft.focus = { x: 50, y: 50 };
-    touched();
+    if (slot === 'background') edited(); else touched();
   }
 
   function remove(slot: Slot) {
     release(slot);
     draft.assets[slot] = null;
-    if (slot === 'background') draft.focus = null;
-    touched();
+    if (slot === 'background') { draft.focus = null; edited(); } else touched();
   }
 
   function revert() {
@@ -197,18 +242,55 @@
     draft = { ...resetColours(draft) };
     primaryTyped = null;
     accentTyped = null;
-    touched();
+    edited();
     await tick();
     copyButton?.focus();
   }
 
-  function copyFrom(other: Client) {
-    copying = false;
-    draft = { ...copyColoursFrom(draft, other) };
+  /**
+   * Brings a look onto the draft (Prompt 54): a template's or another client's. Its background is never kept by its address: its bytes are read
+   * here and wait, like a picture just chosen, to be uploaded on Save under this client's own name. If they cannot be read, nothing changes.
+   */
+  async function bringLook(next: Draft, said: string) {
+    let prepared: Prepared | null = null;
+    if (next.copy) {
+      busy = true;
+      try {
+        prepared = 'url' in next.copy
+          ? await preparedCopy(await (dataService.readPictureBytes as (url: string) => Promise<Blob>)(next.copy.url))
+          : await preparedArt({ ...artLookOf(next), art: next.copy.art }, slotSpec('background'));
+      } catch (cause) {
+        onToast(errorText(cause, 'Could not copy the background picture.'), 'error');
+        return;
+      } finally {
+        busy = false;
+      }
+    }
+    draft = { ...next, copy: null };
+    if (prepared) {
+      release('background');
+      pending.background = prepared;
+      draft.assets.background = prepared.url;
+    }
     primaryTyped = null;
     accentTyped = null;
     touched();
-    onToast(`Colours copied from ${other.name}. Save to keep them.`, 'info');
+    onToast(said, 'info');
+  }
+
+  /** (Prompt 54) The look chosen in the dialog fills the draft; nothing is saved until Save. */
+  function useTemplate(chosen: { id: string; name: string; industry: string }, { replaceBackground }: { replaceBackground: boolean }) {
+    using = false;
+    used = chosen;
+    const next = applyLookFrom(cloneDraft(draft), chosen, { from: 'template', replaceBackground });
+    if (replaceBackground && !next.copy) release('background');
+    void bringLook(next, 'Template applied. Save to keep it.');
+  }
+
+  function copyFrom(other: Client) {
+    copying = false;
+    used = null;
+    void bringLook(applyLookFrom(cloneDraft(draft), other, { from: 'client' }), `Brand copied from ${other.name}. Save to keep it.`);
   }
 
   // ---- Save --------------------------------------------------------------------------------------------
@@ -221,6 +303,7 @@
    */
   async function save(overwrite = false) {
     if (busy || !dirty) return;
+    if (template) { await saveAsTemplate(); return; }
     busy = true;
     error = '';
     justSaved = false;
@@ -242,7 +325,7 @@
       // meanwhile, on Today or here, is kept (changesForSave carries the stored `motion` and `sample` over).
       let changes = changesForSave(fresh, next, saved);
       try {
-        await (dataService.updateClientWith as (id: string, change: (latest: Client) => Record<string, unknown>) => Promise<Client>)(record.id, (latest) => {
+        await ((applyOnly ? dataService.applyClientLook : dataService.updateClientWith) as (id: string, change: (latest: Client) => Record<string, unknown>) => Promise<Client>)(record.id, (latest) => {
           changes = changesForSave(latest, next, saved);
           return changes;
         });
@@ -259,6 +342,9 @@
         }
       }
       for (const slot of BRAND_SLOTS) release(slot);
+      // (Prompt 54) A look used from a template and now saved: one line in the audit list, which never undoes the save.
+      if (used && next.source?.templateId === used.id) await writeAudit(dataService as never, access, { action: 'template', clientId: record.id, detail: applyAuditWords(used, record) }).catch(() => {});
+      used = null;
       record = { ...fresh, ...changes };
       saved = cloneDraft(next);
       draft = cloneDraft(next);
@@ -270,6 +356,31 @@
       onToast(said.message, said.kind as 'info' | 'success');
     } catch (cause) {
       error = errorText(cause, 'Could not save this look.');
+    } finally {
+      busy = false;
+    }
+  }
+
+  /** (Prompt 54) A template's save: lib/admin/templates-ops.js (its picture under its own name, the item, the old picture away, an audit line). */
+  async function saveAsTemplate() {
+    if (!template || problems.length) return;
+    busy = true;
+    error = '';
+    justSaved = false;
+    try {
+      const written = await saveTemplate(dataService, access, {
+        record: { ...record, name, industry, status }, draft: cloneDraft(draft), picture: pending.background, templates: template.templates, fresh: template.fresh,
+      }) as Client;
+      release('background');
+      record = written;
+      saved = draftFromTemplate(written);
+      draft = cloneDraft(saved);
+      primaryTyped = null;
+      accentTyped = null;
+      onSaved(written);
+      onToast('Template saved.', 'success');
+    } catch (cause) {
+      error = errorText(cause, 'Could not save this template.');
     } finally {
       busy = false;
     }
@@ -290,8 +401,13 @@
       </div>
     {/if}
     <div class="brand__title">
-      <h2 id="brand-title">{embedded ? 'Brand customization' : `Brand Studio · ${record.name}`}</h2>
-      <p class="muted">Customize the participant experience and check it at each device size.</p>
+      {#if template}
+        <h2 id="brand-title" tabindex="-1" bind:this={heading}>{template.fresh ? 'New template' : record.name}</h2>
+        <p class="muted">A look a client's brand can start from: colours, the logo plate and a background picture. It holds no client's name, logo or words.</p>
+      {:else}
+        <h2 id="brand-title">{embedded ? 'Brand customization' : `Brand Studio · ${record.name}`}</h2>
+        <p class="muted">Customize the participant experience and check it at each device size.</p>
+      {/if}
     </div>
   </header>
 
@@ -300,17 +416,36 @@
   <div class="brand__grid">
     <div class="brand__controls">
       <div class="card brand__editor">
+        {#if template}
+          <div class="brand__fields">
+            <label class="field"><span class="field__label">Name</span>
+              <input class="input" type="text" maxlength={MAX_TEMPLATE_NAME} bind:value={name} disabled={busy} data-testid="template-name" /></label>
+            <label class="field"><span class="field__label">Industry</span>
+              <select class="select" bind:value={industry} disabled={busy} data-testid="template-industry">
+                {#if !INDUSTRIES.includes(industry)}<option value={industry}>Choose an industry</option>{/if}
+                {#each INDUSTRIES as each (each)}<option value={each}>{each}</option>{/each}
+              </select></label>
+            <label class="field"><span class="field__label">Status</span>
+              <select class="select" bind:value={status} disabled={busy} aria-describedby="template-status-help" data-testid="template-status">
+                <option value="Active">Active</option><option value="Hidden">Hidden</option>
+              </select></label>
+            <p id="template-status-help" class="muted small">Active is offered when a look is chosen for a client. Hidden is kept here and not offered. Clients that already used this look keep it either way.</p>
+          </div>
+        {/if}
         <div class="brand__parts" role="group" aria-label="Brand settings">
           <button class="btn brand__part" type="button" aria-pressed={part === 'assets'} aria-controls="brand-assets" onclick={() => { part = 'assets'; }}>Assets</button>
           <button class="btn brand__part" type="button" aria-pressed={part === 'appearance'} aria-controls="brand-appearance" onclick={() => { part = 'appearance'; }}>Appearance</button>
         </div>
 
+        {#if applyOnly}<p class="notice brand__apply-only" role="status" data-testid="apply-only">Your role changes {record.name}'s look by using an industry template or by copying another client's brand. Its colours and pictures are changed by hand by a Designer or an Admin.</p>{/if}
+        <fieldset class="brand__lock" disabled={applyOnly}>
         <section id="brand-assets" class="brand__pictures" aria-labelledby="brand-pictures" hidden={part !== 'assets'}>
           <h3 id="brand-pictures" class="sr-only">Pictures</h3>
           {#if !hasAssets(draft)}
             <div class="brand__state" data-testid="brand-no-assets"><strong>No assets uploaded</strong><span class="muted">Upload pictures below to brand the participant experience. Each is cropped and shrunk here, in your browser, and uploaded when you save.</span></div>
           {/if}
-          {#each BRAND_SLOTS as slot (slot)}
+          {#if artPicture}<p class="muted small brand__drawn" data-testid="template-drawn">This look's background is drawn from its colours. Upload a picture to use that instead.</p>{/if}
+          {#each slots as slot (slot)}
             <AssetUploader
               row
               spec={slotSpec(slot)}
@@ -320,7 +455,7 @@
               focus={slot === 'background' ? draft.focus : null}
               onpick={(prepared) => pick(slot, prepared)}
               onremove={() => remove(slot)}
-              onfocus={slot === 'background' ? (point) => { draft.focus = point; touched(); } : undefined}
+              onfocus={slot === 'background' ? (point) => { draft.focus = point; edited(); } : undefined}
             />
           {/each}
         </section>
@@ -333,20 +468,29 @@
             {draft} {primaryTyped} {accentTyped} {report} {gradient} {custom}
             onTypePrimary={typePrimary} onPrimaryBlur={() => { primaryTyped = null; }} onSetPrimary={setPrimary}
             onTypeAccent={typeAccent} onAccentBlur={() => { accentTyped = null; }} onSetAccent={setAccent}
-            onPlate={(plate) => { draft.plate = plate; touched(); }}
+            onPlate={(plate) => { draft.plate = plate; edited(); }}
           />
+          {#if !template}
           <details class="adm-fold brand__fold" data-testid="brand-motion-fold">
             <summary><Icon name="chevron-right" /><span id="brand-motion">Animations</span> <span class="adm-fold__summary">{motionEnabled(record.theme) ? 'On' : 'Off'} for participants</span></summary>
             <MotionSwitch client={record} help onSaved={(written) => { record = { ...record, theme: written.theme }; onSaved(record); }} {onToast} />
           </details>
+          {/if}
         </section>
+        </fieldset>
 
         <div class="brand__actions" role="group" aria-label="Colours">
           <div class="brand__buttons">
-            {#if custom}<button class="btn" type="button" onclick={resetToStandard} disabled={busy}>Reset to standard blue</button>{/if}
-            <button class="btn" type="button" bind:this={copyButton} onclick={() => { copying = true; }} disabled={busy}>Copy brand from another client...</button>
+            {#if custom && !applyOnly}<button class="btn" type="button" onclick={resetToStandard} disabled={busy}>Reset to standard blue</button>{/if}
+            {#if mayUse}<button class="btn" type="button" bind:this={useButton} onclick={() => { using = true; }} disabled={busy} data-testid="use-template-button">{useButtonLabel(draft.source)}</button>{/if}
+            {#if !template}<button class="btn" type="button" bind:this={copyButton} onclick={() => { copying = true; }} disabled={busy}>Copy brand from another client...</button>{/if}
           </div>
-          <p class="muted small">{footNote({ custom })}</p>
+          {#if started}<p class="small brand__started" data-testid="started-from">{started}</p>{/if}
+          {#if template}
+            {#each problems as problem (problem)}<p class="error" data-testid="template-problem">{problem}</p>{/each}
+          {:else}
+            <p class="muted small">{footNote({ custom })}</p>
+          {/if}
           {#if error}<p class="error" role="alert">{error}</p>{/if}
           {#if justSaved}<p class="notice" role="status" data-testid="saved-note">{OPEN_PAGES_NOTE}</p>{/if}
         </div>
@@ -360,22 +504,24 @@
         onDevice={(id) => { deviceId = id; }} onScene={(id) => { sceneId = id; }} onShowQr={() => void showDeviceQr()} {onToast}
       />
     </aside>
+    {#if !template}
     <div class="brand__device-slot">
       <BrandPreviewPanel part="device"
         {look} tokens={report.theme.tokens} {device} {scene} {deviceId} {sceneId} clientName={record.name} primary={draft.primary} {deviceUrl} {deviceQr}
         onDevice={(id) => { deviceId = id; }} onScene={(id) => { sceneId = id; }} onShowQr={() => void showDeviceQr()} {onToast}
       />
     </div>
+    {/if}
   </div>
   <span class="sr-only" aria-hidden="true" data-testid="brand-status">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
-  <StickyBar label="Brand" icon={dirty ? 'alert-triangle' : justSaved ? 'check-circle' : 'check'} tone={dirty ? 'warn' : 'ok'} context={barWords({ busy, dirty, saved: justSaved })}
-    primary={{ label: busy ? 'Saving...' : 'Save brand', icon: 'check', onclick: () => void save(), disabled: busy || !dirty }}
+  <StickyBar label={template ? 'Template' : 'Brand'} icon={dirty ? 'alert-triangle' : justSaved ? 'check-circle' : 'check'} tone={dirty ? 'warn' : 'ok'} context={problems[0] ?? barWords({ busy, dirty, saved: justSaved })}
+    primary={{ label: busy ? 'Saving...' : template ? 'Save template' : 'Save brand', icon: 'check', onclick: () => void save(), disabled: busy || !dirty || problems.length > 0 }}
     secondary={{ label: 'Revert to saved', icon: 'rotate-left', onclick: revert, disabled: busy || !dirty }} />
 </section>
 
 {#if leaving}
   <ConfirmDialog
-    title="Leave Brand Studio?"
+    title={template ? 'Leave this template?' : 'Leave Brand Studio?'}
     lead="You have changes that are not saved."
     points={['Leaving now discards them. Nothing has been uploaded or changed for participants.']}
     confirmLabel="Leave without saving"
@@ -397,6 +543,9 @@
   />
 {/if}
 
+{#if using}
+  <UseTemplateDialog client={record} {draft} {words} onUse={useTemplate} onRead={(rows) => { templatesRead = rows; }} onCancel={() => { using = false; void tick().then(() => useButton?.focus()); }} />
+{/if}
 {#if copying}
   <CopyBrandDialog clients={clients.filter((entry) => entry.id !== record.id)} onChoose={copyFrom} onCancel={() => { copying = false; }} />
 {/if}
@@ -438,6 +587,35 @@
     min-width: 0;
     padding: 0;
     overflow: clip;
+  }
+
+  .brand__drawn {
+    margin: 0;
+    padding: var(--adm-s3) var(--adm-s5) 0;
+  }
+
+  .brand__lock {
+    display: contents;
+  }
+
+  .brand__apply-only {
+    margin: var(--adm-s4) var(--adm-s5) 0;
+  }
+
+  .brand__started {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .brand__fields {
+    display: grid;
+    gap: var(--adm-s3);
+    padding: var(--adm-s4) var(--adm-s5);
+    border-bottom: 1px solid var(--adm-line);
+  }
+
+  .brand__fields p {
+    margin: 0;
   }
 
   .brand__parts {

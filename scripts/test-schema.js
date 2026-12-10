@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { INDUSTRIES } from '../migration/src/lib/schema/industries.js';
 import { ID, LIBRARY, LISTS } from '../migration/src/lib/schema/pms-schema.js';
 import { LIBRARY_META, LOCAL_FILE, META, columnsOf } from '../migration/src/lib/schema/pms-schema-meta.js';
 import { schemaSpecs } from '../migration/src/lib/setup/setup-checks.js';
@@ -77,6 +78,8 @@ export const PMS_TITLES = Object.freeze({
   users: 'PMSUsers', roleassignments: 'PMSRoleAssignments', auditlog: 'PMSAuditLog',
   // (Prompt 21, Phase 5: the brief's title.)
   sessionsummary: 'PMSSessionSummary',
+  // (Prompt 54.)
+  brandtemplates: 'PMSBrandTemplates',
 });
 export const PMS_LIBRARY = 'PMSClientImages';
 /** Exactly the columns a request filters on, besides AppId (what the recorded requests say: see the last test of this file). */
@@ -215,6 +218,24 @@ export const CHANGES = [
     shape.lists.visitorroster.columns.push(text('Industry', 'industry'), text('Region', 'region'));
     return shape;
   }],
+  ['(Prompt 54, v11) PMSAuditLog.Action\'s words gain template (a brand template made, changed, removed or applied to a client)', (shape) => {
+    const action = shape.lists.auditlog?.columns.find((column) => column.column === 'Action');
+    if (action) action.values = [...action.values, 'template'];
+    return shape;
+  }],
+  // (Prompt 54, Phase 1, schema version 11: the brand templates. One list; only its AppId is indexed, for the page reads it whole.)
+  ['(Prompt 54 Phase 1, v11) PMSBrandTemplates, an industry look a client\'s brand can start from: its words (Industry, Status, Kind) are text, its look is the same JSON a client keeps', (shape) => {
+    const plain = { indexed: false, unique: false, mustExist: true, required: false, format: null, values: null };
+    const text = (column, field, more = {}) => ({ column, field, kind: 'plain', type: 'Text', ...plain, ...more });
+    const number = (column, field) => ({ column, field, kind: 'plain', type: 'Number', ...plain });
+    shape.lists.brandtemplates = { title: 'PMSBrandTemplates', local: 'brandtemplates', columns: [
+      { ...text(ID, 'id'), indexed: true, unique: true, required: true }, text('Title', 'name'),
+      text('Industry', 'industry', { values: [...INDUSTRIES] }), number('SortOrder', 'order'), text('Status', 'status', { values: ['Active', 'Hidden'] }),
+      { column: 'ThemeJson', field: 'theme', kind: 'object', type: 'Note', ...plain }, number('ThemeVersion', 'themeVersion'),
+      text('Kind', 'kind', { values: ['Starter', 'Custom'] }), text('StarterKey', 'starterKey'),
+    ] };
+    return shape;
+  }],
 ];
 
 describe('the snapshot of the old schema, with this phase\'s changes, is the schema file', () => {
@@ -235,7 +256,7 @@ describe('the snapshot of the old schema, with this phase\'s changes, is the sch
   it('the titles are the ones VJR chose, the library is PMSClientImages, and the logical keys are what they were', () => {
     assert.deepEqual(Object.fromEntries(Object.entries(LISTS).map(([key, list]) => [key, list.title])), { ...PMS_TITLES, ...Object.fromEntries(Object.keys(LISTS).map((key) => [key, PMS_TITLES[key]])) });
     assert.deepEqual(Object.keys(LISTS).sort(), Object.keys(PMS_TITLES).sort());
-    assert.deepEqual(Object.keys(LISTS), [...Object.keys(snapshot.schema.lists), 'users', 'roleassignments', 'auditlog', 'sessionsummary'], 'the keys, in the order they always had, then Prompt 21\'s three and its Phase 5\'s one');
+    assert.deepEqual(Object.keys(LISTS), [...Object.keys(snapshot.schema.lists), 'users', 'roleassignments', 'auditlog', 'sessionsummary', 'brandtemplates'], 'the keys, in the order they always had, then Prompt 21\'s three, its Phase 5\'s one and Prompt 54\'s one');
     assert.equal(LIBRARY, PMS_LIBRARY);
     assert.equal(LIBRARY_META.title, LIBRARY);
   });
@@ -259,7 +280,9 @@ describe('the snapshot of the old schema, with this phase\'s changes, is the sch
     assert.deepEqual(worded, ['PMSClients.Status', 'PMSClientSessions.Status', 'PMSClientSessions.ParticipationMode', 'PMSClientSessions.ActivityFlow',
       'PMSActivities.Kind', 'PMSActivityQuestions.QuestionType', 'PMSActivityQuestions.Layout', 'PMSParticipants.JoinedVia', 'PMSVisitLog.EntryMode',
       // (Prompt 21.)
-      'PMSUsers.Status', 'PMSUsers.Source', 'PMSRoleAssignments.Role', 'PMSRoleAssignments.ScopeType', 'PMSAuditLog.Action']);
+      'PMSUsers.Status', 'PMSUsers.Source', 'PMSRoleAssignments.Role', 'PMSRoleAssignments.ScopeType', 'PMSAuditLog.Action',
+      // (Prompt 54.)
+      'PMSBrandTemplates.Industry', 'PMSBrandTemplates.Status', 'PMSBrandTemplates.Kind']);
   });
 });
 

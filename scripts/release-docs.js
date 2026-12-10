@@ -341,7 +341,7 @@ export function releaseNotes({ commit, folderName, files }) {
     '',
     '## What changed since the Prompt 21, Phase 3 build (29 Oct 2026: what each role is shown; Prompt 21, Phase 4)',
     '',
-    "- **Each role has its own menu.** A Producer sees Today, Content, Guests and QR and Results; a Designer Content; Leadership Results; an Admin Clients and People; a Super admin everything. An Admin has no Today (they plan on the client's page; a Producer starts the session).",
+    "- **Each role has its own menu.** A Producer sees Today, Content, Guests and QR and Results; a Designer Content; Leadership Results; an Admin Clients, Templates and People; a Super admin everything. An Admin has no Today (they plan on the client's page; a Producer starts the session).",
     "- **Only the places given.** Today's client and session pickers, Content's client list, Guests and QR and Results show and read only the clients and sessions a person was given, and the page asks the lists for nothing else. A client nobody was given to is seen only by Super admins and Admins.",
     "- **View only.** A view a role may look at but not change is shown with \"View only\" and its controls off: a Producer looks at the brand; a Designer looks at the activities, and edits them too when given **May also edit activities**. A role given one session only looks at the client's activities and brand.",
     "- **Survey feedback.** The question type once called \"Open text feedback\" (and \"Written answer\" in the exports) is \"Survey feedback\" everywhere it is shown; the answers already given are unchanged.",

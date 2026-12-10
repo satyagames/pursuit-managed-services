@@ -21,8 +21,11 @@ export const BUDGET = Object.freeze({
    * Prompt 47 (7 Dec 2026: Today's Client and Session listboxes), when the admin page stood at 722,668 B; the way size is measured is unchanged.
    * Raised to 830,000 B by the site owner for Prompt 52 (9 Dec 2026: the Figma admin v2 set, with Inter embedded as the admin's and Setup's face),
    * when the admin page stood at 729,071 B: Inter's four faces are about 67 KB of it (PHASE_52); the way size is measured is unchanged.
+   * PROPOSED at 840,000 B for Prompt 54 (10 Dec 2026: the Templates tab, its editor, the "Use an industry template" dialog and the eighteen
+   * starter looks, which the prompt says the admin page may grow by), when the admin page stood at 823,411 B with 6,589 B left. Every earlier
+   * raise was the site owner's: this one is for the owner to confirm (docs/REFACTOR-54.md, section 3); the way size is measured is unchanged.
    */
-  admin: 830_000,
+  admin: 840_000,
 });
 
 /**
@@ -685,6 +688,20 @@ export const PHASE_49 = Object.freeze({
  */
 export const PHASE_52 = Object.freeze({
   participantBefore: 194_196, adminBefore: 729_071, participantAllowance: 600,
+  participantAfter: 194_782, adminAfter: 823_411,
   interFacesGzipMax: 70_000,
+  participantUtilities: PHASE_11A.participantUtilities,
+});
+
+/**
+ * Prompt 54 (brand templates: industry looks a Producer can copy, docs/REFACTOR-54.md), measured from where Prompt 52 left the pages (56b94c1:
+ * participant 194,782 B, admin 823,411 B). The brief asked that the participant page not grow. It cannot stay byte for byte: every page carries
+ * lib/schema (schema 11's seventeenth list, PMSBrandTemplates, and its nine columns) and the whole data layer (the six calls of
+ * lib/data/templates.js, and the read of a picture's bytes in core.js), as it carried schema 10's names in Prompt 52. Held here at 600 B, the
+ * figure of Prompt 52, PROPOSED for the owner to confirm (docs/REFACTOR-54.md, section 3). Nothing else of the templates is on that page: not
+ * their screens, their rules, the starter looks or their words. Its Tailwind rules stay its own. The admin page is held to the 840,000 B this prompt proposes (BUDGET.admin).
+ */
+export const PHASE_54 = Object.freeze({
+  participantBefore: 194_782, adminBefore: 823_411, participantAllowance: 600,
   participantUtilities: PHASE_11A.participantUtilities,
 });

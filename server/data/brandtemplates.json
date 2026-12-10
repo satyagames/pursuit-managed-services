@@ -1,0 +1,332 @@
+[
+  {
+    "id": "tpl-consumer-bold-retail",
+    "name": "Bold Retail",
+    "industry": "Consumer",
+    "status": "Active",
+    "order": 1,
+    "kind": "Starter",
+    "starterKey": "consumer-bold-retail",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#B4232C",
+      "accent": "#F2A900",
+      "assets": {
+        "background": null
+      },
+      "art": "bands"
+    }
+  },
+  {
+    "id": "tpl-consumer-fresh-green",
+    "name": "Fresh Green",
+    "industry": "Consumer",
+    "status": "Active",
+    "order": 2,
+    "kind": "Starter",
+    "starterKey": "consumer-fresh-green",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#1B6F47",
+      "accent": "#F5C242",
+      "assets": {
+        "background": null
+      },
+      "art": "dunes"
+    }
+  },
+  {
+    "id": "tpl-consumer-midnight-drive",
+    "name": "Midnight Drive",
+    "industry": "Consumer",
+    "status": "Active",
+    "order": 3,
+    "kind": "Starter",
+    "starterKey": "consumer-midnight-drive",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#1F2A44",
+      "accent": "#E85D2F",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "arcs"
+    }
+  },
+  {
+    "id": "tpl-eri-industrial-steel",
+    "name": "Industrial Steel",
+    "industry": "Energy, Resources & Industrials",
+    "status": "Active",
+    "order": 1,
+    "kind": "Starter",
+    "starterKey": "eri-industrial-steel",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#2F4B63",
+      "accent": "#F59E0B",
+      "assets": {
+        "background": null
+      },
+      "art": "lattice"
+    }
+  },
+  {
+    "id": "tpl-eri-clean-energy",
+    "name": "Clean Energy",
+    "industry": "Energy, Resources & Industrials",
+    "status": "Active",
+    "order": 2,
+    "kind": "Starter",
+    "starterKey": "eri-clean-energy",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#0B6D7C",
+      "accent": "#92C755",
+      "assets": {
+        "background": null
+      },
+      "art": "rings"
+    }
+  },
+  {
+    "id": "tpl-eri-deep-earth",
+    "name": "Deep Earth",
+    "industry": "Energy, Resources & Industrials",
+    "status": "Active",
+    "order": 3,
+    "kind": "Starter",
+    "starterKey": "eri-deep-earth",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#3B3A36",
+      "accent": "#D98E04",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "dunes"
+    }
+  },
+  {
+    "id": "tpl-fs-trust-navy",
+    "name": "Trust Navy",
+    "industry": "Financial Services",
+    "status": "Active",
+    "order": 1,
+    "kind": "Starter",
+    "starterKey": "fs-trust-navy",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#0B3A6F",
+      "accent": "#2E9E8F",
+      "assets": {
+        "background": null
+      },
+      "art": "arcs"
+    }
+  },
+  {
+    "id": "tpl-fs-ledger-green",
+    "name": "Ledger Green",
+    "industry": "Financial Services",
+    "status": "Active",
+    "order": 2,
+    "kind": "Starter",
+    "starterKey": "fs-ledger-green",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#14634A",
+      "accent": "#CBA427",
+      "assets": {
+        "background": null
+      },
+      "art": "lattice"
+    }
+  },
+  {
+    "id": "tpl-fs-slate-capital",
+    "name": "Slate Capital",
+    "industry": "Financial Services",
+    "status": "Active",
+    "order": 3,
+    "kind": "Starter",
+    "starterKey": "fs-slate-capital",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#1E2430",
+      "accent": "#4FA3E0",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "bands"
+    }
+  },
+  {
+    "id": "tpl-gps-civic-blue",
+    "name": "Civic Blue",
+    "industry": "Government & Public Services",
+    "status": "Active",
+    "order": 1,
+    "kind": "Starter",
+    "starterKey": "gps-civic-blue",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#1F4E8C",
+      "accent": "#D6A31B",
+      "assets": {
+        "background": null
+      },
+      "art": "rings"
+    }
+  },
+  {
+    "id": "tpl-gps-public-teal",
+    "name": "Public Teal",
+    "industry": "Government & Public Services",
+    "status": "Active",
+    "order": 2,
+    "kind": "Starter",
+    "starterKey": "gps-public-teal",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#136D71",
+      "accent": "#EBA97D",
+      "assets": {
+        "background": null
+      },
+      "art": "bands"
+    }
+  },
+  {
+    "id": "tpl-gps-charcoal-service",
+    "name": "Charcoal Service",
+    "industry": "Government & Public Services",
+    "status": "Active",
+    "order": 3,
+    "kind": "Starter",
+    "starterKey": "gps-charcoal-service",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#2B323B",
+      "accent": "#6BA3D6",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "dots"
+    }
+  },
+  {
+    "id": "tpl-lshc-care-blue",
+    "name": "Care Blue",
+    "industry": "Life Sciences & Health Care",
+    "status": "Active",
+    "order": 1,
+    "kind": "Starter",
+    "starterKey": "lshc-care-blue",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#0A67A3",
+      "accent": "#31CCB9",
+      "assets": {
+        "background": null
+      },
+      "art": "dots"
+    }
+  },
+  {
+    "id": "tpl-lshc-clinical-green",
+    "name": "Clinical Green",
+    "industry": "Life Sciences & Health Care",
+    "status": "Active",
+    "order": 2,
+    "kind": "Starter",
+    "starterKey": "lshc-clinical-green",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#176E50",
+      "accent": "#85C652",
+      "assets": {
+        "background": null
+      },
+      "art": "arcs"
+    }
+  },
+  {
+    "id": "tpl-lshc-deep-science",
+    "name": "Deep Science",
+    "industry": "Life Sciences & Health Care",
+    "status": "Active",
+    "order": 3,
+    "kind": "Starter",
+    "starterKey": "lshc-deep-science",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#2A2F6B",
+      "accent": "#9B7BE0",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "rings"
+    }
+  },
+  {
+    "id": "tpl-tmt-signal-violet",
+    "name": "Signal Violet",
+    "industry": "Technology, Media & Telecommunications",
+    "status": "Active",
+    "order": 1,
+    "kind": "Starter",
+    "starterKey": "tmt-signal-violet",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#5B3FD0",
+      "accent": "#1ABDD2",
+      "assets": {
+        "background": null
+      },
+      "art": "dots"
+    }
+  },
+  {
+    "id": "tpl-tmt-electric-blue",
+    "name": "Electric Blue",
+    "industry": "Technology, Media & Telecommunications",
+    "status": "Active",
+    "order": 2,
+    "kind": "Starter",
+    "starterKey": "tmt-electric-blue",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#1457E0",
+      "accent": "#F69BC6",
+      "assets": {
+        "background": null
+      },
+      "art": "lattice"
+    }
+  },
+  {
+    "id": "tpl-tmt-night-network",
+    "name": "Night Network",
+    "industry": "Technology, Media & Telecommunications",
+    "status": "Active",
+    "order": 3,
+    "kind": "Starter",
+    "starterKey": "tmt-night-network",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#12182B",
+      "accent": "#2ED3B7",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "arcs"
+    }
+  }
+]
