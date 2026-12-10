@@ -79,7 +79,16 @@ the Live display and wall (the room's screen), the request budgets and every acc
 - **Participant page:** unchanged.
 - **Setup:** unchanged.
 
-## 6. Questions for the owner (before Phase 1)
+## 6. The owner's answers so far (10 Dec 2026)
+
+- **Status: waiting for the design.** The designer is drawing Results and People in Figma. Nothing is built until those screens arrive; this
+  plan is then checked against them, and the design wins where they differ (section 2 maps only the v2 pieces known today).
+- **Buttons:** 36 px, as on Today and Clients; the Live display keeps 44 px. D7 is amended in DECISIONS.md when Prompt 53 is built.
+- **A person:** a page of its own, as a client's workspace is.
+- **Budget:** the admin budget may rise to 840,000 B; growth is still measured and recorded at each phase.
+- **Not answered yet:** question 5 below (whether the Live display, the wall and the exports stay out of scope).
+
+## 7. Questions for the owner (asked before the design was commissioned)
 
 1. **The design.** No v2 page draws Results or People. Should the designer draw them, or should Prompt 53 build them from the v2 pieces in
    section 2, with a picture of each screen for the owner's yes before its phase is coded?
