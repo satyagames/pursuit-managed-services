@@ -123,6 +123,8 @@ Overview. The version-11 upgrade is the existing one (Show the plan, Create, Che
 8. **The browser spec of the Templates tab runs on the mocked SharePoint, not on the local server.** The local server has no sign-in: its PIN
    gives the legacy admin, who by decision 3 has no Templates tab. `scripts/migration-tests/templates.spec.ts` therefore signs in as a person of
    the lists, as `users.spec.ts` does for People.
+9. **A look with no background.** The prompt does not say what happens to a client's background when the chosen look has none. **Chosen:** the
+   client keeps its own, the dialog says so, and a **Replace background** switch (off by default) removes it instead. For the owner to confirm.
 
 ## 5. Screens (all "extended from design": Templates is not drawn in the PDF)
 
@@ -228,3 +230,69 @@ Filled in phase by phase below.
   `a11y`, `role-scoping`, `access-email` 31 of 31 with axe finding nothing on 168 screens and states; the Brand, Content, People, smoke and
   admin layout specs pass (two failed once under load and passed when run again alone: `content-brand` "another tab, Lock..." and
   `role-scoping` "a person turned off...").
+
+### Phase 4: using a template on a client
+
+- **The button.** On a client's Brand screen, beside "Copy brand from another client...": **Use an industry template...**, or **Change
+  template...** once the client's look started from one. It is there for whoever holds `templates.use` for that client (`can()`): Super admin,
+  Admin, Producer, Designer. Leadership and the PIN's legacy admin do not see it.
+- **The dialog** (`admin/UseTemplateDialog.svelte`, rules in `lib/admin/template-use.js`): the six industries as chips, opening on the client's
+  own; every Active look of the chosen one as a card (`admin/TemplateThumb.svelte`, shared with the Templates list), the client's present look
+  marked "Current"; a preview of the welcome screen with the client's own name, logo and words; the contrast report of the result; Cancel and
+  **Use this look**. With no template it says so, and that a Super admin or Admin adds them under Templates; a read that fails says so and the
+  Brand screen stays usable. The templates are read when the dialog opens, and once as the screen opens only when the client names a source
+  (for "no longer available"): a client that never used a template costs the Brand screen no read.
+- **What a look copies** (`applyLookFrom` in `lib/brand/brand-studio.js`): primary, accent, plate, background and its focal point, and the
+  source note. Never the logo, the welcome picture, the name or the words. **A look that has no background keeps the client's own**, and the
+  dialog says so; **Replace background** (off by default) is the one switch (section 3, point 9).
+- **The background is always a file of the client's own.** A template's stored picture is read and saved again under the client's own name on
+  Save; a starter's drawing is painted at the background slot's size and goes through the same preparation (`preparedArt` in
+  `lib/brand/asset-image.ts`). The template's file is never referenced by a client and never removed by a client's change.
+- **Nothing is written until Save.** The dialog fills the draft ("Template applied. Save to keep it."); Save is the Brand screen's own.
+- **A person who may apply but not edit** (a Producer): the Assets and Appearance parts are shown switched off inside one `fieldset`, with a
+  line saying why; Reset is not offered; Save goes through `dataService.applyClientLook`, which asks the write guard for the look's columns
+  alone (`guard.look`). `scripts/test-template-use.js` holds, on the mocked SharePoint, that a Producer's apply is written and that the same
+  person's hand edit of a colour, or of another client, is refused with `AccessDenied`.
+- **Started from.** Under the title: "Started from: Fresh Green (Consumer)", with "customised since" once a colour or the background was
+  changed by hand, and "(template no longer available)" when the template is gone or hidden. Copy brand from another client clears it.
+  Editing or deleting a template changes no client.
+- **The audit line.** After a save that applied a look: `Applied the template "Fresh Green" (Consumer) to Kroger`.
+- **The starters' module was written in this phase**, not in Phase 5, because the dialog and the list draw a starter's background with its
+  painter: `lib/brand/template-starters.js` (the 18 looks, six kinds of drawing, `paintArt`, `starterTemplate`, `startersToInstall`), with
+  `scripts/test-template-starters.js`. Section 6 records the colours.
+- **Pins moved on purpose.** The recorded markup of the Brand screen (`scripts/brand-studio-markup.html`) gained one element, the
+  `<fieldset class="brand__lock">` around Assets and Appearance (it lays out as if it were not there), and Svelte's block markers; no word
+  changed. The accent pin of `scripts/test-seeds.js` was **not** moved: the new components read a look's accent only through
+  `artLookOf`/`tonesOf`/`brandReport` in `lib/brand/brand-studio.js`, which the pin already names.
+- **The picture comparison of the Brand screen** (`scripts/migration-tests/design-compare.spec.ts`) passes unchanged: it opens the screen as
+  the PIN's admin, who has no template button, so there was nothing to amend.
+- **Sizes.** Participant 195,220 B, unchanged. Admin 831,194 B to 834,963 B (+3,769 B), inside the proposed 840,000 B.
+- **Checks.** `npm test` 2,875 tests, none failing; `npm run check:svelte` 599 files, no errors or warnings; `npm run docs:check` clean;
+  `npm run test:bundle` 72 pass. In Chromium: `template-use` 6 of 6 (a Producer applies and saves and the participant page shows it; a look
+  with a picture becomes a new file; the empty and failing dialog; Replace background; the 18 drawings painted at full size, each a real
+  picture under the size limit), `templates` 3 of 3, and the Brand, Content and design-compare specs: 60 of 60.
+
+## 6. The starter looks' colours
+
+Each starter passes the checks that block a template's save (`templateProblems`: every check that is not about the accent). Where the prompt's
+value failed a check it was moved the smallest step that passes, keeping its hue:
+
+| Look | The prompt's value | Adopted | Why |
+|---|---|---|---|
+| Fresh Green (Consumer) | primary `#1E7B4F` | `#1B6F47` | white words on the primary were under 4.5:1 |
+| Clean Energy (ER&I) | primary `#0C7C8C`, accent `#8BC34A` | `#0B6D7C`, `#92C755` | words on the primary; the accent against the page |
+| Ledger Green (Financial Services) | accent `#C9A227` | `#CBA427` | the accent against the page |
+| Public Teal (G&PS) | primary `#136F73`, accent `#E07B39` | `#136D71`, `#EBA97D` | words on the primary; the accent against the page |
+| Care Blue (LS&HC) | primary `#0A6AA8`, accent `#2BB3A3` | `#0A67A3`, `#31CCB9` | words on the primary; the accent against the page |
+| Clinical Green (LS&HC) | primary `#1B7F5C`, accent `#7AC143` | `#176E50`, `#85C652` | words on the primary; the accent against the page |
+| Signal Violet (TMT) | accent `#19B5C9` | `#1ABDD2` | the accent against the page |
+| Electric Blue (TMT) | accent `#F0529C` | `#F69BC6` | the accent against the page |
+
+The other ten are the prompt's values. The plates are the prompt's.
+
+**What still warns, and is for the owner.** On a light plate no accent that shows on these pages also reaches 3:1 as the ring around the logo
+plate (the report's `accent-ring` row), so on eleven of the twelve light-plate looks the page does not draw the accent ring and falls back as it
+does for any client whose accent fails that row (Trust Navy is the exception and passes). Seven looks pass everything: Midnight Drive, Deep Earth, Trust Navy,
+Slate Capital, Charcoal Service, Deep Science, Night Network. The report's advisory lines remain on Bold Retail (a primary near red), Midnight
+Drive, Public Teal and Electric Blue (an accent near red) and Night Network (a dark primary). Because of this **an accent row does not block
+Save template**; every other failing check does.

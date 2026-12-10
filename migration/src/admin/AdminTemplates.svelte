@@ -10,7 +10,7 @@
   import { focusHeading } from '../lib/common/focus.js';
   import { createLoader } from '../lib/admin/loader.svelte.js';
   import { mayLeave } from '../lib/admin/unsaved.js';
-  import { canMove, newTemplateId, sectionsOf, swatchesOf, templateHash, templateOfHash } from '../lib/admin/templates-list.js';
+  import { canMove, newTemplateId, sectionsOf, templateHash, templateOfHash } from '../lib/admin/templates-list.js';
   import { deleteTemplate, duplicateTemplate, moveTemplate, setTemplateStatus } from '../lib/admin/templates-ops.js';
   import AsyncPanel from './ui/AsyncPanel.svelte';
   import Breadcrumb from './ui/Breadcrumb.svelte';
@@ -19,6 +19,7 @@
   import BrandStudio from './BrandStudio.svelte';
   import Icon from './Icon.svelte';
   import MoreMenu from './MoreMenu.svelte';
+  import TemplateThumb from './TemplateThumb.svelte';
 
   type Template = { id: string; name: string; industry: string; status: string; order?: number; kind?: string; theme?: any; themeVersion?: number };
 
@@ -153,13 +154,9 @@
             {#if section.options.length === 0}<p class="muted small" data-testid="template-empty">No options yet</p>{/if}
             <ul class="tpl__cards">
               {#each section.options as template (template.id)}
-                {@const tones = swatchesOf(template)}
                 <li class="adm-card tpl__card" data-testid="template-card" data-id={template.id}>
                   <button class="tpl__open" type="button" onclick={() => go(template.id)} aria-label={`Edit ${template.name}${template.status === 'Hidden' ? ' (Hidden)' : ''}`}>
-                    <span class="tpl__thumb" style:background={`linear-gradient(${tones.join(', ')})`}>
-                      {#if template.theme?.assets?.background}<img src={template.theme.assets.background} alt="" loading="lazy" style:object-position={template.theme.assets.backgroundFocus ? `${template.theme.assets.backgroundFocus.x}% ${template.theme.assets.backgroundFocus.y}%` : undefined} />{/if}
-                    </span>
-                    <span class="tpl__tones" aria-hidden="true">{#each tones as tone}<span style:background={tone}></span>{/each}</span>
+                    <TemplateThumb {template} />
                   </button>
                   <div class="tpl__foot">
                     <span class="tpl__name">{template.name}</span>
@@ -226,27 +223,6 @@
     background: none;
     cursor: pointer;
     overflow: clip;
-  }
-
-  .tpl__thumb {
-    display: block;
-    aspect-ratio: 16 / 9;
-  }
-
-  .tpl__thumb img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .tpl__tones {
-    display: flex;
-    height: 0.5rem;
-  }
-
-  .tpl__tones span {
-    flex: 1;
   }
 
   .tpl__foot {

@@ -118,26 +118,36 @@ export const themeOfTemplate = (draft) => ({
 /**
  * A look brought onto a draft (Prompt 54, decisions 1, 2 and 3b), from a brand template or from another client: its colours, its plate, and its
  * background with the focal point. Never the logo, the welcome picture, the words or the name, which stay this client's. A source with no
- * background leaves this client's own where it is. A background is marked `copy`: it is shown, and the screen makes it a file of this client's
+ * background leaves this client's own where it is, unless `replaceBackground` asks for it to be taken off. A background is marked `copy`: it is shown, and the screen makes it a file of this client's
  * own before a save (a file belongs to one client; changesForSave refuses one that is still another's). From a template the draft notes where
  * it started; from a client the note is cleared. Nothing handed in is changed.
  * @param {Draft} draft @param {any} source A template or a client record.
- * @param {{ from: 'template' | 'client', now?: Date }} options
+ * @param {{ from: 'template' | 'client', now?: Date, replaceBackground?: boolean }} options
  * @returns {Draft}
  */
-export function applyLookFrom(draft, source, { from: kind, now = new Date() }) {
+export function applyLookFrom(draft, source, { from: kind, now = new Date(), replaceBackground = false }) {
   const from = kind === 'template' ? draftFromTemplate(source) : draftFromClient(source);
   const copy = from.assets.background ? { url: from.assets.background } : from.art ? { art: from.art } : null;
+  const own = replaceBackground ? null : draft.assets.background;
   return {
     ...draft,
     primary: from.primary, accent: from.accent, plate: from.plate,
-    assets: { ...draft.assets, background: copy && 'url' in copy ? copy.url : copy ? null : draft.assets.background },
-    focus: copy ? from.focus ?? { x: 50, y: 50 } : draft.focus ? { ...draft.focus } : null,
+    assets: { ...draft.assets, background: copy && 'url' in copy ? copy.url : copy ? null : own },
+    focus: copy ? from.focus ?? { x: 50, y: 50 } : own && draft.focus ? { ...draft.focus } : null,
     source: kind === 'template' ? safeSource({ templateId: source?.id, name: source?.name, industry: source?.industry, appliedAt: now.toISOString() }) : null,
     copy,
     art: null,
   };
 }
+
+/** The three tones of a draft's page, top to bottom, as a participant sees them (a card's swatches, a drawn background). @param {Draft} draft @returns {string[]} */
+export function tonesOf(draft) {
+  const { tokens } = brandReport(draft).theme;
+  return [tokens['--bg-top'], tokens['--bg-mid'], tokens['--bg-bottom']];
+}
+
+/** What a draft's drawn background is painted from (lib/brand/template-starters.js `paintArt`): its kind, the page's tones and the accent. @param {Draft} draft */
+export const artLookOf = (draft) => ({ art: draft.art ?? null, tones: tonesOf(draft), accent: draft.accent });
 
 /** A draft whose look was changed by hand: the note of its template, if it has one, says "customised since". @param {Draft} draft @returns {Draft} */
 export const customised = (draft) => (draft.source && !draft.source.customised ? { ...draft, source: { ...draft.source, customised: true } } : draft);

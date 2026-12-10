@@ -10,10 +10,10 @@ import { writeGuard } from '../migration/src/lib/access/guard.js';
 import { TAB_ACTIONS, tabAllowed } from '../migration/src/lib/access/scope.js';
 import { legacyAccess } from '../migration/src/lib/access/can.js';
 import { ADMIN_TABS, legacyTabs, tabsShown } from '../migration/src/lib/admin/tabs.js';
-import { brandReport, draftFromTemplate, themeOfTemplate } from '../migration/src/lib/brand/brand-studio.js';
+import { brandReport, draftFromTemplate, themeOfTemplate, tonesOf } from '../migration/src/lib/brand/brand-studio.js';
 import { isTemplatePicture } from '../migration/src/lib/brand/asset-names.js';
 import {
-  INDUSTRIES, SOFT_LIMIT, canMove, duplicateOf, moveChanges, newTemplateId, nextOrder, recordOf, sectionsOf, swatchesOf, templateHash, templateOfHash,
+  INDUSTRIES, SOFT_LIMIT, canMove, duplicateOf, moveChanges, newTemplateId, nextOrder, recordOf, sectionsOf, templateHash, templateOfHash,
   templateProblems,
 } from '../migration/src/lib/admin/templates-list.js';
 import { deleteTemplate, duplicateTemplate, moveTemplate, saveTemplate, setTemplateStatus } from '../migration/src/lib/admin/templates-ops.js';
@@ -69,10 +69,10 @@ describe('the list: six sections, in the order of the industries', () => {
   });
 
   it('a card shows the three tones of its page, as a participant would see them', () => {
-    const tones = swatchesOf(tpl('tpl-a', CONSUMER, 1));
+    const tones = tonesOf(draftFromTemplate(tpl('tpl-a', CONSUMER, 1)));
     assert.equal(tones.length, 3);
     for (const tone of tones) assert.match(tone, /^#[0-9A-F]{6}$/i);
-    assert.equal(swatchesOf({ theme: { primary: 'nonsense' } }).length, 3, 'a damaged look shows the standard blue, never nothing');
+    assert.equal(tonesOf(draftFromTemplate({ theme: { primary: 'nonsense' } })).length, 3, 'a damaged look shows the standard blue, never nothing');
   });
 });
 

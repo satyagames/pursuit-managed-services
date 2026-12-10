@@ -125,7 +125,7 @@ const ADDED_52 = ['scripts/test-admin-v2.js', 'scripts/test-today-day.js', 'scri
 // Prompt 52, Phase 3: schema version 10, and each session's own activities.
 const ADDED_52_3 = ['scripts/test-schema-10.js', 'scripts/test-session-activities.js', 'scripts/test-setup-own-activities.js'];
 // Prompt 54: the brand templates (schema version 11, the data calls and the roles; the later phases add theirs here).
-const ADDED_54 = ['scripts/test-schema-11.js', 'scripts/test-templates-data.js', 'scripts/test-brand-look.js', 'scripts/test-templates-list.js'];
+const ADDED_54 = ['scripts/test-schema-11.js', 'scripts/test-templates-data.js', 'scripts/test-brand-look.js', 'scripts/test-templates-list.js', 'scripts/test-template-starters.js', 'scripts/test-template-use.js'];
 
 describe('the test manifest (scripts/tests.manifest.json)', async () => {
   const { allFiles, filesFor, readManifest } = await import('./run-tests.js');

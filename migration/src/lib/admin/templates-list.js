@@ -5,8 +5,7 @@
 // (lib/schema/industries.js): one list of them, used here and by a client's Industry.
 
 import { copyTitle } from '../data/dataService.js';
-import { DEFAULT_PRIMARY, deriveTheme } from '../brand/theme.js';
-import { brandReport, draftFromTemplate, themeOfTemplate } from '../brand/brand-studio.js';
+import { themeOfTemplate } from '../brand/brand-studio.js';
 import { INDUSTRIES } from '../schema/industries.js';
 
 export { INDUSTRIES };
@@ -33,13 +32,6 @@ export function sectionsOf(templates, { activeOnly = false } = {}) {
   });
   const other = shown.filter((template) => !INDUSTRIES.includes(template.industry)).sort(byPlace);
   return [...INDUSTRIES.map((industry) => section(industry, within(shown, industry))), ...(other.length ? [section('Other', other)] : [])];
-}
-
-/** The three tones of a template's page, top to bottom, as a participant sees them. @param {any} template @returns {string[]} */
-export function swatchesOf(template) {
-  let tokens;
-  try { tokens = brandReport(draftFromTemplate(template)).theme.tokens; } catch { tokens = deriveTheme(DEFAULT_PRIMARY).tokens; }
-  return [tokens['--bg-top'], tokens['--bg-mid'], tokens['--bg-bottom']];
 }
 
 /** The place of a new option: last in its industry. @param {any[]} templates @param {string} industry */
