@@ -614,3 +614,195 @@ session to copy.
   `.brand__devices` segmented control, "Choose picture for ...", the "Not set" chips, the Colours card, the caption "Welcome on iPhone: ...",
   the level 3 "Brand · <client>"): `admin-today`, `brand-smoke`, `brand-studio-sharepoint`, `brand-studio`, `content-brand`, `line-endings`,
   `motion-switch` (now inside Appearance), `participant`, `sample-pictures` and `session` (`.spec.ts` each), checked again when Phase 8 runs them.
+
+## 20. Phase 8: the walk against the design, the specs, the gates (the record)
+
+- **Product fixes found by the specs** (each with its test, written first where it is a rule):
+  - Today's schedule and its client filter leave out an archived client's sessions, unless one is live (`daySchedule`'s `archived`,
+    `filterClients`; `scripts/test-today-day.js` "leaves out an archived client's sessions, unless one is live"). The filter lists the
+    clients by name (`today-pickers.spec.ts`).
+  - Previous sessions' links are 32 px tall (D7's least), the 4 px above them folded in so the row keeps its height.
+  - Today's side column is sticky again when it fits (`use:stickyIfFits` on `.today__side`, lost in Phase 2).
+  - The session drawer asks before it drops a change (Close, Escape, Cancel and "Change the team in Team access"): it is modal, so leaving it
+    is where the unsaved-changes guard belongs.
+  - The workspace's main column is `minmax(0, 1fr)`: Guests & QR scrolled sideways at 683 px.
+  - Brand's background row: a click on its picture sets the focal point again, as the large frame did (the number fields stay the way for a
+    keyboard); Phase 6's row had only the fields.
+  - Brand's preview stays in view beside Appearance again: the real-iPad card moved out of the sticky column into the grid's second row, under
+    the preview (`BrandPreviewPanel`'s `part`). With both cards the column was 942 px tall at 1366 × 768 and scrolled away. The stand-alone
+    markup `scripts/brand-studio-markup.html` was recorded again (`PMS_RECORD_MARKUP=1`) for this change alone: the aside ends after the
+    preview, and a `brand__device-slot` follows it.
+- **The switch's floor:** the design's switch is 48 × 24 px; the specs' target check takes 24 px for a switch (WCAG 2.5.8's floor) and 32 px
+  for every other admin control.
+- **Specs rewritten for the v2 screens** (the behaviour each pinned, in its v2 form, with a comment citing Prompt 52 and the design page or
+  the owner's decision): `today-pickers` (the strip, the schedule, its filter, the empty day, the links, the chips' contrast), `today-settings`
+  (the card does not fold; settings change before Go live, are locked while live and are read only on another day), `content-edit-in-place`
+  (the question drawer: one editor at a time is now structural), and the Today, Clients, Activities, Brand and Guests steps of
+  `admin-today`, `participant`, `review-9b`, `brand-studio`, `content-brand`, `a11y` (axe also on the four drawers), `contrast`, `keyboard`,
+  `line-endings` (Today's line is one sentence, one line), `admin-explains`, `admin-guests`, `admin-sharepoint`, `flow` and `text-limits`.
+- **Sessions own their activities (Phase 3) in the specs:** answers seeded by a spec name the session's own copies (`copyIdFor`); a fixture
+  whose session lists the client's activities and owns none (as before version 10) is edited through the client template.
+- **More product fixes from the later specs:**
+  - D7's 44 px stays where D7 keeps it: Results', People's and the Live display's own buttons (`look-surfaces.css`, after `.btn`), and
+    People's icon buttons. Phase 8a's sweep had made them 36.
+  - The Live display's step numbers: Inter's taller line box reached the ring's curve, and the green ring sat 1.8:1 behind the number's box
+    (`.step__mark` `line-height: 1`).
+  - The empty schedule's "Add a session in Clients" link is 32 px tall, as the Previous links are.
+  - Team's table scrolls sideways on a phone, so its box is a named region the keyboard can reach (`tabindex="0"`, axe's
+    scrollable-region-focusable at 390 px).
+  - The question editor's heading is an `h3` in the drawer and an `h4` inside a card (`svelte:element`): the drawer had skipped a level.
+  - The Edit guest drawer shows the guest's new picture when it is saved from inside the drawer (`withVisitor`).
+- **Session deletes (Phase 3):** deleting a session also deletes its own activities' questions and options (ids ending `~<session id>`);
+  `session-delete.spec.ts` counts them and checks that everything else, the client's template included, is unchanged.
+
+### The walk against the design (`design-compare.spec.ts`, pictures in `docs/design/REFACTOR-52-compare/`)
+
+Each JPEG puts the PDF page on the left and the built page on the right, at the design's 1,360 px, each at half size. The build runs on the
+mocked SharePoint with the sample clients, so names, dates and counts are the fixture's, not the PDF's. Pages 1, 2, 11, 16, 20, 32 and 37 are
+header strips and have no picture. Whole-page pictures are taken from the top with toasts hidden (Playwright's `style` option: the page's
+content security policy refuses an injected style tag). In a whole-page picture the sticky Save bar of Brand and the workspace's sticky
+sidebar (the viewport's height) stop where the first screen ends. In a browser they stay in view.
+
+**Fixed in the walk:**
+- Page 6: the copy toast reads "Participant link copied" with "Ready to paste and share with guests." under it (it said "Link copied").
+- Page 7: the QR dialog is "Participant QR code", with the session's name under it and the design's line, "Guests can scan this code with
+  their phone camera to join." It said "Scan to join".
+- Pages 28, 31 and 44: a confirm dialog's Delete button is the admin's danger red, #a32930 (7.0:1 with white), as the PDF's darker red. It
+  was the participant page's "wrong" red, #e00000.
+
+**Different on purpose** (each kept by an earlier decision, the owner's answers, or a feature the design does not draw):
+- Today (pages 3 to 10):
+  - The time zone is the viewer's own (India Standard Time here; the PDF's Central Time is an example).
+  - Readiness lists every check it runs (Logo, Staff mode, Another client on this date), each with its own action, where the PDF draws one
+    or two.
+  - The settings show a warning mark on "How people are identified" while Staff sign-in is chosen.
+  - Share session adds Room display (Copy display link, Open display), and, while live, "Live display in Results".
+  - A live session's head has End session.
+  - An ended session has Reopen.
+  - A past day's session that never went live is "Not run", with "This session did not go live".
+  - The empty day keeps "Add a session in Clients".
+- Pages 1 and 11 in the PDF are drawings of the earlier design, behind the strips. Nothing is built from them.
+- Clients (pages 12 to 15):
+  - The sample clients carry the "Sample content: confirm with the client team" note and Mark as confirmed (Prompt 45). The PDF's footer,
+    "Both clients confirmed on …", appears once both are confirmed.
+  - Each row keeps the "···" menu (Archive).
+  - The Add and Edit drawers keep "Participants see this name on their screens.", More details (short name, event title, subtitle), and the
+    slug locked once the client has sessions.
+- Sessions & team (pages 17 to 19):
+  - The first stat is "Past sessions".
+  - Each session row keeps Edit (Prompt 49).
+  - The Add session drawer keeps End time (owner decision 2), the period worked out from the date, and the line under Assigned team.
+  - Add team member keeps "Choose a person" (only people added under People), Admin's "(given under People)", and "Email them about this"
+    (Prompt 28).
+- Activities (pages 21 to 31):
+  - A planned session owns copies of the client's template (Phase 3), so a new session is not empty as page 21 draws it. The empty state is
+    built and shows for a client with no activities.
+  - "Save to client template" sits under the activities (owner's answer).
+  - The confidence check strip shows its "No confidence check" form for the sample session.
+  - The question drawer keeps every question type and its controls: Correct, move up and down, Remove, and Layout. The PDF draws only
+    multiple choice.
+- Brand (pages 33 to 36):
+  - The sample clients have a custom look, so Appearance opens on Colours and the checks table rather than "No custom appearance yet".
+  - The preview keeps the real participant screen.
+  - "Check it on a real iPad" and "Preview an activity in this look…" sit under the two columns (Prompt 47).
+- Guests & QR (pages 38 to 44):
+  - The head keeps Paste a list.
+  - Print QR sheet shows its count.
+  - The list keeps Refresh and the picture count.
+  - "Recent app entries" folds under the list.
+  - The "···" menu keeps Replace code and Disable. It opens upward near the foot of the window.
+  - The Guest QR dialog keeps the participant link field and Close. The PDF's "Sample code - not scannable" is the designer's placeholder.
+
+**Not built, by the owner's decision (10 Dec 2026):**
+- Pages 21 to 23 and 26 to 28 draw "Edit client details" in the workspace head on Activities only. The owner: Edit stays in the Clients
+  list, and no workspace tab carries it, because only Super admins and Admins add or edit clients (`clients.manage`, yes for those two roles
+  alone in `lib/access/access-matrix.js`).
+
+### The gates (10 Dec 2026, on c740ed4 and cc4f0f1, the pages built from them)
+
+| Gate | Result |
+|---|---|
+| `npm run check:svelte` | 591 files, 0 errors, 0 warnings |
+| `npm test` | 2,763 tests; all pass once `docs/design/REFACTOR-52-compare/` is committed (before that, the documents check finds the folder missing) |
+| `npm run test:bundle` | passes: participant 194,782 B, admin 823,411 B of 830,000 B, setup 923,512 B (gzip -9) |
+| `npm run console:errors` | the console is clean on all three pages |
+| `npm run docs:modules` | the module map is current |
+| `npm run test:refactor` | 11 of 11. The participant's four pictures matched the "before" pictures unchanged. The admin group's seven (Setup is in that group) were recorded again for this branch: v2 redraws every admin screen, and Inter (Phase 1) is Setup's face. The pictures are local (`test-results/refactor-before/`). |
+| axe | `a11y.spec.ts` passes in Chromium (the four drawers included); `admin-palette.spec.ts` passes in Chromium and WebKit |
+| `npm run test:migration`, Chromium | 809 passed, 14 failed, all known: the 11 refactor pictures the main config has none of (see TESTING.md), `results-charts-greyscale.spec.ts` and `sharepoint.spec.ts` 42 and 84 (request counts), which fail the same way before this work |
+| `npm run test:migration`, WebKit | 633 passed, 74 failed, 22 skipped. 45 sound tests, the 11 refactor pictures, brand-smoke, flow, one keyboard test and `sharepoint.spec.ts` 42 are the known list. `admin-calm` (1), `admin-related` (3) and `clients-empty-read` (3) fail the same way on 3aefb8f, before Prompt 52, built and run in WebKit. Three are timing: `art-of-the-possible` twice (each passed alone; axe read the guest screen while it faded in, and 3aefb8f did the same) and the finale's 11 s (missed by 13 ms). The last four came from this phase's specs and pass now: `design-compare` (Chromium's clipboard permission, now granted in Chromium alone), and `admin-palette` and `reflow` twice (the Guests helper took a workspace still on the page for the answer; it now waits for the redirect and the selected tab). |
+| Firefox | does not start on this machine (known) |
+
+## 21. The final report
+
+**What each phase did:**
+- **Phase 1 (52-1a to 52-1c):**
+  - The v2 palette, measured from the PDF, in `styles/admin/tokens.css`.
+  - Inter on the admin page and Setup, embedded, with no external request.
+  - Rule D7: the admin page and Setup use the design's sizes.
+  - The shell bar's pills, and the shared Drawer, Modal and Toast.
+- **Phase 2:**
+  - Today, a day at a time: the date navigator, the stats strip, the Day schedule with its client filter, readiness for the selected session
+    only, Session settings locked while live, and Share session.
+  - Clients as one card of rows, with search, two filters, the six industries, and Add and Edit client drawers.
+  - Merged to `main` by the owner (PR 16).
+- **Phase 3 (a colleague, merged here):** schema 10. Each session owns copies of its client's activities. A session has an end time, and a
+  client and a guest have an industry and a region. Setup brings an older site up.
+- **Phase 4:** Sessions & team: the workspace sidebar, counts, the live line, the session drawer with an end time, and Team access rows with
+  Add and Edit access drawers.
+- **Phase 5:** Activities for each session: the session picker (the client template last), the confidence check banner, the order card and
+  detail, the activity and question drawers, Reorder saving once, and Save to client template.
+- **Phase 6:** Brand customization: Assets and Appearance, asset rows with Saved chips, the preview card, and Contrast checks.
+- **Phase 7:** Guests & QR: the live banner, four counts, and the Guest list (search, status filter, chips). Also the guest, Paste a list and
+  QR drawers and dialog, and the "···" menu with Delete QR code.
+- **Phase 8:**
+  - Every admin button is 36 px, as D7 asks; Results', People's and the Live display's own buttons keep 44 px.
+  - The specs in their v2 form.
+  - The walk against the design (section 20), with its fixes.
+  - The gates.
+
+**Beyond the design** (kept so that nothing the page did is lost, or added by the owner's answers):
+- Every readiness check with its own action.
+- End session, Reopen, and "Not run" on Today.
+- Room display in Share session.
+- The sample-content note on Clients.
+- The "···" (Archive) on each client row.
+- More details in the client drawer.
+- Edit on each session row.
+- End time in the session drawer.
+- "Email them about this" in the team drawer.
+- Every question type in the question drawer, and Duplicate in an activity's "···" menu.
+- Save to client template.
+- The primary and accent colours, Copy brand from another client, the real-iPad card and the activity preview in Brand.
+- On Guests & QR: Paste a list, Refresh, Recent app entries, and Replace code and Disable.
+
+The full list, page by page, is in section 20.
+
+**Contrast:**
+- No colour the design writes words in is under 4.5:1 (section 3).
+- The colours under 4.5:1 are decoration only: the Deloitte green #86BC25, the amber outline #B87500, the neutral #7D8C85 and the teal
+  #0097A9.
+- Phase 8 moved a confirm dialog's Delete from the participant page's #e00000 to the admin's #a32930 (7.0:1 with white), as the PDF draws it.
+- It gave the Live display's step numbers 3:1 again under Inter.
+
+**Bundle (gzip -9), before Prompt 52 and now:**
+
+| Page | Before | Now | Change |
+|---|---|---|---|
+| participant | 194,196 B | 194,782 B | +586 B (schema 10's names, within the owner's 600 B) |
+| admin | 729,071 B | 823,411 B | +94,340 B (Inter is about 67 KB of it); 6,589 B of room under the 830,000 B budget |
+| setup | 852,597 B | 923,512 B | +70,915 B (Inter); no budget |
+
+**Tests:**
+- `npm test` grew from 2,609 to 2,763.
+- The browser counts are in the gates above.
+
+**For the owner:**
+1. Results and People are not in the v2 set. They have the v2 colours, Inter and the bar, and keep their earlier layout. Should they be
+   redrawn next?
+2. Before pushing, test on the SharePoint site: QA-TESTING.md items 466 to 474 (schema 10 and Setup's upgrade, on a copy of the live site
+   first) and 475 to 484 (the v2 admin look).
+3. Pre-existing failures, unchanged by this work, that a later prompt could take up:
+   - `sharepoint.spec.ts` 42 and 84 (request counts);
+   - `results-charts-greyscale.spec.ts`;
+   - in WebKit, `admin-calm`, `admin-related` and `clients-empty-read`.

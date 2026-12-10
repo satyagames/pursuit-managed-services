@@ -116,8 +116,10 @@ export async function chooseTab(page: Page, name: string) {
   const moved = MOVED[name];
   if (moved) {
     await page.evaluate((hash) => { window.location.hash = hash; }, moved.hash);
-    // (#guests opens the live client's; with nothing live it opens nothing, so the last client's is opened instead.)
-    if (moved.view === 'guests' && !(await page.locator('#ws-tab-guests').waitFor({ timeout: 3000 }).then(() => true, () => false))) {
+    // (#guests opens the live client's; with nothing live it opens nothing, so the last client's is opened instead. It waits for the redirect
+    // and for Guests to be the selected tab: a workspace opened before stays on the page for a moment, and in WebKit it was taken for the answer.)
+    await page.waitForFunction((hash) => window.location.hash !== hash, moved.hash, { timeout: 3000 }).catch(() => {});
+    if (moved.view === 'guests' && !(await page.locator('#ws-tab-guests[aria-selected="true"]').waitFor({ timeout: 3000 }).then(() => true, () => false))) {
       await page.evaluate(() => { window.location.hash = '#clients/@last/guests'; });
     }
     await expect(page.locator(`#ws-tab-${moved.view}`)).toHaveAttribute('aria-selected', 'true');

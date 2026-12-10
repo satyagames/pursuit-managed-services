@@ -34,9 +34,11 @@ const close = async (page: Page) => { await page.keyboard.press('Escape'); await
 test.beforeAll(async () => { await mkdir(out, { recursive: true }); });
 test.beforeEach(async ({ page }) => { await page.setViewportSize(SIZE); });
 
-test('Today (pages 3 to 10)', async ({ page, context }) => {
+test('Today (pages 3 to 10)', async ({ page, context, browserName }) => {
   test.setTimeout(90_000);
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  // (Chromium's clipboard permissions, so that Copy link says it copied, as page 6 draws it. WebKit knows no clipboard-write permission: there the
+  // page's copy may fail and say so, and a toast still shows.)
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const built = await site();
   const today = localDate();
   const day = (offset: number) => localDate(new Date(Date.now() + offset * 86_400_000));

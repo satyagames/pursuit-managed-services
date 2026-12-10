@@ -2252,8 +2252,9 @@ The record is [REFACTOR-47.md](REFACTOR-47.md); the design is pages 1 and 2 of [
   stays on while live. The one-live notice shows under the fields only when another session is live.
 - **Clients → Sessions**: Title optional (placeholder "<Client> session"), the date the next free day; status words Upcoming, Live, In progress,
   Ended (`sessionStatus`, also Previous sessions' word for a session not started); upcoming first, then the newest.
-- `scripts/test-today-sessions.js` holds the rules; `scripts/migration-tests/today-pickers.spec.ts` the fields at 1280, 1440 and 1920 px, the
-  empty state, the round trip through Clients, the links and the pill's contrast; `a11y.spec.ts` runs axe with each list open.
+- `scripts/test-today-sessions.js` holds the rules; `scripts/migration-tests/today-pickers.spec.ts` (rewritten for Prompt 52's schedule) the
+  strip, the schedule and its filter at 1280, 1440 and 1920 px, the empty day, a session added in Clients and run from Today, the links and the
+  chips' contrast; `a11y.spec.ts` runs axe with the filter open.
 
 ## Rules from Prompt 52 (the Figma admin v2 set; keep them holding)
 

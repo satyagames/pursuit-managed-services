@@ -34,7 +34,7 @@ What each gate proves, how long it takes on the development machine (a Windows l
 **Known flakes:** two tests read a record back the moment the screen says it is saved, before the write has landed, and fail now and then on this
 machine: `admin-today.spec.ts` "slugs" (3 of 3 on the untouched commit of Phase 13) and `brand-studio.spec.ts` "an answer tile's picture can be uploaded
 in Content" (7 of 9 runs on the untouched `1ab63bd`, 6 of 9 on Phase 14's branch). Neither is a regression of a change unless it fails differently. Also on
-this machine, before and after every change, in WebKit on Windows: 25 tests of `effects-audio.spec.ts`, `brand-smoke.spec.ts`, `flow.spec.ts` (a tile whose picture fails) and one `keyboard.spec.ts` test fail.
+this machine, before and after every change, in WebKit on Windows: every test of `effects-audio.spec.ts` (45 on 10 Dec 2026; this WebKit has no `OfflineAudioContext`), `brand-smoke.spec.ts`, `flow.spec.ts` (a tile whose picture fails), one `keyboard.spec.ts` test, `admin-calm.spec.ts` "the sticky bar never hides the focused field", `admin-related.spec.ts` at its three widths and the three tests of `clients-empty-read.spec.ts` fail (the last three files fail the same way on 3aefb8f, before Prompt 52). In every engine, `npm run test:migration` runs `refactor-baseline.spec.ts` without its pictures (they are `test-results/refactor-before/`, read only by `npm run test:refactor`), so its 11 tests fail there.
 
 **One browser, one file:** `npx playwright test --config migration/playwright.config.ts --project=chromium scripts/migration-tests/flow.spec.ts`
 (build the pages first: `npm run build:svelte:release`). What does not run in an engine, and why, is listed at the top of
@@ -306,10 +306,11 @@ seven sizes.
   inside Playwright's Chromium, no system tool; also `node scripts/render-pdf-pages.js <file.pdf>`) and its times to
   `test-results/report/browser.json`. Run it after touching `migration/src/lib/exports/` (`leader-report*.js`, `report-fonts.js`),
   `admin/ReportExports.svelte` or `scripts/build-report-fonts.py`, and LOOK at the pictures.
-- `scripts/migration-tests/design-compare.spec.ts` (Prompt 45) — the designer's PDF beside the built admin page at 1,360 px: render the PDF
-  first with `node scripts/render-pdf-pages.js docs/design/PMS-Admin-Updated-designs.pdf test-results/design-compare/pdf --scale 1`, then run
-  the spec (Chromium); each page's pair is `test-results/design-compare/pNN-design.png` and `pNN-page.png`, to be looked at side by side. It
-  asserts only that each screen opened. What was found is in [docs/REFACTOR-45.md](REFACTOR-45.md).
+- `scripts/migration-tests/design-compare.spec.ts` (Prompt 45; Prompt 52 for the v2 set) — the designer's PDF beside the built admin page at
+  1,360 px: render the PDF first with `node scripts/render-pdf-pages.js docs/design/PMS-Admin-v2-designs.pdf test-results/design-compare/pdf --scale 1`,
+  then run the spec (Chromium); each page's pair is `test-results/design-compare/pNN-design.png` and `pNN-page.png`. `node
+  scripts/design-compare-sheet.js` (`--from` and `--to` name other folders) puts each pair side by side, design left, into `docs/design/REFACTOR-52-compare/pNN.jpg`.
+  The spec asserts only that each screen opened. What was found is in [docs/REFACTOR-52.md](REFACTOR-52.md).
 - `npm run build:report-fonts` — `python3 scripts/build-report-fonts.py` (needs `pip install fonttools`): subsets Open Sans Regular and Bold
   for the leader report's PDF into `migration/src/assets/report-fonts/open-sans-report.js` (generated, committed, with the licence text
   beside it). Re-run only when the source TTFs or the ranges change; builds never need Python.
