@@ -45,7 +45,7 @@
 
 <SetupCard id="import-heading" title="Moving content made on another copy">
   <p class="setup-lead">
-    Puts the clients, activities, questions, answers and sessions of a seed file (made with <code>npm run export:sharepoint</code> on another copy of the
+    Puts the clients, activities, questions, answers, sessions and brand templates of a seed file (made with <code>npm run export:sharepoint</code> on another copy of the
     app) on this site where they are missing. A new site does not need it. A file's admins are left out: add admins in Admins.
   </p>
   <label class="setup-file-label" for="seed">Private seed file</label>

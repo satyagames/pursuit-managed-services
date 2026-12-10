@@ -19,7 +19,9 @@
   import ListsCard from './setup/ListsCard.svelte';
   import AdminsCard from './setup/AdminsCard.svelte';
   import SampleClientsCard from './setup/SampleClientsCard.svelte';
+  import StarterTemplatesCard from './setup/StarterTemplatesCard.svelte';
   import SelfTestCard from './setup/SelfTestCard.svelte';
+  import { STARTERS } from './lib/brand/template-starters.js';
   import MoveContentCard from './setup/MoveContentCard.svelte';
   import SessionsCard from './setup/SessionsCard.svelte';
   import ClientsCard from './setup/ClientsCard.svelte';
@@ -74,6 +76,7 @@
   const facts = $derived({
     local, blocked, version: page.version.state, check: checkFacts(), admins: page.admins ? page.admins.length : null,
     sizes: page.sizes?.lists ?? null, selfTest: page.selfTest,
+    templates: page.templates ? { ...page.templates, total: STARTERS.length } : null,
     manage: { allowed: !blocked && manageGate({ local, owner: page.owner }).allowed, read: sessionsRead, clients: clientsRead, orphans, backup: page.backupAt !== null, activity: page.activity.length, without: page.ownActivities?.count ?? null },
   });
   const statuses = $derived(areaStatuses(facts));
@@ -128,6 +131,7 @@
         <ListsCard {local} {blocked} {titles} />
         <AdminsCard {local} {blocked} folder={folderPath} />
         <SampleClientsCard siteUrl={found.settings?.siteUrl ? String(found.settings.siteUrl) : null} />
+        <StarterTemplatesCard {blocked} />
         <SelfTestCard {blocked} {named} />
         {#if !local}
           <SetupCard id="where-heading" title="Where the lists are">

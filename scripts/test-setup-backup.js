@@ -16,7 +16,8 @@ import { importSeed } from '../migration/src/lib/setup/setup-import.js';
 import { createSharePointFake } from './sharepoint-fake.js';
 
 const realFetch = globalThis.fetch;
-const CONTENT = ['clients', 'sections', 'questions', 'options', 'sessions'];
+// (Prompt 54, Phase 5: and the brand templates, which the import puts back as well; scripts/test-setup-starters.js holds their round trip.)
+const CONTENT = ['clients', 'sections', 'questions', 'options', 'sessions', 'brandtemplates'];
 
 describe('the backup file, as plain rules (Prompt 50, Phase D)', () => {
   it('is named for the site and the minute it was taken', () => {

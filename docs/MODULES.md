@@ -81,16 +81,16 @@ flowchart LR
 | `migration/src/lib/results/` | Results counted and shown: the tally, the chart model (every number a chart shows), the palette, the figure on paper, names, the takeaways, where a tooltip goes. | 21 |
 | `migration/src/lib/schema/` | The lists and columns: `pms-schema.js`, the names every page carries, and `pms-schema-meta.js`, everything else about them (Setup, the tests and the generators only). | 4 |
 | `migration/src/lib/settings/` | How a page starts: the browser check, where its settings come from (`pms-config.txt`, the build, its address), which site and lists are its own, and the stop screen. | 8 |
-| `migration/src/lib/setup/` | The Setup page's own modules: the plan and Create, Mark the site as ready, the admins, the seed-file import, the sample clients and their pictures, the self-test's probes. | 27 |
+| `migration/src/lib/setup/` | The Setup page's own modules: the plan and Create, Mark the site as ready, the admins, the seed-file import, the sample clients and their pictures, the self-test's probes. | 28 |
 | `migration/src/pager/` | The pager: one question per screen, its answers, and an activity's completion screen. | 5 |
 | `migration/src/preview/` | The one door through which the admin page shows the participant's own screens and pieces (Brand Studio's preview, the activity preview, a guest's avatar): `index.ts`, re-exports only (Prompt 44). | 1 |
 | `migration/src/routes/` | The participant page's screens: Welcome, the Activities hub, the quiz route, the finale, "not live", the preview, and the old addresses that redirect. | 10 |
-| `migration/src/setup/` | Setup's pieces (Svelte): the copy panel, where the lists are, the plan view, and the sample pictures as data. | 28 |
+| `migration/src/setup/` | Setup's pieces (Svelte): the copy panel, where the lists are, the plan view, and the sample pictures as data. | 29 |
 | `migration/src/unsupported/` | The "needs a recent browser" notice: a page and an ES5 check, put into each HTML shell at build time. | 1 |
-| `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 211 |
+| `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 212 |
 | `scripts/admin-today/` | The parts of `scripts/test-admin-today.js`, by theme (Prompt 51, Phase F): its harness (`fixtures.js`), the rules, the requests on the mocked SharePoint and on the local server. That file runs them in one process, in this order. | 4 |
 | `scripts/local-site/` | The local PCOE stand-in (`npm run local:site`), its scenarios and VJR's dummy dataset, the screenshot harness and the measurements. | 11 |
-| `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 117 |
+| `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 118 |
 | `scripts/participant-storage/` | The parts of `scripts/test-participant-storage.js`, by theme (Prompt 51, Phase F): its harness (`fixtures.js`), the request budgets, races and resume, the adapters, the site checks, Phase 9a and later fixes. That file runs them in one process, in this order. | 7 |
 | `scripts/rehearsal-tests/` | The rehearsal of RUNBOOK.md on the mock with a package's own pages (`npm run test:rehearsal`). | 1 |
 | `scripts/schema-baseline/` | The schema as it was before Phase 10c-2b, and the scripts that translated the request baselines (each baseline names the one that touched it). | 14 |
@@ -196,8 +196,8 @@ The admin page's rules and data: Today, Clients, Content, Guests and QR, Results
 A client's look: deriving a readable theme from a colour, the stored theme, Brand Studio's rules, picture slots, cropping, compressing and naming.
 
 - **Imports from:** `lib/common`, `lib/data`, `lib/participant`, `lib/schema`
-- **Imported by:** `lib/admin`, `lib/data`, `lib/exports`, `lib/participant`, `lib/setup`, `src/admin`, `src/components`, `src/dev`
-- **Node suites that import it:** `test-admin-look.js`, `test-admin-palette.js`, `test-admin-today.js`, `test-brand-look.js`, `test-brand-storage.js`, `test-brand-view.js`, `test-brand.js`, `test-guest-picture.js`, `test-hub-look.js`, `test-live-view.js`, `test-motion-switch.js`, `test-participant-contrast.js`, `test-results-palette.js`, `test-review-9b.js`, `test-sample-pictures.js`, `test-schema-11.js`, `test-seeds.js`, `test-sharepoint.js`, `test-template-starters.js`, `test-template-use.js`, `test-templates-data.js`, `test-templates-list.js`, `test-theme.js`
+- **Imported by:** `lib/admin`, `lib/data`, `lib/exports`, `lib/participant`, `lib/setup`, `src`, `src/admin`, `src/components`, `src/dev`, `src/setup`
+- **Node suites that import it:** `test-admin-look.js`, `test-admin-palette.js`, `test-admin-today.js`, `test-brand-look.js`, `test-brand-storage.js`, `test-brand-view.js`, `test-brand.js`, `test-guest-picture.js`, `test-hub-look.js`, `test-live-view.js`, `test-motion-switch.js`, `test-participant-contrast.js`, `test-results-palette.js`, `test-review-9b.js`, `test-sample-pictures.js`, `test-schema-11.js`, `test-seeds.js`, `test-setup-starters.js`, `test-sharepoint.js`, `test-template-starters.js`, `test-template-use.js`, `test-templates-data.js`, `test-templates-list.js`, `test-theme.js`
 
 | Module | What it is (its header) | Exports |
 |---|---|---|
@@ -410,7 +410,7 @@ The lists and columns: `pms-schema.js`, the names every page carries, and `pms-s
 
 - **Imports from:** nothing of the app
 - **Imported by:** `lib/access`, `lib/admin`, `lib/brand`, `lib/data`, `lib/results`, `lib/setup`, `server`, `src/admin`, `src/setup`
-- **Node suites that import it:** `test-access.js`, `test-aop-editor.js`, `test-bundle-budget.js`, `test-column-names.js`, `test-confidence-check.js`, `test-fake-site.js`, `test-guest-group.js`, `test-guest-picture.js`, `test-lists-reference.js`, `test-motion-plan.js`, `test-named-reads.js`, `test-paging.js`, `test-provision-prefix.js`, `test-provision.js`, `test-release-docs.js`, `test-request-baseline.js`, `test-schema-10.js`, `test-schema-11.js`, `test-schema-upgrade.js`, `test-schema-version.js`, `test-schema.js`, `test-session-delete.js`, `test-sessions-plan.js`, `test-setup-admins.js`, `test-setup-orphans.js`, `test-setup-pins.js`, `test-sharepoint.js`, `test-shown-names.js`, `test-sign-in-again.js`, `test-site-ready.js`, `test-site-sync.js`, `test-template-starters.js`, `test-template-use.js`, `test-text-limits.js`
+- **Node suites that import it:** `test-access.js`, `test-aop-editor.js`, `test-bundle-budget.js`, `test-column-names.js`, `test-confidence-check.js`, `test-fake-site.js`, `test-guest-group.js`, `test-guest-picture.js`, `test-lists-reference.js`, `test-motion-plan.js`, `test-named-reads.js`, `test-paging.js`, `test-provision-prefix.js`, `test-provision.js`, `test-release-docs.js`, `test-request-baseline.js`, `test-schema-10.js`, `test-schema-11.js`, `test-schema-upgrade.js`, `test-schema-version.js`, `test-schema.js`, `test-session-delete.js`, `test-sessions-plan.js`, `test-setup-admins.js`, `test-setup-orphans.js`, `test-setup-pins.js`, `test-setup-starters.js`, `test-sharepoint.js`, `test-shown-names.js`, `test-sign-in-again.js`, `test-site-ready.js`, `test-site-sync.js`, `test-template-starters.js`, `test-template-use.js`, `test-text-limits.js`
 
 | Module | What it is (its header) | Exports |
 |---|---|---|
@@ -444,7 +444,7 @@ The Setup page's own modules: the plan and Create, Mark the site as ready, the a
 
 - **Imports from:** `lib/access`, `lib/admin`, `lib/brand`, `lib/common`, `lib/data`, `lib/participant`, `lib/schema`, `lib/settings`, `src/setup`
 - **Imported by:** `src`, `src/dev`, `src/setup`
-- **Node suites that import it:** `test-admin-content.js`, `test-admin-today.js`, `test-brand-storage.js`, `test-brand.js`, `test-bundle-budget.js`, `test-column-names.js`, `test-confidence-check.js`, `test-duplicates.js`, `test-fewer-calls.js`, `test-hardening.js`, `test-list-namespace.js`, `test-live-display.js`, `test-named-reads.js`, `test-participant-storage.js`, `test-participant-waits.js`, `test-provision-prefix.js`, `test-provision.js`, `test-review-9b.js`, `test-sample-pictures.js`, `test-schema-upgrade.js`, `test-schema.js`, `test-seeds.js`, `test-session-delete.js`, `test-session-edit.js`, `test-session-end.js`, `test-sessions-plan.js`, `test-setup-activity.js`, `test-setup-admins.js`, `test-setup-backup.js`, `test-setup-clients.js`, `test-setup-deployment.js`, `test-setup-destructive.js`, `test-setup-orphans.js`, `test-setup-overview.js`, `test-setup-own-activities.js`, `test-setup-pins.js`, `test-setup-sessions.js`, `test-sharepoint.js`, `test-sign-in-again.js`, `test-site-access.js`, `test-site-ready.js`, `test-site-sync.js`, `test-team-access.js`, `test-text-limits.js`
+- **Node suites that import it:** `test-admin-content.js`, `test-admin-today.js`, `test-brand-storage.js`, `test-brand.js`, `test-bundle-budget.js`, `test-column-names.js`, `test-confidence-check.js`, `test-duplicates.js`, `test-fewer-calls.js`, `test-hardening.js`, `test-list-namespace.js`, `test-live-display.js`, `test-named-reads.js`, `test-participant-storage.js`, `test-participant-waits.js`, `test-provision-prefix.js`, `test-provision.js`, `test-review-9b.js`, `test-sample-pictures.js`, `test-schema-upgrade.js`, `test-schema.js`, `test-seeds.js`, `test-session-delete.js`, `test-session-edit.js`, `test-session-end.js`, `test-sessions-plan.js`, `test-setup-activity.js`, `test-setup-admins.js`, `test-setup-backup.js`, `test-setup-clients.js`, `test-setup-deployment.js`, `test-setup-destructive.js`, `test-setup-orphans.js`, `test-setup-overview.js`, `test-setup-own-activities.js`, `test-setup-pins.js`, `test-setup-sessions.js`, `test-setup-starters.js`, `test-sharepoint.js`, `test-sign-in-again.js`, `test-site-access.js`, `test-site-ready.js`, `test-site-sync.js`, `test-team-access.js`, `test-text-limits.js`
 
 | Module | What it is (its header) | Exports |
 |---|---|---|
@@ -474,7 +474,8 @@ The Setup page's own modules: the plan and Create, Mark the site as ready, the a
 | `setup-deployment.js` | What Setup says about this copy of the app (Phase 10b). | `folderOf`, `copyRows`, `waysToFix`, `listRows`, `readListAddresses`, `sameListByAddress`, `configText` |
 | `setup-import.js` | Setup's import of a seed file (`npm run export:sharepoint`): content made on another copy of the app, put on this site where it is missing. | `adminsInSeed`, `importSeed` |
 | `setup-state.svelte.ts` | What Setup's cards share (Prompt 50, Phase A: | `page`, `record`, `ensureOwner`, `GO_EVENT`, `goTo`, `message`, `checkFacts`, `loadAdmins`, `readVersion`, `checkLists`, `markReadyNow`, `readTheSizes`, `refreshOverview` |
-| `setupData.ts` | The Setup page's door to the data layer and to the Setup-only modules (the plan and Create, Mark the site as ready, the admins, the seed-file import, the sample clients and the self-test). | 27 exports |
+| `setupData.ts` | The Setup page's door to the data layer and to the Setup-only modules (the plan and Create, Mark the site as ready, the admins, the seed-file import, the sample clients and the self-test). | 29 exports |
+| `starter-templates.js` | Setup's Starter templates (Prompt 54, Phase 5), as plain rules over the data layer's own calls: | `STARTER_TEMPLATES`, `readStarters`, `installStarters`, `templatesLine`, `installsWithCreate` |
 
 ## Pages and their entries
 

@@ -2,7 +2,8 @@
   // Setup's Lists card (moved out of SetupApp.svelte by Prompt 50, its words and ids as they were): the version of the lists, Show the plan, Create
   // (which only adds), Check Lists and Mark the site as ready, with what the check found and what to fix.
   import SetupCard from './SetupCard.svelte';
-  import { createFromPlan, planSite, replan, type CreateResult, type SiteRead, type SitePlan } from '../lib/setup/setupData.js';
+  import { createFromPlan, installStarterTemplates, planSite, replan, type CreateResult, type SiteRead, type SitePlan } from '../lib/setup/setupData.js';
+  import { STARTER_TEMPLATES, installsWithCreate } from '../lib/setup/starter-templates.js';
   import { BUSY_LISTS } from '../lib/setup/provision.js';
   import { checkLists, markReadyNow, message, page, record } from '../lib/setup/setup-state.svelte.js';
   import PlanView from './PlanView.svelte';
@@ -17,6 +18,9 @@
   // Version history off on the four busy lists (schema v2 change 8): only if the organisation's policy allows, so unticked unless the deployer ticks it.
   let versioning = $state(false);
   const busyTitles = $derived(titles ? BUSY_LISTS.map((key) => titles[key]) : []);
+  // (Prompt 54) When Create makes the templates list (a new site, or the upgrade to version 11), the starter looks follow it, unless unticked.
+  let withStarters = $state(true);
+  let startersStatus = $state('');
   // Create: what it is doing, and what it did.
   let progress = $state('');
   let created = $state<CreateResult | null>(null);
@@ -63,13 +67,29 @@
     page.readied = null;
     try {
       const planned = plan.summary;
+      const starters = installsWithCreate(plan, withStarters);
+      startersStatus = '';
       created = await createFromPlan(plan, (line) => { progress = line; });
       record('Create', created.ok ? `Created ${planned}. ${progress}` : progress, created.ok ? 'ok' : 'stopped');
       await readPlan(created.ok ? 'The site was read again after Create.' : 'The site was read again after Create stopped.');
       // A clean Create marks the site as ready by itself; the check decides, as it does for the button.
       if (created.ok) await markReadyNow();
+      if (created.ok && starters && (page.readied as { ready: boolean } | null)?.ready) await installTheStarters();
     } finally {
       page.busy = false;
+    }
+  }
+
+  /** The starter looks, after a clean Create that made their list and a site marked ready: what is missing is added, and it is said. */
+  async function installTheStarters() {
+    try {
+      const done = await installStarterTemplates(null, () => {});
+      startersStatus = `${STARTER_TEMPLATES.title}: ${done.words}`;
+      record(STARTER_TEMPLATES.title, done.words, done.state === 'done' ? 'ok' : 'stopped');
+      if (done.state !== 'no-list') page.templates = { state: 'read', present: done.present + done.added, custom: done.custom };
+    } catch (cause) {
+      startersStatus = `${STARTER_TEMPLATES.title} could not be installed: ${message(cause)} Install them from ${STARTER_TEMPLATES.title}, below.`;
+      record(STARTER_TEMPLATES.title, startersStatus, 'failed');
     }
   }
 
@@ -107,11 +127,16 @@
       <input type="checkbox" checked={versioning} onchange={chooseVersioning} disabled={page.busy || blocked} />
       Turn off version history on {busyTitles.slice(0, -1).join(', ')} and {busyTitles.at(-1)} (if your organisation's policy allows)
     </label>
+    <label class="setup-check">
+      <input type="checkbox" bind:checked={withStarters} disabled={page.busy || blocked} data-testid="create-starters" />
+      Install the starter templates when Create makes the templates list (a look that is already there is never changed)
+    </label>
   {/if}
   <button class="btn btn--primary" type="button" onclick={() => void createLists()} disabled={page.busy || blocked || local || !plan || plan.empty}>
     {page.busy && progress && !created ? 'Creating...' : 'Create'}
   </button>
   {#if progress}<SetupStatus text={progress} kind={created ? (created.ok ? 'success' : 'error') : 'info'} testid="create-progress" />{/if}
+  {#if startersStatus}<SetupStatus text={startersStatus} kind={kindOf(startersStatus)} testid="create-starters-status" />{/if}
   {#if created?.failure}
     <p data-testid="create-made">{created.failure.created}</p>
     <p class="muted small" data-testid="create-technical">Technical: {created.failure.technical}</p>

@@ -133,6 +133,7 @@
       "scripts/test-setup-backup.js",
       "scripts/test-setup-activity.js",
       "scripts/test-setup-own-activities.js",
+      "scripts/test-setup-starters.js",
       "scripts/test-text-limits.js",
       "scripts/test-site-access-words.js",
       "scripts/test-site-access.js",

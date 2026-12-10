@@ -146,7 +146,7 @@
     <AsyncPanel {loader} label="Loading templates...">
       {#snippet content()}
         {#if asked.id}<p class="notice" role="status" data-testid="template-gone">That template is no longer there. It may have been deleted.</p>{/if}
-        {#if templates.length === 0}<p class="muted" data-testid="templates-none">No templates yet. Add an option under an industry to begin.</p>{/if}
+        {#if templates.length === 0}<p class="muted" data-testid="templates-none">No templates yet. Add an option under an industry to begin, or install the starter looks from the Setup page (Starter templates).</p>{/if}
         {#each sections as section (section.industry)}
           <section class="tpl__section" aria-labelledby={`tpl-${slugOf(section.industry)}`} data-testid="template-section">
             <h3 id={`tpl-${slugOf(section.industry)}`}>{section.industry}</h3>

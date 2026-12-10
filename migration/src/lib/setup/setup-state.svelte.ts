@@ -38,6 +38,8 @@ export const page = $state({
   backupAt: null as string | null,
   /** The health check "Sessions without their own activities", once Sessions' own activities has checked (Prompt 52, Phase 3), or null. */
   ownActivities: null as { ok: boolean; count: number; names: string[]; words: string; todo: string } | null,
+  /** The starter templates as Check or Install last found them (Prompt 54, lib/setup/starter-templates.js), or null. */
+  templates: null as { state: string; present: number; custom: number } | null,
   /** What this page did in this visit, newest first (lib/setup/activity.js). */
   activity: [] as Entry[],
 });

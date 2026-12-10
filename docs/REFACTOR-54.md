@@ -113,8 +113,9 @@ starter's colours pass `brandReport`.
 
 A card **Starter templates** in the Set up group: Check (dry run: what is present, what is missing, nothing written), Install (idempotent by
 `StarterKey`; an existing starter, edited or not, is never written over), and the health line "Templates: 18 starter looks present, N custom" on
-Overview. The version-11 upgrade is the existing one (Show the plan, Create, Check Lists, Mark ready); Backup covers the new list because it reads
-`LISTS`. `server/data/` gains the 18 starters for `npm run dev`.
+Overview. The version-11 upgrade is the existing one (Show the plan, Create, Check Lists, Mark ready), and a ticked box on Create installs the
+starters after it when the plan made the templates list. Backup holds the new list (one key more in `BACKUP_LISTS.content`) and Moving content
+puts it back. `server/data/` gains the 18 starters for `npm run dev`.
 
 7. **The admin page does not fit its 830,000 B budget with this prompt.** It stood at 823,411 B, 6,589 B under, and the Templates tab alone is
    5,745 B. The prompt says the admin page may grow, with the number recorded; every earlier raise of `BUDGET.admin` was the owner's. **Chosen:**
@@ -271,6 +272,39 @@ Filled in phase by phase below.
   `npm run test:bundle` 72 pass. In Chromium: `template-use` 6 of 6 (a Producer applies and saves and the participant page shows it; a look
   with a picture becomes a new file; the empty and failing dialog; Replace background; the 18 drawings painted at full size, each a real
   picture under the size limit), `templates` 3 of 3, and the Brand, Content and design-compare specs: 60 of 60.
+
+### Phase 5: Setup and the starter looks
+
+- **Setup's card** (`setup/StarterTemplatesCard.svelte`, rules in `lib/setup/starter-templates.js`), in the Set up group after Sample clients:
+  **Check** reads the templates once, writes nothing and lists what Install would add ("18 looks, 18 new: Install would add 18 starter looks.
+  Nothing was changed."); **Install starter templates** adds each look whose `StarterKey` no template carries and never writes to one that is
+  there, however an admin changed or hid it ("18 looks, 0 new: every starter look is here already. Nothing was changed." on a second run). A look
+  someone else added a moment ago (409) counts as here; a write that fails stops the run, says how far it got, and running it again carries on.
+  A site whose templates list is not made is told to Show the plan and Create. Each run is a line of Setup's Activity record.
+- **The Overview** gains the line **Templates**: "18 starter looks present, N custom" ("16 of 18 ..." when some are missing), once Check or
+  Install has run; before that it says how to read it. The page asks nothing more as it opens. The rail's word for the area is Optional, Ready
+  once all 18 are found, Needs attention when the list is not made.
+- **The upgrade to version 11.** Show the plan names the one new list, Create makes it and Mark the site as ready raises the version, as for
+  every earlier version. Create has a box, ticked by default: "Install the starter templates when Create makes the templates list". It acts
+  **only when the plan itself makes that list** (a new site, or this upgrade), and only after the site was marked ready; a later Create, for a
+  column, never brings back a starter the owner removed (`installsWithCreate`).
+- **Backup and Moving content.** A backup holds the templates with the content (`BACKUP_LISTS.content`), and Moving content puts back those
+  that are missing and changes none that is there; a seed file from before version 11, which has none, is accepted as before.
+  `npm run export:sharepoint` exports them too. A template's picture is an address in the file, as a client's is: the file itself is not moved.
+- **The local data.** `server/data/brandtemplates.json` holds the 18 starters exactly as Install writes them (a test compares them), so
+  `npm run dev` opens on a full library. The Templates screen's empty state now also says where the starters come from.
+- **Correction to the plan.** Section 4.7 first said Backup covered the new list because it read `LISTS`; it reads its own list of keys
+  (`lib/setup/backup.js`), so the key was added there and to the import.
+- **Pins moved on purpose, each with a note:** the Set up group's titles and a ready site's words in `scripts/test-setup-overview.js`; the lists
+  a backup holds in `scripts/test-setup-backup.js` and `scripts/migration-tests/setup-manage-backup.spec.ts` (and its line, which now counts
+  "0 templates"); the order of Setup's headings in `scripts/migration-tests/setup-provision.spec.ts`. The words of the Backup and Moving content
+  cards now name the brand templates.
+- **Tests, written first and seen failing:** `scripts/test-setup-starters.js` (12: Check, Install, the second run, an edited, hidden, deleted
+  and custom look, 409, a failed write, the Overview's line, the upgrade from version 10 on the mocked SharePoint, the backup round trip, an
+  older seed file, the rail, the local data) and `scripts/migration-tests/setup-starters.spec.ts` (3, in the built page, with axe).
+- **Sizes.** Participant 195,220 B, unchanged. Admin 834,988 B. Setup 924,906 B to 927,571 B (it has no budget).
+- **Checks.** `npm test` 2,887 tests, none failing; `npm run check:svelte` 601 files, no errors or warnings; `npm run docs:check` clean;
+  `npm run test:bundle` 72 pass. In Chromium: every Setup spec, 69 of 69.
 
 ## 6. The starter looks' colours
 

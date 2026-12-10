@@ -4,7 +4,7 @@ import path from 'node:path';
 if (process.env.SP_SITE_URL) throw new Error('Unset SP_SITE_URL before exporting local starter content.');
 const { read } = await import('../server/store.js');
 const data = {};
-for (const list of ['clients', 'sections', 'questions', 'options', 'sessions', 'adminusers']) {
+for (const list of ['clients', 'sections', 'questions', 'options', 'sessions', 'brandtemplates', 'adminusers']) {
   data[list] = await read(list);
 }
 data.sessions = data.sessions.map((session) => ({ ...session, status: 'not-started', endedAt: null, participationMode: 'staff' }));
