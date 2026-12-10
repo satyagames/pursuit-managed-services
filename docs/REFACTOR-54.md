@@ -1,0 +1,148 @@
+# Prompt 54: brand templates (industry looks a Producer can copy)
+
+Branch `claude/fervent-clarke-bzp8xt`, from the merge of Prompt 52 (9a1722b, whose tree is `pms-52-figma-admin-v2` at 0d3ba42). This file is the
+plan (Phase 0) and, phase by phase, the record.
+
+## 1. The idea
+
+Super admins and Admins keep a library of industry brand templates: a primary colour, an optional accent, the plate and a background picture with
+its focal point, under one of Deloitte's six industries (`INDUSTRIES` in `migration/src/lib/schema/industries.js`). A Producer opens a client's
+Brand customization, chooses **Use an industry template...**, picks a look, and the client's colours and background are filled in; Save keeps it.
+A template carries no client name, no logo, no hero picture and no words.
+
+## 2. Baseline (before any change, this machine, Node 22.23)
+
+| Gate | Result |
+|---|---|
+| `npm test` | 2,763 tests, 2,762 pass, 0 fail (1 skipped) |
+| `npm run check:svelte` | 591 files, 0 errors, 0 warnings |
+| `npm run test:bundle` | 71 pass; participant 194,782 B gzip (586 B of Prompt 52's 600 B allowance used); admin 823,411 B of 830,000 B |
+| `npm run docs:check` | clean; 37 unused exports, each in the baseline |
+| `npm run test:a11y` | measured in Phase 6, with the browsers |
+
+## 3. Where the prompt and the code disagree (the code wins; each is an open question for the owner in section 9)
+
+1. **The branch.** The prompt names `pms-54-brand-templates`; this session may push only `claude/fervent-clarke-bzp8xt`, which starts from the same
+   tree. Nothing is pushed to `main`.
+2. **"The participant page is byte-pinned and unchanged" cannot hold with schema 11.** Every page carries `migration/src/lib/schema/pms-schema.js`
+   and the whole data layer (the participant page imports `dataService.js` as one object, so nothing of it is left out). A seventeenth list named
+   in the schema and its calls passed on by `dataService.js`, both of which the prompt asks for, are therefore on the participant page too, as
+   `updateSessionPlan` was in Prompt 49 (262 B) and schema 10's columns in Prompt 52 (586 B). The page stands 14 B under Prompt 52's allowance.
+   **Chosen:** keep what the participant page gains as small as it can be (one list entry, a data part of a few short calls, the theme's
+   `source` kept out of everything the page carries), measure it, and record it as `PHASE_54` with an allowance **proposed for the owner to
+   confirm**, not claimed as allowed. Its Tailwind rules stay its own.
+3. **"Reads of a version-10 site keep working until it is upgraded" cannot hold for pages of this build.** `versioned()` in
+   `migration/src/lib/data/records.js` stops every page whose lists are not exactly `VERSION` (PMS-LST-011 for an older site), as it has for every
+   version since 2. A site of version 10 therefore shows the "lists need an update" stop screen to a version-11 page until Setup has made the new
+   list and raised the version; that is the existing upgrade path and is not changed. What is kept from the prompt: the read of the templates
+   answers "no templates yet" when the list is missing (404) instead of failing the Brand screen, so a half-upgraded site cannot break Brand.
+4. **`source` is validated in `lib/brand/client-theme.js`, not `lib/brand/theme.js`.** `theme.js` is the palette maths; a stored theme's fields
+   (`safeFocus`, `safePlate`, `motionEnabled`) are validated in `client-theme.js`, where `buildClientTheme` and `reviseClientTheme` write them.
+5. **Industry is not indexed.** `scripts/test-schema.js` holds "exactly the columns a recorded request filters on are indexed", and the templates
+   are read whole in one request (tens of rows), ordered in the page. An index nothing filters on would fail that rule.
+6. **An Admin who may edit the brand also sees Activities, to read.** `contentModes` (`lib/access/scope.js`) shows both of a client's Content
+   views, read only, to any holder of a Content action on the client: so with `brand.edit` Yes an Admin sees Brand to edit and Activities to read,
+   as a Designer without the extra does. Until now "no screen shows an Admin the activities". Kept as the code's rule; listed for the owner.
+
+## 4. Design (confirmed against the code)
+
+### 4.1 Data: schema 11, one new list
+
+`PMSBrandTemplates`, key `brandtemplates`, the seventeenth list:
+
+| Field | Column | Kind | Notes |
+|---|---|---|---|
+| id | AppId | text | `tpl-<starter key>` for a starter, `tpl-<random>` for a custom one |
+| name | Title | text | the option's name ("Fresh Green") |
+| industry | Industry | text | one of `INDUSTRIES`; not indexed (3.5) |
+| order | SortOrder | number | its place within its industry |
+| status | Status | text | Active or Hidden |
+| theme | ThemeJson | object, long | primary, accent, plate?, `assets.background`, `assets.backgroundFocus`, `art?`; no copy, no logo, no hero, no tokens |
+| themeVersion | ThemeVersion | number | raised by one on every save |
+| kind | Kind | text | Starter or Custom |
+| starterKey | StarterKey | text | the starter's key; empty for Custom |
+
+`art` is the key of a background **drawn in code** (section 4.6). A template's background is its stored picture when it has one, else its drawing
+when it names one, else none.
+
+### 4.2 Pictures
+
+A template's own picture is a file of the existing library named `t-<template id without tpl->-bg-<10 hex of its bytes>.<ext>` (the rule and its
+test beside `assetFileName` in `lib/brand/asset-names.js`). No client's theme ever holds a template's address or another client's: applying or
+copying puts the **bytes** into Brand Studio's `pending.background` (a `Prepared`), and Save uploads them under the client's own slug through the
+existing path. Deleting a template removes its own file only.
+
+### 4.3 Data layer
+
+A new part of `lib/data/` for the templates (state only in `core.js`, under 600 lines), passed on by `dataService.js`: list them (one read; a
+missing list reads as none), create, update, delete, read a library picture's bytes, and `applyClientLook`, the one write of a client's theme a
+person with only `templates.use` may make. Reorder, hide and show are updates (`SortOrder`, `Status`) whose rules are plain JS in `lib/admin/`, so
+the participant page carries as little as possible. `scripts/data-surface.json` and the count in `docs/DECISIONS.md` change together.
+
+### 4.4 Access
+
+- `templates.manage`: Super admin yes, Admin yes, others no. `templates.use`: Super admin, Admin, Producer, Designer yes; Leadership no.
+- `brand.edit` for Admin: no becomes yes (decision 3).
+- `LIST_WRITES.brandtemplates` is `templates.manage`'s. The library takes both new actions beside those it has.
+- **The apply path.** `LIST_WRITES.clients.update` stays `clients.manage` or `brand.edit`, so a Producer's other writes of a client are refused
+  exactly as today. `applyClientLook` asks the guard first (`guard.look(clientId)`: `templates.use` or `brand.edit` for that client, else
+  `AccessDenied`), which opens the guard for writes of **that client's look columns only** (ThemeJson, ThemeVersion, PrimaryColor, SecondaryColor)
+  until the call ends. This is the pattern of Prompt 49's `guard.record` for a session's plan: a rule the request alone cannot show.
+- The legacy PIN admin gets neither action (no Templates tab, no apply button), as it has nothing about people.
+- Audit lines (the existing `auditlog`, action `template`): create, edit, hide, show, reorder, delete, and apply (which template, which client).
+
+### 4.5 Brand rules
+
+`applyLookFrom(draft, source)` in `lib/brand/brand-studio.js` replaces `copyColoursFrom`: primary, accent, plate and the background's focal point
+from a client or a template; the background marked "to be copied"; hero, logo, words and name never touched; no mutation. The draft gains
+`source`, the note of the template it started from (`{ templateId, name, industry, appliedAt }`, and `customised: true` once a role that may
+edit changed the look by hand). `changesForSave` writes it inside ThemeJson; copy-from-client clears it; `reviseClientTheme` and `withMotion`
+carry it over, like `sample` and `motion`. A malformed `source` is dropped on read.
+
+### 4.6 The 18 starters
+
+`lib/brand/template-starters.js`: key, industry, name, colours, plate and an `art` description (gradients and shapes as plain data, drawn on a
+canvas by a small painter; no file, no font, no network). A starter row stores `art` and no picture: the page draws it where it is shown and,
+when it is applied, draws it at the background slot's size and passes it through the normal `asset-image` preparation, so the client still gets
+a file of its own. An admin who uploads a real picture replaces the drawing. **Chosen over uploading 18 files at install** because Setup then
+writes list items only (idempotent, testable in Node, no canvas in Setup), the local seed data needs no picture files, and no starter file can be
+orphaned. The page's scrim (`lib/brand/scrim.js`) keeps white words at 4.5:1 over any picture, so a drawing cannot make words unreadable; each
+starter's colours pass `brandReport`.
+
+### 4.7 Setup
+
+A card **Starter templates** in the Set up group: Check (dry run: what is present, what is missing, nothing written), Install (idempotent by
+`StarterKey`; an existing starter, edited or not, is never written over), and the health line "Templates: 18 starter looks present, N custom" on
+Overview. The version-11 upgrade is the existing one (Show the plan, Create, Check Lists, Mark ready); Backup covers the new list because it reads
+`LISTS`. `server/data/` gains the 18 starters for `npm run dev`.
+
+## 5. Screens (all "extended from design": Templates is not drawn in the PDF)
+
+| Screen | Built from | Extended from design |
+|---|---|---|
+| Templates list (`#templates`) | `PageHead`, `AsyncPanel`, cards as the Clients list | yes: six industry sections, option cards, Add option |
+| Template editor (`#templates/<id>`, `#templates/new`) | `Breadcrumb`, `BrandColours`, `BrandPreviewPanel`, `AssetUploader` (background only), `StickyBar`, `ConfirmDialog` | yes: the Brand customization page without logo, hero and words |
+| Use an industry template (dialog in Brand customization) | `Modal`, the preview stage | yes |
+| Copy brand from another client (dialog, reworded) | the existing dialog | words only |
+| Brand customization: "Started from" line, apply-only mode for a Producer | the existing screen | yes: one line and two buttons |
+| Setup: Starter templates card, Overview line | `SetupCard` | yes |
+
+## 6. Tests, per phase (each written first and shown failing)
+
+- **Phase 1:** `scripts/test-schema-11.js` (version, the list, its columns, meta order, names), the lists reference, `scripts/test-access.js`
+  (the three changed rows and the new write rows), a new `scripts/test-templates-data.js` (the calls on the fake SharePoint and the local server,
+  the guard's refusals role by role, the apply path, a missing list), the request baselines (amended for the new list only), the data surface,
+  `scripts/validate-data.js`, boundaries and unused exports.
+- **Phase 2:** `scripts/test-brand-look.js`: `applyLookFrom` field by field, no mutation, the source note's rules, what a save writes, the
+  template picture's name; a mutation (copying the logo must fail a test).
+- **Phase 3:** `scripts/test-templates-list.js` (sections, order, move, hide, the note past 12), the router and the tab per role, a Playwright
+  spec on the local server (create, edit, hide, reorder, delete), axe.
+- **Phase 4:** the dialog's and the source note's rules as plain JS, role tests, an end-to-end spec (a Producer applies a Consumer template, the
+  participant page shows it, a second client is unaffected).
+- **Phase 5:** each starter passes `brandReport`; the art is painted (a recording canvas in Node, a real one in the browser, under the slot's
+  cap); the install is idempotent and never writes over an edited starter; the upgrade from version 10 on the fake SharePoint.
+- **Phase 6:** every gate of section 2 again, with the browser suites.
+
+## 7. Record
+
+Filled in phase by phase below.
