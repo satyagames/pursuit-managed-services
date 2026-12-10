@@ -50,7 +50,7 @@
     "test:live": "node scripts/run-tests.js --suite test:live",
     "test:charts": "node scripts/run-tests.js --suite test:charts",
     "test:unsupported": "node scripts/run-tests.js --suite test:unsupported",
-    "test:a11y": "npm run build:svelte:release && playwright test --config migration/playwright.config.ts a11y keyboard aria reflow contrast motion unsupported client-sessions role-scoping leader-dashboard users access-email templates",
+    "test:a11y": "npm run build:svelte:release && playwright test --config migration/playwright.config.ts a11y keyboard aria reflow contrast motion unsupported client-sessions role-scoping leader-dashboard users access-email templates template-use setup-starters",
     "test:devices": "npm run build:svelte:release && playwright test --config migration/playwright.config.ts devices",
     "test:perf": "npm run build:svelte:release && playwright test --config migration/playwright.config.ts --project=chromium performance latency",
     "test:report": "node scripts/run-tests.js --suite test:report",

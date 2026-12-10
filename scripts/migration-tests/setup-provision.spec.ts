@@ -55,7 +55,7 @@ test('Show the plan on a complete site says "Nothing to create", and names what 
   await expect(page.getByTestId('plan-settled')).toContainText('Already as the app needs: PMSClients, PMSClientSessions');
   // (Prompt 27: the permissions moved out of the plan to a section with its own Apply, which the owner chose; showing the plan still writes nothing.)
   await expect(page.getByTestId('plan-permissions')).toHaveCount(0);
-  await expect(page.getByTestId('permissions-matrix').getByRole('row')).toHaveCount(19);
+  await expect(page.getByTestId('permissions-matrix').getByRole('row')).toHaveCount(20); // (19 until Prompt 54: the brand templates' row)
   await expect(page.getByTestId('permissions-matrix')).toContainText('PMS add only');
   expect(fake.writes()).toEqual([]);
 });

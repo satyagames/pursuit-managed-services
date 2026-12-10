@@ -18,7 +18,7 @@ A template carries no client name, no logo, no hero picture and no words.
 | `npm run check:svelte` | 591 files, 0 errors, 0 warnings |
 | `npm run test:bundle` | 71 pass; participant 194,782 B gzip (586 B of Prompt 52's 600 B allowance used); admin 823,411 B of 830,000 B |
 | `npm run docs:check` | clean; 37 unused exports, each in the baseline |
-| `npm run test:a11y` | measured in Phase 6, with the browsers |
+| `npm run test:a11y` | its specs are part of the full Chromium run of Phase 6 (section 7), where each passes |
 
 ## 3. Where the prompt and the code disagree (the code wins; each is an open question for the owner in section 9)
 
@@ -260,7 +260,7 @@ Filled in phase by phase below.
 - **The audit line.** After a save that applied a look: `Applied the template "Fresh Green" (Consumer) to Kroger`.
 - **The starters' module was written in this phase**, not in Phase 5, because the dialog and the list draw a starter's background with its
   painter: `lib/brand/template-starters.js` (the 18 looks, six kinds of drawing, `paintArt`, `starterTemplate`, `startersToInstall`), with
-  `scripts/test-template-starters.js`. Section 6 records the colours.
+  `scripts/test-template-starters.js`. Section 8 records the colours.
 - **Pins moved on purpose.** The recorded markup of the Brand screen (`scripts/brand-studio-markup.html`) gained one element, the
   `<fieldset class="brand__lock">` around Assets and Appearance (it lays out as if it were not there), and Svelte's block markers; no word
   changed. The accent pin of `scripts/test-seeds.js` was **not** moved: the new components read a look's accent only through
@@ -306,7 +306,44 @@ Filled in phase by phase below.
 - **Checks.** `npm test` 2,887 tests, none failing; `npm run check:svelte` 601 files, no errors or warnings; `npm run docs:check` clean;
   `npm run test:bundle` 72 pass. In Chromium: every Setup spec, 69 of 69.
 
-## 6. The starter looks' colours
+### Phase 6: the sweep
+
+- **Found by the sweep and fixed.**
+  1. **Setup's site-groups matrix did not cover the new list** (`GROUP_MATRIX`, `lib/setup/list-permissions.js`): after Apply, `PMSBrandTemplates`
+     would have kept the site's own permissions. It now has a row, staff Contribute and nobody else, **proposed for the owner** (the matrix of
+     Prompt 27 was the owner's); a test now fails if any list of the schema is missing from the matrix.
+  2. **Focus after Edit session went to the wrong button for an Admin.** `ClientSessions.svelte` returned focus to the first button of the
+     row. An Admin now reaches Activities (section 3, point 6), so the row's first button is View activities. The same was true before this
+     prompt for every role with both buttons; the spec signs in as an Admin, who had only Edit. Focus now goes to the Edit button by its own
+     mark. `scripts/migration-tests/client-sessions.spec.ts` (two tests) failed and passes.
+  3. **A Producer's Brand screen is no longer "view only".** `scripts/migration-tests/role-scoping.spec.ts` pinned that; by the owner's
+     decision 3 the screen now says the look is changed by a template or a copy, offers both buttons, and keeps the fields switched off. The
+     test was moved to that, with a note.
+  4. The permissions matrix on Setup has one row more (`setup-provision.spec.ts`, 19 to 20 rows, with a note).
+- **`npm test`:** 2,888 tests, 2,887 pass, none fail, 1 skipped (as before the prompt). 2,763 before: 125 added.
+- **`npm run check:svelte`:** 601 files, no errors, no warnings (591 before).
+- **`npm run docs:check`:** clean; 37 unused exports, each in the baseline, as before.
+- **`npm run test:bundle`:** 72 pass. Participant 194,782 B to **195,220 B** gzip (+438 B; allowance proposed 600 B). Admin 823,411 B to
+  **835,006 B** (+11,595 B; the budget proposed at 840,000 B, 830,000 B before). Setup 924,904 B to 927,577 B (no budget).
+- **`npm run console:errors`:** "The console is clean on all three pages."
+- **`npm run test:refactor`** (pictures of every screen, against pictures recorded from the base commit `9a1722b` built here): 10 of 11 within
+  0.1% of the pixels. **Setup differs, as intended**: the page is 488 px taller by the Starter templates card.
+- **`npm run test:migration`, Chromium only.** This container has Chromium alone, of an older build than the repo's Playwright expects;
+  **WebKit and Firefox were not run** and remain for the owner's machine. 834 tests: 812 passed in the first full run. Of the 22 that did not:
+  - 11 are the picture comparison run with no "before" pictures (it is run properly above);
+  - 3 were this prompt's and are fixed or moved (points 2 and 3 above), and pass;
+  - 2 (`performance.spec.ts`, `motion-perf.spec.ts`) pass when run without the container's outbound proxy;
+  - 6 fail in exactly the same way on the base commit built and run here, so they are this container's and not this prompt's:
+    `art-of-the-possible.spec.ts` (two: an axe contrast finding on the matrix, a guest's picture in Results),
+    `confidence-check.spec.ts` (axe on After), `results-charts-greyscale.spec.ts` (one pair), and `sharepoint.spec.ts` (two request counts).
+    **They should be run on the owner's machine before merging.**
+  The specs of `npm run test:a11y` are among those that passed, with `template-use` and `setup-starters` added to its list.
+- **Documents.** README (five tabs, the Templates tab, Brand templates, Setup's card, the roles, seventeen lists, schema 11), CLAUDE.md
+  (seventeen lists, schema 11), `docs/DECISIONS.md` (Brand templates), `docs/RULES.md` (Rules from Prompt 54), `docs/DATA-FLOW.md`,
+  `docs/SHAREPOINT.md` (version 11, the matrix's row), `docs/TESTING.md`, `docs/ONBOARDING.md`, `QA-TESTING.md` (items 485 to 496),
+  `SHAREPOINT-LISTS.md`, `docs/MODULES.md` and the project map (generated).
+
+## 8. The starter looks' colours
 
 Each starter passes the checks that block a template's save (`templateProblems`: every check that is not about the accent). Where the prompt's
 value failed a check it was moved the smallest step that passes, keeping its hue:
@@ -330,3 +367,29 @@ does for any client whose accent fails that row (Trust Navy is the exception and
 Slate Capital, Charcoal Service, Deep Science, Night Network. The report's advisory lines remain on Bold Retail (a primary near red), Midnight
 Drive, Public Teal and Electric Blue (an accent near red) and Night Network (a dark primary). Because of this **an accent row does not block
 Save template**; every other failing check does.
+
+## 9. Open questions for the owner
+
+Each was chosen so the work could go on, and is easy to change.
+
+1. **The participant page grew by 438 B** (section 3, point 2). The prompt asks for it unchanged, which schema 11 does not allow. Is the 600 B
+   allowance of `PHASE_54` accepted?
+2. **The admin budget.** 835,006 B against the owner's 830,000 B; `BUDGET.admin` is set to 840,000 B as a proposal (section 3, point 7).
+3. **A site of version 10 stops until Setup has run** (section 3, point 3), as for every earlier version. Upgrade Setup first, then the pages.
+4. **An Admin now sees a client's Activities, to read** (section 3, point 6), because holding `brand.edit` opens both Content views.
+5. **The branch** is `claude/fervent-clarke-bzp8xt`, not `pms-54-brand-templates`.
+6. **Where the Templates tab sits:** between Results and People.
+7. **A look with no background keeps the client's own**, with a Replace background switch, off by default (section 3, point 9).
+8. **The PIN's legacy admin, and so `npm run dev`, has no Templates tab and no template button** (decision 3). The local data holds the 18
+   starters, but only a person of the lists sees them; the browser specs sign in as one on the mocked SharePoint. Should the PIN admin get
+   `templates.use`, or both actions, on the local server?
+9. **The accent ring on light-plate looks** (section 8): not drawn on eleven of the starters. Keep, or move those accents further?
+10. **An accent row does not block Save template** (section 8). Should it?
+11. **Eight colours moved from the prompt's values** to pass the checks (section 8).
+12. **The site-groups matrix row for `PMSBrandTemplates`:** staff Contribute, nobody else. A site that applied its groups before version 11
+    needs Apply run again.
+13. **Create installs the starters** only when its plan makes the templates list, with a box ticked by default.
+14. **Should a Live client ask before a different template replaces its look?** Today it does not: the Brand screen's own Save and its note
+    about open pages apply, as for any change of a live client's brand. A confirmation naming the live session would be a small addition.
+15. **Backup and Moving content carry a template's picture as an address**, as they do a client's: the file is not moved to the other site.
+16. **WebKit, Firefox and the six specs that fail in this container** (Phase 6) are to be run on the owner's machine before merging.
