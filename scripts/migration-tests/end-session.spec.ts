@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { onSite, type Fake } from './sharepoint.js';
 import { advance, freezeClock, liveSite, looks, openVisitor, partsOf, quiet } from './polling-support.js';
+import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
 
 // Phase 7, End session: an open participant page notices that the facilitator pressed End session (Sessions.Status becomes 'completed').
 // It is read in the same one request the page already makes every ~20 seconds (a $batch of AppSettings, the session and the track):
@@ -34,9 +35,10 @@ const toHub = async (page: Page) => {
 /** The visitor has already answered the first four of Kroger's History's five questions (graded, and right), so that the fifth is the last. */
 const answerFirstFour = (fake: Fake, sessionId: string, track: string) => onSite(fake, (ds) => ds.saveParticipantResponses({
   trackId: track, sessionId, clientId: 'c-kroger',
+  // (Prompt 52, Phase 3: the session answers its own copy of the template, each id `<template id>~<session id>`.)
   responses: ['q-trivia-1', 'q-trivia-2', 'q-trivia-3', 'q-trivia-4'].map((questionId) => {
-    const right = samplePack().options.find((option) => option.questionId === questionId && option.correct)!.id;
-    return { questionId, answer: right, firstAnswer: right, attempts: 1, correct: true, answeredAt: new Date().toISOString() };
+    const right = copyIdFor(samplePack().options.find((option) => option.questionId === questionId && option.correct)!.id, sessionId);
+    return { questionId: copyIdFor(questionId, sessionId), answer: right, firstAnswer: right, attempts: 1, correct: true, answeredAt: new Date().toISOString() };
   }),
 }));
 
@@ -71,7 +73,7 @@ test('the hub: the notice replaces it at the next look, the answers are still sa
   const track = trackId(fake);
   // This visitor has already finished the first activity (its five answers are in the participant's own item).
   await onSite(fake, async (ds) => {
-    const questions = ['q-trivia-1', 'q-trivia-2', 'q-trivia-3', 'q-trivia-4', 'q-trivia-5'];
+    const questions = ['q-trivia-1', 'q-trivia-2', 'q-trivia-3', 'q-trivia-4', 'q-trivia-5'].map((id) => copyIdFor(id, session.id)); // (Prompt 52, Phase 3)
     await ds.saveParticipantResponses({ trackId: track, sessionId: session.id, clientId: 'c-kroger', responses: questions.map((questionId) => ({ questionId, answer: 'o', firstAnswer: 'o', attempts: 1, correct: null, answeredAt: new Date().toISOString() })) });
   });
   await page.reload();

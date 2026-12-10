@@ -205,7 +205,9 @@ test('the stop screen: the heading takes focus, Try again is reached by the keyb
     await expect(stop(page).getByRole('heading', { level: 1 })).toBeFocused();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${file} at ${width}: nothing runs off the side`).toBe(true);
     const button = page.getByRole('button', { name: 'Try again' });
-    expect((await button.boundingBox())!.height, 'a tap target of 44px or more').toBeGreaterThanOrEqual(44);
+    // (D7, Prompt 52: the participant page keeps 44 px; the admin page's buttons are the design's 36 px, its stop screen's among them.)
+    const floor = file === 'index.html' ? 44 : 36;
+    expect((await button.boundingBox())!.height, `a tap target of ${floor}px or more`).toBeGreaterThanOrEqual(floor);
     // (Safari on a Mac does not Tab to buttons unless its own setting is on: Alt+Tab is what it offers.)
     await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
     await expect(button).toBeFocused();
@@ -270,7 +272,7 @@ test('"listPrefix": "PMS3": the page starts on the prefixed lists, and the lists
   await page.goto(pageUrl('admin.html'));
   await page.getByLabel('PIN').fill('1234');
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByTestId('today-title')).toBeVisible(); // (Prompt 52: Today's title is the day itself when a live session is of another day)
   await page.goto(pageUrl('setup.html'));
   await page.getByRole('button', { name: 'Check Lists' }).click();
   await expect(page.getByRole('status').first()).toContainText('All list schemas ready');

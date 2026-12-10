@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { choices, nextButton, submitButton, themedSite, THEMES } from './a11y-support.js';
 import { pageUrl, serveSharePoint } from './sharepoint.js';
+import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
 
 // Phase 8, part E: the participant page on a slow SharePoint. Every REST request is answered 800 ms late, and the first write of an answer is
 // answered 429 with Retry-After: 2. What must still be true, on the BUILT page against the mocked site (Chromium: Playwright's route is
@@ -14,7 +15,7 @@ import { pageUrl, serveSharePoint } from './sharepoint.js';
 
 test('with every request 800 ms late and one 429, Next is at once, the answer is saved exactly once, Completion waits for the saves, and there is one Responses item', async ({ page }) => {
   test.setTimeout(180_000);
-  const { fake, pack } = await themedSite({ theme: 'kroger', flow: 'open' });
+  const { fake, pack, session } = await themedSite({ theme: 'kroger', flow: 'open' });
   await serveSharePoint(page, fake, { latencyMs: 800 });
   await page.goto(pageUrl('index.html'));
   const section = pack.sections.filter((entry) => entry.clientId === THEMES.kroger.clientId).sort((a, b) => a.order - b.order)[0];
@@ -54,8 +55,9 @@ test('with every request 800 ms late and one 429, Next is at once, the answer is
   const items = fake.lists.get('responses') as { AppId: string; TrackId: string; ResponsesJson: string }[];
   expect(items, 'one Responses item for the one participant').toHaveLength(1);
   const stored = JSON.parse(items[0].ResponsesJson) as { questionId: string; firstAnswer: string; attempts: number }[];
-  expect(stored.map((answer) => answer.questionId).sort(), 'every question, once each').toEqual(questions.map((question) => question.id).sort());
-  expect(stored.find((answer) => answer.questionId === questions[0].id)).toMatchObject({ attempts: 1, firstAnswer: pack.options.filter((option) => option.questionId === questions[0].id)[right(questions[0].id)].id });
+  // (Prompt 52, Phase 3: the session answers its own copy of the template, each id `<template id>~<session id>`.)
+  expect(stored.map((answer) => answer.questionId).sort(), 'every question, once each').toEqual(questions.map((question) => copyIdFor(question.id, session!.id)).sort());
+  expect(stored.find((answer) => answer.questionId === copyIdFor(questions[0].id, session!.id))).toMatchObject({ attempts: 1, firstAnswer: copyIdFor(pack.options.filter((option) => option.questionId === questions[0].id)[right(questions[0].id)].id, session!.id) });
   expect(items[0].AppId).toBe(items[0].TrackId);
 
   // What went over the wire: the item was created once (the first try was refused with 429 and retried), then overwritten.
@@ -79,5 +81,5 @@ test('with every request 800 ms late and one 429, Next is at once, the answer is
   await page.waitForTimeout(1_000);
   expect(fake.lists.get('responses'), 'still one Responses item after the reload, and nothing written again by it').toHaveLength(1);
   const after = JSON.parse((fake.lists.get('responses') as { ResponsesJson: string }[])[0].ResponsesJson) as { questionId: string }[];
-  expect(after.map((answer) => answer.questionId).sort()).toEqual(questions.map((question) => question.id).sort());
+  expect(after.map((answer) => answer.questionId).sort()).toEqual(questions.map((question) => copyIdFor(question.id, session!.id)).sort()); // (Prompt 52, Phase 3)
 });

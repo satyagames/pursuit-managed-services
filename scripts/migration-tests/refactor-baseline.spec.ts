@@ -5,6 +5,7 @@ import { mockApi } from './fixtures.js';
 import { pageUrl, serveSharePoint } from './sharepoint.js';
 import { CRITERIA, DAY, NOW, ROWS, adminSite } from './refactor-site.js';
 import { sharePointFolderPath } from '../deployment-config.js';
+import { openWorkspace } from './workspace-support.js';
 
 // Prompt 44 (the behaviour-preserving refactor): a picture of every admin screen and every participant screen, against seeded data, with motion
 // off and the clock held, so that a step of the refactor that changes a pixel is found. Run it with `npm run test:refactor` (its config is
@@ -53,9 +54,7 @@ test.describe('the admin page, every screen', () => {
     test(`the shell and Today at ${width}`, async ({ page }) => {
       await openAdmin(page, width);
       await shot(page, `admin-today-${width}`);
-      // (Prompt 45: Session settings is a card, open by default; the picture is of it folded.)
-      await page.getByTestId('settings-toggle').click();
-      await shot(page, `admin-today-settings-${width}`);
+      // (Prompt 45 took a second picture with Session settings folded. Prompt 52, design pages 3 to 5: the card does not fold.)
     });
   }
 
@@ -63,12 +62,12 @@ test.describe('the admin page, every screen', () => {
     await openAdmin(page);
     await tab(page, 'Clients');
     await shot(page, 'admin-clients');
-    await page.getByRole('button', { name: 'View details: Kroger' }).click();
-    await expect(page.locator('.workspace')).toBeVisible();
+    await openWorkspace(page, 'Kroger');
+    await expect(page.locator('section.ws')).toBeVisible();
     await shot(page, 'admin-clients-open');
 
     await tab(page, 'Content');
-    await expect(page.locator('.content-activities')).toBeVisible();
+    await expect(page.locator('.acts__order')).toBeVisible();
     await shot(page, 'admin-content-activities');
     await page.locator('.ws__tab[data-view="brand"]').click();
     await expect(page.locator('.brand__preview')).toBeVisible();

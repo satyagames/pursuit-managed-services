@@ -6,6 +6,7 @@ import { localDate } from '../../migration/src/lib/admin/admin-today.js';
 import { makeImage } from './brand-images.js';
 import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, shape, type Fake } from './sharepoint.js';
 import { TITLE } from '../sharepoint-fake.js';
+import { brandPart, clientRow, openBrand, openWorkspace, workspaceTab } from './workspace-support.js';
 
 // Brand Studio on SharePoint: the BUILT admin and participant pages served at the approved host's address, against the
 // mocked SharePoint REST (scripts/sharepoint-fake.js, which now has a ClientLogos library and counts every request).
@@ -38,12 +39,12 @@ async function openClients(page: Page, fake: Fake) {
   fake.reset();
   await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible();
-  await expect(page.locator('.client-card').filter({ hasText: 'Kroger' })).toBeVisible();
+  await expect(clientRow(page, 'Kroger')).toBeVisible();
   return served;
 }
 
 const quiet = (page: Page) => page.waitForTimeout(400);
-const card = (page: Page, slot: string) => page.locator(`section.asset[data-slot="${slot}"]`);
+const card = (page: Page, slot: string) => page.locator(`section.asset-row[data-slot="${slot}"]`); // (Prompt 52: Assets' rows)
 const crop = (page: Page) => page.getByRole('dialog', { name: /Crop and fit/ });
 const words = (fake: Fake) => fake.requests.map(shape);
 
@@ -53,17 +54,21 @@ test('opening Brand Studio costs no request of its own; Save costs 1 read and 1 
   measured['Clients tab, from the PIN (AdminUsers, the write token, one batch for AppSettings, Clients, Sessions and Sections)'] = fake.count();
   await quiet(page);
 
-  // Open: the client is already on the page from the list, the preview needs no data, the fonts are in the page.
+  // Open: the client is already on the page from the list, the preview needs no data, the fonts are in the page. (Prompt 52: the workspace
+  // opens on Sessions & team, which reads what it shows; Brand customization is then a tab of it.)
+  await openWorkspace(page, 'Kroger');
+  await page.waitForLoadState('networkidle');
   fake.reset();
-  await page.locator('.client-card').filter({ hasText: 'Kroger' }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
-  await expect(page.getByRole('heading', { name: /Brand · Kroger/ })).toBeVisible();
+  await workspaceTab(page, 'brand');
+  await expect(page.locator('#brand-title')).toHaveText('Brand customization');
   await expect(page.frameLocator('iframe[data-device]').getByRole('heading', { name: 'Hi Jane Doe!' })).toBeVisible();
   await page.frameLocator('iframe[data-device]').locator('.shell').evaluate(() => document.fonts.ready);
   await quiet(page);
   expect(words(fake), 'opening Brand Studio sends nothing').toEqual([]);
   measured['Open Brand Studio from the Clients list'] = fake.count();
 
-  // A colour change: one read of the client (has anyone else changed it?), then one write of it.
+  // A colour change: one read of the client (has anyone else changed it?), then one write of it. (Prompt 52: the colours are in Appearance.)
+  await brandPart(page, 'Appearance');
   await page.getByRole('button', { name: /Teal/ }).click();
   fake.reset();
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
@@ -77,7 +82,8 @@ test('opening Brand Studio costs no request of its own; Save costs 1 read and 1 
   expect([stored.primary, stored.version]).toEqual(['#0A6B6B', 2]);
   expect([fake.item('clients', 'c-kroger').ThemeVersion, fake.item('clients', 'c-kroger').PrimaryColor]).toEqual([2, stored.tokens['--bg-mid']]);
 
-  // One new picture: it is cropped in the browser, then Save puts it in ClientLogos and writes the theme once.
+  // One new picture: it is cropped in the browser, then Save puts it in ClientLogos and writes the theme once. (Prompt 52: in Assets.)
+  await brandPart(page, 'Assets');
   const hero = await makeImage(page, { width: 1300, height: 1300, type: 'image/png', paint: 'photo' });
   await card(page, 'hero').locator('input[type="file"]').setInputFiles({ name: 'badge.png', mimeType: 'image/png', buffer: hero });
   await expect(crop(page)).toBeVisible();
@@ -118,7 +124,7 @@ test('opening Brand Studio costs no request of its own; Save costs 1 read and 1 
 test('on SharePoint a participant\'s page reads the uploaded hero from the library and shows it; an SVG is never offered an upload', async ({ page, browser }) => {
   const fake = await site();
   await openClients(page, fake);
-  await page.locator('.client-card').filter({ hasText: 'Kroger' }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
+  await openBrand(page, 'Kroger'); // (Prompt 52: the workspace's Brand customization)
   // SVG: refused in the browser, nothing sent to the library.
   fake.reset();
   await card(page, 'logo').locator('input[type="file"]').setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>') });
@@ -146,7 +152,7 @@ test('on SharePoint a participant\'s page reads the uploaded hero from the libra
 test('the first write on a freshly opened page also needs the write token and the list\'s columns: what one picture costs from cold', async ({ page }) => {
   const fake = await site();
   await openClients(page, fake);
-  await page.locator('.client-card').filter({ hasText: 'Kroger' }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
+  await openBrand(page, 'Kroger'); // (Prompt 52: the workspace's Brand customization)
   await card(page, 'hero').locator('input[type="file"]').setInputFiles({ name: 'badge.png', mimeType: 'image/png', buffer: await makeImage(page, { width: 1300, height: 1300, type: 'image/png', paint: 'photo' }) });
   await crop(page).getByRole('button', { name: 'Use this picture' }).click();
   await expect(card(page, 'hero').getByTestId('hero-status')).toHaveText('Not saved yet');

@@ -5,6 +5,7 @@ import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
 import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, shape, stampFirstAppearance, type Fake } from './sharepoint.js';
 import { TITLE } from '../sharepoint-fake.js';
+import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
 
 // Phase 4, in SharePoint mode: the BUILT participant page, served at the approved host's address,
 // against the mocked SharePoint REST (scripts/sharepoint-fake.js), which counts every request.
@@ -250,8 +251,9 @@ test('a whole visit, QR scan to finale: one item for the participant, one blind 
     await ds.createSection({ id: 'sec-confidence', title: 'Confidence Continuum', order: 3, enabled: true, industryTags: [], questionIds: ['q-confidence-delivery'], clientId: 'c-kroger' });
     await ds.createQuestion({ id: 'q-open-feedback', sectionId: 'sec-open-feedback', type: 'open-text-feedback', prompt: "Any other feedback you'd like to share?", optionIds: [], order: 1 });
     await ds.createSection({ id: 'sec-open-feedback', title: 'Open Feedback', order: 4, enabled: true, industryTags: [], questionIds: ['q-open-feedback'], clientId: 'c-kroger' });
-    // Open flow, so the activities can be taken in the order the test wants.
-    await ds.updateSession(session.id, { activityFlow: 'open' });
+    // Open flow, so the activities can be taken in the order the test wants. (Prompt 52, Phase 3: the session lists the two, which it would
+    // own had they been there when it was made.)
+    await ds.updateSession(session.id, { activityFlow: 'open', sectionIds: [...session.sectionIds, 'sec-confidence', 'sec-open-feedback'] });
   });
   const served = await serveSharePoint(page, fake);
   fake.reset();
@@ -308,8 +310,11 @@ test('a whole visit, QR scan to finale: one item for the participant, one blind 
   const track = fake.lists.get('tracks')![0];
   expect(items[0]).toMatchObject({ AppId: track.AppId, TrackId: track.AppId, SessionId: session.id, ClientId: 'c-kroger' });
   const stored = JSON.parse(items[0].ResponsesJson as string) as { questionId: string; firstAnswer: unknown; answer: unknown; attempts: number; correct: boolean | null }[];
-  expect(stored.map((record) => record.questionId)).toEqual(['q-trivia-1', 'q-trivia-2', 'q-trivia-3', 'q-trivia-4', 'q-trivia-5', 'q-brand-1', 'q-confidence-delivery', 'q-open-feedback']);
-  expect(stored[0]).toMatchObject({ firstAnswer: 'o-trivia-1-a', answer: 'o-trivia-1-b', attempts: 2, correct: false });
+  // (Prompt 52, Phase 3: the template's two are the session's own copies, `<template id>~<session id>`; the two added after Go live are
+  // listed by the session as they are.)
+  const mine = (id: string) => copyIdFor(id, session.id);
+  expect(stored.map((record) => record.questionId)).toEqual([...['q-trivia-1', 'q-trivia-2', 'q-trivia-3', 'q-trivia-4', 'q-trivia-5', 'q-brand-1'].map(mine), 'q-confidence-delivery', 'q-open-feedback']);
+  expect(stored[0]).toMatchObject({ firstAnswer: mine('o-trivia-1-a'), answer: mine('o-trivia-1-b'), attempts: 2, correct: false });
   expect(stored[7]).toMatchObject({ answer: 'A useful afternoon.', correct: null });
 
   // The saves: one create, then one overwrite per pick, each blind (no version to collide on).

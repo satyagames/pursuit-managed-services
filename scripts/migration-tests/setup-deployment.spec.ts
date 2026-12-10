@@ -174,7 +174,7 @@ test('the label of this copy is in the admin bar, beside the product name, and n
   const unlock = async () => {
     await page.getByLabel('PIN').fill('2468');
     await page.getByRole('button', { name: 'Unlock' }).click();
-    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+    await expect(page.getByTestId('today-title')).toBeVisible(); // (Prompt 52: Today's title is the day itself when a live session is of another day)
   };
   const fake = await prefixedSite();
   admin(fake);

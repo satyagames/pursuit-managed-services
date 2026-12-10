@@ -5,12 +5,14 @@ import type { Page } from '@playwright/test';
 // Every problem comes back as a sentence that names the element, so a failure says what to fix.
 
 export type Insets = { top: number; right: number; bottom: number; left: number };
-export type LayoutOptions = { touch?: boolean; insets?: Insets | null };
+/** `floor` (Prompt 52, D7): the least size of a target on a touch screen, 44 unless a page follows a design drawn smaller; `full`: where 44
+ * still holds on such a page (a selector, its navigation aside). */
+export type LayoutOptions = { touch?: boolean; insets?: Insets | null; floor?: number; full?: string };
 
 export const CONTROLS = 'button, a[href], select, input:not([type="hidden"]):not([type="file"]), textarea, summary, [role="tab"], [role="switch"]';
 
-export async function layoutProblems(page: Page, { touch = false, insets = null }: LayoutOptions = {}): Promise<string[]> {
-  return page.evaluate(({ touch: touchScreen, insets: safe, controls }) => {
+export async function layoutProblems(page: Page, { touch = false, insets = null, floor = 44, full = '' }: LayoutOptions = {}): Promise<string[]> {
+  return page.evaluate(({ touch: touchScreen, insets: safe, controls, floor: least, full: fullArea }) => {
     const problems: string[] = [];
     const wide = window.innerWidth;
     const high = window.innerHeight;
@@ -47,14 +49,17 @@ export async function layoutProblems(page: Page, { touch = false, insets = null 
       if ((style.overflowY === 'hidden' || style.overflowY === 'clip') && html.scrollHeight > html.clientHeight + 1) problems.push(`text is cut off from the bottom in ${nameOf(element)} (${html.scrollHeight} px of text in ${html.clientHeight} px)`);
     }
 
-    // Touch targets of 44 x 44 px (a check box, radio or switch is operated through its label).
+    // Touch targets of 44 x 44 px (a check box, radio or switch is operated through its label), or the page's own floor where it follows a
+    // design drawn smaller (D7). A field kept out of reach (aria-hidden, no tab stop, no pointer) is not a target.
     if (touchScreen) {
       const targets = [...document.querySelectorAll<HTMLElement>(controls)]
+        .filter((element) => !(element.closest('[aria-hidden="true"]') && element.tabIndex < 0))
         .map((element) => (element.matches('input[type="radio"], input[type="checkbox"]') ? element.closest('label') ?? element : element))
         .filter((element, index, list) => list.indexOf(element) === index && shown(element));
       for (const element of targets) {
         const rect = element.getBoundingClientRect();
-        if (rect.width < 43.5 || rect.height < 43.5) problems.push(`${nameOf(element)} is ${Math.round(rect.width)} x ${Math.round(rect.height)} px, under 44 x 44 for a finger`);
+        const size = fullArea && element.closest(fullArea) && !element.closest('nav') ? 44 : least;
+        if (rect.width < size - 0.5 || rect.height < size - 0.5) problems.push(`${nameOf(element)} is ${Math.round(rect.width)} x ${Math.round(rect.height)} px, under ${size} x ${size} for a finger`);
       }
     }
 
@@ -74,7 +79,7 @@ export async function layoutProblems(page: Page, { touch = false, insets = null 
       }
     }
     return problems;
-  }, { touch, insets, controls: CONTROLS });
+  }, { touch, insets, controls: CONTROLS, floor, full });
 }
 
 /** The rules of the stylesheets that mention each safe-area edge (engines that cannot emulate insets still show the page uses them). */

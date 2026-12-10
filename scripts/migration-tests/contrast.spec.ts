@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { THEMES, THEME_KEYS, a11yPack, notLivePage, openParticipant, settle, themedSite, walkParticipant, type ThemeKey } from './a11y-support.js';
 import { chooseTab, PIN, adminUrl, ds, startLocal, stopLocal, today, useServer, type Local } from './admin-local.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
+import { openBrand } from './workspace-support.js';
 
 // Phase 8, part C: contrast, computed from what the browser actually painted. axe can check a colour against a flat background but not against
 // the participant page's gradient (it reports those as "needs review"), so this does it from pixels: every piece of visible text is found, all
@@ -299,12 +300,12 @@ test.describe('admin: text and the focus ring', () => {
       await look(tab);
     }
     for (const [theme, name] of [['kroger', 'Kroger'], ['dominos', "Domino's"], ['light', 'Lemon Co'], ['default', 'Plain Co']] as const) {
+      // (Prompt 52: Brand customization is a tab of the client's workspace, in two parts, Assets and Appearance.)
       await page.getByRole('tab', { name: 'Clients', exact: true }).click();
-      await page.getByRole('button', { name: `More actions for ${name}`, exact: true }).click(); // (Prompt 45: Brand is in the card's "···" menu)
-      await page.getByRole('menuitem', { name: 'Brand', exact: true }).click();
-      await expect(page.getByRole('heading', { name: /Brand/ }).first()).toBeVisible();
-      await look(`Brand Studio, ${theme}`);
-      await page.getByRole('tab', { name: 'Clients', exact: true }).click(); // (Phase 18: Brand is a view of Content; no Back button)
+      await openBrand(page, name);
+      await look(`Brand, Assets, ${theme}`);
+      await page.locator('.brand__parts').getByRole('button', { name: 'Appearance', exact: true }).click();
+      await look(`Brand, Appearance, ${theme}`);
     }
     for (const theme of THEME_KEYS) {
       await page.evaluate((hash) => { location.hash = hash; }, `#live-display/${sessions[theme].id}`);

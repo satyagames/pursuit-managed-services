@@ -60,8 +60,8 @@ test.describe('the menu is the role matrix\'s', () => {
   test('a Designer: Clients only, with their one client, and it opens there', async ({ page }) => {
     await open(page, await site(me('mohammadahussain', 'Hussain, Mohammad Afrid'), 'Designer', 'client', { ClientId: 'c-kroger' }));
     expect(await tabs(page)).toEqual(['Clients']);
-    await expect(page.locator('.client-card')).toHaveCount(1);
-    await expect(page.locator('.client-card')).toContainText('Kroger');
+    await expect(page.locator('tr.client-row')).toHaveCount(1);
+    await expect(page.locator('tr.client-row')).toContainText('Kroger');
   });
   test('Leadership: Results only, with no Live display, no Delete session and no restart of a visit', async ({ page }) => {
     await open(page, await site(me('ablepe', 'Lepe, Annabell'), 'Leadership', 'client', { ClientId: 'c-kroger' }));
@@ -88,7 +88,7 @@ test.describe('Content: view only is shown, not hidden', () => {
   test('a Designer edits the brand and looks at the activities, switched off, with the notice; axe finds nothing', async ({ page }) => {
     const fake = await site(me('mohammadahussain', 'Hussain, Mohammad Afrid'), 'Designer', 'client', { ClientId: 'c-kroger' });
     await open(page, fake);
-    await expect(page.locator('.client-card')).toHaveCount(1); // (Prompt 45: their one client, on Clients; its Activities by address)
+    await expect(page.locator('tr.client-row')).toHaveCount(1); // (Prompt 45: their one client, on Clients; its Activities by address)
     await page.evaluate(() => { window.location.hash = '#clients/kroger/activities'; });
     await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
     await expect(shown(page)).toContainText('View only');
@@ -120,11 +120,11 @@ test.describe('the reads hold the places given', () => {
   test('a Producer\'s Today, Guests and Results never ask for another client', async ({ page }) => {
     const fake = await site(me('raedla', 'Aedla, Rajeshwar'), 'Producer', 'client', { ClientId: 'c-kroger' });
     await open(page, fake);
-    // (Prompt 47: the Client field is a listbox of the clients this person may run.)
-    await page.locator('#today-client').click();
-    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(1);
-    await expect(page.getByRole('option')).toContainText('Kroger');
-    await page.keyboard.press('Escape');
+    // (Prompt 47: the Client field listed only the clients this person may run. Prompt 52: the day's schedule holds only theirs, and the All
+    // clients filter, drawn when two of their clients have sessions that day, is not drawn.)
+    await expect(page.getByTestId('today-stats')).toBeVisible();
+    await expect(page.locator('#today-client')).toHaveCount(0);
+    await expect(page.locator('.slots button.slot').filter({ hasText: "Domino's" })).toHaveCount(0);
     await page.evaluate(() => { window.location.hash = '#clients/kroger/guests'; }); // (Prompt 45: Guests & QR inside the client)
     await expect(page.locator('#ws-tab-guests')).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('tab', { name: 'Results' }).click();

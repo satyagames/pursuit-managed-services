@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import {
-  activityRow, activityTitles, addActivity, another, answerQuestions, chooseTab, ds, expectClient, expectFits, openAdmin, participantUrl, pickClient, shoot, startLocal, stopLocal,
+  activityRow, activityTitles, activityTools, addActivity, another, answerQuestions, chooseTab, ds, expectClient, expectFits, openAdmin, participantUrl, pickClient, shoot, startLocal, stopLocal,
   today, viewports, type Local,
 } from './admin-local.js';
 
@@ -20,11 +20,20 @@ const confirmWith = (page: Page, accept = true) => {
   page.once('dialog', (dialog) => { seen.push(dialog.message()); void (accept ? dialog.accept() : dialog.dismiss()); });
   return seen;
 };
-const dialogOf = (page: Page) => page.getByRole('dialog');
-// (Prompt 38) An activity's Rename or describe, Duplicate and Delete are in its more menu; a question's layout is folded.
+// (Prompt 52, Phase 5: Add and Edit activity are a drawer, its name "Activity name"; Delete is a dialog, the shared ConfirmDialog.)
+const dialogOf = (page: Page) => page.getByTestId('activity-drawer');
+const nameOf = (page: Page) => dialogOf(page).getByLabel(/^Activity name/);
+const confirmOf = (page: Page) => page.locator('dialog.confirm');
+// (Prompt 38) An activity's Rename or describe, Duplicate and Delete were in its more menu. Prompt 52, design page 22: Edit activity and Delete
+// activity are buttons in the selected activity's head, Duplicate is in its "···" menu.
 async function activityAction(page: Page, id: string, title: string, item: 'Rename or describe' | 'Duplicate' | 'Delete') {
-  await activityRow(page, id).getByRole('button', { name: `More actions for ${title}` }).click();
-  await activityRow(page, id).getByRole('menuitem', { name: item }).click();
+  const detail = await activityTools(page, id);
+  if (item === 'Rename or describe') await detail.getByRole('button', { name: 'Edit activity', exact: true }).click();
+  else if (item === 'Delete') await detail.getByRole('button', { name: 'Delete activity', exact: true }).click();
+  else {
+    await detail.getByRole('button', { name: `More actions for ${title}` }).click();
+    await detail.getByRole('menuitem', { name: item }).click();
+  }
 }
 async function openLayout(page: Page) {
   const fold = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Layout/ }) });
@@ -48,13 +57,13 @@ test("the client switcher shows only that client's activities, and an activity m
   await expect(activityTitles(page)).toHaveText(["Domino's History", 'Guess the Innovation']);
   await pickClient(page, 'Kroger');
   await expect(activityTitles(page)).toHaveText(["Kroger's History", 'Guess the Brand', 'Confidence Continuum', 'Open Feedback', 'Straight Talk']);
-  await expect(page.getByRole('heading', { name: 'Kroger activities' })).toBeVisible();
+  await expect(page.locator('#acts-session option:checked')).toHaveText('Client template'); // (Prompt 52: the client's whole list)
 
   await pickClient(page, "Domino's");
-  await page.getByRole('button', { name: 'Add activity' }).click();
-  await dialogOf(page).getByLabel('Name', { exact: true }).fill('Menu Deep Dive');
+  await page.getByRole('button', { name: 'Add activity' }).first().click();
+  await nameOf(page).fill('Menu Deep Dive');
   await dialogOf(page).getByLabel('Description').fill('Pizzas, sides and desserts');
-  await dialogOf(page).getByRole('button', { name: 'Add activity' }).click();
+  await dialogOf(page).getByRole('button', { name: 'Add activity', exact: true }).click();
   await expect(activityTitles(page)).toHaveText(["Domino's History", 'Guess the Innovation', 'Menu Deep Dive']);
   const created = (await ds.listClientSections('c-dominos')).at(-1);
   expect(created).toMatchObject({ title: 'Menu Deep Dive', clientId: 'c-dominos', enabled: false, order: 3, description: 'Pizzas, sides and desserts', questionIds: [] });
@@ -66,7 +75,7 @@ test("the client switcher shows only that client's activities, and an activity m
   // Switch it on (it has no questions, so the screen asks first).
   await pickClient(page, "Domino's");
   const asked = confirmWith(page);
-  await activityRow(page, created.id).locator('label.switch').click();
+  await (await activityTools(page, created.id)).locator('label.switch').click();
   await expect.poll(async () => (await ds.getSection(created.id)).enabled).toBe(true);
   expect(asked[0]).toContain('"Menu Deep Dive" has no questions');
 
@@ -90,7 +99,7 @@ test('it opens on the live client; a client picked this visit stays picked while
   await expectClient(page, 'c-kroger');
   await expect(page.getByTestId('ws-state')).toHaveText('Live now');
   await pickClient(page, "Domino's");
-  await expect(page.getByTestId('ws-state')).toHaveCount(0);
+  await expect(page.getByTestId('ws-state')).toHaveText('Active'); // (Prompt 52, design page 17: every client's status beside its name)
   await page.getByRole('tab', { name: 'Today', exact: true }).click();
   await chooseTab(page, 'Content');
   await expectClient(page, 'c-dominos');
@@ -118,20 +127,20 @@ test('an activity can be renamed and described, switched, duplicated, moved and 
   // Rename: a name the client already has is refused, and nothing is written.
   await activityAction(page, 'sec-straight-talk', 'Straight Talk', 'Rename or describe');
   const form = dialogOf(page);
-  await expect(form.getByLabel('Name', { exact: true })).toBeFocused();
-  await form.getByLabel('Name', { exact: true }).fill('  guess  the BRAND ');
-  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(nameOf(page)).toBeFocused();
+  await nameOf(page).fill('  guess  the BRAND ');
+  await form.getByRole('button', { name: 'Save changes' }).click();
   await expect(form.getByRole('alert')).toContainText('already has an activity called "Guess the Brand"');
   expect((await ds.getSection('sec-straight-talk')).title).toBe('Straight Talk');
-  await form.getByLabel('Name', { exact: true }).fill('Straight Talk, revised');
+  await nameOf(page).fill('Straight Talk, revised');
   await form.getByLabel('Description').fill('Plain answers to plain questions.');
-  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByRole('button', { name: 'Save changes' }).click();
   await expect(activityRow(page, 'sec-straight-talk')).toContainText('Straight Talk, revised');
   await expect(activityRow(page, 'sec-straight-talk')).toContainText('Plain answers to plain questions.');
   expect(await ds.getSection('sec-straight-talk')).toMatchObject({ title: 'Straight Talk, revised', description: 'Plain answers to plain questions.' });
 
   // The live switch writes through, and says so.
-  const straight = activityRow(page, 'sec-straight-talk');
+  const straight = await activityTools(page, 'sec-straight-talk');
   expect((await ds.getSection('sec-straight-talk')).enabled).toBe(false);
   await straight.locator('label.switch').click();
   await expect(page.locator('.toast')).toContainText('Straight Talk, revised is live');
@@ -148,26 +157,33 @@ test('an activity can be renamed and described, switched, duplicated, moved and 
   expect(copy.questionIds.every((id: string) => !original.questionIds.includes(id))).toBe(true);
   const copiedQuestion = await ds.getQuestion(copy.questionIds[0]);
   expect(copiedQuestion.optionIds).toHaveLength((await ds.getQuestion(original.questionIds[0])).optionIds.length);
-  await expect(page.locator('.content-detail')).toContainText('Confidence Continuum (copy)');
+  await expect(page.locator('.acts__detail')).toContainText('Confidence Continuum (copy)');
 
-  // Move: Open Feedback goes above Confidence Continuum. The order is the section's Order field, and focus stays on the control.
+  // Move: Open Feedback goes above Confidence Continuum. The order is the section's Order field, and focus stays on the control. (Prompt 52, design
+  // pages 29 and 30: in the Reorder dialog, a draft until Save order, which writes the rows whose place changed.)
   const orderBefore = Object.fromEntries((await ds.listClientSections('c-kroger')).map((section: { id: string; order: number }) => [section.id, section.order]));
   expect([orderBefore['sec-confidence'], orderBefore['sec-open-feedback']]).toEqual([3, 4]);
-  await activityRow(page, 'sec-open-feedback').getByRole('button', { name: 'Move Open Feedback up' }).click();
-  await expect(activityTitles(page)).toHaveText(["Kroger's History", 'Guess the Brand', 'Open Feedback', 'Confidence Continuum', 'Straight Talk, revised', 'Confidence Continuum (copy)']);
-  await expect.poll(async () => Object.fromEntries((await ds.listClientSections('c-kroger')).map((section: { id: string; order: number }) => [section.id, section.order])), { message: 'both writes land' })
-    .toMatchObject({ 'sec-open-feedback': 3, 'sec-confidence': 4 });
-  await expect(activityRow(page, 'sec-open-feedback').getByRole('button', { name: 'Move Open Feedback up' })).toBeFocused();
-  await activityRow(page, 'sec-open-feedback').getByRole('button', { name: 'Move Open Feedback up' }).click();
-  await activityRow(page, 'sec-open-feedback').getByRole('button', { name: 'Move Open Feedback up' }).click();
-  await expect(activityRow(page, 'sec-open-feedback').getByRole('button', { name: 'Move Open Feedback up' })).toBeDisabled();
-  await expect(activityRow(page, 'sec-open-feedback').getByRole('button', { name: 'Move Open Feedback down' }), 'at the top the focus moves to the other arrow').toBeFocused();
-  await expect(activityTitles(page).first()).toHaveText('Open Feedback');
+  await page.locator('.acts__order').getByRole('button', { name: 'Reorder' }).click();
+  const reorder = page.getByTestId('reorder-dialog');
+  const up = reorder.getByRole('button', { name: 'Move Open Feedback up' });
+  await up.click();
+  await expect(reorder).toContainText('Open Feedback moved from 04 to 03.');
+  await expect(up).toBeFocused();
+  await up.click();
+  await up.click();
+  await expect(up).toBeDisabled();
+  await expect(reorder.getByRole('button', { name: 'Move Open Feedback down' }), 'at the top the focus moves to the other arrow').toBeFocused();
+  await reorder.getByRole('button', { name: 'Save order' }).click();
+  await expect(page.locator('.toast')).toContainText('Activity order saved. Open Feedback is now first.');
+  await expect(activityTitles(page)).toHaveText(['Open Feedback', "Kroger's History", 'Guess the Brand', 'Confidence Continuum', 'Straight Talk, revised', 'Confidence Continuum (copy)']);
+  await expect.poll(async () => Object.fromEntries((await ds.listClientSections('c-kroger')).map((section: { id: string; order: number }) => [section.id, section.order])), { message: 'every write lands' })
+    .toMatchObject({ 'sec-open-feedback': 1, 'sec-trivia': 2, 'sec-guess-the-brand': 3, 'sec-confidence': 4 });
 
   // Delete: cancelling keeps everything.
-  const keep = confirmWith(page, false);
   await activityAction(page, 'sec-guess-the-brand', 'Guess the Brand', 'Delete');
-  await expect.poll(() => keep.length).toBe(1);
+  await expect(confirmOf(page)).toContainText('Delete this activity?');
+  await confirmOf(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirmOf(page)).toHaveCount(0);
   expect(await ds.getSection('sec-guess-the-brand')).toBeTruthy();
 });
 
@@ -190,20 +206,22 @@ test('deleting an activity or a question that has recorded answers says how many
   await expectClient(page, 'c-kroger');
 
   // A question first.
-  await activityRow(page, 'sec-trivia').locator('.activity__select').click();
-  const questionAsked = confirmWith(page, false);
-  await page.locator('.content-detail .row').filter({ hasText: 'In 1883, Barney Kroger' }).getByRole('button', { name: 'Delete' }).click();
-  await expect.poll(() => questionAsked.length).toBe(1);
-  expect(questionAsked[0]).toContain(`This also orphans ${answersTo([history.questionIds[0]])} recorded answers.`);
+  // (Prompt 52, design pages 27 and 28: Delete question and Delete activity are dialogs, the item in a grey box; recorded answers stay a point.)
+  await activityTools(page, 'sec-trivia');
+  await page.locator('.acts__detail .questions__row').filter({ hasText: 'In 1883, Barney Kroger' }).getByRole('button', { name: /^Delete question/ }).click();
+  await expect(confirmOf(page)).toContainText('Delete this question?');
+  await expect(confirmOf(page)).toContainText(`This also orphans ${answersTo([history.questionIds[0]])} recorded answers.`);
+  await confirmOf(page).getByRole('button', { name: 'Cancel' }).click();
   expect(await ds.getQuestion(history.questionIds[0])).toBeTruthy();
 
   // Then the whole activity, which is live.
-  const asked = confirmWith(page);
   await activityAction(page, 'sec-trivia', "Kroger's History", 'Delete');
+  await expect(confirmOf(page)).toContainText("Kroger's History");
+  await expect(confirmOf(page)).toContainText('5 questions in this activity');
+  await expect(confirmOf(page)).toContainText(`This also orphans ${answersTo(history.questionIds)} recorded answers.`);
+  await expect(confirmOf(page)).toContainText('This activity is live. Deleting it removes it from the client template and participants will see the change straight away.');
+  await confirmOf(page).getByRole('button', { name: 'Delete activity' }).click();
   await expect(activityRow(page, 'sec-trivia')).toHaveCount(0);
-  expect(asked[0]).toContain('Delete "Kroger\'s History", its 5 questions and 20 options?');
-  expect(asked[0]).toContain(`This also orphans ${answersTo(history.questionIds)} recorded answers.`);
-  expect(asked[0]).toContain('It is live: participants stop seeing it at once.');
   expect(await ds.getSection('sec-trivia')).toBeNull();
   for (const id of history.questionIds) expect(await ds.getQuestion(id), id).toBeNull();
   for (const id of options) expect(await ds.getOption(id), id).toBeNull();
@@ -222,9 +240,9 @@ test('Layout and option pictures round-trip through the editor, and the particip
   await ds.updateSession(session.id, { activityFlow: 'open' });
   await openAdmin(page, local, 'Content');
   await expectClient(page, 'c-dominos');
-  await page.getByRole('button', { name: 'Add activity' }).click();
-  await dialogOf(page).getByLabel('Name', { exact: true }).fill('Which logo?');
-  await dialogOf(page).getByRole('button', { name: 'Add activity' }).click();
+  await page.getByRole('button', { name: 'Add activity' }).first().click();
+  await nameOf(page).fill('Which logo?');
+  await dialogOf(page).getByRole('button', { name: 'Add activity', exact: true }).click();
   await expect(activityTitles(page).last()).toHaveText('Which logo?');
 
   await page.getByRole('button', { name: 'Add question' }).click();
@@ -260,7 +278,7 @@ test('Layout and option pictures round-trip through the editor, and the particip
   expect(stored.map((option: { label: string; imageUrl?: string | null }) => [option.label, option.imageUrl ?? null])).toEqual([['Alpha', 'https://img.test/alpha.svg'], ['Bravo', 'https://img.test/bravo.svg'], ['Charlie', null]]);
 
   // Switch it on; the participant page draws tiles: two pictures and one text tile.
-  await activityRow(page, section.id).locator('label.switch').click();
+  await (await activityTools(page, section.id)).locator('label.switch').click();
   await expect.poll(async () => (await ds.getSection(section.id)).enabled).toBe(true);
   // (Prompt 52, Phase 3, the owner's decision 3: a session has its own activities, and Go live no longer adds the client's to it. Content still
   // edits the client's template, so this session is made to list the template's rows, as a session from before version 10 does: what the editor
@@ -276,8 +294,8 @@ test('Layout and option pictures round-trip through the editor, and the particip
   await shoot(guest.page, 'participant-picture-and-text-tiles', { full: false });
 
   // Back to a list: the picture fields go, the stored layout says so, and the participant draws rows of text.
-  await activityRow(page, section.id).locator('.activity__select').click();
-  await page.locator('.content-detail .row').filter({ hasText: 'pizza logo' }).getByRole('button', { name: 'Edit' }).click();
+  await activityRow(page, section.id).locator('.acts__select').click();
+  await page.locator('.acts__detail .questions__row').filter({ hasText: 'pizza logo' }).getByRole('button', { name: /^Edit question/ }).click();
   await expect(page.getByLabel('Layout')).toHaveValue('image-grid');
   await expect(page.getByLabel('Option 1 picture address')).toHaveValue('https://img.test/alpha.svg');
   await openLayout(page);
@@ -292,7 +310,7 @@ test('Layout and option pictures round-trip through the editor, and the particip
   await expect(guest.page.locator('.pms-options.pms-grid')).toHaveCount(0);
 
   // Tiles again, and one picture is cleared: it is stored as none, and that tile is text.
-  await page.locator('.content-detail .row').filter({ hasText: 'pizza logo' }).getByRole('button', { name: 'Edit' }).click();
+  await page.locator('.acts__detail .questions__row').filter({ hasText: 'pizza logo' }).getByRole('button', { name: /^Edit question/ }).click();
   await openLayout(page);
   await page.getByLabel('Layout').selectOption('image-grid');
   await page.getByLabel('Option 1 picture address').fill('');
@@ -309,9 +327,9 @@ test('Layout and option pictures round-trip through the editor, and the particip
 test('an older question with no stored layout opens as tiles when every answer has a picture, and saving keeps what it was', async ({ page }) => {
   const id = await addActivity('c-dominos', { title: 'Older pictures', questions: [{ prompt: 'Pick one', options: [['One', null, 'https://img.test/1.svg'], ['Two', null, 'https://img.test/2.svg']] }] });
   await openAdmin(page, local, 'Content');
-  await activityRow(page, id).locator('.activity__select').click();
-  await expect(page.locator('.content-detail')).toContainText('picture tiles');
-  await page.getByRole('button', { name: 'Edit' }).click();
+  await activityRow(page, id).locator('.acts__select').click();
+  await expect(page.locator('.acts__detail')).toContainText('picture tiles');
+  await page.getByRole('button', { name: /^Edit question/ }).click();
   await expect(page.getByLabel('Layout')).toHaveValue('image-grid');
   await page.getByLabel('Question', { exact: true }).fill('Pick one now');
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
@@ -331,12 +349,12 @@ test('picking another activity while a question is being saved does not move the
   await page.getByLabel('Option 1 text').fill('One');
   await page.getByLabel('Option 2 text').fill('Two');
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
-  await activityRow(page, 'sec-dominos-innovation').locator('.activity__select').click();
+  await activityRow(page, 'sec-dominos-innovation').locator('.acts__select').click();
   await expect.poll(async () => (await ds.getSection('sec-dominos-history')).questionIds.length, { timeout: 10_000 }).toBe(6);
   expect((await ds.getSection('sec-dominos-innovation')).questionIds, 'the other activity was not touched').toHaveLength(3);
   await expect(activityRow(page, 'sec-dominos-history')).toContainText('6 questions');
   await expect(activityRow(page, 'sec-dominos-innovation')).toContainText('3 questions');
-  await expect(page.locator('.content-detail')).toContainText('Guess the Innovation');
+  await expect(page.locator('.acts__detail')).toContainText('Guess the Innovation');
 });
 
 // ---- Preview, in the selected client's colours ---------------------------------------------------------------
@@ -344,10 +362,9 @@ test('picking another activity while a question is being saved does not move the
 test("Preview opens the real participant pager in the selected client's colours", async ({ page }) => {
   await openAdmin(page, local, 'Content');
   const frame = page.locator('.preview__frame');
-  const mid = (id: string) => page.locator(`[data-activity="${id}"]`);
   const look = async (clientName: string, id: string) => {
     await pickClient(page, clientName);
-    await mid(id).getByRole('button', { name: /^Preview / }).click();
+    await (await activityTools(page, id)).getByRole('button', { name: /^Preview / }).click(); // (Prompt 52: in the selected activity's head)
     await expect(page.locator('dialog button.pill').first()).toBeVisible();
     return frame.evaluate((element) => ({
       client: (element as HTMLElement).dataset.client, source: (element as HTMLElement).dataset.themeSource, mid: getComputedStyle(element).getPropertyValue('--bg-mid').trim(),
@@ -370,17 +387,19 @@ test("Preview opens the real participant pager in the selected client's colours"
 
 // ---- Copy from another client ------------------------------------------------------------------------------------
 
+// (The copy dialog is its own; Prompt 52 made the activity form a drawer, which dialogOf names.)
+const copyOf = (page: Page) => page.getByRole('dialog', { name: /^Copy activities to / });
 async function openCopy(page: Page) {
   await page.getByRole('button', { name: 'Copy from another client...' }).click();
-  await expect(dialogOf(page).getByRole('heading', { name: /^Copy activities to / })).toBeVisible();
+  await expect(copyOf(page).getByRole('heading', { name: /^Copy activities to / })).toBeVisible();
 }
-const tick = (page: Page, title: string) => dialogOf(page).getByRole('checkbox', { name: new RegExp(`^${title}`) }).check();
+const tick = (page: Page, title: string) => copyOf(page).getByRole('checkbox', { name: new RegExp(`^${title}`) }).check();
 
 test('copying from Kroger to Domino\'s: the counts are shown first, the copy has new ids, the same questions, is not live and goes last; copying again does nothing and says so', async ({ page }) => {
   const requests = await openAdmin(page, local, 'Content');
   await expectClient(page, 'c-dominos');
   await openCopy(page);
-  const dialog = dialogOf(page);
+  const dialog = copyOf(page);
   await expect(dialog.getByLabel('Copy from')).toHaveValue('c-kroger');
   await expect(dialog.getByRole('checkbox', { name: /^Kroger's History/ })).toBeVisible();
   await expect(dialog.locator('.copy-row').first()).toContainText('5 questions, 20 options');
@@ -444,7 +463,7 @@ test('a copy that fails part way leaves no half-built activity, the others are c
     return route.fallback();
   });
   await openCopy(page);
-  const dialog = dialogOf(page);
+  const dialog = copyOf(page);
   await tick(page, "Kroger's History");
   await tick(page, 'Guess the Brand');
   await dialog.getByRole('button', { name: 'Copy 2 activities' }).click();
@@ -481,7 +500,7 @@ test('an archived client is not the first choice, and cannot have activities add
   await expectClient(page, 'c-kroger'); // the archived one is not the first choice
   await pickClient(page, "Domino's");
   await expect(page.getByTestId('ws-state')).toHaveText('Archived');
-  await expect(page.getByRole('button', { name: 'Add activity' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Add activity' }).first()).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Copy from another client...' })).toBeDisabled();
 });
 
@@ -502,12 +521,13 @@ test('every capability of the old Activities tab is in Content: the list, the li
   // Every activity, whichever client it belongs to, has a switch, a Preview and a question count.
   for (const [client, id, title, count] of [["Domino's", 'sec-dominos-history', "Domino's History", '5 questions'], ['Kroger', 'sec-trivia', "Kroger's History", '5 questions']] as const) {
     await pickClient(page, client);
-    const row = activityRow(page, id);
-    await expect(row).toContainText(count);
-    await expect(row.getByRole('checkbox', { name: `Set ${title} live` })).toBeChecked();
-    await expect(row.getByRole('button', { name: `Preview ${title}` })).toBeVisible();
+    await expect(activityRow(page, id)).toContainText(count);
+    // (Prompt 52, design page 22: the switch and Preview are in the selected activity's head.)
+    const detail = await activityTools(page, id);
+    await expect(detail.getByRole('checkbox', { name: `Set ${title} live` })).toBeChecked();
+    await expect(detail.getByRole('button', { name: `Preview ${title}` })).toBeVisible();
   }
-  const loose = activityRow(page, 'loose');
+  const loose = await activityTools(page, 'loose');
   await expect(loose.getByRole('checkbox', { name: 'Set Loose activity live' })).not.toBeChecked();
   await loose.locator('label.switch').click();
   await expect(page.locator('.toast')).toContainText('Loose activity is live');
@@ -528,7 +548,7 @@ test("the live switches follow what another admin does, with one read of the act
   await page.clock.install();
   const requests = await openAdmin(page, local, 'Content');
   await pickClient(page, 'Kroger');
-  const box = activityRow(page, 'sec-straight-talk').getByRole('checkbox', { name: 'Set Straight Talk live' });
+  const box = (await activityTools(page, 'sec-straight-talk')).getByRole('checkbox', { name: 'Set Straight Talk live' });
   await expect(box).not.toBeChecked();
   await ds.updateSection('sec-straight-talk', { enabled: true });
   const before = requests.length;
@@ -539,7 +559,7 @@ test("the live switches follow what another admin does, with one read of the act
 
 // ---- Layout, keyboard, screenshots ---------------------------------------------------------------------------------
 
-test('Content fits 390, 820 and 1440 wide, with its dialogs: no sideways scroll, 44px targets, and screenshots', async ({ page }) => {
+test('Content fits 390, 820 and 1440 wide, with its dialogs: no sideways scroll, 32px targets (D7), and screenshots', async ({ page }) => {
   test.setTimeout(120_000);
   for (const id of ['loose-1', 'loose-2']) await ds.createSection({ id, title: `Spare activity with a longer name ${id}`, order: 8, enabled: false, industryTags: [], questionIds: ['q-trivia-1'], clientId: 'c-dominos' });
   const logos = await addActivity('c-dominos', { title: 'Logos', enabled: false, questions: [{ prompt: 'Which logo?', layout: 'image-grid', options: [['Alpha', null, 'https://img.test/a.svg'], ['Bravo', null]] }] });
@@ -553,24 +573,25 @@ test('Content fits 390, 820 and 1440 wide, with its dialogs: no sideways scroll,
     await expectFits(page, `Content at ${tag}`);
     await shoot(page, `content-${tag}`);
 
-    // The question editor, on picture tiles.
-    await activityRow(page, logos).locator('.activity__select').click();
-    await page.getByRole('button', { name: 'Edit' }).first().click();
+    // The question editor, on picture tiles (Prompt 52: in its drawer).
+    await activityTools(page, logos);
+    await page.getByRole('button', { name: /^Edit question/ }).first().click();
     await expect(page.getByLabel('Option 1 picture address')).toBeVisible();
     await expectFits(page, `Content, question editor at ${tag}`);
     await shoot(page, `content-editor-${tag}`);
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByTestId('question-drawer').getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
 
-    for (const [name, open, close] of [
-      ['add-activity', async () => page.getByRole('button', { name: 'Add activity' }).click(), async () => page.getByRole('button', { name: 'Cancel' }).click()],
-      ['copy', async () => { await page.getByRole('button', { name: 'Copy from another client...' }).click(); await dialogOf(page).getByRole('checkbox', { name: /^Kroger's History/ }).check(); }, async () => page.getByRole('button', { name: 'Cancel' }).click()],
+    for (const [name, box, open] of [
+      ['add-activity', dialogOf(page), async () => page.getByRole('button', { name: 'Add activity' }).first().click()],
+      ['copy', copyOf(page), async () => { await page.getByRole('button', { name: 'Copy from another client...' }).click(); await copyOf(page).getByRole('checkbox', { name: /^Kroger's History/ }).check(); }],
     ] as const) {
       await open();
-      await expect(dialogOf(page)).toBeVisible();
+      await expect(box).toBeVisible();
       await expectFits(page, `Content, ${name} dialog at ${tag}`);
-      expect(await dialogOf(page).evaluate((element) => { const box = element.getBoundingClientRect(); return box.left >= 0 && box.right <= window.innerWidth && box.top >= 0 && box.bottom <= window.innerHeight; }), `${name} dialog inside the screen at ${tag}`).toBe(true);
+      expect(await box.evaluate((element) => { const edge = element.getBoundingClientRect(); return edge.left >= 0 && edge.right <= window.innerWidth + 0.5 && edge.top >= 0 && edge.bottom <= window.innerHeight + 0.5; }), `${name} dialog inside the screen at ${tag}`).toBe(true);
       await shoot(page, `content-${name}-dialog-${tag}`, { full: false });
-      await close();
+      await box.getByRole('button', { name: 'Cancel' }).click();
       await expect(page.locator('dialog[open]')).toHaveCount(0);
     }
   }
@@ -602,32 +623,39 @@ test('keyboard: the controls come in reading order and show the green ring, dial
     // (Phase 9b, SAM-2: Domino's is a sample client, so "Mark as confirmed" is the next stop after the two buttons, before the activities.)
     // (Prompt 20: a client without a confidence check offers to add one, above its activities: one stop more, so the list ends a stop earlier.)
     // (Prompt 45: the walk starts at the Activities tab card, so the client picker's stop is gone; one more at the end, the second row's Move up.)
-    expect.stringContaining('Activities'), 'Open Brand', 'Add activity', 'Copy from another client...', 'Mark as confirmed', 'Add a confidence check', expect.stringContaining("Domino's History"), "Set Domino's History live", "Preview Domino's History",
-    // (Prompt 38: Rename or describe, Duplicate and Delete are one stop, the row's more menu, after the arrows; so the next row's switch and preview come in.)
-    "Move Domino's History down", "More actions for Domino's History", expect.stringContaining('Guess the Innovation'), 'Set Guess the Innovation live', 'Preview Guess the Innovation',
-    'Move Guess the Innovation up',
+    // (Prompt 52, design pages 21 and 22: the breadcrumb, the Session picker and Add activity in the head; the check's card; the Activity order card,
+    // Reorder and each row (one stop, it selects); then the selected activity's head: Preview, Edit activity, Delete activity, "···", the Live switch.)
+    expect.stringContaining('Activities'), 'Clients', "Domino's", 'acts-session', 'Add activity', 'Mark as confirmed', 'Add confidence check', 'Reorder',
+    expect.stringContaining("Domino's History"), expect.stringContaining('Guess the Innovation'), "Preview Domino's History", 'Edit activity', 'Delete activity',
+    "More actions for Domino's History", "Set Domino's History live",
   ]);
 
   // Dialogs: focus goes in, Escape comes out, and the button that opened it has the focus again.
-  await page.getByRole('button', { name: 'Add activity' }).focus();
+  const add = page.getByRole('button', { name: 'Add activity' }).first();
+  await add.focus();
   await page.keyboard.press('Enter');
-  await expect(dialogOf(page).getByLabel('Name', { exact: true })).toBeFocused();
+  await expect(nameOf(page)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Add activity' })).toBeFocused();
+  await expect(add).toBeFocused();
   await page.getByRole('button', { name: 'Copy from another client...' }).focus();
   await page.keyboard.press('Enter');
-  await expect(dialogOf(page).getByLabel('Copy from')).toBeFocused();
+  await expect(copyOf(page).getByLabel('Copy from')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Copy from another client...' })).toBeFocused();
-  // Rename from the more menu by the keyboard: Enter opens it on its first item, Enter takes it, Escape gives the focus back to the menu's button.
+  // Edit activity by the keyboard (Prompt 52: a button in the selected activity's head): Enter opens the drawer on the name, Escape gives the
+  // focus back to the button. The more menu opens on its first item, Duplicate, and Escape gives the focus back to its button.
+  const edit = page.locator('.acts__detail').getByRole('button', { name: 'Edit activity', exact: true });
+  await edit.focus();
+  await page.keyboard.press('Enter');
+  await expect(nameOf(page)).toBeFocused();
+  await expect(nameOf(page)).toHaveValue("Domino's History");
+  await page.keyboard.press('Escape');
+  await expect(edit).toBeFocused();
   const more = page.getByRole('button', { name: "More actions for Domino's History" });
   await more.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('menuitem', { name: 'Rename or describe' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(dialogOf(page).getByLabel('Name', { exact: true })).toBeFocused();
-  await expect(dialogOf(page).getByLabel('Name', { exact: true })).toHaveValue("Domino's History");
+  await expect(page.getByRole('menuitem', { name: 'Duplicate' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(more).toBeFocused();
 });

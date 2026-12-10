@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
+import { openWorkspace } from './workspace-support.js';
 
 // Prompt 28, Part 2: "Email them about this" in the BUILT admin page, against the mocked SharePoint REST. On every screen that changes access the box
 // is there and unticked, and unticked again when the screen opens again (nothing remembered); ticked, the message appears after the save, never
@@ -160,22 +161,22 @@ test.describe('Email them about this', () => {
     const fake = await site(me('pulmathur', 'Mathur, Pulkit'));
     await open(page, fake);
     await page.getByRole('tab', { name: 'Clients' }).click();
-    await page.getByRole('button', { name: 'View details: Kroger' }).click();
+    await openWorkspace(page, 'Kroger');
     await page.locator('.part__head').getByRole('button', { name: 'Add team member' }).click();
     await expect(page.getByRole('checkbox', { name: 'Email them about this' })).not.toBeChecked();
-    await page.getByLabel('Search people').fill('milder');
+    await page.getByTestId('team-drawer').getByLabel(/^Team member/).fill('milder'); // (Prompt 52: the Add team member drawer)
     await page.getByLabel('Person').selectOption({ label: 'Milder, Brian (bmilder@deloitte.com)' });
     await expect(page.getByTestId('email-box')).toContainText('To: bmilder@deloitte.com.');
     await page.getByRole('checkbox', { name: 'Email them about this' }).check();
-    await page.locator('form').getByRole('button', { name: 'Add team member' }).click();
+    await page.getByTestId('team-drawer').getByRole('button', { name: 'Add team member', exact: true }).click();
     const panel = page.getByTestId('email-panel');
     await expect(panel.getByRole('textbox')).toHaveValue(/has added you to a client's team on .*, as a Producer\./);
     await expect(panel.getByRole('link', { name: 'Open email draft' })).toHaveAttribute('href', /^mailto:bmilder%40deloitte\.com\?/);
     await page.locator('.part__head').getByRole('button', { name: 'Add team member' }).click();
     await expect(page.getByRole('checkbox', { name: 'Email them about this' })).not.toBeChecked(); // (the form opens unticked again)
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByTestId('team-drawer').getByRole('button', { name: 'Cancel' }).click();
     await page.getByRole('button', { name: /^Remove Producer for .* from Milder, Brian/ }).click();
-    const dialog = page.getByRole('dialog');
+    const dialog = page.locator('dialog.confirm');
     await expect(dialog.getByRole('checkbox', { name: 'Email them about this' })).not.toBeChecked();
     await dialog.getByRole('checkbox', { name: 'Email them about this' }).check();
     await dialog.getByRole('button', { name: 'Remove' }).click();

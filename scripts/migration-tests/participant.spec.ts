@@ -4,6 +4,8 @@ import JSZip from 'jszip';
 import { sharePointFolderPath } from '../deployment-config.js';
 import { makeImage } from './brand-images.js';
 import { addFeedbackFixture, addQuestionTypeFixture, mockApi } from './fixtures.js';
+import { clientRow } from './workspace-support.js';
+import { expectToday } from './today-support.js';
 
 const appPath = (page: string) => `${sharePointFolderPath}${page}`;
 
@@ -12,6 +14,17 @@ const appPath = (page: string) => `${sharePointFolderPath}${page}`;
 async function openContent(page: Page) {
   await page.evaluate(() => { window.location.hash = '#content'; });
   await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
+  // (Prompt 52, Phase 3: the synthetic sessions list the client's activities, as before version 10, and own none; the activities are the
+  // client template's.)
+  await page.locator('#acts-session').selectOption({ label: 'Client template' });
+}
+
+/** Prompt 52 (design page 22): an activity's tools are in the panel beside the list, for the activity selected. */
+async function selectActivity(page: Page, title: string) {
+  const select = page.locator('.acts__rows .acts__select').filter({ hasText: title });
+  await select.click();
+  await expect(select).toHaveAttribute('aria-current', 'true');
+  return page.locator('.acts__detail');
 }
 
 test('finishing an activity keeps earlier completion on the first hub paint, with one write and one read of its own item', async ({ page }) => {
@@ -316,7 +329,7 @@ test('Content Preview is read-only, preserves the title, and closes cleanly', as
   await openContent(page);
   await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
   const title = await page.title();
-  await page.locator('.row').filter({ hasText: 'Module A' }).getByRole('button', { name: 'Preview' }).click();
+  await (await selectActivity(page, 'Module A')).getByRole('button', { name: /^Preview/ }).click();
   await expect(page.locator('dialog button.pill[data-state="correct"]')).toHaveCount(1);
   expect(await page.title()).toBe(title);
   expect(fixture.writes).toBe(0);
@@ -350,8 +363,8 @@ test('Admin session end/reopen failures stay retryable and stale polls cannot un
   await expect.poll(() => fixture.releaseSessionRead !== null).toBe(true);
   page.once('dialog', (dialog) => dialog.accept());
   await end.click();
-  // (Prompt 45: the ended session's Reopen is under Previous sessions.)
-  const reopen = page.locator('.previous__row').filter({ has: page.locator('[title="session-a"]') }).getByRole('button', { name: /^Reopen/ });
+  // (Prompt 45: the ended session's Reopen was under Previous sessions. Prompt 52: an earlier day's ended session has Reopen on its card.)
+  const reopen = page.locator('.selected__actions').getByRole('button', { name: 'Reopen' });
   await expect(reopen).toBeVisible();
   // The poll that began before the click answers now, with the session as it was before: it must not put it back.
   const stale = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/sessions' && response.url().includes('id=session-a') && response.request().method() === 'GET');
@@ -359,8 +372,7 @@ test('Admin session end/reopen failures stay retryable and stale polls cannot un
   await stale;
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   await expect(reopen).toBeVisible();
-  await expect(page.getByTestId('today-line')).toContainText('Nothing is live yet.'); // (Prompt 47: the head's line; the pill says the session ended)
-  await expect(page.getByTestId('session-pill')).toContainText('Ended');
+  await expectToday(page, 'Ended'); // (Prompt 52: the selected session's card says it ended)
   fixture.failNextSessionUpdate = true;
   await reopen.click();
   await expect(page.locator('.toast')).toContainText('Synthetic session update failure');
@@ -376,8 +388,9 @@ test('Admin Content rolls back failed live changes and Preview supports Escape/t
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
   await openContent(page);
-  const live = page.getByRole('checkbox', { name: 'Set Module A live' });
-  const liveSwitch = page.locator('label.switch').filter({ has: live });
+  const detail = await selectActivity(page, 'Module A');
+  const live = detail.getByRole('checkbox', { name: 'Set Module A live' });
+  const liveSwitch = detail.locator('label.switch').filter({ has: page.getByRole('checkbox', { name: 'Set Module A live' }) }); // (the switch is inside the detail: a has-locator is relative to the label)
   await expect(live).toBeChecked();
   fixture.failNextSectionUpdate = true;
   await liveSwitch.click();
@@ -387,7 +400,7 @@ test('Admin Content rolls back failed live changes and Preview supports Escape/t
   await liveSwitch.click();
   await expect(page.locator('.toast')).toContainText('Module A is off');
   await expect(live).not.toBeChecked();
-  const preview = page.locator('.row').filter({ hasText: 'Module A' }).getByRole('button', { name: 'Preview' });
+  const preview = detail.getByRole('button', { name: /^Preview/ });
   await preview.click();
   await expect(page.locator('dialog button.pill[data-state="correct"]')).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -406,6 +419,7 @@ test('Admin Content rolls back a partial create and preserves the editable draft
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
   await openContent(page);
+  await selectActivity(page, 'Module A');
   await page.getByRole('button', { name: 'Add question', exact: true }).click();
   await page.getByLabel('Question', { exact: true }).fill('Synthetic new draft');
   await page.getByLabel('Option 1 text').fill('First');
@@ -425,21 +439,23 @@ test('Admin Content converts question types, updates records, and unlinks delete
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
   await openContent(page);
-  await page.locator('[data-activity="section-b"] .activity__select').click();
-  const row = page.locator('.row').filter({ hasText: 'Question B' });
-  await row.getByRole('button', { name: 'Edit' }).click();
+  await page.locator('[data-activity="section-b"] .acts__select').click();
+  const row = page.locator('.questions__row').filter({ hasText: 'Question B' });
+  await row.getByRole('button', { name: /^Edit question/ }).click();
   await page.getByLabel('Question', { exact: true }).fill('Converted multi question');
   await page.getByLabel('Type').selectOption('multi-select');
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
   await expect(page.getByText('Converted multi question')).toBeVisible();
   expect(fixture.records.questions.find((question) => question.id === 'question-b')).toMatchObject({ prompt: 'Converted multi question', type: 'multi-select' });
   expect(fixture.records.options.filter((option) => option.questionId === 'question-b').every((option) => option.correct == null)).toBe(true);
-  const convertedRow = page.locator('.row').filter({ hasText: 'Converted multi question' });
-  let confirmation = '';
-  page.once('dialog', (dialog) => { confirmation = dialog.message(); void dialog.accept(); });
-  await convertedRow.getByRole('button', { name: 'Delete' }).click();
+  const convertedRow = page.locator('.questions__row').filter({ hasText: 'Converted multi question' });
+  await convertedRow.getByRole('button', { name: /^Delete question/ }).click();
+  // (Prompt 52, design page 31: the page's own Delete this question? dialog, naming it.)
+  const confirmation = page.locator('dialog.confirm');
+  await expect(confirmation).toContainText('Delete this question?');
+  await expect(confirmation).toContainText('Converted multi question');
+  await confirmation.getByRole('button', { name: 'Delete question' }).click();
   await expect(page.getByText('This activity has no questions yet.')).toBeVisible();
-  expect(confirmation).toContain('Delete "Converted multi question"');
   expect(fixture.records.sections.find((section) => section.id === 'section-b')?.questionIds).toEqual([]);
   expect(fixture.records.questions.some((question) => question.id === 'question-b')).toBe(false);
   expect(fixture.records.options.some((option) => option.questionId === 'question-b')).toBe(false);
@@ -468,7 +484,7 @@ test('Admin Clients blocks deleting a referenced client, and Brand Studio surfac
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
   await page.getByRole('tab', { name: 'Clients' }).click();
-  const client = page.locator('.client-card').filter({ hasText: 'Synthetic Alpha' });
+  const client = clientRow(page, 'Synthetic Alpha');
   let confirmationOpened = false;
   page.on('dialog', (dialog) => { confirmationOpened = true; void dialog.dismiss(); });
   await client.getByRole('button', { name: 'More actions for Synthetic Alpha' }).click(); // (Prompt 38: Delete is in the row's more menu)
@@ -477,11 +493,12 @@ test('Admin Clients blocks deleting a referenced client, and Brand Studio surfac
   expect(fixture.clientDeletes).toEqual([]);
   expect(confirmationOpened).toBe(false);
   // The logo is Brand Studio's now (it was the Clients form's): a file over the limit is refused before any upload, and a denied upload says so.
-  await client.getByRole('button', { name: 'More actions for Synthetic Alpha' }).click(); // (Prompt 45: Brand is in the card's "···" menu)
-  await client.getByRole('menuitem', { name: 'Brand', exact: true }).click();
+  // (Prompt 45: Brand was in the card's "···" menu; Prompt 52: the workspace's Brand tab.)
+  await client.getByRole('button', { name: 'Open workspace: Synthetic Alpha', exact: true }).click();
+  await page.locator('#ws-tab-brand').click();
   const fileInput = page.locator('input[type="file"][data-slot="logo"]');
   await fileInput.setInputFiles({ name: 'oversized.png', mimeType: 'image/png', buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
-  await expect(page.locator('section.asset[data-slot="logo"]').getByRole('alert')).toContainText('over the 10 MB limit');
+  await expect(page.locator('section.asset-row[data-slot="logo"]').getByRole('alert')).toContainText('over the 10 MB limit');
   expect(fixture.logoUploadRequests).toBe(0);
   fixture.failLogoUpload = true;
   const logo = await makeImage(page, { width: 900, height: 450, type: 'image/png', paint: 'logo' });
@@ -520,7 +537,7 @@ test('Admin Clients generates a QR code, rotates it, and can show the prior unus
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
   await page.getByRole('tab', { name: 'Clients' }).click();
-  const client = page.locator('.client-card').filter({ hasText: 'Synthetic Alpha' });
+  const client = clientRow(page, 'Synthetic Alpha');
   await client.getByRole('button', { name: 'More actions for Synthetic Alpha' }).click(); // (Prompt 45: in the card's "···" menu)
   await client.getByRole('menuitem', { name: 'Generate QR' }).click();
   await expect(page.getByRole('img', { name: 'QR code that checks an iPad in' })).toBeVisible();
@@ -539,59 +556,75 @@ test('Admin Clients creates and edits a client record', async ({ page }) => {
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
   await page.getByRole('tab', { name: 'Clients' }).click();
-  await page.getByRole('button', { name: 'Add client' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Synthetic New Client');
-  await page.getByRole('region', { name: 'Add a client' }).getByRole('button', { name: 'Add client' }).click(); // (Prompt 38: the form's button says Add client)
-  // (Prompt 45: a new client opens its workspace; Back returns to the list, where Edit is in the card's "···" menu.)
-  await page.getByRole('button', { name: 'Back to clients' }).click();
-  const client = page.locator('.client-card').filter({ hasText: 'Synthetic New Client' });
+  // (Prompt 52, design pages 13 and 15: Add client and Edit are drawers; a new client opens its workspace, and All clients returns to the list.)
+  await page.getByRole('button', { name: 'Add client' }).first().click();
+  const drawer = page.getByTestId('client-drawer');
+  await drawer.getByLabel(/^Client name/).fill('Synthetic New Client');
+  await drawer.getByRole('button', { name: 'Add client', exact: true }).click();
+  await page.getByRole('button', { name: 'All clients' }).click();
+  const client = clientRow(page, 'Synthetic New Client');
   await expect(client).toBeVisible();
-  await client.getByRole('button', { name: 'More actions for Synthetic New Client' }).click();
-  await client.getByRole('menuitem', { name: 'Edit' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Synthetic Edited Client');
+  await client.getByRole('button', { name: 'Edit: Synthetic New Client', exact: true }).click();
+  await drawer.getByLabel(/^Client name/).fill('Synthetic Edited Client');
   await expect(page.getByLabel('Primary color'), 'colours are not on the Clients form any more').toHaveCount(0);
-  await page.getByRole('button', { name: 'Save client' }).click();
-  const edited = page.locator('.client-card').filter({ hasText: 'Synthetic Edited Client' });
+  await drawer.getByRole('button', { name: 'Save changes', exact: true }).click();
+  const edited = clientRow(page, 'Synthetic Edited Client');
   await expect(edited).toBeVisible();
   // A new client's older colour fields come from the default palette, and the name edit left them alone.
   expect(fixture.records.clients.find((entry) => entry.id === 'client-created')).toMatchObject({ name: 'Synthetic Edited Client', primaryColor: '#045BCC', secondaryColor: '#296CD4' });
   // The colours are Brand Studio's: saving there writes the older fields from the theme.
-  await edited.getByRole('button', { name: 'More actions for Synthetic Edited Client' }).click();
-  await edited.getByRole('menuitem', { name: 'Brand', exact: true }).click();
+  await edited.getByRole('button', { name: 'Open workspace: Synthetic Edited Client', exact: true }).click();
+  await page.locator('#ws-tab-brand').click();
+  await page.locator('.brand__parts').getByRole('button', { name: 'Appearance', exact: true }).click();
   await page.getByLabel('Primary', { exact: true }).fill('#123456');
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
   await expect(page.getByTestId('brand-status')).toHaveText('All changes saved');
   expect(fixture.records.clients.find((entry) => entry.id === 'client-created')).toMatchObject({ name: 'Synthetic Edited Client', primaryColor: '#123456', themeVersion: 3 });
 });
 
+// (Prompt 52, the owner on 9 Dec 2026: only today's sessions go live, and a session's settings are set before Go live and locked while live. So
+// the session made live is Synthetic Beta's, moved to today; its visit mode is set first, and Guests and QR is its roster.)
 test('Admin Today and Guests and QR: live session, visit mode, roster, QR codes, disabling a visitor, recent entries, and making another session live', async ({ page }) => {
   const fixture = await mockApi(page);
-  fixture.visitLogs.push({ id: 'visit-casey', sessionId: 'session-a', entryMode: 'staff', displayName: 'Casey Example', visitedAt: '2026-10-09T13:00:00Z' });
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  Object.assign(fixture.records.sessions[1], { date: today, status: 'not-started' });
+  fixture.visitLogs.push({ id: 'visit-casey', sessionId: 'session-b', entryMode: 'staff', displayName: 'Casey Example', visitedAt: `${today}T13:00:00Z` });
   await page.goto(appPath('/admin.html'));
   await page.getByRole('textbox', { name: 'PIN' }).fill('2468');
   await page.getByRole('button', { name: 'Unlock' }).click();
-  // The session that is live, and the identification switch, are on Today.
-  // (Prompt 47: the pill says it, and the session is the Session field's choice; its id is no longer written on Today.)
-  await expect(page.getByTestId('session-pill')).toContainText('Live | 1 participant');
-  await expect(page.locator('#today-session')).not.toHaveText('');
+  // Today opens on today, with its session; no session id is written on Today.
+  await expect(page.locator('.slots button.slot[data-session="session-b"]')).toHaveAttribute('aria-current', 'true');
+  await expectToday(page, 'Upcoming');
   await expect(page.getByText('session-a', { exact: true })).toHaveCount(0);
+  // Its visit mode, then Go live, which asks first, with a participant in the live one.
   await page.getByRole('radio', { name: 'Personal QR code' }).check();
   await expect(page.locator('.toast')).toContainText('Guests now scan a personal QR code');
-  expect(fixture.records.sessions[0].participationMode).toBe('client-visit');
+  expect(fixture.records.sessions[1].participationMode).toBe('client-visit');
   expect(fixture.records.appsettings[0].activeSessionId).toBe('session-a');
-  // (Prompt 45: Guests & QR is a tab inside the live client; its old address opens it. A guest's other actions are in its menu.)
+  await page.getByTestId('go-live').click();
+  await expect(page.getByRole('heading', { name: 'Switch from Synthetic Alpha to Synthetic Beta?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Switch to Synthetic Beta' }).click();
+  await expect(page.getByText('Verified: participants now see Synthetic Beta')).toBeVisible();
+  expect(fixture.records.appsettings[0]).toMatchObject({ activeSessionId: 'session-b', activeClientId: 'client-b' });
+  await expect(page.getByTestId('controls-summary')).toHaveAttribute('data-locked', 'true');
+  // (Prompt 45: Guests & QR is a tab inside the live client; its old address opens it. A guest's other actions are in its menu. Prompt 52: Add
+  // guest is a drawer, and a code is shown in a dialog.)
   await page.evaluate(() => { window.location.hash = '#guests'; });
   await expect(page.locator('#ws-tab-guests')).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('textbox', { name: 'Guest name (required)' }).fill('Jordan Lee');
-  await page.getByRole('button', { name: 'Add guest', exact: true }).click();
+  await page.getByRole('button', { name: 'Add guest' }).first().click();
+  await page.getByTestId('guest-drawer').getByRole('textbox', { name: /^Guest name/ }).fill('Jordan Lee');
+  await page.getByTestId('guest-drawer').getByRole('button', { name: 'Add guest', exact: true }).click();
   const visitorRow = page.getByRole('row').filter({ hasText: 'Jordan Lee' });
   await expect(visitorRow).toBeVisible();
   await visitorRow.getByRole('button', { name: 'Generate QR' }).click();
   await expect(page.getByRole('img', { name: /Single-use check-in QR code for Jordan Lee/ })).toBeVisible();
-  expect(fixture.records.tokens[0]).toMatchObject({ visitorId: 'visitor-1', sessionId: 'session-a' });
+  await page.getByTestId('guest-qr').getByRole('button', { name: 'Close' }).click();
+  expect(fixture.records.tokens[0]).toMatchObject({ visitorId: 'visitor-1', sessionId: 'session-b' });
   await visitorRow.getByRole('button', { name: 'More actions for Jordan Lee' }).click();
   await page.getByRole('menuitem', { name: 'Replace code' }).click();
   await expect.poll(() => fixture.tokenCreates).toBe(2);
+  await page.getByTestId('guest-qr').getByRole('button', { name: 'Close' }).click();
   expect(fixture.records.tokens[0].used).toBe(true);
   expect(fixture.records.tokens[0].expiredAt).toBeTruthy();
   expect(fixture.records.tokens).toHaveLength(2);
@@ -601,15 +634,6 @@ test('Admin Today and Guests and QR: live session, visit mode, roster, QR codes,
   expect(fixture.records.visitors[0].enabled).toBe(false);
   expect(fixture.records.tokens[1].used).toBe(true);
   expect(fixture.records.tokens[1].expiredAt).toBeTruthy();
-  await expect(page.getByRole('heading', { name: /^Recent app entries/ })).toBeVisible();
   await page.getByRole('button', { name: /^Recent app entries/ }).click(); // (Prompt 33: folded, closed on every visit.)
   await expect(page.getByText('Casey Example')).toBeVisible();
-
-  // Another existing session can be made live from Today; with a participant in this one, it asks first.
-  await page.getByRole('tab', { name: 'Today' }).click();
-  await page.locator('.previous__row').filter({ has: page.locator('[title="session-b"]') }).getByRole('button', { name: /^(Make live|Continue)/ }).click();
-  await expect(page.getByRole('heading', { name: 'Switch from Synthetic Alpha to Synthetic Beta?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Switch to Synthetic Beta' }).click();
-  await expect(page.getByText('Verified: participants now see Synthetic Beta')).toBeVisible();
-  expect(fixture.records.appsettings[0]).toMatchObject({ activeSessionId: 'session-b', activeClientId: 'client-b' });
 });

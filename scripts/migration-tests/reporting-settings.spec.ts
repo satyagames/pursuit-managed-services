@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
+import { clientRow, openWorkspace } from './workspace-support.js';
 
 // Prompt 22, Part 2: the settings the Leadership dashboard reads, set on screens, in the BUILT admin page against the mocked SharePoint REST. A Super admin
 // opens Reporting settings from the dashboard (keyboard only), is refused a minimum of 0 in plain words, saves 3 (the Low sample tag goes), changes the
@@ -114,39 +115,36 @@ test('a Producer sees the dashboard but not Reporting settings; an Admin has no 
   await expect(page.getByRole('button', { name: 'Reporting settings' })).toHaveCount(0);
 });
 
-test('an Admin gives Kroger an Industry and a Region on its page, suggested from the values in use; they show as labels there and in Clients', async ({ page }) => {
+// (Prompt 52, Phase 2: Industry, one of Deloitte's six or an older word already stored, and Region are set in the Edit client drawer, and a
+// client's row shows both in its Industry / region column; About this client, with its suggestions, left in Phase 4.)
+test('an Admin gives Kroger an Industry and a Region in its Edit drawer; they show in its Clients row', async ({ page }) => {
   const fake = await site(me('pulmathur', 'Mathur, Pulkit'), 'Admin');
   const dominos = fake.lists.get('clients')!.find((item) => item.AppId === 'c-dominos')!;
   Object.assign(dominos, { Industry: 'Food service', Region: 'North America' });
   await open(page, fake);
   await page.getByRole('tab', { name: 'Clients' }).click();
-  await expect(page.locator('.client-card', { hasText: 'Domino' }).getByTestId('client-tag-industry')).toHaveText('Industry: Food service');
-  await page.getByRole('button', { name: 'View details: Kroger' }).click();
-  await expect(page.getByRole('heading', { name: 'Kroger', level: 2 })).toBeFocused();
-  const about = page.getByRole('region', { name: 'Industry and region' });
-  await expect(about.locator('#about-region-choices option')).toHaveCount(1);
-  await expect(about.locator('#about-region-choices option')).toHaveAttribute('value', 'North America');
-  await about.getByLabel('Industry').fill('  Retail  ');
-  await about.getByLabel('Region').fill('North America');
-  await about.getByRole('button', { name: 'Save industry and region' }).click();
-  await expect(page.getByText('Kroger: details saved')).toBeVisible();
+  await expect(clientRow(page, "Domino's").locator('.client-row__stack')).toHaveText(/^Food service\s*North America$/);
+  await page.getByRole('button', { name: 'Edit: Kroger', exact: true }).click();
+  const drawer = page.getByTestId('client-drawer');
+  await expect(drawer.getByLabel('Industry')).toBeVisible();
+  await drawer.getByLabel('Industry').selectOption('Consumer');
+  await drawer.getByLabel('Region').fill('North America');
+  await drawer.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Saved Kroger')).toBeVisible();
   const item = fake.lists.get('clients')!.find((entry) => entry.AppId === 'c-kroger')!;
-  expect([item.Industry, item.Region]).toEqual(['Retail', 'North America']);
-  expect(auditOf(fake, 'client')).toEqual(['Industry: none to Retail; Region: none to North America']);
-  await axe(page, 'Industry and region');
-  await page.getByRole('button', { name: 'Back to clients' }).click();
-  // (Prompt 45: the client's page takes the list's place, so the labels are read on the list.)
-  await expect(page.locator('.client-card', { hasText: 'Kroger' }).getByTestId('client-tag-industry')).toHaveText('Industry: Retail');
-  await expect(page.locator('.client-card', { hasText: 'Kroger' }).getByTestId('client-tag-region')).toHaveText('Region: North America');
+  expect([item.Industry, item.Region]).toEqual(['Consumer', 'North America']);
+  expect(auditOf(fake, 'client')).toEqual(['Industry: none to Consumer; Region: none to North America']);
+  await expect(clientRow(page, 'Kroger').locator('.client-row__stack')).toHaveText(/^Consumer\s*North America$/);
+  await axe(page, 'Clients with industries and regions');
 });
 
 test('a Designer sees a client\'s Industry and Region on Clients, to read, and has nothing to change them with', async ({ page }) => {
   const fake = await site(me('mohammadahussain', 'Hussain, Mohammad Afrid'), 'Designer', 'client', { ClientId: 'c-kroger' });
   Object.assign(fake.lists.get('clients')!.find((item) => item.AppId === 'c-kroger')!, { Industry: 'Retail', Region: 'North America' });
   await open(page, fake);
-  // (Prompt 45: a Designer's menu is Clients, its one client's card with the labels.)
-  await expect(page.locator('.client-card')).toHaveCount(1);
-  await expect(page.getByTestId('client-tag-industry')).toHaveText('Industry: Retail');
-  await expect(page.getByTestId('client-tag-region')).toHaveText('Region: North America');
+  // (Prompt 45: a Designer's menu is Clients, its one client's card with the labels; Prompt 52: its row's Industry / region column.)
+  await expect(page.locator('tr.client-row')).toHaveCount(1);
+  await expect(clientRow(page, 'Kroger').locator('.client-row__stack')).toHaveText(/^Retail\s*North America$/);
   await expect(page.getByRole('region', { name: 'Industry and region' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit: Kroger', exact: true }), 'no drawer to change them in').toHaveCount(0);
 });

@@ -6,7 +6,8 @@ import { PIN, activityRow, adminUrl, chooseTab, ds, openAdmin, startLocal, stopL
 import { a11yPack, axeCheck, describeFindings, notLivePage, openParticipant, themedSite, THEMES, THEME_KEYS, walkParticipant, type Finding } from './a11y-support.js';
 import { newFake, pageUrl, serveSharePoint } from './sharepoint.js';
 import { sharePointFolderPath } from '../deployment-config.js';
-import { pickTodayClient, plannedSession } from './today-support.js';
+import { expectToday, pickTodaySession, plannedSession } from './today-support.js';
+import { openBrand, workspaceTab } from './workspace-support.js';
 
 // Phase 8, part C: axe-core at WCAG 2.1 A and AA (wcag2a, wcag2aa, wcag21a, wcag21aa) on every participant screen and state, in four looks
 // (the default one, Kroger's and Domino's sample themes, and one with a LIGHT primary colour), on the unsupported-browser page, and on every
@@ -138,6 +139,7 @@ test.describe('admin', () => {
     test.setTimeout(240_000);
     await seedPack(ds, a11yPack());
     await ds.planSession(plannedSession('c-kroger', 'kroger', today)); // (Prompt 47: Today goes live on a session that exists)
+    await ds.planSession(plannedSession('c-dominos', 'dominos', today)); // (Prompt 52: the schedule's client filter is drawn for two clients that day)
     const findings: Finding[] = [];
     await useServer(page, local);
     for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
@@ -154,30 +156,29 @@ test.describe('admin', () => {
       await page.getByRole('button', { name: 'Unlock' }).click();
       await expect(tabNamed(page, 'today')).toHaveAttribute('aria-selected', 'true');
 
-      // Today: nothing live, a client picked, then live.
+      // Today: the day's schedule, Kroger's session selected, then live. (Prompt 52, v2 design pages 3 to 10: the schedule's rows and its client
+      // filter replace Prompt 47's Client and Session fields.)
       findings.push(...await check(page, `admin ${at}: Today, nothing live`));
-      await pickTodayClient(page, 'Kroger');
-      // (Prompt 47: each field's list, open, with its groups and chips, and the pill.)
+      await pickTodaySession(page, `kroger-${today}`);
       await page.locator('#today-client').click();
       await expect(page.getByRole('listbox')).toBeVisible();
-      findings.push(...await check(page, `admin ${at}: Today, the Client list open`));
-      await page.keyboard.press('Escape');
-      await page.locator('#today-session').click();
-      await expect(page.getByRole('listbox')).toBeVisible();
-      findings.push(...await check(page, `admin ${at}: Today, the Session list open`));
+      findings.push(...await check(page, `admin ${at}: Today, the client filter open`));
       await page.keyboard.press('Escape');
       await expect(page.getByRole('listbox')).toHaveCount(0);
       // (Prompt 32: on a laptop the ready checks fold into one line; Prompt 38: "N checks passed", at every width. It is opened, so that axe reads
-      // the fold's control and every ready row too.)
+      // the fold's control and every ready row too. Prompt 52: a live session shows no checks, and the second pass finds Kroger live, so the
+      // checks are Domino's, planned today.)
+      await pickTodaySession(page, `dominos-${today}`);
       await expect(page.locator('[data-check="lists"]')).toBeAttached();
       // (Prompt 45, design page 1: the passed checks are listed under the open ones, not folded.)
       await expect(page.locator('[data-check="lists"]')).toBeVisible();
       findings.push(...await check(page, `admin ${at}: Today, a client picked, with readiness`));
+      await pickTodaySession(page, `kroger-${today}`);
       // (The second pass finds Kroger already live from the first.)
       if (await page.getByRole('button', { name: 'Go live', exact: true }).count()) {
         await page.getByRole('button', { name: 'Go live', exact: true }).click();
-        await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();
-      } else await expect(page.getByRole('link', { name: 'Open display' }), 'live: Share offers the wall (Prompt 45; the bar did from Prompt 38)').toBeVisible();
+      }
+      await expectToday(page, 'Live');
       findings.push(...await check(page, `admin ${at}: Today, live`));
 
       // Clients, its form, and Brand Studio for each look.
@@ -185,15 +186,26 @@ test.describe('admin', () => {
       await expect(page.getByRole('heading', { name: 'Clients', exact: true }).first()).toBeVisible();
       findings.push(...await check(page, `admin ${at}: Clients`));
       await page.getByRole('button', { name: /Add client/ }).click();
-      findings.push(...await check(page, `admin ${at}: Clients, the Add client form`));
+      await expect(page.getByTestId('client-drawer')).toBeVisible();
+      findings.push(...await check(page, `admin ${at}: Clients, the Add client drawer`));
       await page.keyboard.press('Escape');
+      await expect(page.getByTestId('client-drawer')).toHaveCount(0);
+      // (Prompt 52: Brand customization is a tab of the client's workspace, in two parts; the session drawer is Sessions & team's.)
       for (const [theme, name] of [['kroger', 'Kroger'], ['dominos', "Domino's"], ['light', 'Lemon Co'], ['default', 'Plain Co']] as const) {
         await chooseTab(page, 'Clients');
-        await page.getByRole('button', { name: `More actions for ${name}`, exact: true }).click(); // (Prompt 45: Brand is in the card's "···" menu)
-        await page.getByRole('menuitem', { name: 'Brand', exact: true }).click();
-        await expect(page.getByRole('heading', { name: /Brand/ }).first()).toBeVisible();
-        findings.push(...await check(page, `admin ${at}: Brand Studio, ${theme} look`));
-        await chooseTab(page, 'Clients'); // (Phase 18: Brand is a view of Content; no Back button)
+        await openBrand(page, name);
+        findings.push(...await check(page, `admin ${at}: Brand, Assets, ${theme} look`));
+        await page.locator('.brand__parts').getByRole('button', { name: 'Appearance', exact: true }).click();
+        findings.push(...await check(page, `admin ${at}: Brand, Appearance, ${theme} look`));
+        if (theme === 'kroger') {
+          await workspaceTab(page, 'team');
+          findings.push(...await check(page, `admin ${at}: Sessions and team`));
+          await page.getByRole('button', { name: 'Add session', exact: true }).first().click();
+          await expect(page.getByTestId('session-drawer')).toBeVisible();
+          findings.push(...await check(page, `admin ${at}: Sessions and team, the Add session drawer`));
+          await page.keyboard.press('Escape');
+          await expect(page.getByTestId('session-drawer')).toHaveCount(0);
+        }
       }
 
       // Content with its dialogs.
@@ -208,11 +220,27 @@ test.describe('admin', () => {
           await page.keyboard.press('Escape');
         }
       }
+      // (Prompt 52, design pages 26 to 31: a question is edited in a drawer.)
+      const editQuestion = page.getByRole('button', { name: 'Edit question 1', exact: true });
+      if (await editQuestion.isVisible().catch(() => false)) {
+        await editQuestion.click();
+        await expect(page.getByTestId('question-drawer')).toBeVisible();
+        findings.push(...await check(page, `admin ${at}: Content, the question drawer`));
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('question-drawer')).toHaveCount(0);
+      }
 
-      // Guests and QR (a few guests, a code each), and the print sheet.
+      // Guests and QR (a few guests, a code each), and the print sheet. (Prompt 52, v2 design page 38: in staff sign-in the screen says so and
+      // offers no guest, so the live session takes personal QR codes first.)
+      await ds.setSessionParticipationMode(`kroger-${today}`, 'client-visit');
       await chooseTab(page, 'Guests and QR');
       await expect(page.locator('#ws-tab-guests')).toHaveAttribute('aria-selected', 'true'); // (Prompt 45: a tab inside the live client)
       findings.push(...await check(page, `admin ${at}: Guests and QR`));
+      await page.getByRole('button', { name: 'Add guest', exact: true }).first().click();
+      await expect(page.getByTestId('guest-drawer')).toBeVisible();
+      findings.push(...await check(page, `admin ${at}: Guests and QR, the Add guest drawer`));
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('guest-drawer')).toHaveCount(0);
 
       // Results.
       await chooseTab(page, 'Results');

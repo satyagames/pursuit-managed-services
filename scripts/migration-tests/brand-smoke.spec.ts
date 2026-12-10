@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { makeImage, withExifOrientation } from './brand-images.js';
 import { another, ds, openAdmin, participantUrl, startLocal, stopLocal, today, type Local } from './admin-local.js';
+import { openBrand } from './workspace-support.js';
 
 // A smoke test of Brand Studio on Chromium AND WebKit (the engine of every iPad browser): upload (crop, re-encode, size cap,
 // transparency, EXIF orientation), the preview, Save, and a participant's page. Safari cannot encode WebP, so there the
@@ -10,7 +11,7 @@ let local: Local;
 test.beforeEach(async () => { local = await startLocal(); });
 test.afterEach(async () => { await stopLocal(local); });
 
-const card = (page: Page, slot: string) => page.locator(`section.asset[data-slot="${slot}"]`);
+const card = (page: Page, slot: string) => page.locator(`section.asset-row[data-slot="${slot}"]`); // (Prompt 52: Assets' rows)
 const crop = (page: Page) => page.getByRole('dialog', { name: /Crop and fit/ });
 
 async function pick(page: Page, slot: string, buffer: Buffer, name: string, mimeType: string) {
@@ -44,7 +45,7 @@ test('smoke: choose, crop and save a hero and a logo; the preview shows them; a 
   await openAdmin(page, local, 'Clients');
   // The upload is sent on to the server as it is (Playwright's WebKit cannot read a Blob request body to forward it by hand).
   await page.route('**/api/uploads/logo**', (route) => route.continue({ url: `${local.api}/api/uploads/logo${new URL(route.request().url()).search}` }));
-  await page.locator('.client-card').filter({ hasText: 'Kroger' }).getByRole('button', { name: /^More actions for / }).click(); await page.getByRole('menuitem', { name: 'Brand', exact: true }).click() /* (Prompt 45: Brand is in the card's "···" menu) */;
+  await openBrand(page, 'Kroger'); // (Prompt 52: the workspace's Brand customization, Assets shown)
   await expect(page.frameLocator('iframe[data-device]').getByRole('heading', { name: 'Hi Jane Doe!' })).toBeVisible();
 
   // A busy photo as a hero: where WebP can be made it is fitted under the cap; Safari cannot make WebP, so it says so, in words, and nothing changes.

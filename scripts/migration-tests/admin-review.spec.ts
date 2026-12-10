@@ -10,7 +10,8 @@ import { open, settled, site, type Site } from './explain-support.js';
 const out = fileURLToPath(new URL('../../test-results/admin/review/', import.meta.url));
 const SIZES = [{ width: 1366, height: 650 }, { width: 1920, height: 950 }, { width: 683, height: 700 }] as const;
 /** What the primary green of the main action paints (--adm-primary; the browser code at the line that checks it spells the same colour). */
-const GREEN = 'rgb(0, 89, 62)'; // --adm-primary, #00593E (Prompt 45, D3; it was #2F6B4F, Prompt 38)
+const GREEN = 'rgb(18, 97, 63)'; // --adm-primary, #12613F (Prompt 52, the v2 design; #00593E in Prompt 45, D3; #2F6B4F in Prompt 38)
+// (Prompt 52, D7: the admin page follows the design's sizes, 32 to 36 px controls; the participant page keeps its 44 px targets.)
 /** Problems left on purpose, by the start of their words: each one is in the report with its reason. */
 const LEFT: string[] = [];
 
@@ -49,10 +50,10 @@ function readPage() {
     const box = button.getBoundingClientRect();
     if (!name) problems.push(`a button with no name (${button.className})`);
     if (/^(Save|OK|Submit)$/i.test(name)) problems.push(`a button only says "${name}"`);
-    if (box.height < 43.5 || box.width < 43.5) problems.push(`"${name}" is ${Math.round(box.width)} x ${Math.round(box.height)} px, under 44`);
+    if (box.height < 31.5 || box.width < 31.5) problems.push(`"${name}" is ${Math.round(box.width)} x ${Math.round(box.height)} px, under 32`);
     if ((button as HTMLElement).scrollWidth > (button as HTMLElement).clientWidth + 1) problems.push(`"${name}" is clipped`);
     // (Prompt 45: a main action that cannot be pressed yet, Save brand with nothing changed or Add guest with no name, is drawn as disabled.)
-    if (button.classList.contains('btn--primary') && !(button as HTMLButtonElement).disabled && getComputedStyle(button).backgroundColor !== 'rgb(0, 89, 62)') problems.push(`main action "${name}" is not the primary green`);
+    if (button.classList.contains('btn--primary') && !(button as HTMLButtonElement).disabled && getComputedStyle(button).backgroundColor !== 'rgb(18, 97, 63)') problems.push(`main action "${name}" is not the primary green`);
   }
   for (const foot of [...body.querySelectorAll('.dialog__actions, .form__foot')].filter(shown)) {
     const buttons = [...foot.querySelectorAll('button')].filter(shown);

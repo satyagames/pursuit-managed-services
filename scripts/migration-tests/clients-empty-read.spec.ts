@@ -45,7 +45,7 @@ async function open(page: Page, fake: Fake, settings?: SettingsFile) {
   return warnings;
 }
 const nothing = (page: Page) => page.getByRole('heading', { name: 'No clients yet' });
-const card = (page: Page, name: string) => page.getByRole('button', { name: `View details: ${name}` });
+const card = (page: Page, name: string) => page.getByRole('button', { name: `Open workspace: ${name}`, exact: true }); // (Prompt 52: a client's row)
 
 test('a first read of no clients, then two: the screen ends on the list, with one warning', async ({ page }) => {
   const { fake, seen } = await site(1);

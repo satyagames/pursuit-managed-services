@@ -32,11 +32,15 @@ const livePage = (page: Page) => page.getByRole('button', { name: 'Refresh' }).c
 const rosterOf = async (sessionId: string): Promise<Visitor[]> => (await ds.readLists([{ list: 'visitorroster', where: { sessionId } }]))[0];
 /** What a guest's device does with its code: the scan, then the claim. Rejects when the code cannot be used. */
 const scan = async (tokenId: string) => (await ds.openQrScan(tokenId)).claim();
-/** (Prompt 38) Pasting a list is the folded bulk tool, Add many at once. */
+/** (Prompt 52, the v2 design page 38: pasting a list is the Paste a list drawer; Prompt 38's fold, Add many at once, before it.) */
 async function openPaste(page: Page) {
-  const fold = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Add many at once' }) });
-  if ((await fold.getAttribute('open')) === null) await fold.locator('summary').click();
+  await page.getByRole('button', { name: 'Paste a list' }).first().click();
+  await expect(page.getByTestId('paste-drawer')).toBeVisible();
 }
+/** (Prompt 52, the v2 design page 38: the Guest list's button for the codes still missing; Make QR codes before it.) */
+const generateButton = (page: Page) => page.getByRole('button', { name: /^Generate \d+ missing codes?$/ });
+/** The guest's QR dialog (Prompt 52, the v2 design page 42), closed by its Close. */
+const closeQr = (page: Page) => page.getByTestId('guest-qr').getByRole('button', { name: 'Close', exact: true }).click();
 /** (Prompt 38) The QR sheet is 6 to a page unless 12 is chosen. */
 const perPage = (page: Page, count: 6 | 12) => page.getByRole('radio', { name: String(count), exact: true }).check();
 
@@ -57,8 +61,7 @@ test('a pasted list is read before anything is saved: blank lines, commas, repea
   expect(await rosterOf(session.id), 'nothing is saved until Add').toEqual([]);
   await add.click();
   await expect(page.getByTestId('guest-report')).toHaveText('Added 6 guests.');
-  await expect(paste).toHaveValue('');
-  await expect(paste, 'the fold the person opened stays open once its box is emptied').toBeVisible();
+  await expect(page.getByTestId('paste-drawer'), 'the drawer closes once every name is added').toHaveCount(0);
   const roster = await rosterOf(session.id);
   expect(roster.map((visitor: Visitor) => visitor.displayName).sort()).toEqual(['A'.repeat(60), 'Casey Park', 'Jordan Lee', 'Morgan Day', 'Riley Fox', 'Someone']);
   expect(roster.every((visitor: Visitor & { enabled: boolean }) => visitor.enabled === true)).toBe(true);
@@ -66,6 +69,8 @@ test('a pasted list is read before anything is saved: blank lines, commas, repea
   await expect(page.getByTestId('guest-summary')).toContainText('6 guests: 6 no code, 0 not scanned, 0 joined, 0 completed.');
 
   // The same list again, and a name that differs only in case and spacing: nothing new.
+  await openPaste(page);
+  await expect(paste, 'the drawer opens empty').toHaveValue('');
   await paste.fill('Jordan Lee\nCASEY   PARK\nRiley Fox');
   await expect(summary).toContainText('0 new, 3 duplicates skipped.');
   await expect(page.getByRole('button', { name: 'Add guests', exact: true })).toBeDisabled();
@@ -77,10 +82,12 @@ test('a pasted list is read before anything is saved: blank lines, commas, repea
   await expect(page.getByTestId('guest-report')).toHaveText('Added 1 guest. 1 name was already on the list.');
   expect((await rosterOf(session.id)).filter((visitor: Visitor) => visitor.displayName === 'Taylor Quinn')).toHaveLength(1);
 
-  // The single field refuses a name that is on the list, whatever its case.
-  await page.getByRole('textbox', { name: 'Guest name (required)' }).fill('riley   fox');
-  await page.getByRole('button', { name: 'Add guest', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('riley fox is already on the list.');
+  // The single field refuses a name that is on the list, whatever its case. (Prompt 52, v2 design page 40: it is the Add guest drawer's.)
+  await page.getByRole('button', { name: 'Add guest', exact: true }).first().click();
+  const drawer = page.getByTestId('guest-drawer');
+  await drawer.getByRole('textbox', { name: /^Guest name/ }).fill('riley   fox');
+  await drawer.getByRole('button', { name: 'Add guest', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Riley Fox is already on the list.'); // (Prompt 52: the drawer names the guest as the list has them)
   await shoot(page, 'guests-bulk-paste', { full: false });
 });
 
@@ -98,8 +105,8 @@ test('Generate all codes makes one single-use code for each guest without one, s
   });
   await chooseTab(page, 'Guests and QR');
   await expect(page.getByTestId('guest-summary')).toContainText('6 guests: 4 no code, 1 not scanned, 0 joined, 0 completed, 1 disabled.');
-  const generate = page.getByRole('button', { name: /^Make (\d+ )?QR codes?$/ });
-  await expect(generate).toHaveText('Make 4 QR codes');
+  const generate = generateButton(page);
+  await expect(generate).toHaveText('Generate 4 missing codes');
   const before = requests.length;
   await generate.click();
   await expect(page.getByTestId('guest-progress')).toContainText('Making codes');
@@ -112,13 +119,14 @@ test('Generate all codes makes one single-use code for each guest without one, s
   expect(new Set(tokens.map((token) => token.visitorId)).size, 'one each').toBe(5);
   expect(tokens.every((token) => token.used === false)).toBe(true);
   expect(tokens.some((token) => token.visitorId === visitors[1].id), 'the disabled guest has none').toBe(false);
-  await expect(generate).toBeDisabled();
-  await expect(generate).toHaveText('Make QR codes');
+  // (Prompt 52: with no code missing the button is not there; the line says so.)
+  await expect(generate).toHaveCount(0);
+  await expect(page.getByTestId('guest-need')).toHaveText('Every guest has a code.');
 
   // A guest is added: one is missing, and one more is made. Nothing else is touched.
   await ds.createVisitor({ sessionId: session.id, displayName: 'Late Guest', enabled: true });
   await livePage(page);
-  await expect(generate).toHaveText('Make 1 QR code');
+  await expect(generate).toHaveText('Generate 1 missing code');
   const second = requests.length;
   await generate.click();
   await expect(page.getByTestId('guest-report')).toHaveText('Made 1 code. Everyone who can scan has one.');
@@ -135,12 +143,12 @@ test('a failed write stops being a problem on the next press: the codes made sta
     if (route.request().method() === 'POST' && (posts += 1) === 3) return route.fulfill({ status: 503, json: { error: 'Injected failure' } });
     return route.fallback();
   });
-  await page.getByRole('button', { name: /^Make (\d+ )?QR codes?$/ }).click();
-  await expect(page.getByTestId('guest-report')).toContainText('Made 4 codes. 1 guest has no code yet (Injected failure). Press Make QR codes again');
+  await generateButton(page).click();
+  await expect(page.getByTestId('guest-report')).toContainText('Made 4 codes. 1 guest has no code yet (Injected failure). Press Generate missing codes again');
   await expect(page.getByTestId('guest-report')).toHaveClass(/guests-report--warning/);
   expect((await tokensOf(session.id)).length).toBe(4);
-  await expect(page.getByRole('button', { name: /^Make (\d+ )?QR codes?$/ })).toHaveText('Make 1 QR code');
-  await page.getByRole('button', { name: /^Make (\d+ )?QR codes?$/ }).click();
+  await expect(generateButton(page)).toHaveText('Generate 1 missing code');
+  await generateButton(page).click();
   await expect(page.getByTestId('guest-report')).toHaveText('Made 1 code. Everyone who can scan has one.');
   expect((await tokensOf(session.id)).length).toBe(5);
 });
@@ -153,9 +161,11 @@ test('each guest has a status from real data: No code, Not scanned, Joined, Comp
   await openAdmin(page, local, 'Guests and QR');
   const status = async (name: string) => row(page, name).getAttribute('data-status');
   expect(await Promise.all(['Ann', 'Bo', 'Cy', 'Dee', 'Eve'].map(status))).toEqual(['waiting', 'waiting', 'waiting', 'waiting', 'disabled']);
-  await expect(row(page, 'Ann')).toContainText('Not scanned');
+  await expect(row(page, 'Ann')).toContainText('Unused'); // (Prompt 52, the v2 design page 38: the chip's word; Not scanned before it)
   // Guests scan: Ann and Bo join, Dee finishes every live question, Bo answers some.
-  const kroger = await ds.listClientSections('c-kroger');
+  // (Prompt 52, Phase 3: the session's own activities, its copy of the template, are the ones its guests answer.)
+  const own = ((await ds.getSession(session.id)) as { sectionIds: string[] }).sectionIds;
+  const kroger = (await ds.listSections()).filter((section: { id: string }) => own.includes(section.id));
   const liveQuestions = kroger.filter((section: { enabled: boolean }) => section.enabled).flatMap((section: { questionIds: string[] }) => section.questionIds);
   // (One after another: this process is one "page" of the data service, and a page scans one code at a time.)
   const scanned = [];
@@ -198,11 +208,12 @@ test('the actions that were there stay: show a code, replace it, the new visit c
   const first = (await tokensOf(session.id))[0];
   await expect(page.getByRole('img', { name: /Single-use check-in QR code for Jordan Lee/ })).toBeVisible();
   await expect(link).toHaveValue(new RegExp(`/index\\.html\\?qr=${first.id}$`));
-  // Show opens the same code: no new one is made.
-  await link.evaluate((element: HTMLInputElement) => { element.value = ''; });
+  // Show opens the same code: no new one is made. (Prompt 52, the v2 design page 42: the code is a dialog, closed before the row is used.)
+  await closeQr(page);
   await guest.getByRole('button', { name: 'Show QR' }).click();
   await expect(link).toHaveValue(new RegExp(`\\?qr=${first.id}$`));
   expect(await tokensOf(session.id)).toHaveLength(1);
+  await closeQr(page);
   // Replace retires it and makes another. (Prompt 45: Replace code, Disable and Enable are in the row's "···" menu, design page 17.)
   await guest.getByRole('button', { name: 'More actions for Jordan Lee' }).click();
   await page.getByRole('menuitem', { name: 'Replace code' }).click();
@@ -210,13 +221,15 @@ test('the actions that were there stay: show a code, replace it, the new visit c
   const [old, second] = await tokensOf(session.id);
   expect((await ds.getQrToken(old.id)).used, 'the replaced code no longer works').toBe(true);
   await expect(link).toHaveValue(new RegExp(`\\?qr=${second.id}$`));
-  // Scanned: Joined, and a new code is for another visit.
+  await closeQr(page);
+  // Scanned (Joined before Prompt 52's chip words), and a new code is for another visit.
   await scan(second.id);
   await livePage(page);
-  await expect(guest).toContainText('Joined');
+  await expect(guest).toContainText('Scanned');
   await guest.getByRole('button', { name: 'New visit code' }).click();
   await expect.poll(async () => (await tokensOf(session.id)).length).toBe(3);
-  await expect(guest).toContainText('Joined');
+  await closeQr(page);
+  await expect(guest).toContainText('Scanned');
   await expect(guest.getByRole('button', { name: 'Show QR' })).toBeVisible();
   // Disable retires what is waiting, and the guest cannot be given a code.
   await guest.getByRole('button', { name: 'More actions for Jordan Lee' }).click();
@@ -404,12 +417,12 @@ test('Export CSV downloads the guests: name, code status, joined or not, safe to
   const text = await readFile((await file.path())!, 'utf8');
   expect(text.charCodeAt(0), 'a byte-order mark, so accents survive').toBe(0xfeff);
   expect(text.slice(1).split('\r\n')).toEqual([
-    'Name,Code status,Joined',
-    '"\'=HYPERLINK(""http://x"")",No code,No',
-    '"Lee, Jordan ""JJ""",No code,No',
-    'Pat Joined,Joined,Yes',
-    'Una Off,Disabled,No',
-    'Zoë Ångström,Not scanned,No',
+    'Name,Code status,Joined,Industry,Region', // (Prompt 52, schema 10: a guest's Industry and Region follow, empty here)
+    '"\'=HYPERLINK(""http://x"")",No code,No,,',
+    '"Lee, Jordan ""JJ""",No code,No,,',
+    'Pat Joined,Joined,Yes,,',
+    'Una Off,Disabled,No,,',
+    'Zoë Ångström,Not scanned,No,,',
     '',
   ]);
 });
@@ -456,7 +469,8 @@ test('keyboard: the guest controls come in reading order and show the green ring
   await page.keyboard.press('Tab');
   const order: string[] = [];
   const rings: string[] = [];
-  for (let step = 0; step < 13; step += 1) { // (11 until Prompt 23: the form's Picture, and each row's Add picture; 15 from Prompt 33: the fold; 13 from Prompt 38: two folds)
+  // (11 stops until Prompt 23, 15 from Prompt 33, 13 from Prompt 38; Prompt 52, the v2 design page 38: 10, up to the folded Recent app entries.)
+  for (let step = 0; step < 10; step += 1) {
     const focused = await page.evaluate(() => {
       const element = document.activeElement as HTMLElement;
       const style = getComputedStyle(element);
@@ -473,8 +487,11 @@ test('keyboard: the guest controls come in reading order and show the green ring
   // (Prompt 38: the guest's name first; then two folds, Group and picture and Add many at once; then the list.)
   // (Prompt 45, design pages 14 and 15: the top row (Refresh, Make QR codes, Export CSV), then Add guest's name and its two folds, then each
   // row's Generate QR, its picture pencil and its "···" menu, which holds Disable.)
-  expect(order).toEqual(['Refresh', 'Make 2 QR codes', 'Export CSV', expect.stringMatching(/./), expect.stringMatching(/^Group and picture/), expect.stringMatching(/^Add many at once/),
-    'Generate QR', 'Add picture: Guest 01', 'More actions for Guest 01', 'Generate QR', 'Add picture: Guest 02', 'More actions for Guest 02', expect.stringMatching(/^Recent app entries/)]);
+  // (Prompt 52, the v2 design page 38: Paste a list, Add guest and Export CSV are above the Guest list, before its Refresh; after it the
+  // missing codes, the search and the status filter, then each row's Generate QR, Edit guest (the picture is in its drawer) and "···".)
+  expect(order).toEqual(['Refresh', 'Generate 2 missing codes', 'guest-search', expect.stringMatching(/^All QR statuses/),
+    'Generate QR', 'Edit guest Guest 01', 'More actions for Guest 01', 'Generate QR', 'Edit guest Guest 02', 'More actions for Guest 02']);
+  expect(await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ''), 'then the folded Recent app entries').toMatch(/^Recent app entries/);
 });
 
 // ---- The participant, for completeness ----------------------------------------------------------------------------------

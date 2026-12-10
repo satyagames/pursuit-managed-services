@@ -77,7 +77,7 @@ test('Setup brings the PCOE site from version 2 to this build\'s version: the pl
   await expect(page.getByTestId('plan-summary')).toHaveText(`${expected.summary}.`);
   expect(expected.columns.map((column: { name: string }) => column.name)).toEqual(expect.arrayContaining(['GuestName', 'SignedInName', 'Kind', 'ConfidenceCheck']));
   await expect(page.locator('[data-testid="plan"] [data-list="sessions"]')).toContainText('ConfidenceCheck');
-  await expect(page.locator('[data-testid="plan"] [data-list="sections"]')).toContainText('Create 1 column: Kind.');
+  await expect(page.locator('[data-testid="plan"] [data-list="sections"]')).toContainText('Create 2 columns: Kind, SessionId.'); // (Prompt 52, schema 10: an activity names the session that owns it)
   const guests = page.locator('[data-testid="plan"] [data-list="visitorroster"]');
   const visits = page.locator('[data-testid="plan"] [data-list="uservisitlogs"]');
   await expect(guests).toContainText('GuestName');

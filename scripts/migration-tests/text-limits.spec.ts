@@ -13,8 +13,8 @@ const LONG = 'x'.repeat(300);
 test('an answer\'s text stops at 255 characters and says so, and the question saves', async ({ page }) => {
   await openAdmin(page, local, 'Content');
   await page.getByRole('button', { name: 'Add activity' }).click();
-  await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill('Long answers');
-  await page.getByRole('dialog').getByRole('button', { name: 'Add activity' }).click();
+  await page.getByRole('dialog').getByLabel(/^Activity name/).fill('Long answers');
+  await page.getByRole('dialog').getByRole('button', { name: 'Add activity', exact: true }).click();
   await expect(activityTitles(page).last()).toHaveText('Long answers');
   await page.getByRole('button', { name: 'Add question' }).click();
   await page.getByLabel('Question', { exact: true }).fill('Which is longer?');
@@ -31,10 +31,10 @@ test('an answer\'s text stops at 255 characters and says so, and the question sa
 test('a client\'s name stops at 255 characters and says so', async ({ page }) => {
   await openAdmin(page, local, 'Clients');
   await page.getByRole('button', { name: 'Add client' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Acme');
+  await page.getByLabel(/^Client name/).fill('Acme');
   await expect(page.locator('#name-limit')).toHaveCount(0);
-  await page.getByLabel('Name', { exact: true }).fill(LONG);
-  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('x'.repeat(255));
+  await page.getByLabel(/^Client name/).fill(LONG);
+  await expect(page.getByLabel(/^Client name/)).toHaveValue('x'.repeat(255));
   await expect(page.locator('#name-limit')).toHaveText("255 characters: the most a client's name can hold.");
-  await expect(page.getByLabel('Name', { exact: true })).toHaveAttribute('aria-describedby', 'name-limit');
+  await expect(page.getByLabel(/^Client name/)).toHaveAttribute('aria-describedby', 'name-limit');
 });

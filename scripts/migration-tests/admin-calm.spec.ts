@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chooseTab, openAdmin, startLocal, stopLocal, type Local } from './admin-local.js';
+import { brandPart, openBrand } from './workspace-support.js';
 
 // Prompt 38: the admin page, calm and premium. On the built admin page and the local server's sample data: no sideways scroll at 1024, 1280 and
 // 1440 px on any tab; axe finds nothing (contrast included) on each tab; every control drawn as an icon alone has a name; the sticky bar never hides
@@ -60,13 +61,14 @@ test('axe finds nothing on each tab, and every icon-only control has a name', as
   }
 });
 
-// (Prompt 45: Today has no bottom bar (design pages 1 and 2); the sticky bar is a form's, so a client's New session is the one measured.)
+// (Prompt 45: Today has no bottom bar (design pages 1 and 2); the sticky bar is a form's. Prompt 52: Add session is a drawer with its own
+// footer, so Brand's bar, over Appearance's fields, is the one measured.)
 test('the sticky bar never hides the focused field, and holds one primary action', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 640 });
   await openAdmin(page, local!);
   await openTab(page, 'Clients');
-  await page.getByRole('button', { name: 'View details: Kroger' }).click();
-  await page.getByRole('button', { name: 'Add session' }).click();
+  await openBrand(page, 'Kroger');
+  await brandPart(page, 'Appearance');
   const bar = page.getByTestId('sticky-bar');
   await expect(bar).toBeVisible();
   await expect(bar.locator('.btn--primary')).toHaveCount(1);
@@ -76,7 +78,7 @@ test('the sticky bar never hides the focused field, and holds one primary action
     const [box, top] = await Promise.all([field.boundingBox(), bar.evaluate((element) => element.getBoundingClientRect().top)]);
     expect(box!.y + box!.height, 'the focused field is above the bar').toBeLessThanOrEqual(top);
   }
-  await page.screenshot({ path: `${pictures}new-session-bar-1024.png` });
+  await page.screenshot({ path: `${pictures}brand-bar-1024.png` });
 });
 
 test('Esc closes a more menu and a dialog, and the focus goes back to what opened it', async ({ page }) => {
@@ -104,9 +106,9 @@ test('a new client needs its name only; the rest is folded with a line of what i
   await openAdmin(page, local!);
   await openTab(page, 'Clients');
   await page.getByRole('button', { name: 'Add client', exact: true }).first().click();
-  await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: /^Client name/ })).toBeVisible();
   await expect(page.getByLabel('Short name in session ids')).toBeHidden();
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Acme Foods');
+  await page.getByRole('textbox', { name: /^Client name/ }).fill('Acme Foods');
   await expect(page.locator('.client-more .adm-fold__summary')).toContainText('acme-foods');
   await page.screenshot({ path: `${pictures}clients-add-1280.png` });
 });
@@ -118,11 +120,11 @@ test('a fold the person opened stays open while they type in it, and shuts only 
   await openAdmin(page, local!);
   await openTab(page, 'Clients');
   await page.getByRole('button', { name: 'Add client', exact: true }).first().click();
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Acme Foods');
+  await page.getByRole('textbox', { name: /^Client name/ }).fill('Acme Foods');
   await page.locator('.client-more summary').click();
   const slug = page.getByLabel('Short name in session ids');
   await slug.fill('acme');
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Acme Foods Group');
+  await page.getByRole('textbox', { name: /^Client name/ }).fill('Acme Foods Group');
   await expect(slug, 'More details is still open after typing in it and in the name').toBeVisible();
   await page.locator('.client-more summary').click();
   await expect(slug).toBeHidden();

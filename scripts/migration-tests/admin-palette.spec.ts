@@ -14,7 +14,7 @@ import { chooseTab, openAdmin, startLocal, stopLocal, type Local } from './admin
 
 const pictures = fileURLToPath(new URL('../../test-results/admin/palette/', import.meta.url));
 const ACCENT = 'rgb(134, 188, 37)'; // #86BC25 (Prompt 45, D3; it was #0DF200)
-const PRIMARY = 'rgb(0, 89, 62)'; // #00593E (Prompt 45, D3; it was #26890D)
+const PRIMARY = 'rgb(18, 97, 63)'; // #12613F (Prompt 52, v2 design; #00593E from Prompt 45, D3; it was #26890D)
 
 let local: Local | undefined;
 test.beforeEach(async () => { local = await startLocal(); });
@@ -42,7 +42,7 @@ const axe = async (page: Page, label: string) => {
   expect(result.violations.map((each) => `${each.id}: ${each.nodes.map((node) => node.target.join(' ')).join(', ')}`), label).toEqual([]);
 };
 
-test('the palette as drawn: the accent underline, the primary button, the page, the bar and the ring', async ({ page }) => {
+test('the palette as drawn: the open tab pill, the primary button, the page, the bar and the ring', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openAdmin(page, local!);
   await page.evaluate(() => document.fonts.ready);
@@ -55,7 +55,7 @@ test('the palette as drawn: the accent underline, the primary button, the page, 
     primary.textContent = 'Go live';
     document.querySelector('#admin-panel')!.append(primary);
     return {
-      underline: getComputedStyle(active, '::after').backgroundColor,
+      pill: getComputedStyle(active).backgroundColor,
       activeWords: getComputedStyle(active).color,
       icons: active.querySelectorAll('.icon').length,
       inactiveWords: getComputedStyle(inactive).color,
@@ -65,14 +65,15 @@ test('the palette as drawn: the accent underline, the primary button, the page, 
       removed: primary.remove(),
     };
   });
-  // (Prompt 45, D3: the design's palette. A black bar with white words, the open tab underlined in #86BC25; #00593E the primary.)
-  expect(drawn.underline, 'the active tab is underlined in #86BC25').toBe(ACCENT);
-  expect(drawn.activeWords, 'its words are white on the black bar').toBe('rgb(255, 255, 255)');
+  // (Prompt 52, the v2 design page 3: a deep green bar, #12251E; the open tab a pill, #2B4739, its words #E4FBCF; the other tabs #CDDBD3;
+  // #12613F the primary; the page #F4F6F4. It was Prompt 45's black bar with the open tab underlined in #86BC25.)
+  expect(drawn.pill, 'the active tab is a pill of #2B4739').toBe('rgb(43, 71, 57)');
+  expect(drawn.activeWords, 'its words are #E4FBCF on the pill').toBe('rgb(228, 251, 207)');
   expect(drawn.icons, 'the tabs are words only').toBe(0);
-  expect(drawn.inactiveWords, 'the other tabs are the light grey (12.2:1 on black)').toBe('rgb(197, 197, 197)');
-  expect(drawn.primary, 'a primary button is #00593E with white words').toEqual([PRIMARY, 'rgb(255, 255, 255)']);
-  expect(drawn.page, 'the page').toBe('rgb(244, 244, 242)');
-  expect(drawn.bar, 'the bar is black').toBe('rgb(0, 0, 0)');
+  expect(drawn.inactiveWords, 'the other tabs are #CDDBD3 on the bar').toBe('rgb(205, 219, 211)');
+  expect(drawn.primary, 'a primary button is #12613F with white words').toEqual([PRIMARY, 'rgb(255, 255, 255)']);
+  expect(drawn.page, 'the page').toBe('rgb(244, 246, 244)');
+  expect(drawn.bar, 'the bar is #12251E').toBe('rgb(18, 37, 30)');
 
   // The ring: Tab to the first control of the bar (on the black bar it is drawn in the bar's words, inside the control).
   await page.keyboard.press('Tab');

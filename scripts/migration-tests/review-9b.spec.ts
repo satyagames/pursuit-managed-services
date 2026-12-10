@@ -8,7 +8,10 @@ import { axeCheck, describeFindings, type Finding } from './a11y-support.js';
 import { chooseTab } from './admin-local.js';
 import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, type Fake } from './sharepoint.js';
 import { TITLE } from '../sharepoint-fake.js';
-import { pickTodayClient, todayPill } from './today-support.js';
+import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
+import { pickTodaySession, plannedSession } from './today-support.js';
+import { localDate } from '../../migration/src/lib/admin/admin-today.js';
+import { clientRow } from './workspace-support.js';
 
 // Phase 9b, in the BUILT pages, in a browser, against the mocked SharePoint REST (scripts/sharepoint-fake.js; nothing here ran on the real
 // tenant or a real iPad). The rules are unit-tested (scripts/test-review-9b.js, test-participant-storage.js, test-live-display.js and the
@@ -17,6 +20,9 @@ import { pickTodayClient, todayPill } from './today-support.js';
 const PIN = '2468';
 const DAY = '2026-10-11';
 const shots = fileURLToPath(new URL('../../test-results/admin/', import.meta.url));
+// (Prompt 52, Phase 3: a session made by Go live has its own copy of the client's template, each id `<template id>~<session id>`, so the answers
+// name the session's own questions and options.)
+const ownId = (id: string) => copyIdFor(id, `kroger-${DAY}`);
 const NOTICE = `1 participant's answers could not be read and are not counted: Ada Lovelace. Correct or delete the damaged item in the ${TITLE.responses} list, then reload.`;
 
 /** Kroger live, four iPads: two with answers, one named Ada whose saved-answers item is then damaged, one with none. */
@@ -31,9 +37,9 @@ async function damagedSite() {
       trackId, sessionId: session.id, clientId: 'c-kroger',
       responses: Object.entries(picks).map(([questionId, answer]) => ({ questionId, answer, firstAnswer: answer, attempts: 1, correct: null, answeredAt: '2026-10-11T12:00:00.000Z' })),
     });
-    await give(made[0].id, { 'q-trivia-1': 'o-trivia-1-b', 'q-trivia-2': 'o-trivia-2-a' });
-    await give(made[1].id, { 'q-trivia-1': 'o-trivia-1-b' });
-    await give(made[2].id, { 'q-trivia-1': 'o-trivia-1-a', 'q-trivia-2': 'o-trivia-2-b' });
+    await give(made[0].id, { [ownId('q-trivia-1')]: ownId('o-trivia-1-b'), [ownId('q-trivia-2')]: ownId('o-trivia-2-a') });
+    await give(made[1].id, { [ownId('q-trivia-1')]: ownId('o-trivia-1-b') });
+    await give(made[2].id, { [ownId('q-trivia-1')]: ownId('o-trivia-1-a'), [ownId('q-trivia-2')]: ownId('o-trivia-2-b') });
     return made as { id: string }[];
   });
   const [, , damaged] = tracks;
@@ -97,7 +103,7 @@ test('Results, the Live display, the exports and the leader report show the rest
   // charts, whose cards say "N answered"; they said "N of M answered" before.)
   // (The charts are open unless folded, since Prompt 34: a click here shut them, and only Chromium read the cards before they went; WebKit did not.)
   await expect(here.locator('details.tally')).toHaveAttribute('open', '');
-  await expect(here.locator('.result-card[data-question="q-trivia-1"] .result-card__meta')).toContainText('2 answered');
+  await expect(here.locator(`.result-card[data-question="${ownId('q-trivia-1')}"] .result-card__meta`)).toContainText('2 answered');
 
   // The leader report (PDF): the cover says it, in bold, with the session-status line; the person's block says why it is empty.
   const pdf = await download(page, 'Leader report (PDF)', here);
@@ -125,7 +131,7 @@ test('Results, the Live display, the exports and the leader report show the rest
   await page.goto(`${pageUrl('admin.html')}#live-display/${session.id}`);
 
   // Mended in the Responses list: Refresh, and the notice is gone and the person is back.
-  damage(JSON.stringify([{ questionId: 'q-trivia-1', answer: 'o-trivia-1-a', firstAnswer: 'o-trivia-1-a', attempts: 1, correct: null, answeredAt: '2026-10-11T12:00:00.000Z' }]));
+  damage(JSON.stringify([{ questionId: ownId('q-trivia-1'), answer: ownId('o-trivia-1-a'), firstAnswer: ownId('o-trivia-1-a'), attempts: 1, correct: null, answeredAt: '2026-10-11T12:00:00.000Z' }]));
   await page.goto(`${pageUrl('admin.html')}#results`);
   await expect(card(page, session.id)).toBeVisible();
   await expect(card(page, session.id).getByTestId('unreadable-notice')).toHaveCount(0);
@@ -156,7 +162,7 @@ async function visitsSite() {
   const tracks = await onSite(fake, async (ds) => {
     const made = [];
     for (let index = 0; index < 3; index += 1) made.push(await ds.beginVisit(crypto.randomUUID(), session.id, 'c-kroger'));
-    await ds.saveParticipantResponses({ trackId: made[2].id, sessionId: session.id, clientId: 'c-kroger', responses: [{ questionId: 'q-trivia-1', answer: 'o-trivia-1-b', firstAnswer: 'o-trivia-1-b', attempts: 1, correct: null, answeredAt: '2026-10-11T12:00:00.000Z' }] });
+    await ds.saveParticipantResponses({ trackId: made[2].id, sessionId: session.id, clientId: 'c-kroger', responses: [{ questionId: ownId('q-trivia-1'), answer: ownId('o-trivia-1-b'), firstAnswer: ownId('o-trivia-1-b'), attempts: 1, correct: null, answeredAt: '2026-10-11T12:00:00.000Z' }] });
     return made as { id: string }[];
   });
   return { fake, session, tracks };
@@ -201,7 +207,7 @@ test('Results: an answer that arrived after the screen was drawn stops the remov
   await here.getByRole('button', { name: /^People/ }).click(); // (Prompt 33: the participants are folded under the charts.)
   await expect(one.getByRole('button', { name: 'Remove...' })).toBeVisible();
   // The iPad answers a moment after Results showed it as "not started", before Remove is pressed.
-  await onSite(fake, (ds) => ds.saveParticipantResponses({ trackId: tracks[0].id, sessionId: session.id, clientId: 'c-kroger', responses: [{ questionId: 'q-trivia-1', answer: 'o-trivia-1-a', firstAnswer: 'o-trivia-1-a', attempts: 1, correct: null, answeredAt: '2026-10-11T12:01:00.000Z' }] }));
+  await onSite(fake, (ds) => ds.saveParticipantResponses({ trackId: tracks[0].id, sessionId: session.id, clientId: 'c-kroger', responses: [{ questionId: ownId('q-trivia-1'), answer: ownId('o-trivia-1-a'), firstAnswer: ownId('o-trivia-1-a'), attempts: 1, correct: null, answeredAt: '2026-10-11T12:01:00.000Z' }] }));
   page.once('dialog', (dialog) => void dialog.accept());
   await one.getByRole('button', { name: 'Remove...' }).click();
   await expect(page.locator('.toast').filter({ hasText: 'This visit now has answers, so it was not removed.' })).toBeVisible();
@@ -288,8 +294,15 @@ async function sampleSite() {
   await onSite(fake, async (ds) => {
     await ds.createClient({ id: 'c-acme', name: 'Acme Foods', slug: 'acme', status: 'active', logoUrl: '/assets/images/clients/acme-logo.png', primaryColor: '#045bcc', secondaryColor: '#64748b', createdAt: new Date().toISOString(), themeVersion: 1,
       theme: { version: 1, primary: '#045BCC', accent: null, tokens: {}, assets: { hero: null, logo: null, background: null, tile: null }, copy: { eventTitle: 'ACME FOODS TRIVIA NIGHT', eventSubtitle: '', welcomeLine: '', logoText: 'Acme Foods' } } });
+    // (Prompt 52: readiness is checked for today's session before it goes live, so Kroger has one planned today, in staff mode.)
+    await ds.planSession(plannedSession('c-kroger', 'kroger', localDate()));
   });
   return { fake, session };
+}
+/** Today's planned Kroger session, selected on Today (Prompt 52: Today opens on the live session's day; the Today button comes back to today). */
+async function todaysKroger(page: Page) {
+  await page.getByTestId('today-today').click();
+  await pickTodaySession(page, `kroger-${localDate()}`);
 }
 /** A site that was seeded BEFORE Phase 9b: Kroger carries the old logo address, and no client carries the marker. */
 function asSeededBefore(fake: Fake) {
@@ -301,7 +314,6 @@ function asSeededBefore(fake: Fake) {
     if (row.AppId === 'c-kroger') row.LogoUrl = OLD_LOGO;
   }
 }
-const clientRow = (page: Page, name: string) => page.locator('.client-card').filter({ hasText: name });
 const SLUGS: Record<string, string> = { Kroger: 'kroger', "Domino's": 'dominos', 'Acme Foods': 'acme' };
 /** Prompt 45: a client's Activities, opened by its address (Content's client picker is gone). */
 async function openActivities(page: Page, name: string) {
@@ -371,7 +383,7 @@ test('a site seeded before Phase 9b: Kroger shows its name in type, not the draw
 
   await openAdmin(page, fake, '');
   // Today: readiness warns that there is no logo.
-  await pickTodayClient(page, 'Kroger');
+  await todaysKroger(page);
   await expect(page.locator('[data-check="logo"]')).toHaveAttribute('data-level', 'warning');
   await expect(page.locator('[data-check="logo"]')).toContainText('has no logo or hero image');
   // Clients: no picture in the row; the sample notice is there although this site has no marker (the seeds' id and date say so).
@@ -380,7 +392,7 @@ test('a site seeded before Phase 9b: Kroger shows its name in type, not the draw
   await expect(clientRow(page, 'Kroger').locator('img.logo')).toHaveCount(0);
   await expect(clientRow(page, 'Kroger').getByTestId('sample-notice')).toBeVisible();
   // (Prompt 45, design page 4: a client's card draws no logo, so no card has one, a client made by hand included.)
-  await expect(page.locator('.client-card img')).toHaveCount(0);
+  await expect(page.locator('tr.client-row img')).toHaveCount(0);
   // The Live display: no logo chip.
   await page.goto(`${pageUrl('admin.html')}#live-display/${session.id}`);
   await expect(page.locator('.live__client')).toHaveText('Kroger');
@@ -392,6 +404,8 @@ test('the leader report\'s cover says "Sample content, not yet confirmed with th
   const { fake, session } = await sampleSite();
   await onSite(fake, async (ds) => { await ds.beginVisit(crypto.randomUUID(), session.id, 'c-kroger'); });
   await openAdmin(page, fake, '#results');
+  // (Prompt 52: the site also has Kroger's session planned today; the one with the visit is opened from the list, as Prompt 34 draws it.)
+  await page.locator(`[data-open-session="${session.id}"]`).click();
   const here = card(page, session.id);
   await expect(here).toBeVisible();
   const first = await inspectPdf((await download(page, 'Leader report (PDF)', here)).bytes);
@@ -402,6 +416,7 @@ test('the leader report\'s cover says "Sample content, not yet confirmed with th
   await clientRow(page, 'Kroger').getByRole('button', { name: 'Mark as confirmed' }).click();
   await expect(clientRow(page, 'Kroger').getByTestId('sample-confirmed')).toBeVisible();
   await page.getByRole('tab', { name: 'Results', exact: true }).click();
+  await page.locator(`[data-open-session="${session.id}"]`).click(); // (Results opens on the session it shows first: the planned one is opened again)
   await expect(card(page, session.id)).toBeVisible();
   const second = await inspectPdf((await download(page, 'Leader report (PDF)', card(page, session.id))).bytes);
   expect(squash(second.pages.map((sheet) => sheet.text).join(' '))).not.toContain(squash('Sample content'));
@@ -444,6 +459,7 @@ test('axe finds nothing on the new states: the notices, the Remove buttons, the 
   const sample = await sampleSite();
   const admin = await fresh();
   await openAdmin(admin, sample.fake, '');
+  await todaysKroger(admin);
   await expect(admin.locator('[data-check="staff-signin"]')).toBeVisible();
   await look(admin, 'Today with the staff-mode warning in the readiness list');
   await admin.getByRole('tab', { name: 'Clients', exact: true }).click();
@@ -455,13 +471,10 @@ test('axe finds nothing on the new states: the notices, the Remove buttons, the 
   await openActivities(admin, "Domino's");
   await expect(admin.getByTestId('sample-notice')).toBeVisible();
   await look(admin, 'Content with the sample notice');
-  // Today with the warning beside "How people are identified" (a live staff-mode session).
-  // (Prompt 47: Today selects the live session, Kroger's, which the site went live with in staff mode; it was a Go live on Domino's, which made a
-  // session, and Today makes none.)
+  // Today with the warning beside "How people are identified" (Kroger's session today, in staff mode: Prompt 52, its settings are set before
+  // Go live).
   await admin.getByRole('tab', { name: 'Today', exact: true }).click();
-  await expect(todayPill(admin)).toContainText('Live | ');
-  // (Prompt 43: the notice is in the open panel, under Identification; Prompt 45: the panel starts open.)
-  if (await admin.getByTestId('settings-toggle').getAttribute('aria-expanded') !== 'true') await admin.getByTestId('settings-toggle').click();
+  await todaysKroger(admin);
   // (Prompt 46: the sentence is in Readiness's Decision needed box only; the controls carry a marker.)
   await expect(admin.getByTestId('staff-mode-marker')).toBeVisible();
   await expect(admin.locator('[data-check="staff-signin"]')).toBeVisible();

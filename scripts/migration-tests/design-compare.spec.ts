@@ -4,121 +4,220 @@ import { fileURLToPath } from 'node:url';
 import { open, settled, site } from './explain-support.js';
 import { onSite } from './sharepoint.js';
 import { localDate } from '../../migration/src/lib/admin/admin-today.js';
-import { pickTodayClient, plannedSession } from './today-support.js';
+import { pickTodaySession, plannedSession } from './today-support.js';
+import { brandPart, openWorkspace } from './workspace-support.js';
 
-// Prompt 45: the design's pages beside the page as built, at the design's 1,360 px. Each page of the designer's PDF (rendered first with
-// `node scripts/render-pdf-pages.js docs/design/PMS-Admin-Updated-designs.pdf test-results/design-compare/pdf --scale 1`) is copied to
-// test-results/design-compare/pNN-design.png and the built admin page's matching screen is saved as pNN-page.png, to be looked at side by side.
-// It asserts only that each screen opened. The BUILT admin page on the mocked SharePoint (explain-support.ts), signed in as a Super admin, Kroger
-// live with guests.
+// Prompt 52, Phase 8: the v2 design's pages beside the page as built, at the design's 1,360 px. Each screen page of the designer's PDF (rendered
+// first with `node scripts/render-pdf-pages.js docs/design/PMS-Admin-v2-designs.pdf test-results/design-compare/pdf --scale 1`) is copied to
+// test-results/design-compare/pNN-design.png and the built admin page's matching screen is saved as pNN-page.png; `node
+// scripts/design-compare-sheet.js` then sets each pair side by side in docs/design/REFACTOR-52-compare/. It asserts only that each screen opened.
+// The BUILT admin page on the mocked SharePoint (explain-support.ts), signed in as a Super admin; what differs, and why, is in docs/REFACTOR-52.md.
+// (Prompt 45's version compared the 21-page PMS-Admin-Updated-designs.pdf; its record is docs/REFACTOR-45.md.)
 
 const out = fileURLToPath(new URL('../../test-results/design-compare/', import.meta.url));
 const pdf = fileURLToPath(new URL('../../test-results/design-compare/pdf/', import.meta.url));
 const SIZE = { width: 1360, height: 900 } as const;
 
-async function pair(page: Page, number: number, { full = true, suffix = '' } = {}) {
+async function pair(page: Page, number: number, { full = true } = {}) {
   const name = String(number).padStart(2, '0');
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: `${out}p${name}-page${suffix}.png`, fullPage: full });
-  await copyFile(`${pdf}PMS-Admin-Updated-designs-p${name}.png`, `${out}p${name}-design.png`).catch(() => {});
+  await page.waitForTimeout(250); // (a drawer's or dialog's entrance)
+  // (A whole-page picture is taken from the top, with no toast left from an earlier step: the bar sticks where the page was scrolled to, and a
+  // toast belongs to the step before. Neither is on the design's page.)
+  if (full) await page.evaluate(() => { window.scrollTo(0, 0); for (const element of document.querySelectorAll('*')) if (element.scrollTop) element.scrollTop = 0; });
+  await page.screenshot({ path: `${out}p${name}-page.png`, fullPage: full, style: full ? '.toast { visibility: hidden !important; }' : undefined });
+  await copyFile(`${pdf}PMS-Admin-v2-designs-p${name}.png`, `${out}p${name}-design.png`).catch(() => {});
 }
+
+const close = async (page: Page) => { await page.keyboard.press('Escape'); await expect(page.locator('dialog[open], [role="dialog"]')).toHaveCount(0); };
 
 test.beforeAll(async () => { await mkdir(out, { recursive: true }); });
 test.beforeEach(async ({ page }) => { await page.setViewportSize(SIZE); });
 
-// (Prompt 47: pages 1 and 2 again, at 1,360 px and at 1,440 px (p01-page-1440.png, p02-page-1440.png): Domino's has a session planned today, so it
-// is the client picked for page 1.)
-for (const width of [SIZE.width, 1440]) {
-  test(`Today (pages 1 and 2) at ${width}`, async ({ page }) => {
-    await page.setViewportSize({ width, height: SIZE.height });
-    const built = await site();
-    await onSite(built.fake, (ds) => ds.planSession({ ...plannedSession('c-dominos', 'dominos', localDate()), startTime: '11:00' }));
-    await open(page, built, 'today');
-    await settled(page);
-    await expect(page.getByTestId('readiness-summary')).toBeVisible();
-    await expect(page.locator('#today-date'), 'no date field').toHaveCount(0);
-    const suffix = width === SIZE.width ? '' : `-${width}`;
-    await pair(page, 2, { suffix });
-    await pickTodayClient(page, "Domino's");
-    await expect(page.getByTestId('readiness-summary')).toContainText(/go live/i);
-    await pair(page, 1, { suffix });
+test('Today (pages 3 to 10)', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const built = await site();
+  const today = localDate();
+  const day = (offset: number) => localDate(new Date(Date.now() + offset * 86_400_000));
+  // Kroger live today (page 3), Domino's ready with warnings at 11:00 (page 4) and blocked, with no activity, at 14:00 (page 5); Domino's again
+  // tomorrow (page 8); nothing the day after (page 9); Kroger's visit on 11 Oct 2026 has ended (page 10).
+  await onSite(built.fake, async (ds) => {
+    await ds.endSession(built.sessionId); // (the visit of 11 Oct 2026 ran and was ended, as page 10 draws it; a past day never ended is "Not run")
+    await ds.planSession({ ...plannedSession('c-kroger', 'kroger', today), startTime: '09:30', endTime: '10:00', title: 'Store leadership Q&A' });
+    await ds.activateClient('c-kroger', today);
+    await ds.planSession({ ...plannedSession('c-dominos', 'dominos', today), id: `dominos-${today}-1100`, startTime: '11:00', endTime: '11:45', title: 'Innovation walkthrough' });
+    await ds.planSession({ ...plannedSession('c-dominos', 'dominos', today), id: `dominos-${today}-1400`, startTime: '14:00', endTime: '14:30', title: 'Regional briefing', sectionIds: [] });
+    // (Prompt 52, Phase 3: a planned session takes its copy of the template whatever it was given; the blocked one lists none of it.)
+    await ds.updateSession(`dominos-${today}-1400`, { sectionIds: [] });
+    await ds.planSession({ ...plannedSession('c-dominos', 'dominos', day(1)), startTime: '10:00', endTime: '11:00', title: 'Follow-up session' });
   });
-}
-
-test('Clients and a client\'s workspace (pages 4 to 6)', async ({ page }) => {
-  await open(page, await site(), 'clients');
+  await open(page, built, 'today');
+  await settled(page);
+  await expect(page.locator('section.selected')).toContainText('This session is live');
+  await pair(page, 3);
+  await page.getByRole('button', { name: /^Copy link/ }).first().click();
+  await expect(page.locator('.toast')).toBeVisible();
+  await pair(page, 6, { full: false });
+  await page.getByTestId('show-qr').click();
+  await expect(page.getByTestId('qr-dialog')).toBeVisible();
+  await pair(page, 7, { full: false });
+  await page.getByTestId('qr-dialog').getByRole('button', { name: 'Done' }).click();
+  await pickTodaySession(page, `dominos-${today}-1100`);
+  await expect(page.getByTestId('readiness-summary')).toContainText(/^(Ready|Launch)/);
   await settled(page);
   await pair(page, 4);
-  await page.getByRole('button', { name: 'View details: Kroger' }).click();
-  await expect(page.locator('.workspace')).toBeVisible();
-  await settled(page);
+  await pickTodaySession(page, `dominos-${today}-1400`);
+  await expect(page.getByTestId('readiness-summary')).toContainText('Launch blocked');
   await pair(page, 5);
-  await page.locator('#ws-tab-brand').hover();
-  await pair(page, 6, { full: false });
+  await page.getByRole('button', { name: 'Next day' }).click();
+  await expect(page.locator('section.selected')).toContainText('Scheduled');
+  await pair(page, 8);
+  await page.getByRole('button', { name: 'Next day' }).click();
+  await expect(page.getByText('No sessions scheduled')).toBeVisible();
+  await pair(page, 9);
+  await page.evaluate((id) => { window.location.hash = `#today?session=${id}`; }, built.sessionId);
+  await page.reload();
+  await settled(page);
+  await expect(page.locator('section.selected')).toContainText('This session has ended');
+  await pair(page, 10);
 });
 
-test('Activities and Brand (pages 7 to 11)', async ({ page }) => {
+test('Clients, empty (page 12)', async ({ page }) => {
   const built = await site();
+  built.fake.lists.get('clients')!.length = 0;
+  await open(page, built, 'clients');
+  await settled(page);
+  await expect(page.getByText('No clients yet')).toBeVisible();
+  await pair(page, 12);
+});
+
+test('Clients and the client drawers (pages 13 to 15)', async ({ page }) => {
+  await open(page, await site(), 'clients');
+  await settled(page);
+  await expect(page.locator('tr.client-row').first()).toBeVisible();
+  await pair(page, 14);
+  await page.getByRole('button', { name: 'Add client' }).first().click();
+  await expect(page.getByTestId('client-drawer')).toBeVisible();
+  await pair(page, 13, { full: false });
+  await page.getByTestId('client-drawer').getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Edit: Kroger', exact: true }).click();
+  await expect(page.getByTestId('client-drawer')).toBeVisible();
+  await pair(page, 15, { full: false });
+});
+
+test('Sessions and team (pages 17 to 19)', async ({ page }) => {
+  await open(page, await site(), 'clients');
+  await settled(page);
+  await openWorkspace(page, 'Kroger');
+  await settled(page);
+  await pair(page, 17);
+  await page.getByRole('button', { name: 'Add session' }).first().click();
+  await expect(page.getByTestId('session-drawer')).toBeVisible();
+  await pair(page, 18, { full: false });
+  await page.getByTestId('session-drawer').getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Add team member' }).first().click();
+  await expect(page.getByTestId('team-drawer')).toBeVisible();
+  await pair(page, 19, { full: false });
+});
+
+test('Activities (pages 21 to 31)', async ({ page }) => {
+  test.setTimeout(90_000);
+  const built = await site();
+  await onSite(built.fake, (ds) => ds.planSession({ ...plannedSession('c-dominos', 'dominos', '2026-12-20'), startTime: '14:00', title: 'Regional briefing', sectionIds: [] }));
+  await open(page, built, 'clients/dominos/activities?session=dominos-2026-12-20');
+  await settled(page);
+  await expect(page.locator('#acts-session')).toBeVisible();
+  await pair(page, 21);
   await open(page, built, 'clients/kroger/activities');
   await settled(page);
-  await expect(page.locator('.content-activities')).toBeVisible();
-  await pair(page, 7);
-  await open(page, built, 'clients/dominos/activities');
+  await expect(page.locator('.acts__detail')).toBeVisible();
+  await pair(page, 22);
+  await open(page, built, 'clients/dominos/activities?session=template');
   await settled(page);
-  await expect(page.locator('.content-activities')).toBeVisible();
-  await pair(page, 8);
-  await page.locator('.content-activities .activity__select').first().click();
-  const more = page.locator('.questions').getByRole('button', { name: /^More actions for / }).first();
-  if (await more.count()) {
-    await more.click();
-    await page.getByRole('menuitem', { name: /^Delete/ }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await pair(page, 9, { full: false });
-    await page.keyboard.press('Escape');
-  }
-  await open(page, built, 'clients/kroger/brand');
+  await expect(page.locator('.acts__detail')).toBeVisible();
+  await pair(page, 23);
+  await open(page, built, 'clients/kroger/activities');
   await settled(page);
-  await expect(page.locator('.brand__preview')).toBeVisible();
-  await pair(page, 10);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await pair(page, 11, { full: false });
+  await page.getByRole('button', { name: 'Add activity' }).first().click();
+  await expect(page.getByTestId('activity-drawer')).toBeVisible();
+  await pair(page, 24, { full: false });
+  await close(page);
+  await page.locator('.acts__detail').getByRole('button', { name: 'Edit activity' }).click();
+  await expect(page.getByTestId('activity-drawer')).toBeVisible();
+  await pair(page, 25, { full: false });
+  await close(page);
+  await page.getByRole('button', { name: 'Reorder' }).click();
+  const reorder = page.getByTestId('reorder-dialog');
+  await expect(reorder).toBeVisible();
+  await pair(page, 26, { full: false });
+  await reorder.getByRole('button', { name: /^Move .+ up$/ }).nth(1).click();
+  await expect(reorder).toContainText('moved from 02 to 01.');
+  await pair(page, 27, { full: false });
+  await close(page);
+  await page.locator('.acts__detail').getByRole('button', { name: 'Delete activity' }).click();
+  await expect(page.locator('dialog.confirm')).toBeVisible();
+  await pair(page, 28, { full: false });
+  await close(page);
+  await page.locator('.acts__detail').getByRole('button', { name: 'Add question' }).click();
+  await expect(page.getByTestId('question-drawer')).toBeVisible();
+  await pair(page, 30, { full: false });
+  await close(page);
+  await page.locator('.acts__detail').getByRole('button', { name: 'Delete question 1' }).click();
+  await expect(page.locator('dialog.confirm')).toBeVisible();
+  await pair(page, 31, { full: false });
+  await close(page);
+  // Last, as it changes the order: Save order and its toast.
+  await page.getByRole('button', { name: 'Reorder' }).click();
+  await reorder.getByRole('button', { name: /^Move .+ up$/ }).nth(1).click();
+  await reorder.getByRole('button', { name: 'Save order' }).click();
+  await expect(page.locator('.toast')).toContainText('Activity order saved');
+  await pair(page, 29, { full: false });
 });
 
-test('Guests & QR (pages 14 to 17)', async ({ page }) => {
+test('Brand customization (pages 33 to 36)', async ({ page }) => {
+  const built = await site();
+  await open(page, built, 'clients/dominos/brand');
+  await settled(page);
+  await expect(page.locator('#brand-title')).toHaveText('Brand customization');
+  await pair(page, 33);
+  await brandPart(page, 'Appearance');
+  await pair(page, 35);
+  await open(page, built, 'clients/kroger/brand');
+  await settled(page);
+  await expect(page.locator('#brand-title')).toHaveText('Brand customization');
+  await pair(page, 34);
+  await brandPart(page, 'Appearance');
+  await pair(page, 36);
+});
+
+test('Guests & QR (pages 38 to 44)', async ({ page }) => {
   await open(page, await site({ guests: false }), 'clients/kroger/guests');
   await settled(page);
   await expect(page.getByTestId('guest-summary')).toBeVisible();
-  await pair(page, 14);
+  await pair(page, 38);
   const built = await site();
   await open(page, built, 'clients/kroger/guests');
   await settled(page);
   await expect(page.locator('tr[data-guest]').first()).toBeVisible();
-  await pair(page, 15);
-  const show = page.locator('tr[data-guest]').getByRole('button', { name: /^(Show QR|Generate QR)$/ }).first();
-  await show.click();
-  await expect(page.getByRole('heading', { name: /^QR code: / })).toBeVisible();
-  await pair(page, 16);
-  await page.locator('tr[data-guest]').first().getByRole('button', { name: /^More actions for / }).click();
-  await pair(page, 17, { full: false });
-});
-
-test('People (pages 18 and 19)', async ({ page }) => {
-  await open(page, await site(), 'users');
-  await settled(page);
-  await pair(page, 18);
-  const search = page.getByRole('searchbox').first();
-  if (await search.count()) {
-    await search.fill('nobody at all');
-    await expect(page.getByTestId('people-none')).toBeVisible();
-    await pair(page, 19);
-  }
-});
-
-test('Results (pages 20 and 21)', async ({ page }) => {
-  const built = await site();
-  await open(page, built, 'results');
-  await settled(page);
-  await expect(page.locator('article.card[data-session]')).toBeVisible();
-  await pair(page, 20);
-  await pair(page, 21);
+  await pair(page, 40);
+  await page.getByRole('button', { name: 'Add guest' }).first().click();
+  await expect(page.getByTestId('guest-drawer')).toBeVisible();
+  await pair(page, 39, { full: false });
+  await close(page);
+  const jordan = page.locator('tr[data-guest]').filter({ hasText: 'Jordan Lee' });
+  await jordan.getByRole('button', { name: 'Edit guest Jordan Lee' }).click();
+  await expect(page.getByTestId('guest-drawer')).toBeVisible();
+  await pair(page, 41, { full: false });
+  await close(page);
+  await jordan.getByRole('button', { name: 'More actions for Jordan Lee' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Delete QR code' })).toBeVisible();
+  await pair(page, 42, { full: false });
+  await page.getByRole('menuitem', { name: 'Delete QR code' }).click();
+  await expect(page.locator('dialog.confirm, [role="dialog"]').first()).toBeVisible();
+  await pair(page, 44, { full: false });
+  await close(page);
+  await jordan.getByRole('button', { name: 'Show QR' }).click();
+  await expect(page.getByTestId('guest-qr')).toBeVisible();
+  await pair(page, 43, { full: false });
 });

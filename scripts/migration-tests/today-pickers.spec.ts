@@ -2,12 +2,13 @@ import { test, expect, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { addActivity, ds, chooseTab, openAdmin, shots, startLocal, stopLocal, today, type Local } from './admin-local.js';
 import { localDate } from '../../migration/src/lib/admin/admin-today.js';
-import { chooseToday, pickTodayClient, plannedSession, todayPill } from './today-support.js';
+import { expectToday, pickTodaySession, plannedSession } from './today-support.js';
 
-// Prompt 47 (design pages 1 and 2): Today picks a client and a session, with no date field. The BUILT admin page against the real local server, one
-// server per test (admin-local.ts), at 1,280, 1,440 and 1,920 px: the two listboxes (groups, chips, keys), the pill, the empty state and its link
-// to the client's page, a session added there and then started from Today, End, an old #today?client=&date= link and the new #today?session=, and
-// the pill's colours. Pictures go to test-results/admin/today-pickers-*.png.
+// Prompt 47 (design pages 1 and 2) picked a client and a session in two listboxes. Prompt 52 (v2 design pages 3 to 10): a Day schedule of the
+// day's sessions (rows you click, arrow keys between them), an "All clients" filter (Prompt 47's client listbox, same keys), a date navigator and
+// a stats strip. The BUILT admin page against the real local server, one server per test (admin-local.ts), at 1,280, 1,440 and 1,920 px: the
+// strip, the groups, the filter, the rows' chips, the empty day and its link to Clients, a session added there and then started from Today, End,
+// an old #today?client=&date= link and the new #today?session=, and the chips' colours. Pictures go to test-results/admin/today-pickers-*.png.
 
 const WIDTHS = [1280, 1440, 1920] as const;
 let local: Local | undefined;
@@ -15,109 +16,88 @@ test.beforeEach(async () => { local = await startLocal(); await mkdir(shots, { r
 test.afterEach(async () => { await stopLocal(local); local = undefined; });
 
 const later = (days: number) => localDate(new Date(Date.now() + days * 86_400_000));
+const longDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const goLive = (page: Page) => page.getByRole('button', { name: 'Go live', exact: true });
+const selectedRow = (page: Page) => page.locator('.slots button.slot[aria-current="true"]');
+const stat = (page: Page, name: string) => page.getByTestId('today-stats').locator('div').filter({ hasText: name }).locator('dd');
 async function addClient(name: string) {
   const slug = (ds.slugify as (text: string) => string)(name);
   await ds.createClient({ id: `c-${slug}`, name, slug, status: 'active', logoUrl: '', primaryColor: '#045bcc', secondaryColor: '#64748b', createdAt: new Date().toISOString(), themeVersion: 1,
     theme: { version: 1, primary: '#045BCC', accent: null, tokens: {}, assets: { hero: null, logo: null, background: null, tile: null }, copy: { eventTitle: name.toUpperCase(), eventSubtitle: '', welcomeLine: '', logoText: name } } });
   return { id: `c-${slug}`, slug };
 }
-/** The open list's group labels and its options' words. */
-async function listOf(page: Page, field: 'client' | 'session') {
-  await page.locator(`#today-${field}`).click();
-  const list = page.getByRole('listbox');
-  await expect(list).toBeVisible();
-  const groups = await list.locator('.pick__group').allTextContents();
-  const options = (await list.getByRole('option').allTextContents()).map((text) => text.replace(/\s+/g, ' ').trim());
-  return { groups, options };
-}
 
-test('at 1,280, 1,440 and 1,920: no date field and no meta row; two listboxes side by side with the pill at the right; groups, chips, 44 px rows', async ({ page }) => {
-  // Kroger live now, Domino's upcoming in two days (11:00), Acme with nothing planned.
+test('at 1,280, 1,440 and 1,920: the strip, the Day schedule\'s groups and rows, the client filter and its keys, 32 px rows', async ({ page }) => {
+  // Kroger live now; Domino's at 11:00 today; Acme with nothing planned.
+  await ds.planSession({ ...plannedSession('c-kroger', 'kroger', today), startTime: '09:30' });
   await ds.activateClient('c-kroger', today);
-  await ds.planSession({ ...plannedSession('c-dominos', 'dominos', later(2)), startTime: '11:00', title: 'Leadership day' });
+  await ds.planSession({ ...plannedSession('c-dominos', 'dominos', today), startTime: '11:00', title: 'Leadership day' });
   await addClient('Acme Foods');
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
     await openAdmin(page, local!);
     const at = `at ${width}`;
-    await expect(page.locator('input[type="date"]'), `${at}: no date field`).toHaveCount(0);
-    for (const gone of ['participants', 'live-chip', 'session-id']) await expect(page.getByTestId(gone), `${at}: no ${gone}`).toHaveCount(0);
-    await expect(page.getByText(/is already live for/), `${at}: no "already live for" line`).toHaveCount(0);
-    // The selection is the live session; the pill says so, with "Live since" in its tooltip.
-    await expect(todayPill(page)).toHaveText(/^Session status: ?Live \| 0 participants$/);
-    await expect(todayPill(page)).toHaveAttribute('role', 'status');
-    await expect(todayPill(page)).toHaveAttribute('title', /^Live since /);
-    await expect(page.locator('#today-client')).toHaveText('Kroger');
-    await expect(page.locator('#today-session')).toHaveText(`Kroger session | ${(await page.locator('#today-session').textContent())!.split(' | ')[1]}`);
-    // The two fields side by side (from 1,100 px), each 44 px high; the pill's right edge is the fields' right edge.
-    const client = (await page.locator('#today-client').boundingBox())!;
-    const session = (await page.locator('#today-session').boundingBox())!;
-    const pill = (await todayPill(page).boundingBox())!;
-    expect(Math.abs(client.y - session.y), `${at}: side by side`).toBeLessThanOrEqual(1);
-    expect(session.x, `${at}: Session right of Client`).toBeGreaterThan(client.x + client.width - 1);
-    expect(client.height, `${at}: 44 px field`).toBeGreaterThanOrEqual(44);
-    expect(Math.abs((pill.x + pill.width) - (session.x + session.width)), `${at}: the pill at the far right`).toBeLessThanOrEqual(2);
-    expect(pill.y + pill.height, `${at}: the pill above the fields`).toBeLessThanOrEqual(client.y);
-    // The cards start right under the header.
-    const head = (await page.locator('.today__head').boundingBox())!;
-    const card = (await page.locator('section:has(> .ready__head)').boundingBox())!;
-    expect(card.y - (head.y + head.height), `${at}: the cards right under the header`).toBeLessThanOrEqual(40);
+    await expect(page.getByTestId('today-title'), `${at}: the day's title`).toHaveText('Today');
+    await expect(stat(page, 'Total sessions')).toHaveText('2');
+    await expect(stat(page, 'Live now')).toHaveText('1');
+    await expect(stat(page, 'Upcoming')).toHaveText('1');
+    await expect(page.locator('.slots__group')).toHaveText(['Live now', 'Upcoming']);
+    // The selection is the live session, and its card says so.
+    await expect(selectedRow(page)).toHaveAttribute('data-session', `kroger-${today}`);
+    await expect(selectedRow(page).locator('.slot__chip')).toHaveText('Live');
+    await expectToday(page, 'Live', 0);
+    for (const box of await page.locator('.slots button.slot').evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height))) expect(box, `${at}: a row is a 32 px target`).toBeGreaterThanOrEqual(32);
+    // Arrow keys move between the rows.
+    await selectedRow(page).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator(`.slots button.slot[data-session="dominos-${today}"]`)).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(selectedRow(page)).toBeFocused();
 
-    const clients = await listOf(page, 'client');
-    expect(clients.groups, `${at}: the groups`).toEqual(['Live now', 'Upcoming', 'Other clients']);
-    expect(clients.options[0]).toMatch(/^Kroger\s*Live$/);
-    expect(clients.options[1]).toMatch(/^Domino's\s*Next: \d{1,2}\s[A-Z][a-z]{2}$/);
-    expect(clients.options, 'Other clients, by name').toContain('Acme Foods');
-    for (const box of await page.getByRole('option').evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
+    // The filter: All clients, then the clients with sessions the person may run, by name; keys as a select-only combobox.
+    await page.locator('#today-client').click();
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['All clients', "Domino's", 'Kroger']);
     await page.screenshot({ path: `${shots}today-pickers-client-list-${width}.png` });
     await page.keyboard.press('Escape');
     await expect(page.getByRole('listbox')).toHaveCount(0);
     await expect(page.locator('#today-client')).toBeFocused();
-
-    // Domino's: its upcoming session is selected with it, "Leadership day | <date>, 11:00 AM" with an Upcoming chip; the pill says Upcoming.
-    await pickTodayClient(page, "Domino's");
-    await expect(page.locator('#today-session')).toContainText('Leadership day | ');
-    await expect(page.locator('#today-session')).toHaveText(/11:00\sAM$/);
-    await expect(todayPill(page)).toContainText('Upcoming');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.type('Dom');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#today-client')).toHaveText("Domino's");
+    // Domino's: its session is selected with it, with its readiness; the ready card offers Check again and Go live, and no End session.
+    await expect(page.locator('.slots button.slot')).toHaveCount(1);
+    await expect(selectedRow(page)).toContainText('Leadership day');
+    await expect(selectedRow(page)).toContainText('11:00');
+    await expectToday(page, 'Upcoming');
     await expect(page.getByTestId('one-live')).toContainText('One session can be live at a time.');
-    const sessions = await listOf(page, 'session');
-    expect(sessions.options).toHaveLength(1);
-    expect(sessions.options[0]).toMatch(/^Leadership day \| .+11:00\sAM\s*Upcoming$/);
-    await page.screenshot({ path: `${shots}today-pickers-session-list-${width}.png` });
-    await page.keyboard.press('Escape');
-    // The not-live description's second line, once nothing is live (checked below); here, the ready card offers Check again and Go live.
-    await expect(page.locator('.ready__head').getByRole('button', { name: 'Check again' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Check again' })).toBeEnabled();
     await expect(goLive(page)).toBeVisible();
-    await expect(page.locator('.ready__head').getByRole('button', { name: 'End session' }), 'End session only on the live session').toHaveCount(0);
+    await expect(page.getByTestId('end-session'), 'End session only on the live session').toHaveCount(0);
     await page.screenshot({ path: `${shots}today-pickers-${width}.png`, fullPage: true });
     await page.goto('about:blank');
   }
 });
 
-test('no session: the placeholder, one row that opens the client\'s page, Go live off with why; a session added there is started from Today, then ended', async ({ page }) => {
+test('an empty day: No sessions scheduled and the link to Clients; a session added there is started from Today, then ended', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const acme = await addClient('Acme Foods');
   await addActivity(acme.id);
   await addActivity(acme.id, { title: 'Second' });
   await openAdmin(page, local!);
-  await expect(page.getByTestId('today-line')).toContainText('Pick the client and session, check it is ready, then go live.');
-  await pickTodayClient(page, 'Acme Foods');
-  await expect(page.locator('#today-session')).toHaveText('No upcoming sessions');
-  await expect(todayPill(page), 'no pill without a session').toHaveCount(0);
-  await expect(goLive(page)).toBeDisabled();
-  await expect(page.getByTestId('go-live-why')).toHaveText('Pick a session to go live.');
-  const empty = await listOf(page, 'session');
-  expect(empty.options).toEqual(['Add a session in Clients']);
-  await page.getByRole('option', { name: 'Add a session in Clients' }).click();
-  await expect(page).toHaveURL(new RegExp(`#clients/${acme.slug}`));
+  await page.getByRole('button', { name: 'Next day' }).click();
+  await expect(page.getByTestId('schedule-empty')).toContainText('No sessions scheduled');
+  await page.getByRole('button', { name: 'Previous day' }).click();
+  await page.getByTestId('schedule-empty').getByRole('button', { name: 'Add a session in Clients' }).click();
+  await expect(page).toHaveURL(/#clients$/);
+  await page.getByRole('button', { name: 'Open workspace: Acme Foods', exact: true }).click();
 
-  // Add session: the title is optional (its placeholder is the name Today gives it), the date the next free day.
-  await page.locator('.part__head').getByRole('button', { name: 'Add session' }).click();
-  await expect(page.getByLabel('Title')).toHaveValue('');
-  await expect(page.getByLabel('Title')).toHaveAttribute('placeholder', 'Acme Foods session');
-  await expect(page.getByLabel('Date', { exact: true })).toHaveValue(today);
-  await page.getByLabel('Start time').fill('15:30');
+  // Add session: the title is optional (its placeholder is an example), the date the next free day.
+  await page.getByRole('button', { name: 'Add session' }).first().click();
+  const drawer = page.getByTestId('session-drawer');
+  await expect(drawer.getByLabel('Session title')).toHaveValue('');
+  await expect(drawer.getByLabel(/^Visit date/)).toHaveValue(today);
+  await drawer.getByLabel('Start time').fill('15:30');
   await page.getByTestId('create-session').click();
   const rows = page.getByTestId('client-sessions').locator('tbody tr');
   await expect(rows).toHaveCount(1);
@@ -126,22 +106,21 @@ test('no session: the placeholder, one row that opens the client\'s page, Go liv
 
   // Back on Today: Acme's session is there, named for the client, and Go live starts exactly it.
   await chooseTab(page, 'Today');
-  await pickTodayClient(page, 'Acme Foods');
-  await expect(page.locator('#today-session')).toContainText('Acme Foods session | ');
-  await expect(page.locator('#today-session')).toHaveText(/3:30\sPM$/);
+  await pickTodaySession(page, made.id);
+  await expect(selectedRow(page)).toContainText('Acme Foods session');
+  await expect(selectedRow(page)).toContainText('3:30');
   await expect(goLive(page)).toBeEnabled();
   await goLive(page).click();
   await expect(page.getByText('Verified: participants now see Acme Foods')).toBeVisible();
   expect(await ds.getAppSettings()).toMatchObject({ activeSessionId: made.id, activeClientId: acme.id });
   expect((await ds.listSessions()).filter((session: { clientId: string }) => session.clientId === acme.id), 'Go live made no session').toHaveLength(1);
-  await expect(todayPill(page)).toContainText('Live | 0 participants');
-  await expect(page.locator('.ready__head').getByRole('button', { name: 'Check again' }), 'Check again stays on while live').toBeEnabled();
-  await expect(page.locator('.ready__head').getByRole('button', { name: 'End session' })).toBeVisible();
+  await expectToday(page, 'Live', 0);
+  await expect(page.getByTestId('end-session')).toBeVisible();
   await expect(goLive(page)).toHaveCount(0);
 
   page.once('dialog', (dialog) => void dialog.accept());
-  await page.locator('.ready__head').getByRole('button', { name: 'End session' }).click();
-  await expect(todayPill(page)).toContainText('Ended');
+  await page.getByTestId('end-session').click();
+  await expectToday(page, 'Ended');
   expect((await ds.getSession(made.id)).status).toBe('completed');
 });
 
@@ -154,15 +133,16 @@ test('links: the old #today?client=&date= still selects that session, #today?ses
   await page.reload();
   await page.getByRole('textbox', { name: 'PIN' }).fill('1234');
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await expect(page.locator('#today-client')).toHaveText("Domino's");
-  await expect(page.locator('#today-session')).toContainText('Kick-off | ');
+  await expect(selectedRow(page)).toHaveAttribute('data-session', `dominos-${day}`);
+  await expect(selectedRow(page)).toContainText('Kick-off');
 
   await page.evaluate(() => { window.location.hash = '#clients'; });
   await page.evaluate((hash) => { window.location.hash = hash; }, `#today?session=dominos-${day}`);
   await page.reload();
   await page.getByRole('textbox', { name: 'PIN' }).fill('1234');
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await expect(page.locator('#today-session')).toContainText('Kick-off | ');
+  await expect(selectedRow(page)).toHaveAttribute('data-session', `dominos-${day}`);
+  await expect(page.getByTestId('today-date')).toHaveAttribute('aria-label', new RegExp(longDay(day)));
 
   await page.evaluate(() => { window.location.hash = '#today?session=no-such-session'; });
   await page.reload();
@@ -171,10 +151,11 @@ test('links: the old #today?client=&date= still selects that session, #today?ses
   await expect(page.getByText('You cannot open that session here: it is not one of yours, or it no longer exists.')).toBeVisible();
 });
 
-test('the pill and the chips: Upcoming in an amber outline, Live in green, each at least 4.5:1 on its own background', async ({ page }) => {
+test('the rows\' chips: Live in green, Upcoming in amber, each at least 4.5:1 on its own background', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await ds.planSession({ ...plannedSession('c-kroger', 'kroger', today), startTime: '09:30' });
   await ds.activateClient('c-kroger', today);
-  await ds.planSession({ ...plannedSession('c-dominos', 'dominos', later(1)), startTime: '10:00' });
+  await ds.planSession({ ...plannedSession('c-dominos', 'dominos', today), startTime: '16:00' });
   await openAdmin(page, local!);
   const ratio = (selector: string) => page.locator(selector).first().evaluate((element) => {
     const rgb = (value: string) => (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
@@ -184,17 +165,8 @@ test('the pill and the chips: Upcoming in an amber outline, Live in green, each 
     let back = style.backgroundColor;
     for (let at: Element | null = element; at && /rgba\(0, 0, 0, 0\)|transparent/.test(back); at = at.parentElement) back = getComputedStyle(at).backgroundColor;
     const [a, b] = [lum(rgb(style.color)), lum(rgb(back))].sort((x, y) => y - x);
-    return { ratio: (a + 0.05) / (b + 0.05), outline: style.boxShadow };
+    return (a + 0.05) / (b + 0.05);
   });
-  const live = await ratio('[data-testid="session-pill"][data-kind="live"]');
-  expect(live.ratio, 'Live pill').toBeGreaterThanOrEqual(4.5);
-  await chooseToday(page, 'client', "Domino's");
-  const upcoming = await ratio('[data-testid="session-pill"][data-kind="upcoming"]');
-  expect(upcoming.ratio, 'Upcoming pill').toBeGreaterThanOrEqual(4.5);
-  expect(upcoming.outline, 'an outline, not a fill').toContain('inset');
-  await page.locator('#today-client').click();
-  for (const kind of ['live', 'upcoming']) {
-    const chip = await ratio(`[role="option"] .pick__chip[data-kind="${kind}"], [role="option"] .pick__chip`);
-    expect(chip.ratio, `${kind} chip in the list`).toBeGreaterThanOrEqual(4.5);
-  }
+  expect(await ratio('.slot__chip[data-kind="live"]'), 'Live chip').toBeGreaterThanOrEqual(4.5);
+  expect(await ratio('.slot__chip[data-kind="upcoming"]'), 'Upcoming chip').toBeGreaterThanOrEqual(4.5);
 });
