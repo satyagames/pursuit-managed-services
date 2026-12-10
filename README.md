@@ -9,7 +9,7 @@ SharePoint lists: no server to run, nothing to install on the devices, nothing l
 | **What it is** | A tool for running a hosted workshop or client visit: planned sessions, guided activities, live results, exports |
 | **Who uses it** | Guests, producers (facilitators), admins, designers, leadership, and the developer who owns the SharePoint site |
 | **Where it runs** | Three single-file pages (`index.html`, `admin.html`, `setup.html`) in a SharePoint document folder, using each person's own SharePoint sign-in |
-| **Where data lives** | Sixteen SharePoint lists and one picture library on the same site (schema version 10) |
+| **Where data lives** | Seventeen SharePoint lists and one picture library on the same site (schema version 11) |
 | **Built with** | Svelte 5, TypeScript, Vite, Tailwind CSS 4; tested with Node's test runner, Playwright and axe |
 
 ## How to read this document
@@ -141,7 +141,7 @@ The product is three pages built from one codebase. Each is one HTML file; `inde
 ### Admin page: `admin.html`
 
 A black bar with the Deloitte mark and **PMS Admin**, a **Menu**, and the signed-in person's **role chip**. Pressing the chip opens **Your access**:
-what this role can do, where it holds, when it ends if that is soon, and whom to ask. There are four tabs, and each person sees only the tabs their role
+what this role can do, where it holds, when it ends if that is soon, and whom to ask. There are five tabs, and each person sees only the tabs their role
 opens. On a laptop the page uses the whole screen.
 
 | Tab | For | What is on it | Roles |
@@ -149,6 +149,7 @@ opens. On a laptop the page uses the whole screen.
 | **Today** | Running the day | A **day schedule** (Live now, Upcoming, Ended; each session's time range, such as "9:30 – 10:00 AM CT"), an **All clients** filter and a date navigator, four counts for the day; choose a session to see what is not ready; **Go live** (checked: it says "Verified" only when SharePoint confirms what guests now see); End and Reopen; staff sign-in or guests with QR codes; sequential or open activities; the **Animations** switch; the participant link and its QR; the live session's state. | Producer, Super admin |
 | **Clients** | Setting a client up | The **client list** (name, Active or archived, Industry and Region tags, activity counts, last live date, **Live now**, paging, **Add client**). Add and Edit client are drawers (Industry is one of Deloitte's six). Opening a client opens its **workspace**: a sidebar with **Sessions & team**, **Activities**, **Brand customization** and **Guests & QR** (below). Admins can archive and edit a client. | Admin, Producer, Designer, Super admin (each sees their own clients) |
 | **Results** | Reading the outcome | Every session, newest first, with its people and progress; the **Live results** page; the **Live display** and its full-screen **wall**; downloads; the **Leadership dashboard**; **Delete session** (permanent, after a warning, never the live one). | Producer, Leadership, Super admin |
+| **Templates** | The looks a client's brand can start from | **Brand templates** by industry (Deloitte's six): each a primary colour, an optional accent, the logo plate and a background, with no client's name, logo or colours. Add, edit (the Brand screen without its logo and words), reorder, hide, duplicate and delete. A look is copied into a client when it is used; changing one never changes a client. | Super admin, Admin |
 | **People** | Access | Add a person, give and remove roles, turn access on or off, see each person's history of changes, **Check site access**, **Reporting settings**. | Super admin (Admin may be allowed to add people) |
 
 **Inside a client's workspace (Clients tab)**
@@ -157,8 +158,20 @@ opens. On a laptop the page uses the whole screen.
 |---|---|
 | **Sessions & team** | Two counts, the live line; **Sessions**: a table of the client's sessions (date and time with the **end time**, title, period, status, team, View activities) with **Add session** and **Edit** as drawers (an upcoming session's date, times and title; a live one's title; an ended one's date and time only after a confirmation that says the results move to another period); **Team access**: who may work on the client and, optionally, on a single session, with Add team member and Edit access as drawers. |
 | **Activities** | **Each session owns its activities** (schema 10): a Session picker (each session, and the **Client template** a new session copies), the order with each activity's detail, Add and Edit activity and question as drawers (all seven question types), **Reorder** (saved once), delete dialogs, **Save to client template**, and a preview. Editing one session never changes another. |
-| **Brand customization** | Two parts: **Assets** (hero badge, client logo, background, cropped and compressed in the browser) and **Appearance** (colours, the logo plate, contrast checks, the Animations switch), with the **participant preview** at real device sizes, Copy brand from another client, and a preview of an activity in this look. |
+| **Brand customization** | Two parts: **Assets** (hero badge, client logo, background, cropped and compressed in the browser) and **Appearance** (colours, the logo plate, contrast checks, the Animations switch), with the **participant preview** at real device sizes, **Use an industry template** (below), Copy brand from another client (colours, plate and background; never the logo or the welcome picture), and a preview of an activity in this look. |
 | **Guests & QR** | Add and Edit guest as a drawer (name, group, **Industry** and **Region**), paste a list, a search and a status filter, generate single-use QR codes, show one in a dialog (Copy link, Download PNG, Print), a "···" menu (Replace, Disable, Delete QR code), print a sheet of cards, and a list of recent app entries. |
+
+**Brand templates (Prompt 54)**
+
+A Producer does not design a client's look by hand: they pick one. On a client's Brand customization, **Use an industry template...** opens the
+looks of the client's industry (the other five are a chip away), shows the welcome screen in each with the client's own name, logo and words,
+and fills the draft with the chosen look's colours, plate and background; **Save brand** keeps it. The client's logo, welcome picture and words
+are never touched. A look's background always becomes **a file of the client's own** (a template's picture is copied, a starter's drawing is
+painted), so no two clients and no template share a picture. A look with no background keeps the client's, unless **Replace background** is
+ticked. The screen then says "Started from: Fresh Green (Consumer)", "customised since" after a hand edit, and **Change template...** picks
+another. A Producer can apply a look but not edit colours or pictures by hand; a Designer, an Admin and a Super admin can do both; Leadership
+sees none of it. The library starts with **18 starter looks**, three for each industry, which Setup installs (**Starter templates**); their
+backgrounds are drawn by the page, so nothing is downloaded. Super admins and Admins keep the library on the **Templates** tab.
 
 Every screen opens the same way: its title, one sentence on what it is for, and at most one main action in green. Since Prompt 52 the admin page follows the
 design's v2 look (`docs/design/PMS-Admin-v2-designs.pdf`): Inter, 12 to 14 px text and 36 px buttons (decision D7); the participant page keeps its 16 px
@@ -177,6 +190,7 @@ its state in a word (**Ready**, **Needs attention**, **Optional**, **Not checked
 | | **Lists** | **Show the plan** (reads only: what is missing and what it will not touch), **Create** (only adds; never deletes, renames or retypes a column), **Check Lists** (strict), **Mark the site as ready**. |
 | | **Admins** | The PIN list for facilitators; a name and a 6 to 12 digit PIN, stored only as a hash. Also the SharePoint groups the app uses, and the access lists' permissions (**Apply**). |
 | | **Sample clients** | Optional: Kroger and Domino's with their activities and pictures. Run twice, it makes nothing. |
+| | **Starter templates** | Optional: the 18 starter brand templates. **Check** says what is missing and writes nothing; **Install** adds only what is missing and never changes a look that is there. Create installs them when it makes the templates list. |
 | | **Self-test** | Optional, on a test site: a step-by-step check of how this SharePoint site answers, with each step's request count. |
 | | **Move content** | Import the seed file exported from another copy (never brings admins). |
 | Manage (site owners) | **Sessions** | Find sessions and see how much data each holds; delete the data of one or several; clear the live session; expire unused guest codes. |
@@ -239,8 +253,8 @@ Access has **two layers**, and both must say yes:
 | Role | What it lets them do | Can be given for |
 |---|---|---|
 | **Super admin** | Everything, including access, settings and deleting results | the whole app |
-| **Admin** | Clients, sessions and their teams; may also add people when a Super admin allows it | the whole app |
-| **Producer** | Runs the day: sessions, guests, QR codes, content and results | a client, a session, or (for migrated admins) everything |
+| **Admin** | Clients, sessions and their teams, a client's brand and the brand templates; may also add people when a Super admin allows it | the whole app |
+| **Producer** | Runs the day: sessions, guests, QR codes, content and results; applies a brand template to a client | a client, a session, or (for migrated admins) everything |
 | **Designer** | The brand; may also edit activities when a Super admin allows it | a client, a session, or everything |
 | **Leadership** | Results and their exports, to read | a client, a session, or all clients for a period |
 | **Participant** | Answers on `index.html`; no role in People | the SharePoint group PMS participants |
@@ -363,7 +377,7 @@ The full list and the reasons: [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/
 
 ## SharePoint at a glance
 
-Sixteen lists and one picture library, schema version 10. Every column is described in [SHAREPOINT-LISTS.md](SHAREPOINT-LISTS.md) (generated from the
+Seventeen lists and one picture library, schema version 11. Every column is described in [SHAREPOINT-LISTS.md](SHAREPOINT-LISTS.md) (generated from the
 schema); setting up, the settings file and what SharePoint does are in [docs/SHAREPOINT.md](docs/SHAREPOINT.md).
 
 | List | Holds |
@@ -378,6 +392,7 @@ schema); setting up, the settings file and what SharePoint does are in [docs/SHA
 | PMSAppSettings | which session and client are live; the lists' version; reporting settings |
 | PMSSessionSummary | each ended session's totals, which the Leadership dashboard reads instead of every answer |
 | PMSUsers, PMSRoleAssignments, PMSAuditLog | who may do what, for which place, and the history of changes |
+| PMSBrandTemplates | the brand templates: an industry look (colours, plate, background) a client's brand can start from |
 | PMSAdminUsers | the old facilitators' names and PIN hashes |
 | PMSClientImages (library) | the clients' pictures |
 

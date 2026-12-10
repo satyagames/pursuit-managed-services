@@ -1,7 +1,7 @@
 # Adding a person: the app's role and the SharePoint site are two steps
 
 A role in **People** (Producer, Designer, Admin, Leadership, Super admin) decides what a person may do **inside** the app. It does not give them access to the
-PCOE SharePoint site, where the pages (`index.html`, `admin.html`, `setup.html`) and the sixteen lists live. A person needs both. The app does not do the
+PCOE SharePoint site, where the pages (`index.html`, `admin.html`, `setup.html`) and the seventeen lists live. A person needs both. The app does not do the
 second step: a Super admin does, in the app's own SharePoint groups (Prompt 27). Those groups are made once, by a site owner, with **Apply** on the Setup page.
 The site also holds other, unrelated content, so nobody belongs in the site's built-in Members or Visitors for the sake of this app.
 

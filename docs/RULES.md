@@ -2337,6 +2337,38 @@ The decisions are in [DECISIONS.md](DECISIONS.md#schema-10-and-per-session-activ
 - **A session's end is after its start**, and the data layer refuses the other order whatever the form allowed.
 - **Guest CSV:** Industry and Region are the two last columns, and every cell goes through `csvCell`.
 
+## Rules from Prompt 54 (brand templates; keep them holding)
+
+The decisions are in [DECISIONS.md](DECISIONS.md#brand-templates-prompt-54); the record is [REFACTOR-54.md](REFACTOR-54.md).
+
+- **A template holds a look, never a client.** Primary, accent, plate, background and focal point (`themeOfTemplate`,
+  `lib/brand/brand-studio.js`). Never write a client's name, logo, welcome picture or words into `PMSBrandTemplates`, and never put a real
+  client's colours, logo or name in a starter (`lib/brand/template-starters.js`).
+- **A look is copied, not linked.** Applying one fills the client's draft (`applyLookFrom`) and Save brand writes it. Nothing reads a template
+  to draw a client; editing, hiding or deleting a template writes to no client.
+- **A background that comes from elsewhere becomes a file of the client's own** before the client's theme names it: a template's picture is
+  read (`readPictureBytes`) and saved under the client's name; a starter's drawing goes through `preparedArt` (`lib/brand/asset-image.ts`).
+  Never store a template's or another client's picture address in a client's theme. A template's own picture is named by
+  `templatePictureName` (`lib/brand/asset-names.js`) and removed only with its template.
+- **The logo, the welcome picture and the words are never copied** by a template or by Copy brand from another client.
+- **Access is the two actions, asked through `can()`:** `templates.manage` for the Templates tab and every write of the list; `templates.use`
+  for the apply button and Copy brand. A person with `templates.use` alone saves through `dataService.applyClientLook`, never the brand's own write (`updateClientWith`),
+  and the screen shows the fields switched off (`applyOnly`); do not add a second path.
+- **The source note** (`source` in a client's theme) is written by an apply, kept by a hand edit (which adds "customised since"), and cleared
+  by Copy brand from another client. Its words are `startedFromWords` (`lib/admin/template-use.js`).
+- **The template editor is `BrandStudio.svelte` in its template mode.** Do not build a second editor; Save template stays off, with the reason
+  in words, while `templateProblems` finds one.
+- **A component never reads a look's accent itself:** it asks `tonesOf`, `artLookOf` or `brandReport` (`lib/brand/brand-studio.js`), which
+  `scripts/test-seeds.js` pins.
+- **A starter's background is drawn, not stored:** `paintArt` draws only from the look's own tones, in white and the accent, faintly. No file,
+  no font, no network. A new kind of drawing is a name in `ART_KINDS` with its test.
+- **Setup installs starters by `StarterKey`, only where missing,** and never writes to a template that is there (`startersToInstall`,
+  `lib/setup/starter-templates.js`). Create installs them only when its own plan makes the templates list (`installsWithCreate`).
+- **The templates are read only when needed:** by the Templates tab, by the dialog as it opens, and by a client's Brand screen once when its
+  look names a source. Do not add a read of them to a screen's opening.
+- **None of it is on the participant page** beyond the schema's list and the data layer's calls: the templates' rules, the starters and the
+  painter are the admin page's and Setup's (`npm run test:bundle`).
+
 ## Architecture (Prompt 44; keep it holding)
 
 A refactor of structure only: the pages were compared with `pms-43`'s, picture by picture and byte by byte, after every step. The record is

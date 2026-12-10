@@ -16,7 +16,7 @@ registration, no certificate, no Graph, nothing from a CDN.
 `Title`; Phase 1, version 5, added `PMSUsers`, `PMSRoleAssignments` and `PMSAuditLog`, and `PMSAppSettings.FiscalYearStartMonth` and
 `MinSample`; Prompt 20, version 4, added `PMSActivities.Kind` and `PMSClientSessions.ConfidenceCheck`; a site of version 3 or 4 is brought up by
 Setup's Show the plan, Create and Mark the site as ready, which adds what is missing and changes nothing else. A page on such a site stops with
-PMS-LST-011: its read of the settings item names the two settings the site lacks, so it reads the item's version alone). Sixteen lists and one
+PMS-LST-011: its read of the settings item names the two settings the site lacks, so it reads the item's version alone). Seventeen lists and one
 picture library. The titles below have no prefix (`"listPrefix": ""`); a copy of the app with a prefix
 (`"listPrefix": "Test"`) uses `TestPMSClients` and so on. The key is the code's name for a list and never changes.
 
@@ -105,6 +105,7 @@ The table, list by list, is in [SHAREPOINT-LISTS.md](../SHAREPOINT-LISTS.md#perm
   | PMSUsers, PMSRoleAssignments | None | Read | Contribute | Read |
   | PMSAuditLog | None | PMS add only | None | None |
   | PMSSessionSummary | None | Contribute | None | Read |
+  | PMSBrandTemplates (Prompt 54, proposed) | None | Contribute | None | None |
   | The pages' folder | Read | Read | None | Read |
   | The site itself | PMS site entry | PMS site entry | PMS site entry | PMS site entry |
 
@@ -125,6 +126,7 @@ The table, list by list, is in [SHAREPOINT-LISTS.md](../SHAREPOINT-LISTS.md#perm
   answer lists to do their work, and a list's permission is the same for every item in it, so the separation between clients there is the app's alone
   (`can()`, the write guard and the read check). Holding it against someone who goes around the page would need a server component between the page
   and the lists, which this app does not have (no server, by design).
+- **Schema version 11** (Prompt 54): one list more, `PMSBrandTemplates` (the brand templates), and no new column on any other list. Run Setup before replacing the pages: a page of this build on lists of version 10 stops with `PMS-LST-011` ("this version of the app needs version 11"). Show the plan names the one list; Create makes it and, while its box is ticked, installs the 18 starter templates after the site is marked ready. A template's own picture is a file of the picture library named `t-<template id without tpl->-bg-<10 hex>.<ext>`; a client that uses a template gets a copy of that picture under the client's own name. The read of the templates answers "none" on a site whose list is not made, so the Brand screen never fails on it. On a site whose groups Setup applied before this version, run **Apply** again so that the new list gets its permissions (staff Contribute, nobody else).
 - **Schema version 10** (Prompt 52, Phase 3): `PMSClientSessions.EndTime`, `PMSActivities.SessionId` (indexed) and `PMSGuestList.Industry` and `Region`, all optional. Run Setup before replacing the pages: a page of this build on lists of version 9 stops with `PMS-LST-011` ("this version of the app needs version 10").
 - **Schema version 9** (Prompt 23): `PMSActivityQuestions.Criteria` and `PMSGuestList.PictureUrl`, both optional. Run Setup before replacing the pages. Guest pictures are files of the picture library named `g-<10 hex>-<10 hex>.<ext>`; a guest's iPad needs read access to the library, and a removed one goes to the site's recycle bin.
 - **The reporting settings and a client's Industry and Region** (Prompt 22) are written to `PMSAppSettings` and `PMSClients`, which the facilitators

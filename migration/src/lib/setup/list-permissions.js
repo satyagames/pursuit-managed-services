@@ -84,6 +84,9 @@ export const GROUP_MATRIX = Object.freeze({
   roleassignments: { staff: 'read', managers: 'contribute', leadership: 'read' },
   auditlog: { staff: 'add-only' },
   sessionsummary: { staff: 'contribute', leadership: 'read' },
+  // (Prompt 54, proposed for the owner: the brand templates are the admin page's alone. Staff hold Contribute, as on the content lists (the page
+  // decides who may change one: templates.manage); participants and Leadership hold nothing, for neither page of theirs reads them.)
+  brandtemplates: { staff: 'contribute' },
   logoLibrary: content('read'),
   // (The folder the pages are in, never its library: the site holds other things. Staff read it too: new pages are a site owner's to upload.)
   pages: { participants: 'read', staff: 'read', leadership: 'read' },
