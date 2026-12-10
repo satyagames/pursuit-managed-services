@@ -22,7 +22,7 @@ import {
   readinessHead, rowGoal, settingUnchanged, upsertSession as upsert, verifiedText, wallAddress,
 } from './today-view.js';
 import { writeSummary } from './session-summaries.js';
-import { daySchedule, firstOfDay, openingPick, pageLines, readinessChip, readyWords, selectedPhase, settingsState } from './today-day.js';
+import { daySchedule, firstOfDay, landing, pageLines, readinessChip, readyWords, selectedPhase, settingsState } from './today-day.js';
 
 export type Client = { id: string; name: string; status?: string; logoUrl?: string | null; theme?: { assets?: { logo?: string | null; hero?: string | null } } | null };
 export type Session = { id: string; clientId: string; date?: string; startTime?: string; endTime?: string; sequence?: number; title?: string; status?: string; participationMode?: string; activityFlow?: string; confidenceCheck?: boolean | null };
@@ -227,15 +227,12 @@ export function createToday(props: TodayProps) {
     const params = todayParams(window.location.hash);
     const result = linkPick({ ...input, remembered: recallPick(pageStorage(), prefsKey), params: params });
     linkNotice = result.notice;
-    // (Prompt 52: an address that names a session or a client opens on its session's day; else the page opens on today, lib/admin/today-day.js.)
-    const asked = held.sessions.find((session) => session.id === result.pick.sessionId);
-    if ((params.session || params.client) && asked) {
-      day = asked.date || today;
-      return result.pick;
-    }
-    const opened = openingPick({ sessions: held.sessions, nameOf: (id) => held.clients.find((entry) => entry.id === id)?.name ?? id, today: today, liveId: input.liveId, mayRun: mayRunTarget, pick: result.pick });
-    day = opened.day;
-    return opened.pick;
+    // (Prompt 52: an address that names a session or a client opens on its session's day. Prompt 55: else the page opens on today, and a re-check
+    // keeps the day the person chose; lib/admin/today-day.js landing.)
+    const landed = landing({ sessions: held.sessions, nameOf: (id) => held.clients.find((entry) => entry.id === id)?.name ?? id, today: today, liveId: input.liveId, mayRun: mayRunTarget,
+      shown: day, keep: keep, linked: Boolean(params.session || params.client), pick: result.pick });
+    day = landed.day;
+    return landed.pick;
   }
 
   /** Reads what readiness needs for the selected client and session (the questions and answers of its live activities). */
