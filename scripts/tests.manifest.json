@@ -13,6 +13,7 @@
       "scripts/test-column-names.js",
       "scripts/test-schema-upgrade.js",
       "scripts/test-schema-10.js",
+      "scripts/test-schema-11.js",
       "scripts/test-list-namespace.js"
     ],
     "data": [
@@ -30,7 +31,8 @@
       "scripts/test-request-baseline.js",
       "scripts/test-polling.js",
       "scripts/test-page-watch.js",
-      "scripts/test-fake-site.js"
+      "scripts/test-fake-site.js",
+      "scripts/test-templates-data.js"
     ],
     "admin": [
       "scripts/test-admin-today.js",

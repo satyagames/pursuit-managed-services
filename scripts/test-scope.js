@@ -41,7 +41,7 @@ describe('the menu is built from the role matrix', () => {
   it('a Producer: Events (Today, Guests and QR), Content and Results', () => assert.deepEqual(menu(producerOnAcme), ['today', 'content', 'guests', 'results']));
   it('a Designer: Content only', () => assert.deepEqual(menu(accessOf(grant('Designer', 'client', { clientId: 'acme' }))), ['content']));
   it('Leadership: Results only', () => assert.deepEqual(menu(accessOf(grant('Leadership', 'client', { clientId: 'acme' }))), ['results']));
-  it('an Admin: Clients and People', () => assert.deepEqual(menu(accessOf(grant('Admin'))), ['clients', 'users']));
+  it('an Admin: Clients, Content (the brand: Prompt 54, decision 3) and People', () => assert.deepEqual(menu(accessOf(grant('Admin'))), ['clients', 'content', 'users']));
   it('a Super admin: everything', () => assert.deepEqual(menu(accessOf(grant('Super admin'))), ['today', 'clients', 'content', 'guests', 'results', 'users']));
   it('a PIN\'s legacy admin: everything but People, as before the switch-over', () => assert.deepEqual(menu(legacyAccess(null)), ['today', 'clients', 'content', 'guests', 'results']));
   it('the first tab is the first the role may open, and none when it may open none', () => {
@@ -71,9 +71,9 @@ describe('Content: view only is shown, not hidden', () => {
     const onSession = accessOf(grant('Designer', 'session', { sessionId: 'acme-1', clientId: 'acme', extras: 'content.edit' }));
     assert.deepEqual(contentModes(onSession, 'acme'), { activities: 'view', brand: 'view' });
   });
-  it('a Super admin edits both; an Admin and Leadership have no Content', () => {
+  it('a Super admin edits both; an Admin edits the brand and sees the activities (Prompt 54, decision 3: none until then); Leadership has no Content', () => {
     assert.deepEqual(contentModes(accessOf(grant('Super admin')), 'acme'), { activities: 'edit', brand: 'edit' });
-    assert.deepEqual(contentModes(accessOf(grant('Admin')), 'acme'), { activities: 'none', brand: 'none' });
+    assert.deepEqual(contentModes(accessOf(grant('Admin')), 'acme'), { activities: 'view', brand: 'edit' });
     assert.deepEqual(contentModes(accessOf(grant('Leadership', 'client', { clientId: 'acme' })), 'acme'), { activities: 'none', brand: 'none' });
   });
 });

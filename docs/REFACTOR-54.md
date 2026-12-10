@@ -101,7 +101,7 @@ carry it over, like `sample` and `motion`. A malformed `source` is dropped on re
 
 ### 4.6 The 18 starters
 
-`lib/brand/template-starters.js`: key, industry, name, colours, plate and an `art` description (gradients and shapes as plain data, drawn on a
+A new module of `lib/brand`, template-starters (Phase 5): key, industry, name, colours, plate and an `art` description (gradients and shapes as plain data, drawn on a
 canvas by a small painter; no file, no font, no network). A starter row stores `art` and no picture: the page draws it where it is shown and,
 when it is applied, draws it at the background slot's size and passes it through the normal `asset-image` preparation, so the client still gets
 a file of its own. An admin who uploads a real picture replaces the drawing. **Chosen over uploading 18 files at install** because Setup then
@@ -133,9 +133,9 @@ Overview. The version-11 upgrade is the existing one (Show the plan, Create, Che
   (the three changed rows and the new write rows), a new `scripts/test-templates-data.js` (the calls on the fake SharePoint and the local server,
   the guard's refusals role by role, the apply path, a missing list), the request baselines (amended for the new list only), the data surface,
   `scripts/validate-data.js`, boundaries and unused exports.
-- **Phase 2:** `scripts/test-brand-look.js`: `applyLookFrom` field by field, no mutation, the source note's rules, what a save writes, the
+- **Phase 2:** a new suite, test-brand-look: `applyLookFrom` field by field, no mutation, the source note's rules, what a save writes, the
   template picture's name; a mutation (copying the logo must fail a test).
-- **Phase 3:** `scripts/test-templates-list.js` (sections, order, move, hide, the note past 12), the router and the tab per role, a Playwright
+- **Phase 3:** a new suite, test-templates-list (sections, order, move, hide, the note past 12), the router and the tab per role, a Playwright
   spec on the local server (create, edit, hide, reorder, delete), axe.
 - **Phase 4:** the dialog's and the source note's rules as plain JS, role tests, an end-to-end spec (a Producer applies a Consumer template, the
   participant page shows it, a second client is unaffected).
@@ -146,3 +146,26 @@ Overview. The version-11 upgrade is the existing one (Show the plan, Create, Che
 ## 7. Record
 
 Filled in phase by phase below.
+
+### Phase 1: data, schema 11, access
+
+- **Schema 11.** One list more, `PMSBrandTemplates` (AppId, Title, Industry, SortOrder, Status, ThemeJson, ThemeVersion, Kind, StarterKey; only AppId
+  indexed), in `lib/schema/pms-schema.js` and `pms-schema-meta.js`. `PMSAuditLog.Action` gains the word `template`. `SHAREPOINT-LISTS.md` and
+  `docs/SHAREPOINT.md` are generated again. `server/data/brandtemplates.json` starts empty (Phase 5 fills it).
+- **Data.** `lib/data/templates.js`: `listBrandTemplates` (a site without the list reads as none), `createBrandTemplate`, `updateBrandTemplate`,
+  `deleteBrandTemplate`, `readPictureBytes` (this site's pictures only) and `applyClientLook`. `core.js` gained `fetchBytes`. The surface is 136
+  names (130 before). A template's picture is named `t-<id>-bg-<hash>.<ext>` (`lib/brand/asset-names.js`); the library calls and the local server
+  accept that name.
+- **Access.** `brand.edit` is Yes for an Admin; two actions more, `templates.manage` (Super admin, Admin) and `templates.use` (all but Leadership).
+  The write guard's `look(clientId)` lets whoever may apply a look write the four look columns of that client and nothing else
+  (`LOOK_FIELDS`). The Templates tab's entry in `TAB_ACTIONS` waits for Phase 3, with the tab itself.
+- **Tests, written first and seen failing:** `scripts/test-schema-11.js` (8) and `scripts/test-templates-data.js` (21), on the mocked SharePoint
+  and on the local server. Pins that named version 10 or sixteen lists were moved to 11 and seventeen, each with a note.
+- **Request baselines.** Amended by `scripts/schema-baseline/templates-baselines.js`, which first proved that every suite sends what it sent at
+  56b94c1 in the same order, but for the new list carried in the batch that reads every list's columns and the requests that name the new
+  list. Seven files changed; ten did not. The Setup test that injects a failure at a numbered write moved from the 47th to the 48th write, so
+  that it still stops at the same column.
+- **Sizes.** Participant 194,782 B to 195,220 B gzip (+438 B: the list's names and the six calls), recorded as `PHASE_54` with a 600 B allowance
+  that is proposed, not granted (section 3). Admin 823,411 B to 824,319 B of 830,000 B.
+- **Checks.** `npm test` 2,802 tests, none failing; `npm run check:svelte` 592 files, no errors; `npm run docs:check` clean; `npm run test:bundle`
+  72 pass.

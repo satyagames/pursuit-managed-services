@@ -205,6 +205,8 @@ export const PHASE_23_COLUMNS = Object.freeze(['questions.Criteria', 'visitorros
 export const PHASE_52_COLUMNS = Object.freeze(['sessions.EndTime', 'sections.SessionId', 'visitorroster.Industry', 'visitorroster.Region']);
 /** The list schema version 8 added (Prompt 21, Phase 5), by key: PMSSessionSummary. */
 export const PHASE_21E_LISTS = Object.freeze(Object.keys(LISTS).filter((key) => META[key].since === 8));
+/** The list schema version 11 added (Prompt 54), by key: PMSBrandTemplates. A site Setup made for version 10 lacks it. */
+export const PHASE_54_LISTS = Object.freeze(Object.keys(LISTS).filter((key) => META[key].since === 11));
 /** The columns schema version 4 added (Phase 20), as 'key.Column': what a site Setup made for an earlier version lacks. */
 export const PHASE_20_COLUMNS = Object.freeze(['sections.Kind', 'sessions.ConfidenceCheck']);
 
@@ -496,6 +498,7 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
   const sitePath = new URL(siteUrl).pathname.replace(/\/+$/, '');
   const libraryFolder = `${sitePath}/${libraryTitle}`;
   const files = new Map();
+  const fileReads = [];
   const recycled = [];
   let nextId = 1;
   let version = 0;
@@ -982,6 +985,14 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
 
   /** A `fetch` that answers from the fake. */
   async function fetchLike(url, options = {}) {
+    // (Prompt 54: a picture of the library read by its address, as a page reads one to copy it for another client. Not a REST call: it is not in
+    // `requests`; `fileReads` holds each path asked for.)
+    if ((options.method ?? 'GET') === 'GET' && !String(url).includes('/_api/') && String(url).startsWith(siteUrl)) {
+      const asked = decodeURIComponent(new URL(String(url)).pathname);
+      fileReads.push(asked);
+      const file = files.get(asked);
+      return file ? new Response(file.bytes, { status: 200, headers: { 'Content-Type': file.type } }) : new Response('File Not Found.', { status: 404 });
+    }
     const binary = typeof Blob !== 'undefined' && options.body instanceof Blob;
     const result = await handle({
       method: options.method ?? 'GET', url: String(url), headers: options.headers ?? {},
@@ -1021,6 +1032,7 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
     requests,
     hooks,
     files,
+    fileReads,
     recycled,
     /** The title of the test's own picture library. */
     libraryTitle,

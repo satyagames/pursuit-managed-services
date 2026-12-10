@@ -74,7 +74,9 @@ const LOGO_TYPES = {
 export const ASSET_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*-(?:hero|logo|background|tile)-[0-9a-f]{10}\.(png|webp|jpg)$/;
 // (Prompt 23: a guest's picture, under a name with no name of a person in it. lib/schema/aop-rules.js holds the same pattern.)
 export const GUEST_PICTURE_NAME = /^g-[0-9a-f]{10}-[0-9a-f]{10}\.(webp|jpg)$/;
-const isAssetName = (name) => ASSET_NAME.test(name) || GUEST_PICTURE_NAME.test(name);
+// (Prompt 54: a brand template's own background. lib/brand/asset-names.js holds the same pattern.)
+export const TEMPLATE_PICTURE_NAME = /^t-([a-z0-9]+(?:-[a-z0-9]+)*)-bg-[0-9a-f]{10}\.(png|webp|jpg)$/;
+const isAssetName = (name) => ASSET_NAME.test(name) || GUEST_PICTURE_NAME.test(name) || TEMPLATE_PICTURE_NAME.test(name);
 
 api.post('/uploads/logo', express.raw({ type: Object.keys(LOGO_TYPES), limit: MAX_LOGO_BYTES }), async (req, res) => {
   const type = req.get('Content-Type')?.split(';')[0].trim().toLowerCase();

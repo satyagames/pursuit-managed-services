@@ -5,7 +5,7 @@
 import { spLibraryIn, spLiteral } from './encoding.js';
 import { getItem, logoFolders, request, sharePoint, spDigest, spHttp, spSite } from './core.js';
 import { GUEST_PICTURE_NAME } from '../schema/aop-rules.js';
-import { guestPictureName } from '../brand/asset-names.js';
+import { TEMPLATE_PICTURE_NAME, guestPictureName } from '../brand/asset-names.js';
 
 // ============================================================================
 // 7. Pictures for a client's look
@@ -23,7 +23,7 @@ import { guestPictureName } from '../brand/asset-names.js';
 
 /** The only names a picture is stored under. */
 const ASSET_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*-(?:hero|logo|background|tile)-[0-9a-f]{10}\.(png|webp|jpg)$/;
-const isAssetName = (name) => ASSET_NAME.test(name) || GUEST_PICTURE_NAME.test(name);
+const isAssetName = (name) => ASSET_NAME.test(name) || GUEST_PICTURE_NAME.test(name) || TEMPLATE_PICTURE_NAME.test(name); // (Prompt 54: a template's own background)
 const ASSET_TYPES = { 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg' };
 /** Above every slot's cap (the biggest is 350 KB): a picture over this did not come from the cropper. */
 const ASSET_MAX_BYTES = 512 * 1024;
@@ -93,7 +93,7 @@ export async function removeClientAsset(url) {
   try {
     if (!url) return false;
     const name = decodeURIComponent(String(url).split(/[?#]/)[0].split('/').pop() ?? '');
-    if (!ASSET_NAME.test(name)) return false;
+    if (!ASSET_NAME.test(name) && !TEMPLATE_PICTURE_NAME.test(name)) return false;
     return await removeFile(url, name);
   } catch (error) {
     console.warn('dataService: could not remove an old picture', error);

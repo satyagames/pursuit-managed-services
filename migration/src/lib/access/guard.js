@@ -4,7 +4,7 @@
 // client or session the written item names. Nothing refused is sent. A change it cannot name is refused too (a guardrail allows only what it
 // knows). Plain JS with no DOM; the admin page installs it after sign-in. The participant page and Setup install none.
 import { LISTS } from '../schema/pms-schema.js';
-import { FIELD_WRITES, LIST_WRITES } from './access-matrix.js';
+import { FIELD_WRITES, LIST_WRITES, LOOK_FIELDS } from './access-matrix.js';
 import { AccessDenied } from './access-denied.js';
 import { can } from './can.js';
 import { fieldProblem, invalidValue } from './field-values.js';
@@ -113,6 +113,9 @@ export function writeGuard(access, titles, { now = () => new Date() } = {}) {
   const keyOfTitle = new Map(Object.entries(titles).map(([key, title]) => [title, key === 'logoLibrary' ? 'library' : key]));
   for (const key of Object.keys(LIST_WRITES)) if (key !== 'library') keyOfTitle.set(key, key); // (the local server's paths name the key)
   const owners = newOwners();
+  /** Prompt 54: the clients whose look is being applied now (guard.look), and the only names such a write may carry: a look's fields or their columns. */
+  const looks = new Set();
+  const lookNames = new Set(LOOK_FIELDS.flatMap((field) => [field, LISTS.clients.fields[field].column]));
   const guard = (method, resource, headers = {}, body = undefined) => {
     const change = changeOf(method, resource, headers, keyOfTitle);
     if (change === 'none') return;
@@ -126,7 +129,24 @@ export function writeGuard(access, titles, { now = () => new Date() } = {}) {
       noteWrite(owners, change, body);
       return;
     }
+    // (Prompt 54, the apply path: a client's update the list's rule refuses is let through while that client's look is being applied, when it
+    // names the look's columns alone. Anything else in it is the brand's or the client's to edit, and is refused as it always was.)
+    if (change?.key === 'clients' && change.op === 'update' && looks.size && (target.clientId === undefined || looks.has(target.clientId))) {
+      if (body && typeof body === 'object' && Object.keys(body).every((name) => lookNames.has(name))) return;
+      throw new AccessDenied('brand.edit');
+    }
     throw new AccessDenied(Array.isArray(allowed) && allowed.length ? allowed[0] : 'unknown');
+  };
+  /**
+   * Prompt 54: asked by dataService.applyClientLook before it writes a client's look (a template applied, or another client's look copied). Throws
+   * AccessDenied unless the person may apply a look to that client (templates.use) or edit its brand; returns what closes the path again.
+   * @param {string} clientId
+   */
+  guard.look = (clientId) => {
+    const target = { clientId }; const options = { now: now() };
+    if (!can(access, 'templates.use', target, options) && !can(access, 'brand.edit', target, options)) throw new AccessDenied('templates.use');
+    looks.add(clientId);
+    return () => { looks.delete(clientId); };
   };
   /** Phase 4: asked before a read of a list that belongs to places (the data layer's readLists, queryItems and listItems); throws AccessDenied for a scoped role that would fetch a place it does not hold. */
   guard.read = (list, where) => {

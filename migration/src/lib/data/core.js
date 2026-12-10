@@ -379,6 +379,13 @@ async function send(method, path, { body, headers } = {}) {
 }
 
 const request = async (method, path, body) => (await send(method, path, { body })).data;
+/** A file's bytes by its whole address (Prompt 54: a picture copied for another client). A read: it changes nothing, and the caller holds it to this site. */
+async function fetchBytes(url) {
+  assertConfigured(); requestTotal += 1;
+  const response = await fetch(url, { credentials: 'same-origin', signal: AbortSignal.timeout(20_000) });
+  if (!response.ok) throw Object.assign(new Error(`That picture could not be read (${response.status}).`), { status: response.status });
+  return response.blob();
+}
 
 /** True when `error` means the backend couldn't be reached or failed on its side (offline, timed out, 5xx), as opposed to it answering "no" (404,
  * 409 and the like). Screens use it to offer a retry instead of a dead end. Part of the adapter: the SharePoint version decides what a connection
@@ -583,7 +590,7 @@ const holdScan = (scan) => { unfinishedScan = scan; };
 
 // Shared with the other parts of lib/data (dataService.js does not pass these on).
 export {
-  JSON_VERSIONED, SCHEMA_CHECK, baseUrl, createItem, deleteItem, fits, getItem, getItemWithVersion, getItems, holdScan, itemPath, listColumns, listItems, listMetadata,
+  JSON_VERSIONED, SCHEMA_CHECK, baseUrl, createItem, deleteItem, fetchBytes, fits, getItem, getItemWithVersion, getItems, holdScan, itemPath, listColumns, listItems, listMetadata,
   logoFolders, onStop, queryItems, readLanUrls, request, requestTotal, send, session, sharePoint, spBatch, spByAppId, spCreate, spDecode, spDigest,
   spFind, spHttp, spItems, spListPath, spMade, spMerge, spMetadata, spPages, spReadOrBatch, spReadTogether, spRefs,
   spSite, spTitle, unfinishedScan, updateItem, updateItemIfUnchanged,
