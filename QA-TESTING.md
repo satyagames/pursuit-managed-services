@@ -61,6 +61,7 @@
    Templates tab, a Producer applying a look on a laptop and the guests' iPads showing it, a template's picture copied, the drawn backgrounds
    on a real iPad and the projector, Change template, Backup and Moving content, the site groups' permissions on the new list). At the end of
    this file. Item 485 first: the upgrade.
+35. Items **497 and 498** (Prompt 55: Today opens on today's date; no sample notice on the Clients list). At the end of this file.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -842,8 +843,8 @@ and the mocked SharePoint REST. On the test site and a real iPad:
     has no Remove. The guest's page that held the removed visit says "This visit is no longer on record. Ask your facilitator for a new code."; a staff page says to press the
     button below to start again. Check in Guests and QR that the guest's old code still reads "Scanned" and the roster is unchanged, then issue a replacement.
 84. **Kroger and Domino's** (SAM-1, SAM-2). On a site seeded before Phase 9b: **expect** Kroger's name in type on Welcome (not a blue box), no picture in the Clients list or the
-    Live display, and the readiness warning "has no logo or hero image"; **expect** "Sample content: confirm with the client team before real use" on both clients in Clients and
-    in Content. Press **Mark as confirmed** on one: **expect** "Confirmed by <admin name> (<SharePoint account>) on <date>." and that the notice is gone after a reload; look at that
+    Live display, and the readiness warning "has no logo or hero image"; **expect** "Sample content: confirm with the client team before real use" on both clients in Content
+    (Activities; since Prompt 55 not in the Clients list, item 498). Press **Mark as confirmed** on one: **expect** "Confirmed by <admin name> (<SharePoint account>) on <date>." and that the notice is gone after a reload; look at that
     client's `ThemeJson` in the Clients list: it holds `"sample": { ..., "confirmedBy", "confirmedAt" }` and the rest is as it was. Make the leader report before and after: the cover
     carries "Sample content, not yet confirmed with the client." only before. Upload a real logo in Brand Studio: **expect** it replaces the name in type, and no sample line returns.
     Not known on the tenant: that Seed sample clients writes the marker as the mock shows (the seeds are stored the same way as any client's theme).
@@ -2213,3 +2214,12 @@ Only a real site shows these. Do them on a copy of the live site first. The reco
 496. **The site groups.** *(Still to see.)* On a site whose groups Setup applied before version 11, run Apply again. **Expect** `PMSBrandTemplates`
      to gain its own permissions: PMS staff Contribute and nobody else but the owners. As an account in PMS participants only, ask
      `/_api/web/lists/getbytitle('PMSBrandTemplates')/items`: **expect** to be refused. As a Producer, open the dialog: **expect** the looks.
+
+### Prompt 55: Today opens on today; no "Confirmed by" line on the Clients list
+
+497. **Today opens on today.** *(Still to see.)* On the real site, on a day with no session, after choosing a past session on Today the day
+     before. Open the admin page. **Expect** Today on today's date (the date button and "Today" pressed), "No sessions scheduled", the four
+     counts 0 and nothing selected; Previous day and the date button reach the past session. A link `#today?session=<id>` to it still opens
+     on its day.
+498. **The Clients list.** *(Still to see.)* **Expect** no "Sample content" notice, no Mark as confirmed and no "Confirmed by ..." line under
+     Kroger and Domino's (confirmed or not). Open Kroger's Activities: **expect** the notice, or the confirmed line, there as before.

@@ -13,7 +13,6 @@
   import AdminContent from './AdminContent.svelte';
   import AdminGuests from './AdminGuests.svelte';
   import { WORKSPACE_TABS, clientKey, workspaceHash, workspaceTabsFor } from '../lib/admin/workspace.js';
-  import SampleNotice from './SampleNotice.svelte';
   import ClientTagChips from './ClientTagChips.svelte';
   import ClientWorkspace from './ClientWorkspace.svelte';
   import { MAX_CLIENT_NAME, defaultEventTitle } from '../lib/admin/admin-clients.js';
@@ -197,7 +196,6 @@
                     <span class="client-row__avatar" data-tone={avatar.tone} aria-hidden="true">{avatar.letter}</span>
                     <span class="client-row__name"><strong>{client.name}</strong>{#if client.slug}<span class="small">{client.slug}</span>{/if}</span>
                   </span>
-                  <SampleNotice {client} busy={t.busy} onConfirm={() => void t.confirmSample(client)} />
                 </td>
                 <td><span class="client-row__stack"><span>{client.industry || '—'}</span><span class="small">{client.region || '—'}</span></span></td>
                 <td><span class="chip client-row__status" data-status={status.kind}>{status.word}</span></td>
