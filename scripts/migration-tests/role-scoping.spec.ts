@@ -75,12 +75,13 @@ test.describe('the menu is the role matrix\'s', () => {
     await expect(page.getByRole('button', { name: 'Live display' })).toHaveCount(0);
     await expect(page.locator('[data-delete-session]')).toHaveCount(0);
   });
-  test('an Admin: Clients and People; a Super admin: everything', async ({ page }) => {
+  // (Prompt 54: both keep the brand templates, so both have the Templates tab.)
+  test('an Admin: Clients, Templates and People; a Super admin: everything', async ({ page }) => {
     await open(page, await site(me('pulmathur', 'Mathur, Pulkit'), 'Admin', 'global'));
-    expect(await tabs(page)).toEqual(['Clients', 'People']);
+    expect(await tabs(page)).toEqual(['Clients', 'Templates', 'People']);
     const all = await page.context().newPage();
     await open(all, await site(me('vsatyadev', 'Satyadev, Vedala Venkata'), 'Super admin', 'global'));
-    expect(await tabs(all)).toEqual(['Today', 'Clients', 'Results', 'People']);
+    expect(await tabs(all)).toEqual(['Today', 'Clients', 'Results', 'Templates', 'People']);
   });
 });
 

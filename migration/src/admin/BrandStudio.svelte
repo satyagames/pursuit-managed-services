@@ -10,7 +10,7 @@
   import { deviceById } from '../lib/brand/brand-devices.js';
   import { SCENES } from '../lib/brand/brand-sample.js';
   import {
-    OPEN_PAGES_NOTE, applyLookFrom, brandReport, changesForSave, cloneDraft, customLook, customised, draftFromClient, parseColour, resetColours, sameDraft,
+    OPEN_PAGES_NOTE, applyLookFrom, brandReport, changesForSave, cloneDraft, customLook, customised, draftFromClient, draftFromTemplate, parseColour, resetColours, sameDraft,
     type Draft, type LogoStats,
   } from '../lib/brand/brand-studio.js';
   import { motionEnabled, resolveClientTheme } from '../lib/brand/client-theme.js';
@@ -19,6 +19,9 @@
   import {
     barWords, displayUrl as display, footNote, hasAssets, lookOf, pageGradient, previewAddress, savedMessage, slotStatus,
   } from '../lib/admin/brand-studio-view.js';
+  import { INDUSTRIES, MAX_TEMPLATE_NAME, templateProblems } from '../lib/admin/templates-list.js';
+  import { saveTemplate } from '../lib/admin/templates-ops.js';
+  import { focusHeading } from '../lib/common/focus.js';
   import AssetUploader from './AssetUploader.svelte';
   import BrandColours from './BrandColours.svelte';
   import BrandPreviewPanel from './BrandPreviewPanel.svelte';
@@ -30,12 +33,21 @@
 
   type Client = {
     id: string; name: string; slug?: string; status?: string; logoUrl?: string | null; primaryColor?: string; secondaryColor?: string;
-    theme?: unknown; themeVersion?: number;
+    theme?: unknown; themeVersion?: number; industry?: string;
   };
   type Slot = (typeof BRAND_SLOTS)[number];
 
-  let { client, clients, embedded = false, onClose = () => {}, onSaved, onToast, onDirty }: {
+  let { client, clients, embedded = false, access = null, template = null, onClose = () => {}, onSaved, onToast, onDirty }: {
+    /** The client whose look this is; in the Templates tab (`template`), the brand template instead. */
     client: Client;
+    /** The signed-in person's access: whose name an audit line carries. */
+    access?: unknown;
+    /**
+     * (Prompt 54) The screen edits a brand template, not a client: its name, industry and status, its colours, plate and background, and
+     * nothing of a client (no logo, no welcome picture, no words, no Animations, no real-device card). `templates` are all of them (a new one
+     * goes last in its industry); `fresh` is one not stored yet.
+     */
+    template?: { templates: Client[]; fresh: boolean } | null;
     /** Every client, to copy a look from. */
     clients: Client[];
     /**
@@ -55,7 +67,7 @@
 
   // Read once, when Brand Studio opens for this client (the screen is made afresh for each).
   function open() {
-    const base = draftFromClient(client);
+    const base = template ? draftFromTemplate(client) : draftFromClient(client);
     return { record: { ...client } as Client, saved: base, draft: cloneDraft(base) };
   }
   const first = open();
@@ -74,6 +86,7 @@
   let justSaved = $state(false);
   let conflict = $state(false);
   let copying = $state(false);
+  let heading = $state<HTMLElement>();
   let leaving = $state<((ok: boolean) => void) | null>(null);
   let logoStats = $state<LogoStats | null>(null);
   /** The address that shows the SAVED look on a real device, before the client is live (`index.html?preview=<id>`). */
@@ -82,22 +95,31 @@
   /** (Prompt 52, Phase 6) The editor card's two parts: the pictures, or the colours, plate, checks and Animations. */
   let part = $state<'assets' | 'appearance'>('assets');
 
-  const slug = $derived(effectiveSlug(dataService, record));
-  const dirty = $derived(!sameDraft(draft, saved) || BRAND_SLOTS.some((slot) => pending[slot] !== null));
+  /** A template's own fields (Prompt 54), and what stops its save, in words. */
+  let name = $state(first.record.name ?? '');
+  let industry = $state(first.record.industry ?? '');
+  let status = $state(first.record.status === 'Hidden' ? 'Hidden' : 'Active');
+  const slots = $derived<readonly Slot[]>(template ? ['background'] : BRAND_SLOTS);
+
+  const slug = $derived(template ? '' : effectiveSlug(dataService, record));
+  const fieldsDirty = $derived(!!template && (template.fresh || name !== (record.name ?? '') || industry !== (record.industry ?? '') || status !== (record.status === 'Hidden' ? 'Hidden' : 'Active')));
+  const dirty = $derived(fieldsDirty || !sameDraft(draft, saved) || BRAND_SLOTS.some((slot) => pending[slot] !== null));
   const report = $derived(brandReport(draft, { logo: logoStats }));
   const device = $derived(deviceById(deviceId));
   const scene = $derived(SCENES.find((entry) => entry.id === sceneId) ?? SCENES[0]);
   const gradient = $derived(pageGradient(report.theme.tokens));
   const custom = $derived(customLook(draft));
+  const problems = $derived(template ? templateProblems({ name, industry }, report) : []);
 
   // The words are the client's own, as a participant's page resolves them.
-  const words = $derived(resolveClientTheme(record).copy);
+  const SAMPLE_CLIENT = 'Sample client';
+  const words = $derived(resolveClientTheme(template ? { name: SAMPLE_CLIENT } : record).copy);
   const look = $state<Look>({
     scene: 'welcome', clientName: '', eventTitle: '', eventSubtitle: '', welcomeLine: '', logoText: '', heroUrl: null, logoUrl: null,
     plate: 'light', backgroundUrl: null, backgroundFocus: null, motion: true,
   });
   $effect(() => {
-    Object.assign(look, lookOf({ scene: sceneId, clientName: record.name, words, draft, motion: motionEnabled(record.theme) }));
+    Object.assign(look, lookOf({ scene: sceneId, clientName: template ? SAMPLE_CLIENT : record.name, words, draft, motion: motionEnabled(record.theme) }));
   });
 
   // How light or dark the logo is, for the plate advice. Measured again when the logo changes.
@@ -112,7 +134,8 @@
   // ---- Leaving with unsaved changes -----------------------------------------------------------------
 
   onMount(() => {
-    void participantPageUrl().then((base) => {
+    if (template) focusHeading(heading);
+    if (!template) void participantPageUrl().then((base) => {
       deviceUrl = previewAddress(base, client.id);
     });
     const remove = setLeaveGuard(() => (dirty ? reveal().then(() => new Promise<boolean>((resolve) => { leaving = resolve; })) : true), () => dirty);
@@ -248,6 +271,7 @@
    */
   async function save(overwrite = false) {
     if (busy || !dirty) return;
+    if (template) { await saveAsTemplate(); return; }
     busy = true;
     error = '';
     justSaved = false;
@@ -302,6 +326,31 @@
     }
   }
 
+  /** (Prompt 54) A template's save: lib/admin/templates-ops.js (its picture under its own name, the item, the old picture away, an audit line). */
+  async function saveAsTemplate() {
+    if (!template || problems.length) return;
+    busy = true;
+    error = '';
+    justSaved = false;
+    try {
+      const written = await saveTemplate(dataService, access, {
+        record: { ...record, name, industry, status }, draft: cloneDraft(draft), picture: pending.background, templates: template.templates, fresh: template.fresh,
+      }) as Client;
+      release('background');
+      record = written;
+      saved = draftFromTemplate(written);
+      draft = cloneDraft(saved);
+      primaryTyped = null;
+      accentTyped = null;
+      onSaved(written);
+      onToast('Template saved.', 'success');
+    } catch (cause) {
+      error = errorText(cause, 'Could not save this template.');
+    } finally {
+      busy = false;
+    }
+  }
+
   async function showDeviceQr() {
     try { deviceQr = await qrImage(deviceUrl); } catch (cause) { onToast(cause instanceof Error ? cause.message : 'Could not draw the QR code.', 'error'); }
   }
@@ -317,8 +366,13 @@
       </div>
     {/if}
     <div class="brand__title">
-      <h2 id="brand-title">{embedded ? 'Brand customization' : `Brand Studio · ${record.name}`}</h2>
-      <p class="muted">Customize the participant experience and check it at each device size.</p>
+      {#if template}
+        <h2 id="brand-title" tabindex="-1" bind:this={heading}>{template.fresh ? 'New template' : record.name}</h2>
+        <p class="muted">A look a client's brand can start from: colours, the logo plate and a background picture. It holds no client's name, logo or words.</p>
+      {:else}
+        <h2 id="brand-title">{embedded ? 'Brand customization' : `Brand Studio · ${record.name}`}</h2>
+        <p class="muted">Customize the participant experience and check it at each device size.</p>
+      {/if}
     </div>
   </header>
 
@@ -327,6 +381,22 @@
   <div class="brand__grid">
     <div class="brand__controls">
       <div class="card brand__editor">
+        {#if template}
+          <div class="brand__fields">
+            <label class="field"><span class="field__label">Name</span>
+              <input class="input" type="text" maxlength={MAX_TEMPLATE_NAME} bind:value={name} disabled={busy} data-testid="template-name" /></label>
+            <label class="field"><span class="field__label">Industry</span>
+              <select class="select" bind:value={industry} disabled={busy} data-testid="template-industry">
+                {#if !INDUSTRIES.includes(industry)}<option value={industry}>Choose an industry</option>{/if}
+                {#each INDUSTRIES as each (each)}<option value={each}>{each}</option>{/each}
+              </select></label>
+            <label class="field"><span class="field__label">Status</span>
+              <select class="select" bind:value={status} disabled={busy} aria-describedby="template-status-help" data-testid="template-status">
+                <option value="Active">Active</option><option value="Hidden">Hidden</option>
+              </select></label>
+            <p id="template-status-help" class="muted small">Active is offered when a look is chosen for a client. Hidden is kept here and not offered. Clients that already used this look keep it either way.</p>
+          </div>
+        {/if}
         <div class="brand__parts" role="group" aria-label="Brand settings">
           <button class="btn brand__part" type="button" aria-pressed={part === 'assets'} aria-controls="brand-assets" onclick={() => { part = 'assets'; }}>Assets</button>
           <button class="btn brand__part" type="button" aria-pressed={part === 'appearance'} aria-controls="brand-appearance" onclick={() => { part = 'appearance'; }}>Appearance</button>
@@ -337,7 +407,7 @@
           {#if !hasAssets(draft)}
             <div class="brand__state" data-testid="brand-no-assets"><strong>No assets uploaded</strong><span class="muted">Upload pictures below to brand the participant experience. Each is cropped and shrunk here, in your browser, and uploaded when you save.</span></div>
           {/if}
-          {#each BRAND_SLOTS as slot (slot)}
+          {#each slots as slot (slot)}
             <AssetUploader
               row
               spec={slotSpec(slot)}
@@ -362,18 +432,24 @@
             onTypeAccent={typeAccent} onAccentBlur={() => { accentTyped = null; }} onSetAccent={setAccent}
             onPlate={(plate) => { draft.plate = plate; edited(); }}
           />
+          {#if !template}
           <details class="adm-fold brand__fold" data-testid="brand-motion-fold">
             <summary><Icon name="chevron-right" /><span id="brand-motion">Animations</span> <span class="adm-fold__summary">{motionEnabled(record.theme) ? 'On' : 'Off'} for participants</span></summary>
             <MotionSwitch client={record} help onSaved={(written) => { record = { ...record, theme: written.theme }; onSaved(record); }} {onToast} />
           </details>
+          {/if}
         </section>
 
         <div class="brand__actions" role="group" aria-label="Colours">
           <div class="brand__buttons">
             {#if custom}<button class="btn" type="button" onclick={resetToStandard} disabled={busy}>Reset to standard blue</button>{/if}
-            <button class="btn" type="button" bind:this={copyButton} onclick={() => { copying = true; }} disabled={busy}>Copy brand from another client...</button>
+            {#if !template}<button class="btn" type="button" bind:this={copyButton} onclick={() => { copying = true; }} disabled={busy}>Copy brand from another client...</button>{/if}
           </div>
-          <p class="muted small">{footNote({ custom })}</p>
+          {#if template}
+            {#each problems as problem (problem)}<p class="error" data-testid="template-problem">{problem}</p>{/each}
+          {:else}
+            <p class="muted small">{footNote({ custom })}</p>
+          {/if}
           {#if error}<p class="error" role="alert">{error}</p>{/if}
           {#if justSaved}<p class="notice" role="status" data-testid="saved-note">{OPEN_PAGES_NOTE}</p>{/if}
         </div>
@@ -387,22 +463,24 @@
         onDevice={(id) => { deviceId = id; }} onScene={(id) => { sceneId = id; }} onShowQr={() => void showDeviceQr()} {onToast}
       />
     </aside>
+    {#if !template}
     <div class="brand__device-slot">
       <BrandPreviewPanel part="device"
         {look} tokens={report.theme.tokens} {device} {scene} {deviceId} {sceneId} clientName={record.name} primary={draft.primary} {deviceUrl} {deviceQr}
         onDevice={(id) => { deviceId = id; }} onScene={(id) => { sceneId = id; }} onShowQr={() => void showDeviceQr()} {onToast}
       />
     </div>
+    {/if}
   </div>
   <span class="sr-only" aria-hidden="true" data-testid="brand-status">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
-  <StickyBar label="Brand" icon={dirty ? 'alert-triangle' : justSaved ? 'check-circle' : 'check'} tone={dirty ? 'warn' : 'ok'} context={barWords({ busy, dirty, saved: justSaved })}
-    primary={{ label: busy ? 'Saving...' : 'Save brand', icon: 'check', onclick: () => void save(), disabled: busy || !dirty }}
+  <StickyBar label={template ? 'Template' : 'Brand'} icon={dirty ? 'alert-triangle' : justSaved ? 'check-circle' : 'check'} tone={dirty ? 'warn' : 'ok'} context={problems[0] ?? barWords({ busy, dirty, saved: justSaved })}
+    primary={{ label: busy ? 'Saving...' : template ? 'Save template' : 'Save brand', icon: 'check', onclick: () => void save(), disabled: busy || !dirty || problems.length > 0 }}
     secondary={{ label: 'Revert to saved', icon: 'rotate-left', onclick: revert, disabled: busy || !dirty }} />
 </section>
 
 {#if leaving}
   <ConfirmDialog
-    title="Leave Brand Studio?"
+    title={template ? 'Leave this template?' : 'Leave Brand Studio?'}
     lead="You have changes that are not saved."
     points={['Leaving now discards them. Nothing has been uploaded or changed for participants.']}
     confirmLabel="Leave without saving"
@@ -465,6 +543,17 @@
     min-width: 0;
     padding: 0;
     overflow: clip;
+  }
+
+  .brand__fields {
+    display: grid;
+    gap: var(--adm-s3);
+    padding: var(--adm-s4) var(--adm-s5);
+    border-bottom: 1px solid var(--adm-line);
+  }
+
+  .brand__fields p {
+    margin: 0;
   }
 
   .brand__parts {

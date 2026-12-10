@@ -1,6 +1,6 @@
 // The admin page's addresses (Prompt 44; Prompt 45's four tabs): pure functions that read a hash, write one, and hold a screen to what the
 // person's role opens. The addresses: `#today`, `#clients` and a client's workspace `#clients/<key>[/activities|/brand|/guests]`
-// (lib/admin/workspace.js), `#results`, `#users`, the guest QR sheet `#print-guests`, the Live display `#live-display` and `#live-display/<id>`,
+// (lib/admin/workspace.js), `#results`, `#templates` and one template `#templates/<id>` (lib/admin/templates-list.js), `#users`, the guest QR sheet `#print-guests`, the Live display `#live-display` and `#live-display/<id>`,
 // and the wall `#live-display/<id>/wall`. The old `#content`, `#content/brand`, `#sections`, `#guests` and `#people` land where their screens
 // are now (redirectHash). No DOM, no history, no request: AdminApp.svelte keeps the wiring (when to read, when to write the address).
 
@@ -26,7 +26,7 @@ export const liveHash = (sessionId: string, wall: boolean) => (wall ? wallHash(s
 /** The tab an address names, among the tabs shown (a client's workspace is Clients'); null for any other address. */
 export function tabOfHash<T extends string>(hash: string, shown: readonly { id: T }[]): T | null {
   const path = (redirectHash(hash) ?? hash).split('?')[0];
-  const id = workspaceOfHash(path) ? 'clients' : path.slice(1);
+  const id = workspaceOfHash(path) ? 'clients' : path.startsWith('#templates/') ? 'templates' : path.slice(1);
   return shown.find((tab) => tab.id === id)?.id ?? null;
 }
 

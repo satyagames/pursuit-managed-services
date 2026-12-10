@@ -117,7 +117,7 @@ async function check(page: Page, at: string) {
   expect(seen.sideways, `${at}: no sideways scroll`).toBeLessThanOrEqual(0);
   expect(seen.navScrolls, `${at}: the tab row has no scrollbar`).toBeLessThanOrEqual(0);
   expect(seen.bar, `${at}: the bar is 64 px (Prompt 45, the design; it was 56)`).toBe(64);
-  expect(seen.tabs.map((tab) => tab.name), `${at}: six tabs`).toEqual(['Today', 'Clients', 'Results', 'People']);
+  expect(seen.tabs.map((tab) => tab.name), `${at}: six tabs`).toEqual(['Today', 'Clients', 'Results', 'Templates', 'People']); // (Prompt 54: Templates, for a Super admin and an Admin)
   for (const tab of seen.tabs) {
     expect(tab.left, `${at}: ${tab.name} in the bar`).toBeGreaterThanOrEqual(seen.nav.left - 0.5);
     expect(tab.right, `${at}: ${tab.name} in the bar`).toBeLessThanOrEqual(seen.nav.right + 0.5);

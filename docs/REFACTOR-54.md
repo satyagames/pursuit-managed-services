@@ -116,6 +116,14 @@ A card **Starter templates** in the Set up group: Check (dry run: what is presen
 Overview. The version-11 upgrade is the existing one (Show the plan, Create, Check Lists, Mark ready); Backup covers the new list because it reads
 `LISTS`. `server/data/` gains the 18 starters for `npm run dev`.
 
+7. **The admin page does not fit its 830,000 B budget with this prompt.** It stood at 823,411 B, 6,589 B under, and the Templates tab alone is
+   5,745 B. The prompt says the admin page may grow, with the number recorded; every earlier raise of `BUDGET.admin` was the owner's. **Chosen:**
+   `BUDGET.admin` is set to 840,000 B in `scripts/bundle-budget.js`, marked there as proposed by this prompt and **for the owner to confirm**; the
+   tests that pinned 830,000 B now pin 840,000 B and say why.
+8. **The browser spec of the Templates tab runs on the mocked SharePoint, not on the local server.** The local server has no sign-in: its PIN
+   gives the legacy admin, who by decision 3 has no Templates tab. `scripts/migration-tests/templates.spec.ts` therefore signs in as a person of
+   the lists, as `users.spec.ts` does for People.
+
 ## 5. Screens (all "extended from design": Templates is not drawn in the PDF)
 
 | Screen | Built from | Extended from design |
@@ -135,8 +143,9 @@ Overview. The version-11 upgrade is the existing one (Show the plan, Create, Che
   `scripts/validate-data.js`, boundaries and unused exports.
 - **Phase 2:** `scripts/test-brand-look.js`: `applyLookFrom` field by field, no mutation, the source note's rules, what a save writes, the
   template picture's name; a mutation (copying the logo must fail a test).
-- **Phase 3:** a new suite, test-templates-list (sections, order, move, hide, the note past 12), the router and the tab per role, a Playwright
-  spec on the local server (create, edit, hide, reorder, delete), axe.
+- **Phase 3:** `scripts/test-templates-list.js` (sections, order, move, hide, the note past 12, the router and the tab per role, the writes on
+  the mocked SharePoint), `scripts/migration-tests/templates.spec.ts` (create, edit, hide, reorder, delete, in the built page; section 3,
+  point 8), axe.
 - **Phase 4:** the dialog's and the source note's rules as plain JS, role tests, an end-to-end spec (a Producer applies a Consumer template, the
   participant page shows it, a second client is unaffected).
 - **Phase 5:** each starter passes `brandReport`; the art is painted (a recording canvas in Node, a real one in the browser, under the slot's
@@ -186,3 +195,36 @@ Filled in phase by phase below.
   `scripts/test-brand.js` follow the change on purpose.
 - **Sizes.** Participant still +438 B (the six industry names were kept off it); admin 825,449 B of 830,000 B.
 - **Checks.** `npm test` 2,820 tests, none failing; `npm run check:svelte` clean; `npm run test:bundle` 72 pass.
+
+### Phase 3: the Templates tab
+
+- **The tab.** `templates` in `lib/admin/tabs.js`, between Results and People, opened by `templates.manage` (`TAB_ACTIONS`): a Super admin and
+  an Admin see it; a Producer, a Designer, Leadership and the PIN's legacy admin do not. Addresses `#templates`, `#templates/<id>` and
+  `#templates/new?industry=<industry>` (`templateHash`, `templateOfHash`).
+- **The list** (`admin/AdminTemplates.svelte`): the title and one line; six sections in the order of `INDUSTRIES`; each option a card (the page's
+  three tones, the background picture when it has one, the name, a Hidden chip) and an Add option card; "No options yet" for an industry with
+  none; a note past twelve; a card's menu with Move up, Move down, Hide or Show, Duplicate, Delete. Delete asks first and says "Clients that
+  already used this look keep it."; a starter look asks a second time and says Setup can install it again. An address of an option that is gone
+  says so above the list. The heading takes focus through `focusHeading`.
+- **The editor is the Brand screen in a template mode** (`admin/BrandStudio.svelte` with `template`), not a second screen: Name, Industry and
+  Status above the same Assets and Appearance parts; the background slot alone; no logo, welcome picture, words, Animations, copy button or
+  real-device card; the preview draws the welcome screen for "Sample client". **Save template is off while a name is missing, the industry is
+  none of the six, or a contrast check fails, and the reason is written under the editor and in the bar** (`templateProblems`).
+- **The writes** (`lib/admin/templates-ops.js`): a save stores the picture first under the template's own name (`t-<id>-bg-<hash>`), then the
+  item, then removes the picture it replaced; a template changed by someone else meanwhile is not written over; a changed industry puts the
+  option last in its new one. Hide, Show, Move, Duplicate (a Custom copy with a picture file of its own) and Delete each write a line in the
+  audit list. No client is touched by any of them.
+- **Found by the browser spec:** a copy of a record the screen holds failed (`structuredClone` refuses Svelte's state); `duplicateOf` now copies
+  through JSON, with a test that failed first.
+- **Pins moved on purpose, each with a note:** the tab lists of `scripts/test-admin-router.js`, `scripts/test-scope.js`,
+  `scripts/migration-tests/role-scoping.spec.ts` and `scripts/migration-tests/admin-full-width.spec.ts` (five tabs for a Super admin; Clients,
+  Templates, People for an Admin); the count of focused headings in `scripts/test-foundation.js` (23 to 25); the recorded markup of the Brand
+  screen (`scripts/brand-studio-markup.html`), which gained only Svelte's block markers (no element, attribute or word changed: checked word by
+  word before recording); the role summary line of `scripts/release-docs.js`; `templates` added to `npm run test:a11y`.
+- **Sizes.** Participant 195,220 B, unchanged by this phase (+438 B on Prompt 52). Admin 825,449 B to 831,194 B (+5,745 B), over the 830,000 B
+  budget: see section 3, point 7.
+- **Checks.** `npm test` 2,844 tests, none failing; `npm run check:svelte` 595 files, no errors or warnings; `npm run docs:check` clean;
+  `npm run test:bundle` passes against the proposed budget. In Chromium (this container has no WebKit or Firefox): the Templates spec 3 of 3;
+  `a11y`, `role-scoping`, `access-email` 31 of 31 with axe finding nothing on 168 screens and states; the Brand, Content, People, smoke and
+  admin layout specs pass (two failed once under load and passed when run again alone: `content-brand` "another tab, Lock..." and
+  `role-scoping` "a person turned off...").

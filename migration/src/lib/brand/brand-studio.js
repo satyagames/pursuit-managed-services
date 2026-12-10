@@ -83,7 +83,7 @@ const safeArt = (value) => (typeof value === 'string' && /^[a-z0-9]+(-[a-z0-9]+)
  * The draft of a brand template (Prompt 54): its colours, plate, background and focal point, or the key of its drawn background. It has no
  * logo, no welcome picture and no words. @param {any} template @returns {Draft}
  */
-const draftFromTemplate = (template) => {
+export const draftFromTemplate = (template) => {
   const draft = draftFromClient({ theme: template?.theme });
   return { ...draft, assets: { hero: null, logo: null, background: draft.assets.background }, source: null, art: draft.assets.background ? null : safeArt(template?.theme?.art) };
 };
@@ -104,6 +104,16 @@ export const resetColours = (draft) => ({ ...draft, primary: DEFAULT_PRIMARY, ac
 /** A look of its own (Prompt 52): what resetColours would change, a primary other than standard blue, an accent or the dark plate; pictures do
  * not count. @param {Pick<Draft, 'primary' | 'accent' | 'plate'>} draft */
 export const customLook = (draft) => draft.primary.toUpperCase() !== DEFAULT_PRIMARY || draft.accent !== null || draft.plate === 'dark';
+
+/**
+ * What a template stores as its look (Prompt 54): the colours, the dark plate when it is the plate, and the background with its focal point,
+ * or the key of a drawn background while there is no picture. No logo, no welcome picture, no words, no tokens. @param {Draft} draft
+ */
+export const themeOfTemplate = (draft) => ({
+  primary: draft.primary, accent: draft.accent ?? null, ...(draft.plate === 'dark' ? { plate: 'dark' } : {}),
+  assets: { background: draft.assets.background ?? null, ...(draft.assets.background ? { backgroundFocus: safeFocus(draft.focus) ?? { x: 50, y: 50 } } : {}) },
+  ...(!draft.assets.background && draft.art ? { art: draft.art } : {}),
+});
 
 /**
  * A look brought onto a draft (Prompt 54, decisions 1, 2 and 3b), from a brand template or from another client: its colours, its plate, and its
