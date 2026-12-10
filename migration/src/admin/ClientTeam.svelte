@@ -198,7 +198,10 @@
   {#if team.length === 0}
     <p class="muted part__note">Nobody is on this client's team yet. Until someone is, only Super admins and Admins see this client.</p>
   {:else}
-    <div class="team__scroll">
+    <!-- (Prompt 52: on a phone the team's rows scroll sideways, so the keyboard can reach the box and scroll it; axe's
+         scrollable-region-focusable. A named region, focusable as PageHead's heading is.) -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class="team__scroll" role="region" aria-label="Team of {client.name}" tabindex="0">
       <table class="team" data-testid="client-team">
         <caption class="sr-only">Team of {client.name}</caption>
         <thead><tr><th scope="col">Team member</th><th scope="col">Role</th><th scope="col">Scope</th>{#if mayAssign}<th scope="col">Actions</th>{/if}</tr></thead>
@@ -329,7 +332,9 @@
   }
 
   .team__scroll {
-    overflow-x: auto;
+  /* (Its own containing block, so a hidden header word stays inside the scrolled box and never widens the page.) */
+  position: relative;
+  overflow-x: auto;
   }
 
   .team {

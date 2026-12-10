@@ -86,13 +86,15 @@ const byTime = (a, b) => `${a.startTime || '99:99'}|${String(a.sequence ?? 0).pa
 
 /**
  * The day's sessions the person may run, by time, in groups. Today: Live now and Upcoming, the ended ones in `previous` (the Previous sessions
- * card). Another day: Upcoming or Ended in the schedule itself, nothing in `previous`. `counts` is the strip's (for the client shown).
+ * card). Another day: Upcoming or Ended in the schedule itself, nothing in `previous`. `counts` is the strip's (for the client shown). An
+ * archived client's sessions are left out unless one is live (Prompt 47: an archived client is not chosen on Today).
  * @param {{ sessions: any[], nameOf: (id: string) => string, day: string, today: string, liveId: string | null, clientId: string,
- *   mayRun: (target: object) => boolean }} input
+ *   mayRun: (target: object) => boolean, archived?: (clientId: string) => boolean }} input
  */
-export function daySchedule({ sessions, nameOf, day, today, liveId, clientId, mayRun }) {
+export function daySchedule({ sessions, nameOf, day, today, liveId, clientId, mayRun, archived = () => false }) {
   const items = sessions
     .filter((session) => session.date === day && (!clientId || session.clientId === clientId)
+      && (!archived(session.clientId) || session.id === liveId)
       && mayRun({ clientId: session.clientId, sessionId: session.id, date: session.date }))
     .sort(byTime)
     .map((session) => {

@@ -42,7 +42,7 @@
           {#if mayReopen(session)}<button class="previous__link" type="button" onclick={() => onReopen(session)} disabled={busy}>Reopen<span class="sr-only">: {name}</span></button>{/if}
         </span>
       </div>
-      <button class="btn" type="button" onclick={() => onView(session)}>View session<span class="sr-only">: {name}</span><Icon name="external" size={16} /></button>
+      <button class="btn" type="button" onclick={() => onView(session)} aria-label="View session: {name}">View session<Icon name="external" size={16} /></button>
     </li>
   {/each}
 </ul>
@@ -79,11 +79,11 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0 var(--adm-s4);
-    margin-top: var(--adm-s1);
   }
 
+  /* (Prompt 52, Phase 8: D7's 32 px least, the 4 px above folded into it, so the row keeps its height.) */
   .previous__link {
-    min-height: 28px;
+    min-height: 32px;
     padding: 0;
     border: 0;
     background: none;

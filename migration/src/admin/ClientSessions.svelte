@@ -131,15 +131,18 @@
     button?.focus({ preventScroll: true });
   }
 
-  function cancel() {
+  /** Cancel, the drawer's Close and Escape: a changed form asks first (Prompt 52, Phase 8: the drawer is modal, so this is where it is left). */
+  async function cancel(): Promise<boolean> {
+    if (dirty && !(await mayLeave())) return false;
     const id = editingId;
     open = false;
     editingId = null;
     if (id) void toRow(id);
+    return true;
   }
 
-  function toTeam() {
-    cancel();
+  async function toTeam() {
+    if (!(await cancel())) return;
     const heading = document.getElementById('team-heading');
     heading?.scrollIntoView({ block: 'start' });
     focusHeading(heading);
@@ -252,7 +255,7 @@
 
 {#if formOpen}
   <Drawer eyebrow="{client.name} / Sessions &amp; team" title={editing ? 'Edit session' : 'Add session'} busy={busy} testid="session-drawer"
-    lead={editing ? 'Change when this visit happens and what it is called.' : 'Plan a client visit and confirm which team will run it.'} onClose={cancel}>
+    lead={editing ? 'Change when this visit happens and what it is called.' : 'Plan a client visit and confirm which team will run it.'} onClose={() => void cancel()}>
     <form bind:this={planForm} id="plan-form" class="editor-form drawer-form plan" onsubmit={editing ? save : plan} novalidate aria-labelledby="plan-heading">
       <h3 id="plan-heading" class="sr-only">{editing ? `Edit session for ${client.name}` : `Add a session to ${client.name}`}</h3>
       <div class="field"><label class="field__label" for="plan-title">Session title</label>
@@ -287,7 +290,7 @@
       {/if}
       {#if editing}
         <div class="field"><span class="field__label">Team</span><span class="plan__value">{sessionTeamWords(assignments, users, editing)}</span>
-          <button class="link plan__to-team" type="button" onclick={toTeam}>Change the team in Team access</button></div>
+          <button class="link plan__to-team" type="button" onclick={() => void toTeam()}>Change the team in Team access</button></div>
       {:else}
         <div class="field"><label class="field__label" for="plan-team">Assigned team</label>
           <select id="plan-team" class="select select--block" value={clientTeam ? 'client' : 'own'} onchange={(event) => { clientTeam = (event.currentTarget as HTMLSelectElement).value === 'client'; }} disabled={busy} aria-describedby="plan-team-help">
@@ -301,7 +304,7 @@
       {#if formError}<p class="error" role="alert">{formError}</p>{/if}
     </form>
     {#snippet footer()}
-      <button class="btn" type="button" onclick={cancel} disabled={busy}>Cancel</button>
+      <button class="btn" type="button" onclick={() => void cancel()} disabled={busy}>Cancel</button>
       {#if editing}
         <button class="btn btn--primary" type="submit" form="plan-form" disabled={busy || !dirty} data-testid="save-session">{busy ? 'Saving...' : 'Save changes'}</button>
       {:else}
@@ -370,7 +373,9 @@
   }
 
   .sessions__scroll {
-    overflow-x: auto;
+  /* (Its own containing block, so a hidden header word stays inside the scrolled box and never widens the page.) */
+  position: relative;
+  overflow-x: auto;
   }
 
   .sessions {

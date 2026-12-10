@@ -352,12 +352,20 @@
         </div>
       </div>
     </div>
+    <!-- (Prompt 52, Phase 8: the preview alone in the sticky column, so it stays in view beside the long Appearance part; the real-iPad card
+         under it, in the grid's second row.) -->
     <aside class="brand__preview" aria-label="Preview">
-      <BrandPreviewPanel
+      <BrandPreviewPanel part="preview"
         {look} tokens={report.theme.tokens} {device} {scene} {deviceId} {sceneId} clientName={record.name} primary={draft.primary} {deviceUrl} {deviceQr}
         onDevice={(id) => { deviceId = id; }} onScene={(id) => { sceneId = id; }} onShowQr={() => void showDeviceQr()} {onToast}
       />
     </aside>
+    <div class="brand__device-slot">
+      <BrandPreviewPanel part="device"
+        {look} tokens={report.theme.tokens} {device} {scene} {deviceId} {sceneId} clientName={record.name} primary={draft.primary} {deviceUrl} {deviceQr}
+        onDevice={(id) => { deviceId = id; }} onScene={(id) => { sceneId = id; }} onShowQr={() => void showDeviceQr()} {onToast}
+      />
+    </div>
   </div>
   <span class="sr-only" aria-hidden="true" data-testid="brand-status">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
   <StickyBar label="Brand" icon={dirty ? 'alert-triangle' : justSaved ? 'check-circle' : 'check'} tone={dirty ? 'warn' : 'ok'} context={barWords({ busy, dirty, saved: justSaved })}
@@ -504,6 +512,12 @@
     min-width: 0;
   }
 
+  .brand__device-slot {
+    display: grid;
+    grid-column: 2;
+    min-width: 0;
+  }
+
   .error {
     color: var(--adm-bad-ink);
   }
@@ -516,6 +530,10 @@
 
     .brand__preview {
       position: static;
+    }
+
+    .brand__device-slot {
+      grid-column: auto;
     }
 
     .brand__head {

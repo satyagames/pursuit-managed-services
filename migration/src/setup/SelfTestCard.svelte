@@ -47,7 +47,7 @@
     it by session, reads two things in one <code>$batch</code> request (a QR scan relies on that to stay at 8 requests; if it
     fails here the scan still works, at 12), asks the site four read-only questions (whether it accepts a Yes/No filter written three
     ways on <code>{named.qrtokens}.Used</code>, how long a <code>$filter</code> it accepts, which columns it leaves out of a read that
-    names none, and which columns it will not return by name; they only report), and deletes everything it made.
+    names none, and which columns it will not return by name; they only report), and deletes everything it&nbsp;made.
   </p>
   <button class="btn" type="button" onclick={() => void selfTest()} disabled={page.busy || blocked}>
     {page.busy && selfTestStatus === 'Running...' ? 'Running...' : 'Run self-test'}

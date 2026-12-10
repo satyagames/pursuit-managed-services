@@ -71,6 +71,16 @@ describe('the day schedule (design pages 3 and 8 to 10)', () => {
     assert.ok(!JSON.stringify(daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-08', liveId: null, clientId: '', mayRun })).includes('x-1'));
   });
 
+  // (Prompt 47 pinned it, and Phase 8 found the schedule had lost it: an archived client is not chosen on Today. Its sessions leave the schedule,
+  // unless one is live, which an archived client cannot be unless someone else made it so.)
+  it("leaves out an archived client's sessions, unless one is live", () => {
+    const archived = (id) => id === 'd';
+    const day = daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-08', liveId: null, clientId: '', mayRun, archived });
+    assert.deepEqual(day.groups.flatMap((group) => group.items.map((item) => item.session.id)), ['k-1']);
+    const live = daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-08', liveId: 'd-1', clientId: '', mayRun, archived });
+    assert.deepEqual(live.groups.flatMap((group) => group.items.map((item) => item.session.id)), ['d-1', 'k-1']);
+  });
+
   it('a past day lists its sessions under Ended (none under Previous); a future day under Upcoming', () => {
     const past = daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-10', liveId: null, clientId: '', mayRun });
     assert.deepEqual(past.groups.map((group) => group.label), ['Ended']);

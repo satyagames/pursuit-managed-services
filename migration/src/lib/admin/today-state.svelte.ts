@@ -39,7 +39,7 @@ type Wanted = {
 export type TodayProps = {
   /** The signed-in person's access (lib/access): who may start a session, and who may also make the day's one (Prompt 21, Phase 3). */
   access?: any;
-  onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
+  onToast: (message: string, kind?: 'info' | 'success' | 'error', detail?: string) => void;
   onNavigate: (tab: string) => void;
 };
 
@@ -146,8 +146,9 @@ export function createToday(props: TodayProps) {
   const endable = $derived(alreadyLive && controlSession && controlSession.status !== 'completed' ? controlSession : null);
 
   const nameOf = (id: string) => clients.find((entry) => entry.id === id)?.name ?? id;
+  const isArchived = (id: string) => clients.find((entry) => entry.id === id)?.status === 'archived';
   /** Prompt 52: the day's schedule (its groups, Previous sessions and the strip's counts), the selected session's phase, the settings' lock. */
-  const schedule = $derived(daySchedule({ sessions: sessions, nameOf: nameOf, day: day, today: today, liveId: liveId, clientId: clientFilter, mayRun: mayRunTarget }));
+  const schedule = $derived(daySchedule({ sessions: sessions, nameOf: nameOf, day: day, today: today, liveId: liveId, clientId: clientFilter, mayRun: mayRunTarget, archived: isArchived }));
   const phase = $derived(selectedPhase({ session: target, liveId: liveId, today: today }));
   const pageView = $derived(pageLines(day, today, schedule.counts.total));
   /** The readiness head before today's session goes live (design pages 4 and 5). */
@@ -155,8 +156,9 @@ export function createToday(props: TodayProps) {
   const settingsView = $derived(settingsState(phase, mayChange));
   /** The selected row's readiness chip (only the selected row shows one: the owner, 9 Dec 2026). */
   const chip = $derived(phase === 'prepare' ? readinessChip({ inputsBusy: inputsBusy, blockers: counts.blockers, warnings: counts.warnings }) : null);
-  /** The client the schedule's filter offers: those with a session the person may run. */
-  const filterClients = $derived(clients.filter((entry) => sessions.some((session) => session.clientId === entry.id && mayRunTarget({ clientId: session.clientId, sessionId: session.id, date: session.date }))));
+  /** The clients the schedule's filter offers, by name: those not archived with a session the person may run (Prompt 52, Phase 8). */
+  const filterClients = $derived(clients.filter((entry) => entry.status !== 'archived' && sessions.some((session) => session.clientId === entry.id && mayRunTarget({ clientId: session.clientId, sessionId: session.id, date: session.date })))
+    .sort((a, b) => a.name.localeCompare(b.name)));
 
   onMount(() => {
     void reload();
@@ -274,7 +276,7 @@ export function createToday(props: TodayProps) {
   /** Prompt 52: another day shown; its live session is selected, else its first upcoming, else its first; an empty day selects nothing. */
   function showDay(next: string) {
     day = next;
-    const first = firstOfDay(daySchedule({ sessions: sessions, nameOf: nameOf, day: next, today: today, liveId: liveId, clientId: clientFilter, mayRun: mayRunTarget }));
+    const first = firstOfDay(daySchedule({ sessions: sessions, nameOf: nameOf, day: next, today: today, liveId: liveId, clientId: clientFilter, mayRun: mayRunTarget, archived: isArchived }));
     if (first) void select(first.clientId, first.id);
     else { pickVersion += 1; clientId = ''; sessionId = ''; verified = ''; problem = ''; }
   }
@@ -283,7 +285,7 @@ export function createToday(props: TodayProps) {
   function filterClient(id: string) {
     clientFilter = id;
     if (!id || target?.clientId === id) return;
-    const first = firstOfDay(daySchedule({ sessions: sessions, nameOf: nameOf, day: day, today: today, liveId: liveId, clientId: id, mayRun: mayRunTarget }));
+    const first = firstOfDay(daySchedule({ sessions: sessions, nameOf: nameOf, day: day, today: today, liveId: liveId, clientId: id, mayRun: mayRunTarget, archived: isArchived }));
     if (first) void select(first.clientId, first.id);
   }
 

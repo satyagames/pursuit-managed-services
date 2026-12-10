@@ -247,6 +247,8 @@
 
   const withVisitor = (updated: GuestVisitor) => {
     guestState = guestState ? { ...guestState, visitors: guestState.visitors.map((visitor) => (visitor.id === updated.id ? updated : visitor)) } : guestState;
+    // (Prompt 52: the picture is chosen in the guest's open drawer, which shows the guest as it now is: Change picture, and Remove in the dialog.)
+    if (form?.mode === 'edit' && form.visitor.id === updated.id) form = { mode: 'edit', visitor: updated };
   };
 
   async function storePicture(visitor: GuestVisitor, prepared: Prepared) {
@@ -304,7 +306,7 @@
       };
       const problem = result.failed.length + result.notAttempted.length;
       report = problem
-        ? { level: result.created.length ? 'warning' : 'error', text: `Made ${result.created.length} codes. ${plural(problem, 'guest has', 'guests have')} no code yet (${result.failed[0]?.error.message ?? 'stopped'}). Press Make QR codes again: guests who have a code are skipped.` }
+        ? { level: result.created.length ? 'warning' : 'error', text: `Made ${result.created.length} codes. ${plural(problem, 'guest has', 'guests have')} no code yet (${result.failed[0]?.error.message ?? 'stopped'}). Press Generate missing codes again: guests who have a code are skipped.` }
         : { level: 'success', text: result.created.length ? `Made ${plural(result.created.length, 'code', 'codes')}. Everyone who can scan has one.` : 'Nobody was missing a code.' };
       await refresh();
     } catch (cause) {

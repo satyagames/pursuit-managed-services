@@ -205,8 +205,8 @@
                 <td>{lastLiveWords(row.lastLive)}</td>
                 <td>
                   <span class="client-row__actions">
-                    <button class="btn" id="sessions-{client.id}" type="button" onclick={() => t.openClient(client)} disabled={t.busy}>Open workspace<span class="sr-only">: {client.name}</span><Icon name="chevron-right" size={16} /></button>
-                    {#if t.tabAllowedHere}<button class="btn" type="button" onclick={() => t.openEditor(client)} disabled={t.busy}>Edit<span class="sr-only">: {client.name}</span></button>{/if}
+                    <button class="btn" id="sessions-{client.id}" type="button" onclick={() => t.openClient(client)} disabled={t.busy} aria-label="Open workspace: {client.name}">Open workspace<Icon name="chevron-right" size={16} /></button>
+                    {#if t.tabAllowedHere}<button class="btn" type="button" onclick={() => t.openEditor(client)} disabled={t.busy} aria-label="Edit: {client.name}">Edit</button>{/if}
                     <!-- (Prompt 45: what the old row's buttons did is in the "···" menu; Archive, Restore and Delete still ask first.) -->
                     <MoreMenu label="More actions for {client.name}" items={[
                       ...workspaceTabsFor(t.access, client.id).map((id) => ({ label: WORKSPACE_TABS.find((tab) => tab.id === id)!.label, icon: 'chevron-right' as const, onclick: () => t.openClient(client, id) })),
@@ -354,7 +354,9 @@
   }
 
   .clients-list__scroll {
-    overflow-x: auto;
+  /* (Its own containing block, so a hidden header word stays inside the scrolled box and never widens the page.) */
+  position: relative;
+  overflow-x: auto;
   }
 
   .clients-grid {
@@ -590,6 +592,8 @@
 
   .ws__main {
     display: grid;
+    /* (One column that never grows past the page: a wide list scrolls in its own box, Phase 8.) */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--adm-s5);
     min-width: 0;
     padding: var(--adm-s5) 0 var(--adm-s5) var(--adm-page-pad);

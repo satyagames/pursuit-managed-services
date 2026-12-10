@@ -3,7 +3,8 @@
   // the card that checks the saved look on a real iPad (its address, Copy, Open and its QR image) (Phase 17: moved out of BrandStudio.svelte
   // unchanged, its markup and its styles). The device, the screen, the address and the image are BrandStudio's: this draws them and hands each
   // press back. Prompt 52, Phase 6 (design pages 33 to 36): a card, "Participant preview" with Read-only, the devices and the screens as chips, the
-  // preview on a grey stage, and the caption "iPhone · 390 × 844 px · Welcome · Standard blue" (brand-studio-view.js previewCaption).
+  // preview on a grey stage, and the caption "iPhone · 390 × 844 px · Welcome · Standard blue" (brand-studio-view.js previewCaption). Phase 8:
+  // `part` draws the preview card or the real-iPad card, so that BrandStudio keeps the preview alone in its sticky column.
   import type { Look } from '../lib/brand/brand-look.js';
   import { DEVICES } from '../lib/brand/brand-devices.js';
   import { SCENES } from '../lib/brand/brand-sample.js';
@@ -11,7 +12,9 @@
   import { previewCaption } from '../lib/admin/brand-studio-view.js';
   import BrandPreview from './BrandPreview.svelte';
 
-  let { look, tokens, device, scene, deviceId, sceneId, clientName, primary, deviceUrl, deviceQr, onDevice, onScene, onShowQr, onToast }: {
+  let { part, look, tokens, device, scene, deviceId, sceneId, clientName, primary, deviceUrl, deviceQr, onDevice, onScene, onShowQr, onToast }: {
+    /** Which card to draw: the preview, or the one that checks the saved look on a real iPad. */
+    part: 'preview' | 'device';
     look: Look;
     /** The resolved custom properties of the draft. */
     tokens: Record<string, string>;
@@ -34,6 +37,7 @@
   const FRAME = 'Preview of the';
 </script>
 
+{#if part === 'preview'}
 <section class="card bp__card" aria-labelledby="brand-preview-title">
   <div class="bp__head"><h3 id="brand-preview-title">Participant preview</h3><span class="chip bp__ro">Read-only</span></div>
   <div class="brand__switch" role="group" aria-label="Device">
@@ -51,6 +55,7 @@
   </div>
   <p class="muted small brand__caption" data-testid="brand-caption">{previewCaption({ device, scene, primary })}. The real screen with sample content.</p>
 </section>
+{:else}
 
 <section class="card brand__device" aria-labelledby="brand-device">
   <h3 id="brand-device">Check it on a real iPad</h3>
@@ -63,6 +68,7 @@
   </div>
   {#if deviceQr}<img class="brand__qr" src={deviceQr} alt="QR code for the preview address" />{/if}
 </section>
+{/if}
 
 <style>
   .brand__colour {

@@ -114,6 +114,9 @@
     void choose(event.dataTransfer?.files?.[0]);
   }
 
+  /** The background with a picture, whose focal point a click on the picture sets. */
+  const aims = $derived(Boolean(spec.focal && url && onfocus));
+
   function aim(event: MouseEvent) {
     if (!spec.focal || !onfocus || disabled) return;
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -149,8 +152,13 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <section class="asset-row" class:asset--drag={dragging} data-slot={spec.id} aria-labelledby="{uid}-title"
     ondragover={(event) => { if (!disabled) { event.preventDefault(); dragging = true; } }} ondragleave={() => { dragging = false; }} ondrop={dropped}>
-    <div class="asset-row__thumb" class:asset__frame--checker={spec.transparent && Boolean(url) && !broken} data-empty={!url || broken || undefined}>
+    <!-- (Prompt 52, Phase 8: as in the large frame, a click on the background's picture sets its focal point; the two number fields are the way
+      for a keyboard.) -->
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions -->
+    <div class="asset-row__thumb" class:asset__frame--checker={spec.transparent && Boolean(url) && !broken} class:asset__frame--aim={aims} data-empty={!url || broken || undefined}
+      onclick={aim} role={aims ? 'group' : undefined} aria-label={aims ? 'Click the picture to choose the part that must always stay in view' : undefined}>
       {#if url && !broken}<img src={url} alt="Current {spec.title.toLowerCase()}" style:object-position={focus ? `${focus.x}% ${focus.y}%` : undefined} onerror={() => { broken = true; }} />
+        {#if aims && focus}<span class="asset__focus" style:left="{focus.x}%" style:top="{focus.y}%" aria-hidden="true"></span>{/if}
       {:else}<span class="muted small">{broken ? 'Cannot show' : 'No image'}</span>{/if}
     </div>
     <div class="asset-row__body">
@@ -474,6 +482,7 @@
   }
 
   .asset-row__thumb {
+    position: relative;
     display: grid;
     place-items: center;
     width: 5.875rem;

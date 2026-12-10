@@ -100,10 +100,11 @@
     line-height: 1.45;
   }
 
-  /* The button of an action that cannot be undone: white on the fixed "wrong" red, 5.0:1 (styles/tokens.css). */
+  /* The button of an action that cannot be undone: white on the admin's danger red, 7.0:1 (Prompt 52, v2 design pages 28, 31 and 44 draw
+     this darker red, not the participant's "wrong" red). */
   .btn--danger-solid {
-    border-color: var(--danger);
-    background: var(--danger);
+    border-color: var(--adm-danger);
+    background: var(--adm-danger);
     color: var(--adm-on-primary);
   }
 

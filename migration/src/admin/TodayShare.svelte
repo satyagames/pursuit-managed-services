@@ -9,16 +9,18 @@
   import Icon from './Icon.svelte';
   import Modal from './ui/Modal.svelte';
 
-  let { sessionId, shareUrl = '', live, onLive, onToast }: {
+  let { sessionId, name = '', shareUrl = '', live, onLive, onToast }: {
     /** The selected session. */
     sessionId: string;
+    /** Its name as Today shows it (the QR dialog's line, v2 design page 7). */
+    name?: string;
     /** The participant link when AdminToday has it (while live), else ''. */
     shareUrl?: string;
     /** The selected session is the live one. */
     live: boolean;
     /** Opens the Live display of the selected session in Results. */
     onLive: () => void;
-    onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
+    onToast: (message: string, kind?: 'info' | 'success' | 'error', detail?: string) => void;
   } = $props();
 
   let url = $state('');
@@ -36,7 +38,7 @@
 
   async function copyLink() {
     await copyText(await participantLink(), shareField);
-    onToast('Link copied', 'success');
+    onToast('Participant link copied', 'success', 'Ready to paste and share with guests.'); // (Prompt 52, v2 design page 6)
   }
 
   async function showQr() {
@@ -76,7 +78,9 @@
 {#if live}<button class="share__open" type="button" onclick={onLive}><Icon name="bar-chart" size={16} />Live display in Results</button>{/if}
 
 {#if showing}
-  <Modal eyebrow="Participant link" title="Scan to join" lead="Guests scan this code with their device's camera." width={440} testid="qr-dialog" onClose={() => { showing = false; }}>
+  <!-- (Prompt 52, v2 design page 7: "Participant QR code", the session under it, the guests' line above the code.) -->
+  <Modal eyebrow="Participant link" title="Participant QR code" lead={name} width={440} testid="qr-dialog" onClose={() => { showing = false; }}>
+    <p class="share__scan">Guests can scan this code with their phone camera to join.</p>
     {#if qr}<img class="share__qr" src={qr} alt="QR code for the participant link" />{:else}<p class="muted" role="status">Making the code…</p>{/if}
     <p class="share__url">{link}</p>
     {#snippet actions()}
@@ -139,6 +143,13 @@
     border: 1px solid var(--adm-line);
     border-radius: var(--adm-radius-sm);
     background: var(--adm-surface);
+  }
+
+  .share__scan {
+    margin: 0 0 var(--adm-s3);
+    color: var(--adm-text-2);
+    font-size: var(--adm-fs-small);
+    text-align: center;
   }
 
   .share__url {

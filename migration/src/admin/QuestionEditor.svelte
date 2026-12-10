@@ -371,7 +371,8 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape is a shortcut for Cancel; the buttons stay the way to do it) -->
 <section bind:this={editor} class="content-editor content-editor--inline" class:content-editor--framed={framed} {id} aria-labelledby={labelledBy} onkeydown={onKeydown}>
-  <h4 id={`${id}-heading`} class="content-editor__title" class:sr-only={framed}>{editing ? 'Edit question' : 'Add question'}{#if dirty}<span class="pill pill--in-progress" data-testid="question-status">Unsaved changes</span>{/if}</h4>
+  <!-- (Prompt 52: framed, the editor sits in the question drawer under its h2, so its own heading is an h3; axe's heading-order.) -->
+  <svelte:element this={framed ? 'h3' : 'h4'} id={`${id}-heading`} class="content-editor__title" class:sr-only={framed}>{editing ? 'Edit question' : 'Add question'}{#if dirty}<span class="pill pill--in-progress" data-testid="question-status">Unsaved changes</span>{/if}</svelte:element>
   <form class="editor-form" onsubmit={saveQuestion}>
     <!-- (Prompt 38: the basics first, the question, its type and its answers; the layout is folded under them, with a line of what it is now.) -->
     <label class="field"><span class="field__label">Question</span><textarea bind:this={field} class="input" rows="2" bind:value={prompt} oninput={() => { promptIsDefault = false; }} disabled={busy}></textarea></label>
