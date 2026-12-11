@@ -137,3 +137,15 @@ export function identityOf(access, { now = new Date(), clients = [], name: fallb
     seenKey: `pms.welcome.${hashOf(String(person.key ?? person.email ?? ''))}`,
   };
 }
+
+/**
+ * What "Copy role details" copies (Prompt 56, design page 4): the person, then one line a role as the card shows it. Nothing that is not on the card
+ * but the email, which the button copied before. @param {ReturnType<typeof identityOf>} identity @param {{ name?: string, email?: string } | null} person
+ */
+export function roleDetails(identity, person) {
+  const who = [person?.name, person?.email].filter(Boolean).join(', ');
+  const roles = identity.roles.length
+    ? identity.roles.map((role) => `${role.role}: ${role.covers}, ${role.until === 'No end date' ? role.until : `until ${role.until}`}`)
+    : [`${identity.role}: All clients`];
+  return [who, ...roles].filter(Boolean).join('\n');
+}

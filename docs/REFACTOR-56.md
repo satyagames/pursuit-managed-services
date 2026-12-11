@@ -318,3 +318,55 @@ Each has what will be done if there is no answer.
 download another, and has no WebKit or Firefox. The Chromium run above used the installed build through a browsers path set for the run (no file
 of the repository changed). So the long-task failure may be this machine's speed or the older build, not the code: it is a baseline failure to
 carry, not one to fix in this prompt, and it is checked again on the owner's machine. WebKit and Firefox runs are the owner's (Q14).
+
+## 11. The owner's answers (11 Dec 2026)
+
+- **Q3:** no "Send email"; the message is copied ("Copy message").
+- **Q5:** the confidence shift's number format is left alone. The designer's note, kept here for Phase 5: the design's "+12.5 pts" is the change in
+  the average (3.5 to 4.0 of 5) on a 0 to 100 scale, so half a point over the 4 steps of the scale; the code divides by the top of the scale, so
+  the same half point reads "+10%". The two differ in the rule, not only in the unit, and the code's rule stays (rule 8). "Moved to confident"
+  (1 to 3 before, 4 or 5 after), the Before and After bars and the Low sample tag in the note are what the code already counts.
+- **Q6:** the chart palette stays; only the frames change.
+- **Q4, Q7, Q8:** as proposed (Start date for Leadership over a period only; "Resumed 2×"; Download all makes the five files in turn).
+- **Q13:** the admin budget may rise by the measured amount.
+- Q1, Q2, Q9 to Q12 and Q14 were not answered: each goes as section 9 says "without an answer".
+
+## 12. Phase 1: the profile dropdown (the record)
+
+Built from page 4 on `migration/src/admin/IdentityChip.svelte`: the same labelled region, Escape, a press outside, focus back on the chip, and
+"What can I do?" opening it with the heading focused. Nothing new is read.
+
+**As drawn.** The chip sits on the bar with no edge of its own (the disc, the role line, a chevron that turns). The card is 384 px wide (360
+before; the design's is 386) with 20 px inside: the heading "Your access" drawn as the eyebrow; a 56 px disc with the chip's initials; the name;
+the role line in the primary; "Role assignments" over the roles in a box with a head band; "What you can do", the role's one line, and the lines
+each with a check mark; a rule; the primary button as wide as the card, with the copy icon; the ask line under it.
+
+**Words that changed** (the design's):
+
+| Was | Is |
+|---|---|
+| Until (the third column) | Expires |
+| Copy my details | Copy role details |
+| Copied your name and email. | Copied your role details. |
+| (a Super admin's line) Everything, including access, settings and deleting results | Full access, including managing access and settings, and deleting results |
+| (no heading over the roles) | Role assignments |
+
+The button now copies the name and email, then one line a role as the card shows it ("Producer: 1 client, until 13 Nov 2026"): `roleDetails` in
+`migration/src/lib/access/identity-words.js` (Q1, as proposed). The "no access" screen's own "Copy my details" is another screen, not drawn, and
+is unchanged.
+
+**Kept beyond the design:** "+1" for further roles and "Ends 12 Dec" in the chip; the days left beside an end date in the card; the site
+owner's line when there is no role row; the chip's 44 px height on the bar (the bar's tabs beside it are the design's size; the chip is the one
+control that opens from a phone's bar too).
+
+**Tests, failing first.** `scripts/migration-tests/identity-chip.spec.ts` asked for the avatar, the role line, the two headings, the heads Role,
+Covers, Expires, a Super admin's line, a primary button as wide as the card, what the clipboard holds, and 384 px: 7 of its 13 failed, then all
+passed. `scripts/test-access.js` holds `roleDetails` and the Super admin's line (it failed on the missing export first).
+`scripts/admin-today/rules.js` now also holds the card's three new pairs of colours to 4.5:1.
+
+**Found, not changed.** `scripts/test-identity-words.js` is kept out of `npm test` (`scripts/tests.manifest.json` says why) and two of its cases
+have failed since Prompt 54 gave an Admin "Edit the brand". They fail the same way before and after this phase.
+
+**Gates (Phase 1).** `npm test`: 2,895 tests, 2,894 pass, 0 fail, 1 skipped. `npm run check:svelte`: 601 files, 0 errors. `npm run test:bundle`:
+72 pass; participant 195,220 B (unchanged); admin 835,585 B (+670 B; 4,415 B of room, so no budget change yet). Chromium: the chip's spec with
+`a11y`, `keyboard`, `contrast`, `aria`, `reflow`, `admin-full-width`, `role-scoping` and `admin-wide`: 81 pass.
