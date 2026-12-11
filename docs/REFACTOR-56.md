@@ -312,4 +312,9 @@ Each has what will be done if there is no answer.
 | `npm run check:svelte` | 601 files, 0 errors, 0 warnings |
 | `npm run docs:check` | Clean; 37 unused exports, each in the baseline |
 | `npm run test:bundle` | 72 pass. Participant 195,220 B gzip; admin 834,915 B of 840,000 B; setup 927,559 B (no budget) |
-| `npm run test:a11y` | Chromium run in progress when this was committed; the result is in the next commit |
+| `npm run test:a11y` | Chromium only (see below): 121 specs, 120 pass, 1 fails before any change: `motion-perf.spec.ts`, "motion adds no long task (1 vs 0)", a timing measure of the participant page under a 4x slower CPU. It fails here three runs of three; every axe, keyboard, reflow and contrast spec passes |
+
+**The browsers on this machine.** The project's Playwright (1.64) asks for Chromium build 1248; the container holds build 1243 and may not
+download another, and has no WebKit or Firefox. The Chromium run above used the installed build through a browsers path set for the run (no file
+of the repository changed). So the long-task failure may be this machine's speed or the older build, not the code: it is a baseline failure to
+carry, not one to fix in this prompt, and it is checked again on the owner's machine. WebKit and Firefox runs are the owner's (Q14).
