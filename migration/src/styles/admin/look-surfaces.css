@@ -640,3 +640,9 @@ html:has(.adm-bar) {
 .rows--flat > .row {
   padding-inline: 0;
 }
+
+/* Prompt 56 (design pages 19, 20): a required field's star, in every panel and dialog, in the danger colour. The words "(required)" are beside it
+   for a screen reader; the star is never the only sign. */
+body.admin .field__star {
+  color: var(--adm-danger);
+}

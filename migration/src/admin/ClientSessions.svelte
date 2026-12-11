@@ -10,6 +10,7 @@
   // Prompt 52, Phase 4 (design pages 17 and 18): the list is the design's card of rows (Date & time on two lines, View activities, and Edit as a
   // column of its own, the owner's answer 6), and Add and Edit session are its drawer (admin/ui/Drawer.svelte), with the end time (optional,
   // after the start), the period the date falls in, and the team.
+  // Prompt 56, Phase 2 (the 11 Dec design, page 18): View activities and Edit share one column, headed Actions; Edit is the word alone.
   import { onMount, tick } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { focusHeading } from '../lib/common/focus.js';
@@ -233,7 +234,7 @@
     <div class="sessions__scroll">
       <table bind:this={sessionsList} class="sessions" data-testid="client-sessions">
         <caption class="sr-only">Sessions of {client.name}</caption>
-        <thead><tr><th scope="col">Date &amp; time</th><th scope="col">Title</th><th scope="col">Period</th><th scope="col">Status</th><th scope="col">Team</th>{#if onActivities}<th scope="col">Activities</th>{/if}{#if mayEdit}<th class="sessions__actions" scope="col"><span class="sr-only">Actions</span></th>{/if}</tr></thead>
+        <thead><tr><th scope="col">Date &amp; time</th><th scope="col">Title</th><th scope="col">Period</th><th scope="col">Status</th><th scope="col">Team</th>{#if onActivities || mayEdit}<th scope="col">Actions</th>{/if}</tr></thead>
         <tbody>
           {#each rows as row (row.session.id)}
             {@const mark = row.session.id === editingId ? 'Editing' : row.session.id === updated ? 'Just updated' : row.session.id === fresh ? 'Just added' : ''}
@@ -243,8 +244,11 @@
               <td class="sessions__period">{row.period || '—'}</td>
               <td><span class="chip" data-kind={row.stage === 'Live' ? 'live' : row.stage === 'Upcoming' ? 'upcoming' : row.stage === 'Ended' ? 'ended' : undefined}>{row.stage}</span></td>
               <td>{sessionTeamWords(assignments, users, row.session)}</td>
-              {#if onActivities}<td class="sessions__actions"><button class="btn btn--with-icon" type="button" aria-label="View activities of {row.when}" onclick={() => onActivities(row.session.id)}>View activities<Icon name="arrow-right" size={16} /></button></td>{/if}
-              {#if mayEdit}<td class="sessions__actions"><button class="btn btn--with-icon" type="button" aria-label="Edit session {row.when}" data-edit-session disabled={busy} onclick={() => void openEdit(row.session)}><Icon name="pencil" size={16} />Edit</button></td>{/if}
+              <!-- (Prompt 56, design page 18: one Actions cell, View activities then Edit, the word alone.) -->
+              {#if onActivities || mayEdit}<td><div class="sessions__actions">
+                {#if onActivities}<button class="btn btn--with-icon" type="button" aria-label="View activities of {row.when}" onclick={() => onActivities(row.session.id)}>View activities<Icon name="arrow-right" size={16} /></button>{/if}
+                {#if mayEdit}<button class="btn" type="button" aria-label="Edit session {row.when}" data-edit-session disabled={busy} onclick={() => void openEdit(row.session)}>Edit</button>{/if}
+              </div></td>{/if}
             </tr>
           {/each}
         </tbody>
@@ -433,12 +437,9 @@
   }
 
   .sessions__actions {
-    width: 1%;
+    display: flex;
+    gap: var(--adm-s2);
     white-space: nowrap;
-  }
-
-  .sessions__actions + .sessions__actions {
-    padding-inline-start: 0;
   }
 
   /* The drawer's form: two fields a row where the design pairs them, a value that cannot be typed in on the grey field. */

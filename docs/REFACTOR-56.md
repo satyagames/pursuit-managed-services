@@ -370,3 +370,31 @@ have failed since Prompt 54 gave an Admin "Edit the brand". They fail the same w
 **Gates (Phase 1).** `npm test`: 2,895 tests, 2,894 pass, 0 fail, 1 skipped. `npm run check:svelte`: 601 files, 0 errors. `npm run test:bundle`:
 72 pass; participant 195,220 B (unchanged); admin 835,585 B (+670 B; 4,415 B of room, so no budget change yet). Chromium: the chip's spec with
 `a11y`, `keyboard`, `contrast`, `aria`, `reflow`, `admin-full-width`, `role-scoping` and `admin-wide`: 81 pass.
+
+## 13. Phase 2: Sessions & team (the record)
+
+Pages 19 and 20 are pixel-identical to the v2 set's panels (section 2), so the panels were walked against them again and not rebuilt.
+
+**Built (page 18).** The sessions' last column is headed **Actions**, in words (it was a visible "Activities" and a column whose head was only
+read aloud). Its one cell holds "View activities →" and then "Edit", side by side, 8 px apart; Edit is the word alone, without the pencil. Its
+spoken name ("Edit session 5 Nov 2026..."), its mark for the focus coming back, and every rule of Edit session (Prompt 49: what cannot change
+when Live or Ended; an archived client is not edited) are as they were. With nothing to edit (an archived client, a person who may not edit) the
+column stays for View activities alone. In `migration/src/admin/ClientSessions.svelte`.
+
+**The star.** A required field's star was the danger colour in the team's and the client's panels only, each by a rule of its own. One rule in
+`migration/src/styles/admin/look-surfaces.css` now colours it in every panel and dialog (Add session, Add activity, Add guest too); the two
+scoped rules are gone.
+
+**Words that changed:** the column head "Activities" is gone and "Actions" is now seen as well as read. Nothing else.
+
+**The walk (pages 18 to 20, at 1,360 px).** The list, Add session and Add team member match. What the build draws beyond the design, each
+decided in Prompt 52 and kept: End time and the read-only Period's line in Add session (decision 2); the helper lines under Session title and
+Assigned team; the "Choose a person" list under the team search; "Email them about this" in Add team member.
+
+**Tests, failing first.** `scripts/migration-tests/client-sessions.spec.ts`: the six heads in order ending in Actions, both controls in the last
+cell on one line with View activities first, Edit without an icon, the stars in the danger colour, and an archived client's column with View
+activities alone. Two of its ten failed, then all passed. The existing Edit session and team tests are unchanged and green.
+
+**Gates (Phase 2).** `npm test`: 2,895 tests, 2,894 pass, 0 fail, 1 skipped. `npm run check:svelte`: 601 files, 0 errors. `npm run test:bundle`:
+72 pass; participant 195,220 B (unchanged); admin 835,419 B (166 B less than Phase 1). Chromium: `client-sessions`, `a11y`, `admin-explains`,
+`design-compare`, and the specs of the team, the clients, the workspace, guests and activities: 60 pass.

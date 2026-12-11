@@ -190,7 +190,20 @@ test.describe('a client\'s page: editing a session', () => {
     planned(fake, 'kroger-b', '14:00', 'Afternoon', 2, day);
     const served = await open(page, fake);
     await openKroger(page);
-    await expect(page.getByTestId('client-sessions').getByRole('columnheader', { name: 'Actions' })).toBeAttached();
+    // (Prompt 56, Phase 2; design page 18: one last column, headed Actions in words, with View activities and Edit side by side in its cell,
+    // View activities first; Edit is the word alone. There is no column named Activities any more.)
+    const heads = page.getByTestId('client-sessions').getByRole('columnheader');
+    await expect(heads).toHaveText(['Date & time', 'Title', 'Period', 'Status', 'Team', 'Actions']);
+    await expect(heads.last()).toBeVisible();
+    const cells = row(page, 'kroger-a').getByRole('cell');
+    await expect(cells).toHaveCount(6);
+    const view = cells.last().getByRole('button', { name: /^View activities of / });
+    const edit = cells.last().getByRole('button', { name: /^Edit session / });
+    await expect(edit).toHaveText('Edit');
+    await expect(edit.locator('svg')).toHaveCount(0);
+    const [viewBox, editBox] = [(await view.boundingBox())!, (await edit.boundingBox())!];
+    expect(viewBox.x + viewBox.width, 'View activities, then Edit').toBeLessThanOrEqual(editBox.x);
+    expect(Math.abs(viewBox.y - editBox.y), 'on one line').toBeLessThanOrEqual(1);
     const button = row(page, 'kroger-a').getByRole('button', { name: /^Edit session / });
     // (Prompt 52, D7: the admin follows the design's 36 px buttons; the participant page keeps 44 px.)
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(36);
@@ -198,6 +211,17 @@ test.describe('a client\'s page: editing a session', () => {
     // (Prompt 52, design page 9: the Edit session drawer, its first field focused.)
     const drawer = page.getByTestId('session-drawer');
     await expect(drawer.getByRole('heading', { name: 'Edit session', exact: true })).toBeVisible();
+    // (Prompt 56: a required field's star is the danger colour in this panel too, as in the team's and the client's.)
+    const colours = await drawer.evaluate((element) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--adm-danger)';
+      element.append(probe);
+      const danger = getComputedStyle(probe).color;
+      probe.remove();
+      return { danger, stars: [...element.querySelectorAll('.field__star')].map((star) => getComputedStyle(star).color) };
+    });
+    expect(colours.stars.length).toBeGreaterThanOrEqual(2);
+    for (const star of colours.stars) expect(star).toBe(colours.danger);
     await expect(page.getByLabel('Session title')).toBeFocused();
     await expect(page.getByLabel(/^Visit date/)).toHaveValue(day);
     await expect(page.getByLabel(/^Start time/)).toHaveValue('09:00');
@@ -309,5 +333,8 @@ test.describe('a client\'s page: editing a session', () => {
     await openWorkspace(page, 'Kroger'); // (Prompt 52: an archived client's row is in the list, its status Archived)
     await expect(page.getByText('Restore the client to edit its sessions.')).toBeVisible();
     await expect(page.getByRole('button', { name: /^Edit session / })).toHaveCount(0);
+    // (Prompt 56: with nothing to edit the Actions column stays, for View activities alone.)
+    await expect(page.getByTestId('client-sessions').getByRole('columnheader')).toHaveText(['Date & time', 'Title', 'Period', 'Status', 'Team', 'Actions']);
+    await expect(page.getByTestId('client-sessions').getByRole('row').nth(1).getByRole('cell').last().getByRole('button')).toHaveText(['View activities']);
   });
 });
