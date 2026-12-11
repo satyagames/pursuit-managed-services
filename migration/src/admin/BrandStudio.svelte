@@ -236,7 +236,7 @@
     onToast('Back to the saved look', 'info');
   }
 
-  /** The Reset button goes once the look is standard, so its focus moves to Copy brand beside it. */
+  /** The Reset button is off once the look is standard, so its focus moves to Copy brand beside it. */
   let copyButton: HTMLButtonElement | undefined = $state();
   async function resetToStandard() {
     draft = { ...resetColours(draft) };
@@ -409,6 +409,17 @@
         <p class="muted">Customize the participant experience and check it at each device size.</p>
       {/if}
     </div>
+    <!-- (Prompt 56, Phase 3; the 11 Dec design, pages 34 and 35: the three buttons in the section's head, outlined, in this order, with one line
+         under them. Reset is drawn on a standard look too, and is off there. "Started from" is not drawn: it is kept, under the line.) -->
+    <div class="brand__head-actions" role="group" aria-label="Colours" data-testid="brand-head-actions">
+      <div class="brand__buttons">
+        {#if !applyOnly && (custom || !template)}<button class="btn" type="button" onclick={resetToStandard} disabled={busy || !custom} aria-describedby={template ? undefined : 'brand-head-line'}>Reset to standard blue</button>{/if}
+        {#if !template}<button class="btn" type="button" bind:this={copyButton} onclick={() => { copying = true; }} disabled={busy}>Copy brand from another client</button>{/if}
+        {#if mayUse}<button class="btn" type="button" bind:this={useButton} onclick={() => { using = true; }} disabled={busy} data-testid="use-template-button">{useButtonLabel(draft.source)}</button>{/if}
+      </div>
+      {#if !template}<p id="brand-head-line" class="muted small" data-testid="brand-head-line">{footNote({ custom })}</p>{/if}
+      {#if started}<p class="small brand__started" data-testid="started-from">{started}</p>{/if}
+    </div>
   </header>
 
   <!-- (Prompt 52, Phase 6, design pages 33 to 36: one card on the left with Assets and Appearance, the preview card on the right; Save and Revert
@@ -479,21 +490,15 @@
         </section>
         </fieldset>
 
-        <div class="brand__actions" role="group" aria-label="Colours">
-          <div class="brand__buttons">
-            {#if custom && !applyOnly}<button class="btn" type="button" onclick={resetToStandard} disabled={busy}>Reset to standard blue</button>{/if}
-            {#if mayUse}<button class="btn" type="button" bind:this={useButton} onclick={() => { using = true; }} disabled={busy} data-testid="use-template-button">{useButtonLabel(draft.source)}</button>{/if}
-            {#if !template}<button class="btn" type="button" bind:this={copyButton} onclick={() => { copying = true; }} disabled={busy}>Copy brand from another client...</button>{/if}
-          </div>
-          {#if started}<p class="small brand__started" data-testid="started-from">{started}</p>{/if}
+        {#if (template && problems.length) || error || justSaved}
+        <div class="brand__actions">
           {#if template}
             {#each problems as problem (problem)}<p class="error" data-testid="template-problem">{problem}</p>{/each}
-          {:else}
-            <p class="muted small">{footNote({ custom })}</p>
           {/if}
           {#if error}<p class="error" role="alert">{error}</p>{/if}
           {#if justSaved}<p class="notice" role="status" data-testid="saved-note">{OPEN_PAGES_NOTE}</p>{/if}
         </div>
+        {/if}
       </div>
     </div>
     <!-- (Prompt 52, Phase 8: the preview alone in the sticky column, so it stays in view beside the long Appearance part; the real-iPad card
@@ -566,6 +571,22 @@
 
   .brand__head--embedded {
     grid-template-columns: 1fr auto;
+  }
+
+  .brand__head-actions {
+    display: grid;
+    justify-items: end;
+    gap: var(--adm-s2);
+    min-width: 0;
+    text-align: right;
+  }
+
+  .brand__head-actions p {
+    margin: 0;
+  }
+
+  .brand__head-actions .brand__buttons {
+    justify-content: flex-end;
   }
 
   .brand__title h2,
@@ -716,6 +737,15 @@
 
     .brand__head {
       grid-template-columns: 1fr;
+    }
+
+    .brand__head-actions {
+      justify-items: start;
+      text-align: left;
+    }
+
+    .brand__head-actions .brand__buttons {
+      justify-content: flex-start;
     }
   }
 </style>

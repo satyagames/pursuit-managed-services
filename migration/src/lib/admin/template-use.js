@@ -12,7 +12,7 @@ export const openingIndustry = (industry) => (INDUSTRIES.includes(industry) ? in
 export const isCurrent = (template, source) => Boolean(source) && source.templateId === template.id;
 
 /** The words of the button that opens the dialog. @param {unknown} source The draft's note of its template, if it has one. */
-export const useButtonLabel = (source) => (source ? 'Change template...' : 'Use an industry template...');
+export const useButtonLabel = (source) => (source ? 'Change template' : 'Use industry template');
 
 /**
  * The line that says where a client's look started: the template's name and industry as they were when it was used (a template renamed or

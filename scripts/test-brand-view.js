@@ -32,9 +32,10 @@ describe('Brand customization (Prompt 52, Phase 6)', () => {
     assert.deepEqual(assetLines(slotSpec('background')), { spec: '1536 × 2048 px · 3:4 tall', limit: 'Up to 350 KB' });
   });
 
+  // (Prompt 56, Phase 3: the 11 Dec design's words, pages 34 and 35.)
   it('the line under the buttons: what Reset does once there is a look to reset, else what Copy brings', () => {
-    assert.equal(footNote({ custom: true }), 'Standard blue is #045BCC. Resetting changes the colours and the logo plate, not the pictures.');
-    assert.equal(footNote({ custom: false }), 'Copy another client’s colours and logo plate instead of choosing them here. Pictures are not copied.');
+    assert.equal(footNote({ custom: true }), 'Standard blue is #045BCC. Resetting changes colors and the logo plate, not images.');
+    assert.equal(footNote({ custom: false }), 'Copy an existing brand instead of uploading assets one at a time.');
   });
 
   it('a colour is named when it is a preset', () => {

@@ -68,7 +68,7 @@ test.describe('the Templates tab', () => {
     await expect(page.getByTestId('template-industry')).toHaveValue(CONSUMER);
     await expect(page.getByTestId('template-problem')).toHaveText('Give the template a name.');
     await expect(page.getByRole('button', { name: 'Save template' })).toBeDisabled();
-    await expect(page.getByText('Copy brand from another client...')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Copy brand from another client' })).toHaveCount(0);
     await expect(page.locator('.asset-row')).toHaveCount(1); // (the background alone: no logo, no welcome picture)
     await expect(page.frameLocator('iframe[data-device]').getByText('Welcome to the Sample client experience.')).toBeVisible(); // (a neutral name: no client's)
     await page.getByTestId('template-name').fill('Second look');

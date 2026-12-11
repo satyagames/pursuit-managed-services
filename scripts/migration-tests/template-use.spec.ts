@@ -65,11 +65,14 @@ test.describe('using an industry template', () => {
     await expect(page.locator('.asset-row input[type="file"]').first()).toBeDisabled();
     await brandPart(page, 'Appearance');
     await expect(page.getByLabel('Primary', { exact: true })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Copy brand from another client...' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Copy brand from another client' })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Save brand' })).toBeDisabled();
     await expect(page.getByTestId('started-from')).toHaveCount(0);
+    // (Prompt 56, Phase 3; design page 35: the buttons are in the section's head. A Producer has the two that copy, in the design's order, and no Reset.)
+    await expect(page.getByTestId('brand-head-actions').getByRole('button')).toHaveText(['Copy brand from another client', 'Use industry template']);
+    await expect(page.getByTestId('brand-head-actions').getByRole('button', { name: 'Use industry template' })).toBeEnabled();
 
-    await page.getByRole('button', { name: 'Use an industry template...' }).click();
+    await page.getByRole('button', { name: 'Use industry template' }).click();
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page).getByRole('button', { name: 'Consumer', exact: true })).toHaveAttribute('aria-pressed', 'true'); // (Kroger has no industry: the first)
     await expect(dialog(page).locator('.use__card')).toHaveCount(3);
@@ -84,7 +87,8 @@ test.describe('using an industry template', () => {
     await expect(page.getByText('Template applied. Save to keep it.')).toBeVisible();
     expect(fake.item('clients', 'c-kroger').ThemeVersion ?? 0, 'nothing is saved until Save').toBe(before.version);
     await expect(page.getByTestId('started-from')).toHaveText('Started from: Fresh Green (Consumer)');
-    await expect(page.getByRole('button', { name: 'Change template...' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Change template' })).toBeVisible();
+    await expect(page.getByTestId('brand-head-actions').getByTestId('started-from'), 'kept beyond the design, under the head\'s line').toBeVisible();
 
     await page.getByRole('button', { name: 'Save brand' }).click();
     await expect(page.getByTestId('brand-status')).toHaveText('All changes saved');
@@ -115,11 +119,11 @@ test.describe('using an industry template', () => {
     await page.reload(); // (the address keeps the client and its Brand view)
     await expect(page.locator('#brand-title')).toHaveText('Brand customization');
     await expect(page.getByTestId('started-from')).toHaveText('Started from: Fresh Green (Consumer)');
-    await page.getByRole('button', { name: 'Change template...' }).click();
+    await page.getByRole('button', { name: 'Change template' }).click();
     await expect(dialog(page).getByTestId('use-started')).toHaveText('Started from: Fresh Green (Consumer)');
     await expect(dialog(page).getByTestId('use-fresh-green')).toContainText('Current');
     await dialog(page).getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.getByRole('button', { name: 'Change template...' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Change template' })).toBeFocused();
   });
 
   test('a look with a picture: the client gets a copy of it as a new file, and the template\'s file stays', async ({ page }) => {
@@ -139,7 +143,7 @@ test.describe('using an industry template', () => {
     await page.goto(`${pageUrl('admin.html')}#clients`);
     await page.reload();
     await openBrand(page, 'Kroger');
-    await page.getByRole('button', { name: 'Use an industry template...' }).click();
+    await page.getByRole('button', { name: 'Use industry template' }).click();
     await expect(dialog(page).getByRole('button', { name: 'Financial Services', exact: true })).toHaveAttribute('aria-pressed', 'true'); // (the client's own industry)
     await dialog(page).getByRole('button', { name: 'Consumer', exact: true }).click();
     await expect(dialog(page).getByTestId('use-empty')).toHaveText('No options yet for Consumer. Choose another industry.');
@@ -174,12 +178,16 @@ test.describe('using an industry template', () => {
     const fake = await site(me('mohammadahussain', 'Hussain, Mohammad Afrid'), 'Designer', { ClientId: 'c-kroger' }, { starters: false });
     await openKrogerBrand(page, fake);
     await expect(page.getByTestId('apply-only')).toHaveCount(0); // (a Designer edits by hand as well)
-    await page.getByRole('button', { name: 'Use an industry template...' }).click();
+    // (Prompt 56, Phase 3; design pages 34 and 35: a Designer has all three in the head, in the design's order; Reset is off on a standard look.)
+    await expect(page.getByTestId('brand-head-actions').getByRole('button')).toHaveText(['Reset to standard blue', 'Copy brand from another client', 'Use industry template']);
+    await expect(page.getByRole('button', { name: 'Reset to standard blue' })).toBeDisabled();
+    await expect(page.getByTestId('brand-head-line')).toHaveText('Copy an existing brand instead of uploading assets one at a time.');
+    await page.getByRole('button', { name: 'Use industry template' }).click();
     await expect(dialog(page).getByTestId('use-none')).toHaveText('There are no templates yet. A Super admin or an Admin adds them on the Templates tab.');
     await expect(dialog(page).getByRole('button', { name: 'Use this look' })).toBeDisabled();
     await dialog(page).getByRole('button', { name: 'Cancel' }).click();
     fake.failNext({ status: 500, times: Infinity, when: (entry: { path: string }) => /BrandTemplates/.test(decodeURIComponent(entry.path)) });
-    await page.getByRole('button', { name: 'Use an industry template...' }).click();
+    await page.getByRole('button', { name: 'Use industry template' }).click();
     await expect(dialog(page).getByRole('alert')).toBeVisible();
     await expect(dialog(page).locator('.use__card')).toHaveCount(0);
   });
@@ -192,14 +200,14 @@ test.describe('using an industry template', () => {
       await ds.createBrandTemplate(starterTemplate(FRESH, 2));
     });
     await openKrogerBrand(page, fake);
-    await page.getByRole('button', { name: 'Use an industry template...' }).click();
+    await page.getByRole('button', { name: 'Use industry template' }).click();
     await dialog(page).getByTestId('use-fresh-green').click();
     await dialog(page).getByRole('button', { name: 'Use this look' }).click();
     await page.getByRole('button', { name: 'Save brand' }).click();
     await expect(page.getByTestId('brand-status')).toHaveText('All changes saved');
     const own = themeOf(fake, 'c-kroger').assets.background as string;
 
-    await page.getByRole('button', { name: 'Change template...' }).click();
+    await page.getByRole('button', { name: 'Change template' }).click();
     await dialog(page).getByTestId('use-plain').click();
     await expect(dialog(page).getByTestId('use-keeps')).toHaveText('This look has no background picture, so Kroger\'s own background stays.');
     await dialog(page).getByRole('button', { name: 'Use this look' }).click();
@@ -208,12 +216,12 @@ test.describe('using an industry template', () => {
     expect([themeOf(fake, 'c-kroger').primary, themeOf(fake, 'c-kroger').assets.background]).toEqual(['#14634A', own]);
     await expect(page.getByTestId('started-from')).toHaveText('Started from: Plain (Consumer)');
 
-    await page.getByRole('button', { name: 'Change template...' }).click();
+    await page.getByRole('button', { name: 'Change template' }).click();
     await dialog(page).getByTestId('use-fresh-green').click();
     await dialog(page).getByRole('button', { name: 'Use this look' }).click();
     await page.getByRole('button', { name: 'Save brand' }).click();
     await expect(page.getByTestId('brand-status')).toHaveText('All changes saved');
-    await page.getByRole('button', { name: 'Change template...' }).click();
+    await page.getByRole('button', { name: 'Change template' }).click();
     await dialog(page).getByTestId('use-plain').click();
     await dialog(page).getByRole('checkbox', { name: /Replace background/ }).check();
     await dialog(page).getByRole('button', { name: 'Use this look' }).click();

@@ -398,3 +398,50 @@ activities alone. Two of its ten failed, then all passed. The existing Edit sess
 **Gates (Phase 2).** `npm test`: 2,895 tests, 2,894 pass, 0 fail, 1 skipped. `npm run check:svelte`: 601 files, 0 errors. `npm run test:bundle`:
 72 pass; participant 195,220 B (unchanged); admin 835,419 B (166 B less than Phase 1). Chromium: `client-sessions`, `a11y`, `admin-explains`,
 `design-compare`, and the specs of the team, the clients, the workspace, guests and activities: 60 pass.
+
+## 14. Phase 3: the Brand customization head (the record)
+
+**Built (pages 34 and 35), in `migration/src/admin/BrandStudio.svelte`.** The three buttons left the foot of the editor card for the section's
+head, on the right, outlined, in the design's order: Reset to standard blue, Copy brand from another client, Use industry template. Under them,
+right-aligned, is one small line; under that, the "Started from: ..." note when the look came from a template. Below the width where the head
+becomes one column they sit under the title, to the left. Every behaviour is as it was: what Reset changes, what Copy copies (the background
+too), the template dialog, where the focus goes back to, who may press which.
+
+- **Reset on a standard look** was absent; it is now drawn and off, as page 34 draws it, and is described by the line under it. After a reset
+  the focus still moves to Copy brand.
+- **A Producer** has the two that copy, in the same order, and no Reset; the rest is read only, as before. A Designer and an Admin have all three.
+- **The template editor** (not drawn) keeps Reset alone in its head, only while its look is not the standard one, as before.
+- The editor card's foot now shows only when it has something to say (a save that failed, the note after a save, a template's problems).
+
+**Words that changed** (the design's):
+
+| Was | Is |
+|---|---|
+| Use an industry template... | Use industry template |
+| Change template... (kept beyond the design) | Change template |
+| Copy brand from another client... | Copy brand from another client |
+| Standard blue is #045BCC. Resetting changes the colours and the logo plate, not the pictures. | Standard blue is #045BCC. Resetting changes colors and the logo plate, not images. |
+| Copy another client's colours and logo plate instead of choosing them here. Pictures are not copied. | Copy an existing brand instead of uploading assets one at a time. |
+
+**Kept beyond the design:** "Change template" once a look has started from one; the "Started from" note; a Producer's view.
+
+**Tests, failing first.** `scripts/test-brand-view.js` and `scripts/test-template-use.js` (the line's and the buttons' words: 2 failed, then
+passed). `brand-studio.spec.ts`: the buttons in the head in order, none primary, the line, Reset off after a reset and described by the line,
+the focus on Copy brand. `template-use.spec.ts`: a Producer's two, a Designer's three with Reset off on a standard look, "Started from" in the
+head. The specs' button names follow the new words.
+
+**Two tests amended, and why.**
+1. `scripts/brand-studio-markup.html`, the recorded markup of the screen, was recorded again (`PMS_RECORD_MARKUP=1`): it failed, as it should,
+   on the buttons' new place and words, and on nothing else.
+2. `content-brand.spec.ts`, "the bar covers neither a question's Save nor Brand's preview": it scrolled a fixed 900 px and looked for the preview
+   still under the bar. With the buttons gone from its foot the editor is about 130 px shorter, so on the 1,366 by 768 screen 900 px now passes
+   the end of the editor, where the preview rightly leaves with its row. The test now scrolls to the last place the preview has room to stay
+   beside the editor (900 px at most, and more than 300), and holds the same claim there. It passed before the change and fails after it
+   without this; the sticky rule itself is untouched.
+
+**The walk (pages 34 to 37).** The head matches. The bottom bar, the Assets and Appearance tabs, the preview's tabs and "Read-only" were
+compared and are as Prompt 52 left them; no difference found.
+
+**Gates (Phase 3).** `npm test`: 2,895 tests, 2,894 pass, 0 fail, 1 skipped. `npm run check:svelte`: 601 files, 0 errors. `npm run test:bundle`:
+72 pass; participant 195,220 B (unchanged); admin 835,552 B (+133 B; 4,448 B of room). Chromium: `brand-studio`, `template-use`, `templates`,
+`role-scoping`, `brand-smoke`, `content-brand`, `design-compare` and `a11y`: 86 pass. No request baseline moved.
