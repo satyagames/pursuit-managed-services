@@ -66,18 +66,18 @@ test.describe('the People screens', () => {
     await expect(page).toHaveURL(/#users\?page=2$/);
     await expect(page.getByRole('button', { name: 'Next' })).toHaveAttribute('aria-disabled', 'true');
     await axe(page, 'People, the second page');
-    await page.getByLabel('Search people').fill('mathur');
+    await page.getByLabel('Search', { exact: true }).fill('mathur');
     await expect(page.getByTestId('user-row')).toHaveCount(1);
-    await page.getByLabel('Search people').fill('');
+    await page.getByLabel('Search', { exact: true }).fill('');
     await expect(page.getByTestId('user-row')).toHaveCount(5); // (a search goes back to the first page)
     await expect(page).toHaveURL(/#users$/);
     await page.getByRole('button', { name: 'Producers' }).click();
     await expect(page.getByTestId('user-row')).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Producers' })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'All', exact: true }).click();
-    await page.getByLabel('Search people').fill('MILDER');
+    await page.getByLabel('Search', { exact: true }).fill('MILDER');
     await expect(page.getByTestId('users-count')).toContainText('No people match');
-    await page.getByLabel('Search people').fill('mathur');
+    await page.getByLabel('Search', { exact: true }).fill('mathur');
     await expect(page.getByTestId('user-row')).toHaveCount(1);
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Kroger' });
@@ -109,7 +109,7 @@ test.describe('the People screens', () => {
     // (Aedla is there already: adding says so and opens them.)
     await page.getByRole('button', { name: 'Add user', exact: true }).last().click();
     await expect(page.getByRole('heading', { name: 'Aedla, Rajeshwar' })).toBeVisible();
-    await page.getByRole('button', { name: 'Back to people' }).click();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
     await page.getByRole('button', { name: 'Add user' }).click();
     await page.getByRole('combobox', { name: 'Name or email' }).pressSequentially('bmilder');
     await expect(page.getByRole('listbox', { name: 'People found' }).getByRole('option')).toHaveCount(1);
@@ -122,7 +122,7 @@ test.describe('the People screens', () => {
     // (Prompt 38: the list's header has a Give access of its own; this is the one on the person's page.)
     await page.getByRole('region', { name: 'Milder, Brian' }).getByRole('button', { name: 'Give access' }).click();
     const give = page.getByRole('dialog');
-    await give.getByRole('combobox', { name: /^Role/ }).selectOption('Leadership');
+    await give.getByRole('radio', { name: 'Leadership' }).check(); // (Prompt 56: the roles are the design's segments, real radios)
     await give.getByRole('combobox', { name: /^Client/ }).selectOption({ label: 'Kroger' });
     await axe(page, 'Give access');
     await give.getByRole('button', { name: 'Give access' }).click();
@@ -131,7 +131,7 @@ test.describe('the People screens', () => {
     await expect(page.getByTestId('history')).toContainText('Added from the directory');
     // (Prompt 27: a Super admin is handed on to the group's page; the page reads nothing for it until the button is pressed.)
     await expect(page.getByTestId('site-handoff')).toContainText('PMS leadership');
-    await expect(page.getByRole('button', { name: 'Open site groups: PMS leadership' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy email and open group' })).toBeVisible();
   });
 
   test('Remove says what they lose, and a Super admin cannot remove their own roles or the last Super admin', async ({ page }) => {
@@ -147,11 +147,11 @@ test.describe('the People screens', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('access-row')).toHaveCount(1);
     await page.getByRole('button', { name: /^Remove Producer/ }).click();
-    await page.getByRole('button', { name: 'Remove', exact: true }).last().click();
+    await page.getByRole('button', { name: 'Remove access', exact: true }).click();
     await expect(page.getByTestId('no-access-rows')).toBeVisible();
     expect(fake.item('roleassignments', `${mail('raedla')}|Producer|client|c-kroger`)).toBeUndefined();
-    await page.getByRole('button', { name: 'Back to people' }).click();
-    await page.getByLabel('Search people').fill('Satyadev'); // (on the second page: Prompt 26)
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByLabel('Search', { exact: true }).fill('Satyadev'); // (on the second page: Prompt 26)
     await page.getByRole('button', { name: 'Open Satyadev, Vedala Venkata' }).click();
     await expect(page.getByTestId('own-note')).toBeVisible();
     await expect(page.getByRole('button', { name: /Remove Super admin/ })).toHaveCount(0);
@@ -182,8 +182,8 @@ test.describe('the People screens', () => {
     await expect(page.getByRole('button', { name: 'Give access' })).toBeVisible();
     // (Prompt 33: the roles for all clients are switches, each disabled with this reason beside it.)
     await expect(page.getByText('Only a Super admin can give or remove roles for all clients.')).toHaveCount(2);
-    await page.getByRole('button', { name: 'Back to people' }).click();
-    await page.getByLabel('Search people').fill('Satyadev'); // (on the second page: Prompt 26)
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByLabel('Search', { exact: true }).fill('Satyadev'); // (on the second page: Prompt 26)
     await page.getByRole('button', { name: 'Open Satyadev, Vedala Venkata' }).click();
     await expect(page.getByRole('button', { name: /Remove Super admin/ })).toHaveCount(0);
     await page.goto('about:blank');
@@ -204,17 +204,22 @@ test.describe('the People screens', () => {
     const before = fake.requests.length;
     await page.getByRole('button', { name: 'History of changes' }).click();
     await expect(page.getByRole('heading', { name: 'History of changes' })).toBeFocused();
-    await expect(page.getByTestId('audit-lines').getByRole('listitem')).toHaveCount(3);
-    await expect(page.getByTestId('audit-lines').getByRole('listitem').first()).toContainText('Turned off: Gone, Leaver');
+    // (Prompt 56: the Dec 11 design, page 75, draws History of changes as a dialog over People, each change a row of four cells: when, who
+    // changed it, the person, the change. It took People's place, a list of lines, with Back to people.)
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByTestId('audit-lines').getByRole('row')).toHaveCount(3);
+    await expect(page.getByTestId('audit-lines').getByRole('row').first()).toContainText('Turned off');
+    await expect(page.getByTestId('audit-lines').getByRole('row').first()).toContainText('Gone, Leaver');
     await axe(page, 'History of changes');
     await page.locator('summary', { hasText: /^Filters/ }).click(); // (Prompt 38: the filters are folded, with a line of what they are)
     await page.getByLabel('What was done').selectOption({ label: 'Access given' });
-    await expect(page.getByTestId('audit-lines').getByRole('listitem')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page.getByTestId('audit-lines').getByRole('row')).toHaveCount(1);
+    await page.getByRole('dialog').getByRole('button', { name: 'Clear filters' }).click(); // (People, behind the dialog, has its own)
     await expect(page.getByLabel('Person'), 'clearing the filters leaves their fold open').toBeVisible();
     await page.getByLabel('Person').fill('aedla');
-    await expect(page.getByTestId('audit-lines').getByRole('listitem')).toHaveCount(2);
-    await page.getByRole('button', { name: 'Back to people' }).click();
+    await expect(page.getByTestId('audit-lines').getByRole('row')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'People' })).toBeVisible();
     expect(served.unexpected).toEqual([]);
     expect(fake.requests.slice(before).filter((request: { method: string }) => request.method !== 'GET')).toEqual([]); // (read only)

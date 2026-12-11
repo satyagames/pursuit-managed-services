@@ -127,40 +127,39 @@ test('People: Super admin and Admin are switches that grant at once, and turning
 
   await switchOf(page, 'Admin').click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('heading')).toHaveText('Remove Admin from Mathur, Pulkit?');
-  await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(dialog.getByRole('heading')).toHaveText('Remove Admin access?');
+  await dialog.getByRole('button', { name: 'Remove access', exact: true }).click();
   await expect(switchOf(page, 'Admin')).toHaveAttribute('aria-checked', 'false');
   expect(rolesOf(built, 'pulmathur@deloitte.com')).toEqual(['Super admin']);
 });
 
 test('People: a guarded switch is disabled with its reason beside it, never hidden', async ({ page }) => {
   await open(page, await site(), 'users');
-  await page.getByLabel('Search people').fill('Satyadev');
+  await page.getByLabel('Search', { exact: true }).fill('Satyadev');
   await page.getByRole('button', { name: 'Open Satyadev, Vedala Venkata' }).click();
   await expect(switchOf(page, 'Super admin')).toBeDisabled();
-  await expect(switchOf(page, 'Super admin')).toHaveAccessibleDescription('You cannot change your own roles.');
+  await expect(switchOf(page, 'Super admin')).toHaveAccessibleDescription('Your own roles are read-only.');
   // An Admin sees a Super admin's switches, disabled, with the reason.
   const admin = { ...ME, Title: 'Mathur, Pulkit', Email: 'pulmathur@deloitte.com', LoginName: 'i:0#.f|membership|pulmathur@deloitte.com' };
   await open(page, await site({ me: admin }), 'users');
-  await page.getByLabel('Search people').fill('Satyadev');
+  await page.getByLabel('Search', { exact: true }).fill('Satyadev');
   await page.getByRole('button', { name: 'Open Satyadev, Vedala Venkata' }).click();
   await expect(switchOf(page, 'Super admin')).toBeDisabled();
   await expect(switchOf(page, 'Super admin')).toHaveAccessibleDescription('Only a Super admin can give or remove roles for all clients.');
 });
 
-test('People and Clients: removing a client role is the round red minus, named for the role, client and person, with a tooltip, and still asks', async ({ page }) => {
+test('People and Clients: removing a client role is the red Remove button, named for the role, client and person, and still asks', async ({ page }) => {
   await open(page, await site(), 'users');
   await page.getByRole('button', { name: 'Open Hussain, Mohammad Afrid' }).click();
   const minus = page.getByRole('button', { name: 'Remove Designer for Kroger from Hussain, Mohammad Afrid' });
   await expect(minus.locator('svg[data-icon="minus-circle"]')).toHaveCount(1);
+  // (Prompt 56, the Dec 11 design, page 65: on a person's page the remove is the red-outlined button with its word, "Remove", at the design's
+  // 36 px, as a client's Team has had since Prompt 45. It was a round 44 px icon with a tooltip; a worded button needs none.)
+  await expect(minus).toHaveText(/Remove/);
   const box = (await minus.boundingBox())!;
-  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
-  await minus.hover();
-  await expect(page.getByRole('tooltip', { includeHidden: true }).filter({ hasText: 'Remove' }).first()).toBeVisible();
-  await minus.focus();
-  await expect(page.getByRole('tooltip', { includeHidden: true }).filter({ hasText: 'Remove' }).first()).toBeVisible();
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(36);
   await minus.click();
-  await expect(page.getByRole('dialog')).toContainText('Remove Designer from Hussain, Mohammad Afrid?');
+  await expect(page.getByRole('dialog')).toContainText('Remove Designer access?');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
   await open(page, await site(), 'clients');

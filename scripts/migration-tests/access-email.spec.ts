@@ -40,7 +40,7 @@ async function open(page: Page, fake: Fake) {
 
 const person = async (page: Page, name: string) => {
   await page.getByRole('tab', { name: 'People', exact: true }).click();
-  await page.getByLabel('Search people').fill(name.split(',')[0]);
+  await page.getByLabel('Search', { exact: true }).fill(name.split(',')[0]);
   await page.getByRole('button', { name: `Open ${name}` }).click();
   await expect(page.getByRole('heading', { name })).toBeFocused();
 };
@@ -80,7 +80,7 @@ test.describe('Email them about this', () => {
     // Ticked: the same requests, and the message only once the change has saved.
     await page.getByRole('region', { name: 'Milder, Brian' }).getByRole('button', { name: 'Give access' }).click();
     dialog = page.getByRole('dialog');
-    await dialog.getByRole('combobox', { name: /^Role/ }).selectOption('Leadership');
+    await dialog.getByRole('radio', { name: 'Leadership' }).check();
     await dialog.getByRole('combobox', { name: /^Client/ }).selectOption({ label: 'Kroger' });
     await dialog.getByRole('checkbox', { name: 'Email them about this' }).check();
     await expect(page.getByTestId('email-panel')).toHaveCount(0); // (not before the save)
@@ -125,7 +125,7 @@ test.describe('Email them about this', () => {
     await expect(dialog.getByRole('checkbox', { name: 'Email them about this' })).not.toBeChecked();
     await dialog.getByRole('checkbox', { name: 'Email them about this' }).check();
     await axe(page, 'Remove, with the box');
-    await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Remove access', exact: true }).click();
     const panel = page.getByTestId('email-panel');
     await expect(panel.getByRole('textbox')).toHaveValue(/Your Producer role for Kroger on .* has been removed\./);
     await expect(panel.getByRole('textbox')).not.toHaveValue(/https?:/);

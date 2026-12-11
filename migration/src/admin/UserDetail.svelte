@@ -3,6 +3,9 @@
   // access they have to clients and sessions with Give access and Remove (the confirmation says what they lose), and their history from the audit
   // list. Every change goes through lib/access/people-ops.js and grants.js, so the guards of the data layer hold here too; a refusal is shown in
   // words. The rows are the list's: after a change the screen above reads them again.
+  // Prompt 56 (design pages 65 and 76 to 83): a column of cards. The head's card holds the way back, the name, the pill, Turn access off or on,
+  // the email and SharePoint site access; then the email box, the roles for all clients (three switches: the third is the extra, and waits for
+  // Admin), the access to clients and sessions, and the history.
   import { onMount } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { focusHeading } from '../lib/common/focus.js';
@@ -18,7 +21,6 @@
   import EmailPanel from './EmailPanel.svelte';
   import { MANAGED_GROUPS, desiredGroups, groupIds } from '../lib/access/site-access.js';
   import Icon from './Icon.svelte';
-  import IconButton from './IconButton.svelte';
   import Breadcrumb from './ui/Breadcrumb.svelte';
   import Fold from './ui/Fold.svelte';
   import RoleSwitch from './RoleSwitch.svelte';
@@ -77,7 +79,7 @@
   $effect(() => {
     if (confirm?.kind !== 'disable' || !mayGlobal) { offGroups = ''; return; }
     const keys = desiredGroups({ id: person.key, status: 'Active' }, assignments);
-    void groupIds(dataService).then((ids: any) => { offGroups = ids?.sync && keys.length ? ` This also removes them from ${keys.map((key) => ids[key]?.title ?? MANAGED_GROUPS[key]).join(' and ')}.` : ''; });
+    void groupIds(dataService).then((ids: any) => { offGroups = ids?.sync && keys.length ? `This also removes them from ${keys.map((key) => ids[key]?.title ?? MANAGED_GROUPS[key]).join(' and ')}.` : ''; });
   });
   const mayGive = $derived(can(access, 'team.assign', {}));
   const today = new Date().toISOString().slice(0, 10);
@@ -85,11 +87,15 @@
   const names = $derived(Object.fromEntries(users.map((user) => [user.id, user.fullName || user.email || user.id])));
   const mayRemove = (row: any) => revokeProblem(access, row, assignments) === null;
   /** (Prompt 33) Why a role-for-all-clients switch cannot move, in the guards' own words (lib/access/grants.js); '' when it can. */
-  const switchWhy = (row: any) => (own ? 'You cannot change your own roles.'
+  const switchWhy = (row: any) => (own ? 'Your own roles are read-only.'
     : !mayGlobal ? 'Only a Super admin can give or remove roles for all clients.'
     : row ? (revokeProblem(access, row, assignments) ?? '') : '');
   /** Turning a role for all clients on gives it at once; turning it off asks first, as Remove did. */
   const flip = (row: any, give: () => Promise<void>) => (row ? ask({ kind: 'remove', assignment: row }) : void give());
+  /** The extra that lets an Admin add people: the third switch. It moves only while Admin is on, for a Super admin, and never on your own page. */
+  const extraOn = $derived(Boolean(adminRow) && String(adminRow.extras ?? '').includes('users.manage'));
+  /** What a confirmation is about, as the design's grey box says it: the role and where. */
+  const whatOf = (row: any) => `${row.role} · ${reachWords({ ...row, validUntil: null }, at)}`;
   const historySummary = $derived(history === null ? (historyError ? 'could not be read' : 'reading') : history.length === 0 ? 'none yet'
     : `${history.length} ${history.length === 1 ? 'entry' : 'entries'}, latest ${history[0].day}`);
 
@@ -143,69 +149,71 @@
   }, status === 'Disabled' ? mailFor(confirmEmail, 'off') : mailFor(pageEmail, 'on', mine.filter((row) => !ended(row))));
 </script>
 
-<section class="panel" aria-labelledby="user-heading" aria-busy={busy}>
-  <Breadcrumb parts={[{ label: 'People', onclick: onBack }, { label: person.name }]} />
-  <button class="btn btn--back" type="button" onclick={onBack}><Icon name="arrow-left" /> Back to people</button>
-  <header class="panel__head detail__head">
-    <div>
-      <h2 id="user-heading" bind:this={heading} tabindex="-1"><Icon name="users" />{person.name}</h2>
-      <p class="muted">{person.email}: what they may do, for all clients and for each client.</p>
+<section class="person-page" aria-labelledby="user-heading" aria-busy={busy}>
+  <div class="adm-card person-card">
+    <div class="person-card__top">
+      <Breadcrumb parts={[{ label: 'People', onclick: onBack }, { label: person.name }]} />
+      <button class="btn btn--back" type="button" onclick={onBack}><Icon name="chevron-left" size={16} /> Back</button>
     </div>
-    <div class="panel__actions">
-      <span class="pill" class:pill--expired={person.status === 'Disabled'}>{person.status === 'Disabled' ? 'Turned off' : 'Active'}</span>
-      {#if mayManage && !own}
-        {#if person.status === 'Disabled'}
-          <button class="btn" type="button" onclick={() => void turn('Active')} disabled={busy}>Turn access on</button>
-        {:else}
-          <button class="btn btn--danger" type="button" onclick={() => ask({ kind: 'disable' })} disabled={busy}>Turn access off</button>
+    <header class="person-card__head">
+      <div>
+        <h2 id="user-heading" bind:this={heading} tabindex="-1">{person.name}</h2>
+        <p class="muted" data-testid="person-email">{person.email}</p>
+      </div>
+      <div class="panel__actions">
+        <span class="chip {person.status === 'Disabled' ? 'chip--idle' : 'chip--ok'}">{person.status === 'Disabled' ? 'Turned off' : 'Active'}</span>
+        {#if mayManage && !own}
+          {#if person.status === 'Disabled'}
+            <button class="btn btn--primary" type="button" onclick={() => void turn('Active')} disabled={busy}>Turn access on</button>
+          {:else}
+            <button class="btn btn--danger" type="button" onclick={() => ask({ kind: 'disable' })} disabled={busy}>Turn access off</button>
+          {/if}
         {/if}
-      {/if}
-    </div>
-  </header>
-  {#if own}<p class="muted" data-testid="own-note">This is you: you cannot change your own roles or turn off your own access.</p>{/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
-  <SiteAccessHandoff {access} person={{ id: person.key, email: person.email, status: person.status }} {assignments} changed={synced} bind:settled />
+      </div>
+    </header>
+    {#if own}<p class="muted" data-testid="own-note">This is you: you cannot change your own roles or turn off your own access.</p>{/if}
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    <SiteAccessHandoff drawn {access} person={{ id: person.key, email: person.email, status: person.status }} {assignments} changed={synced} bind:settled />
+  </div>
   {#if mail}<EmailPanel {access} mail={{ ...mail, waiting: waitingNow }} onClose={() => { mail = null; }} />{/if}
-  {#if !own && (mayGlobal || mayManage)}<EmailBox {access} email={person.email} bind:checked={pageEmail} disabled={busy} />{/if}
+  {#if !own && (mayGlobal || mayManage) && can(access, 'team.assign', {})}<div class="adm-card person-card person-card--box"><EmailBox {access} email={person.email} bind:checked={pageEmail} disabled={busy} /></div>{/if}
 
-  <section class="detail__block" aria-labelledby="global-heading">
-    <h3 id="global-heading">Roles for all clients</h3>
-    <ul class="rows">
-      <li class="row">
-        <div class="row__main"><span class="row__title">Super admin</span><span class="muted">Manages people, clients, sessions, content and results.</span></div>
+  <section class="adm-card person-card" aria-labelledby="global-heading">
+    <div>
+      <h3 id="global-heading">Roles for all clients</h3>
+      <p class="muted">All-client admin roles apply across every client and session.</p>
+    </div>
+    <ul class="person-rows">
+      <li class="person-row">
+        <div class="person-row__main"><span class="person-row__title">Super admin</span><span class="muted">Everything, including access, settings and deleting results.</span></div>
         <RoleSwitch role="Super admin" on={Boolean(superRow)} {busy} disabled={Boolean(switchWhy(superRow))} reason={switchWhy(superRow)} onflip={() => flip(superRow, makeSuperAdmin)} />
       </li>
-      <li class="row">
-        <div class="row__main">
-          <span class="row__title">Admin</span>
-          <span class="muted">Creates clients and sessions and chooses each team.</span>
-          {#if adminRow}
-            <label class="detail__check">
-              <input type="checkbox" checked={String(adminRow.extras ?? '').includes('users.manage')} disabled={busy || !mayGlobal || own}
-                onchange={(event) => void switchExtra(adminRow, 'users.manage', event.currentTarget.checked)} />
-              Also allowed to add people
-            </label>
-          {/if}
-        </div>
+      <li class="person-row">
+        <div class="person-row__main"><span class="person-row__title">Admin</span><span class="muted">Manage clients, sessions and their teams.</span></div>
         <RoleSwitch role="Admin" on={Boolean(adminRow)} {busy} disabled={Boolean(switchWhy(adminRow))} reason={switchWhy(adminRow)} onflip={() => flip(adminRow, makeAdmin)} />
+      </li>
+      <li class="person-row">
+        <div class="person-row__main"><span class="person-row__title">Admin can add people</span><span class="muted">Available when the Admin role is on.</span></div>
+        <RoleSwitch role="Admin can add people" label="Admin can add people" on={extraOn} {busy} disabled={!adminRow || !mayGlobal || own}
+          onflip={(next) => { if (adminRow) void switchExtra(adminRow, 'users.manage', next); }} />
       </li>
     </ul>
   </section>
 
-  <section class="detail__block" aria-labelledby="access-heading">
+  <section class="adm-card person-card" aria-labelledby="access-heading">
     <div class="detail__line">
       <h3 id="access-heading">Access to clients and sessions</h3>
-      {#if mayGive && !own}<button class="btn btn--primary" type="button" onclick={() => { giving = true; }} disabled={busy}><Icon name="key" /> Give access</button>{/if}
+      {#if mayGive && !own}<button class="btn btn--primary" type="button" onclick={() => { giving = true; }} disabled={busy}>Give access</button>{/if}
     </div>
     {#if team.length === 0}
       <p class="muted" data-testid="no-access-rows">{person.name} has no access to any client or session yet.</p>
     {:else}
-      <ul class="rows">
+      <ul class="person-rows">
         {#each team as row (row.id)}
-          <li class="row" data-testid="access-row">
-            <div class="row__main">
-              <span class="row__title">{row.role}</span>
-              <span class="muted small">{reachWords(row, at)}{ended(row) ? ' (ended)' : ''}</span>
+          <li class="person-row" data-testid="access-row">
+            <div class="person-row__main">
+              <span class="person-row__title">{row.role}</span>
+              <span class="muted">{reachWords(row, at)}{ended(row) ? ' (ended)' : ''}</span>
               {#if row.role === 'Designer'}
                 <label class="detail__check">
                   <input type="checkbox" checked={String(row.extras ?? '').includes('content.edit')} disabled={busy || own || !mayRemove(row)}
@@ -215,7 +223,7 @@
               {/if}
             </div>
             {#if !own && mayRemove(row)}
-              <IconButton icon="minus-circle" danger tip="Remove" label="Remove {row.role} for {reachWords(row, at)} from {person.name}" disabled={busy} onclick={() => ask({ kind: 'remove', assignment: row })} />
+              <button class="btn btn--danger" type="button" aria-label="Remove {row.role} for {reachWords(row, at)} from {person.name}" disabled={busy} onclick={() => ask({ kind: 'remove', assignment: row })}><Icon name="minus-circle" size={16} /> Remove</button>
             {/if}
           </li>
         {/each}
@@ -236,15 +244,17 @@
 </section>
 
 {#if confirm?.kind === 'disable'}
-  <ConfirmDialog title="Turn off {person.name}'s access?" lead={`They will not be able to use the admin page.${offGroups}`} confirmLabel="Turn access off" tone="danger" {busy}
-    points={['Their roles stay as they are, so turning access on again gives everything back.', 'They are not deleted, and what they did stays in the history.']}
+  <ConfirmDialog title="Turn off access for {person.name}?" lead={`${person.name} will not be able to use the admin page.`} confirmLabel="Turn access off" tone="danger" {busy}
     onConfirm={() => void turn('Disabled')} onCancel={() => { confirm = null; }}>
+    {#if offGroups}<p class="confirm-note" data-testid="confirm-sync">{offGroups}</p>{/if}
+    <p class="confirm-line">Their roles are kept. Turning access back on restores them. Nothing is deleted.</p>
     <EmailBox {access} email={person.email} bind:checked={confirmEmail} disabled={busy} />
   </ConfirmDialog>
 {:else if confirm?.kind === 'remove'}
-  <ConfirmDialog title="Remove {confirm.assignment.role} from {person.name}?" lead={loseWords(confirm.assignment, person.name, at)} confirmLabel="Remove" tone="danger" {busy}
-    points={['You can give the access again later.']}
+  <ConfirmDialog title="Remove {confirm.assignment.role} access?" lead={loseWords(confirm.assignment, person.name, at)} confirmLabel="Remove access" tone="danger" {busy}
     onConfirm={() => { if (confirm?.kind === 'remove') void remove(confirm.assignment); }} onCancel={() => { confirm = null; }}>
+    <p class="confirm-what" data-testid="confirm-what">{whatOf(confirm.assignment)}</p>
+    <p class="confirm-line">Their other roles won't change. You can give this role again later.</p>
     <EmailBox {access} email={person.email} bind:checked={confirmEmail} disabled={busy} />
   </ConfirmDialog>
 {/if}
@@ -253,43 +263,131 @@
 {/if}
 
 <style>
-  .detail__head h2 {
-    margin: 0;
-  }
-
-  .detail__block {
+  .person-page {
     display: grid;
-    gap: 0.6rem;
-    margin-top: 1.5rem;
+    gap: var(--adm-s4);
   }
 
-  .detail__block h3 {
+  .person-page > :global(*) {
+    min-width: 0;
+    margin-block: 0;
+  }
+
+  .person-page > :global(.fold) {
     margin: 0;
-    font-size: 1.1rem;
   }
 
+  .person-card {
+    display: grid;
+    gap: var(--adm-s3);
+  }
+
+  .person-card--box {
+    padding-block: var(--adm-s3);
+  }
+
+  .person-card :is(h2, h3, p) {
+    margin: 0;
+  }
+
+  .person-card__top,
+  .person-card__head,
   .detail__line {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--adm-s3);
+  }
+
+  .person-card__top :global(.crumbs__list) {
+    margin: 0;
+  }
+
+  .person-card__head h2 {
+    font-size: var(--adm-fs-heading);
+  }
+
+  .person-card h3 {
+    font-size: var(--adm-fs-h2);
+  }
+
+  .person-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .person-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--adm-s4);
+    padding-block: var(--adm-s3);
+    border-top: 1px solid var(--adm-line-soft);
+  }
+
+  .person-row:last-child {
+    padding-bottom: 0;
+  }
+
+  .person-row__main {
+    display: grid;
+    gap: var(--adm-s1);
+    min-width: 0;
+  }
+
+  .person-row__title {
+    color: var(--adm-ink);
+    font-size: var(--adm-fs-row);
+    font-weight: var(--fw-semibold);
   }
 
   .detail__check {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    min-height: 44px;
+    gap: var(--adm-s2);
+    min-height: 24px;
+  }
+
+  .detail__check input {
+    width: 1.125rem;
+    height: 1.125rem;
+    accent-color: var(--adm-primary);
   }
 
   .detail__day {
     min-width: 7rem;
   }
 
-  .btn--back {
+  .btn--back,
+  .person-row .btn {
     display: inline-flex;
+    flex: none;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--adm-s1);
+  }
+
+  /* The confirmations' boxes (design pages 77 and 78): what else happens on the amber wash, what is removed on the inset grey. */
+  .confirm-note,
+  .confirm-what {
+    margin: 0;
+    padding: var(--adm-s3) var(--adm-s4);
+    border-radius: var(--adm-radius-sm);
+  }
+
+  .confirm-note {
+    background: var(--adm-warn-wash);
+    color: var(--adm-warn-ink);
+  }
+
+  .confirm-what {
+    background: var(--adm-surface-2);
+    color: var(--adm-ink);
+    font-weight: var(--fw-semibold);
+  }
+
+  .confirm-line {
+    margin: 0;
   }
 </style>

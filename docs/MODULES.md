@@ -90,7 +90,7 @@ flowchart LR
 | `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 212 |
 | `scripts/admin-today/` | The parts of `scripts/test-admin-today.js`, by theme (Prompt 51, Phase F): its harness (`fixtures.js`), the rules, the requests on the mocked SharePoint and on the local server. That file runs them in one process, in this order. | 4 |
 | `scripts/local-site/` | The local PCOE stand-in (`npm run local:site`), its scenarios and VJR's dummy dataset, the screenshot harness and the measurements. | 11 |
-| `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 118 |
+| `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 119 |
 | `scripts/participant-storage/` | The parts of `scripts/test-participant-storage.js`, by theme (Prompt 51, Phase F): its harness (`fixtures.js`), the request budgets, races and resume, the adapters, the site checks, Phase 9a and later fixes. That file runs them in one process, in this order. | 7 |
 | `scripts/rehearsal-tests/` | The rehearsal of RUNBOOK.md on the mock with a package's own pages (`npm run test:rehearsal`). | 1 |
 | `scripts/schema-baseline/` | The schema as it was before Phase 10c-2b, and the scripts that translated the request baselines (each baseline names the one that touched it). | 14 |
@@ -236,7 +236,7 @@ Shared by the pages: the product name, the heading focus rule, kiosk lock-down, 
 | `focus.ts` | Moving focus to a heading by script: a new screen, or the next question. | `KEYBOARD_FOCUS`, `focusHeading` |
 | `kiosk.ts` | Kiosk lock-down for the pages. | `installKiosk` |
 | `page-watch.ts` | The timer of a page that stays open (the participant page's look at what the facilitator did). | `createPageWatcher` |
-| `paging.js` | A screen draws one page of a long list (Prompt 26): the sums and the address. | `PER_PAGE`, `INDEX_TOP`, `pagerState`, `pageRows`, `pageOfHash`, `hashWithPage` |
+| `paging.js` | A screen draws one page of a long list (Prompt 26): the sums and the address. | `PER_PAGE`, `INDEX_TOP`, `pagerState`, `pageNumbers`, `pageRows`, `pageOfHash`, `hashWithPage` |
 | `poll-schedule.js` | When a page that stays open looks at the server again. | `POLL`, `nextDelay`, `LIVE_DISPLAY`, `adminDelay`, `modeOf`, `ENDED_NOTICE_ROUTES`, `showsEndedNotice`, `sessionHasEnded` |
 | `session-keepalive.ts` | The admin page's keep-alive (Prompt 19): most refused sign-ins are the first request after a tab sat idle or a laptop slept, so the page checks its sign-in itself, with one light read (dataService.checkSession(), GET /_api/web?$select=Id), and the data layer's ladder runs while the person is still looking, not when they press something. | `keepAliveWait`, `createKeepAlive` |
 | `session-renewer.ts` | Step B of the data layer's sign-in ladder (Prompt 19, lib/data/session.js): renew the SharePoint sign-in by NAVIGATING, out of sight, to a small file of the site, because SharePoint renews its sign-in cookies on a navigation and not reliably on a fetch() (ASSUMED until QA-TESTING.md's check on the real site). | `frameRenewer` |

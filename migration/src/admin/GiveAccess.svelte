@@ -2,7 +2,9 @@
   // Give access (Prompt 21, Phase 2; board 4): an existing person gets a role on one client or one session, with an optional end date. It is not
   // "Add user": the person is already in the list. A Super admin may also give Leadership for all clients in a period (decision F). The rules are
   // lib/access/grants.js's (grantProblem says what is wrong in words, before anything is sent; grantRole writes the row and its audit line).
-  import { onMount } from 'svelte';
+  // Prompt 56 (design pages 73 and 74): the shared dialog (admin/ui/Modal.svelte); the role and where it applies are segments of real radios.
+  // All clients is always drawn, and can be chosen only when a Super admin gives Leadership (the rule is unchanged); its two days are then
+  // Start date and End date. Anywhere else the one date is End date (optional): the last day the access can be used.
   import * as dataService from '../lib/data/dataService.js';
   import { can } from '../lib/access/can.js';
   import { ROLE_SUMMARY } from '../lib/access/access-matrix.js';
@@ -11,6 +13,7 @@
   import { siteAccessNote } from '../lib/access/access-words.js';
   import { errorText } from '../lib/admin/session-notice.js';
   import EmailBox from './EmailBox.svelte';
+  import Modal from './ui/Modal.svelte';
 
   type Client = { id: string; name?: string };
   type Session = { id: string; clientId?: string; date?: string; title?: string; startTime?: string };
@@ -25,7 +28,7 @@
   } = $props();
 
   const ROLE_CHOICES = ['Producer', 'Designer', 'Leadership'];
-  let dialog = $state<HTMLDialogElement>();
+  const PLACE_CHOICES = [{ id: 'client', label: 'Client' }, { id: 'session', label: 'One session' }, { id: 'period', label: 'All clients' }] as const;
   let role = $state('Producer');
   let place = $state<'client' | 'session' | 'period'>('client');
   let clientId = $state('');
@@ -52,15 +55,6 @@
   const problem = $derived(grantProblem(access, wanted));
   const siteNote = $derived(siteAccessNote(role, { person, me: access?.person }));
 
-  onMount(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    dialog?.showModal();
-    return () => {
-      if (dialog?.open) dialog.close();
-      queueMicrotask(() => { if (opener?.isConnected) opener.focus(); });
-    };
-  });
-
   $effect(() => { if (place === 'period' && !periodOffered) place = 'client'; });
   $effect(() => { if (role !== 'Designer') editsActivities = false; });
 
@@ -83,20 +77,27 @@
   }
 </script>
 
-<dialog bind:this={dialog} class="dialog" aria-labelledby="give-title" oncancel={(event) => { event.preventDefault(); if (!busy) onCancel(); }}>
-  <form class="give" onsubmit={give} novalidate>
-    <h2 id="give-title">Give access to {person.name}</h2>
-    <label class="field"><span class="field__label">Role</span>
-      <select class="select select--block" bind:value={role} disabled={busy} aria-describedby="give-role-does">{#each ROLE_CHOICES as choice}<option value={choice}>{choice}</option>{/each}</select>
+<Modal title="Give access" lead={`Assign one role to ${person.name}.`} {busy} testid="give-access" onClose={onCancel}>
+  <form id="give-form" class="give" onsubmit={give} novalidate>
+    <fieldset class="give__set" role="radiogroup" aria-labelledby="give-role-label" aria-describedby="give-role-does">
+      <legend id="give-role-label" class="field__label">Role</legend>
+      <div class="seg">
+        {#each ROLE_CHOICES as choice, index (choice)}
+          <!-- svelte-ignore a11y_autofocus -->
+          <label class="seg__option"><input type="radio" name="give-role" value={choice} bind:group={role} disabled={busy} data-autofocus={index === 0 ? '' : undefined} />{choice}</label>
+        {/each}
+      </div>
       <span id="give-role-does" class="muted small" data-testid="role-does">{ROLE_SUMMARY[role as keyof typeof ROLE_SUMMARY] ?? ''}</span>
-    </label>
-    <label class="field"><span class="field__label">Where</span>
-      <select class="select select--block" bind:value={place} disabled={busy}>
-        <option value="client">One client</option>
-        <option value="session">One session</option>
-        {#if periodOffered}<option value="period">All clients, for a period</option>{/if}
-      </select>
-    </label>
+    </fieldset>
+    <fieldset class="give__set" role="radiogroup" aria-labelledby="give-place-label" aria-describedby="give-place-note">
+      <legend id="give-place-label" class="field__label">Applies to</legend>
+      <div class="seg">
+        {#each PLACE_CHOICES as choice (choice.id)}
+          <label class="seg__option"><input type="radio" name="give-place" value={choice.id} bind:group={place} disabled={busy || (choice.id === 'period' && !periodOffered)} />{choice.label}</label>
+        {/each}
+      </div>
+      <span id="give-place-note" class="muted small">All clients is available only to Super admins giving Leadership access.</span>
+    </fieldset>
     {#if place !== 'period'}
       <label class="field"><span class="field__label">Client</span>
         <select class="select select--block" bind:value={clientId} onchange={() => { sessionId = ''; }} disabled={busy}>
@@ -108,21 +109,21 @@
     {#if place === 'session'}
       <label class="field"><span class="field__label">Session</span>
         <select class="select select--block" bind:value={sessionId} disabled={busy || !clientId}>
-          <option value="">{clientId ? 'Choose a session' : 'Choose a client first'}</option>
+          <option value="">{clientId ? 'Choose a session' : 'Select a client first'}</option>
           {#each sessionChoices as session}<option value={session.id}>{session.label}</option>{/each}
         </select>
       </label>
     {/if}
     {#if place === 'period'}
       <div class="give__pair">
-        <label class="field"><span class="field__label">First day</span><input class="input" type="date" bind:value={periodFrom} disabled={busy} /></label>
-        <label class="field"><span class="field__label">Last day</span><input class="input" type="date" bind:value={periodTo} disabled={busy} /></label>
+        <label class="field"><span class="field__label">Start date</span><input class="input" type="date" bind:value={periodFrom} disabled={busy} /></label>
+        <label class="field"><span class="field__label">End date</span><input class="input" type="date" bind:value={periodTo} disabled={busy} /></label>
       </div>
     {/if}
     {#if role === 'Designer'}
       <label class="give__check"><input type="checkbox" bind:checked={editsActivities} disabled={busy} /> May also edit activities (a Designer edits the brand)</label>
     {/if}
-    <label class="field"><span class="field__label">Access ends on (optional)</span>
+    <label class="field"><span class="field__label">{place === 'period' ? 'Access ends on (optional)' : 'End date (optional)'}</span>
       <input class="input" type="date" bind:value={validUntil} disabled={busy} aria-describedby="give-ends" />
       <span id="give-ends" class="muted small">The last day they can use it. Leave empty for no end date.</span>
     </label>
@@ -130,35 +131,102 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if siteNote}<p class="muted small" data-testid="site-access-note">{siteNote}</p>{/if}
     <EmailBox {access} email={person.email ?? ''} bind:checked={emailed} disabled={busy} />
-    <div class="dialog__actions">
-      <button class="btn" type="button" onclick={onCancel} disabled={busy}>Cancel</button>
-      <button class="btn btn--primary" type="submit" disabled={busy}>{busy ? 'Giving...' : 'Give access'}</button>
-    </div>
   </form>
-</dialog>
+  {#snippet actions()}
+    <button class="btn" type="button" onclick={onCancel} disabled={busy}>Cancel</button>
+    <button class="btn btn--primary" type="submit" form="give-form" disabled={busy}>{busy ? 'Giving...' : 'Give access'}</button>
+  {/snippet}
+</Modal>
 
 <style>
   .give {
     display: grid;
-    gap: 0.9rem;
-    padding: 1.5rem;
+    gap: var(--adm-s4);
   }
 
-  .give h2 {
+  .give p {
     margin: 0;
-    font-size: 1.35rem;
+  }
+
+  .give__set {
+    display: grid;
+    gap: var(--adm-s2);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .give__set legend {
+    padding: 0;
+    margin-bottom: var(--adm-s2);
+  }
+
+  /* A segmented control (design page 73), as Today's: equal segments inside one edge, each a real radio under its label; the chosen one is
+     the green wash with a green edge. */
+  .seg {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--adm-s1);
+    padding: var(--adm-s1);
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface-2);
+  }
+
+  .seg__option {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 0 var(--adm-s2);
+    border: 1px solid transparent;
+    border-radius: var(--adm-radius-bar);
+    color: var(--adm-ink);
+    font-size: var(--adm-fs-small);
+    font-weight: var(--fw-semibold);
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .seg__option input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+
+  .seg__option:has(input:checked) {
+    border-color: var(--adm-primary);
+    background: var(--adm-primary-wash);
+    color: var(--adm-primary-hover);
+  }
+
+  .seg__option:has(input:disabled) {
+    color: var(--adm-disabled-text);
+    cursor: not-allowed;
+  }
+
+  .seg__option:has(input:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
 
   .give__pair {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.75rem;
+    gap: var(--adm-s3);
   }
 
   .give__check {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    min-height: 44px;
+    gap: var(--adm-s2);
+    min-height: 24px;
   }
 </style>

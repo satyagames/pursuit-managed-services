@@ -4,12 +4,14 @@
   // screen around it makes (`changed`). With the switch off, or when SharePoint does not let this account change a group, it hands on: a button copies the
   // person's email and opens the group's SharePoint page (the address is the one PCOE answered, 3 Nov 2026). Nothing is read until it is needed, so a
   // person's page costs no more requests. An Admin sees none of this: the person waits in the People page's drift report.
+  // Prompt 56 (design pages 65, 66 and 80): `drawn` is the person's page's face, a titled section with a chip for what the check found (Synced,
+  // Not synced, Needs attention), "Check site access" then "Re-check", and one button a group that copies the email and opens the group.
   import * as dataService from '../lib/data/dataService.js';
   import { can } from '../lib/access/can.js';
   import { MANAGED_GROUPS, desiredGroups, groupIds, syncSiteAccess } from '../lib/access/site-access.js';
 
   /** `settled` (Prompt 28): the last check found the person in the groups their roles ask for, so an email need not say they are waiting. */
-  let { access, person, assignments, changed = 0, settled = $bindable(false) }: { access: any; person: { id: string; email?: string; status?: string }; assignments: any[]; changed?: number; settled?: boolean } = $props();
+  let { access, person, assignments, changed = 0, settled = $bindable(false), drawn = false }: { drawn?: boolean; access: any; person: { id: string; email?: string; status?: string }; assignments: any[]; changed?: number; settled?: boolean } = $props();
 
   type Key = keyof typeof MANAGED_GROUPS;
   const may = $derived(can(access, 'roles.global', {}));
@@ -57,7 +59,31 @@
   }
 </script>
 
-{#if may}
+{#if may && drawn}
+  <section class="site" aria-labelledby="site-access-heading" data-testid="site-handoff">
+    <div class="site__words">
+      <h3 id="site-access-heading">SharePoint site access</h3>
+      <p class="muted" role="status">
+        {#if phase === 'idle'}Not checked yet. This person belongs in {wanted.length ? wanted.map((key) => titles[key]).join(' and ') : 'no PMS group'}.
+        {:else if phase === 'busy'}Checking site access...
+        {:else}{words}{/if}
+      </p>
+      {#if said}<p class="muted" role="status">{said}</p>{/if}
+    </div>
+    <div class="site__actions">
+      {#if phase === 'done' || phase === 'same'}<span class="chip chip--ok" data-testid="site-chip">Synced</span>
+      {:else if phase === 'manual'}<span class="chip chip--warn" data-testid="site-chip">Not synced</span>
+      {:else if phase === 'failed'}<span class="chip chip--warn" data-testid="site-chip">Needs attention</span>{/if}
+      {#if phase === 'manual' || phase === 'failed'}
+        {#each wanted as key (key)}
+          <button class="btn" type="button" onclick={() => void open(key)}>Copy email and open group{wanted.length > 1 ? `: ${titles[key]}` : ''}</button>
+        {/each}
+      {/if}
+      <button class="btn" type="button" onclick={() => void check()} disabled={phase === 'busy'}>{phase === 'idle' || phase === 'busy' ? 'Check site access' : 'Re-check'}</button>
+    </div>
+  </section>
+{:else if may}
+
   <div class="handoff" data-testid="site-handoff">
     <p class="small" role="status">
       {#if phase === 'idle'}Site access: Not checked. This person belongs in {wanted.length ? wanted.map((key) => titles[key]).join(' and ') : 'no PMS group'}.
@@ -77,4 +103,37 @@
 <style>
   .handoff { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.5rem 0; }
   .handoff p { flex-basis: 100%; margin: 0; }
+
+  .site {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--adm-line-soft);
+  }
+
+  .site__words {
+    display: grid;
+    flex: 1 1 18rem;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .site h3,
+  .site p {
+    margin: 0;
+  }
+
+  .site h3 {
+    font-size: var(--adm-fs-row);
+  }
+
+  .site__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
 </style>

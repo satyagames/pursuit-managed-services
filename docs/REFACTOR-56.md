@@ -445,3 +445,127 @@ compared and are as Prompt 52 left them; no difference found.
 **Gates (Phase 3).** `npm test`: 2,895 tests, 2,894 pass, 0 fail, 1 skipped. `npm run check:svelte`: 601 files, 0 errors. `npm run test:bundle`:
 72 pass; participant 195,220 B (unchanged); admin 835,552 B (+133 B; 4,448 B of room). Chromium: `brand-studio`, `template-use`, `templates`,
 `role-scoping`, `brand-smoke`, `content-brand`, `design-compare` and `a11y`: 86 pass. No request baseline moved.
+
+## 15. Phase 4: People (the record)
+
+**Built (pages 64 to 83).** People is rebuilt in three steps; every rule is as it was (who sees which button, the five a page, the guards of
+the data layer, the two steps of Give access from the list, what is written to the history).
+
+*The list* (`migration/src/admin/AdminPeople.svelte`, pages 64 to 71):
+
+- The head is the shared `PageHead` with the eyebrow "Access management", "People" and the design's one line; the four buttons keep their rules.
+- The filters are a card of their own over both columns: Search (with its icon), Client, Session, Status, and the role chips under them. The
+  chosen chip is the green wash with a green edge; it is still `aria-pressed`.
+- The list is one card: the count line with a Clear filters link (off while nothing is filtered), the heads Person, Roles and scope, Action,
+  a rule between people, and the pager. With a person open beside it each row is the drawn card of three lines, and the open person's row
+  is the green wash with "Opened" on its button. Below 1,100 px the person still replaces the list (and now its filters).
+- The pager is a numbered face of the shared `Pager` (`numbered`): arrows named Previous and Next, a button a page with the one you are on
+  marked `aria-current`, and "Page 1 of 3". Past seven pages it draws the first, the last and the three around you
+  (`pageNumbers` in `migration/src/lib/common/paging.js`). People alone uses it.
+- The states are cards: loading ("Loading people..." and what is being read), could not load ("Could not load people", the reason, Try again),
+  nobody yet (with Add user for a person who may add), and no match.
+- Waiting for site access (page 66, from 1,600 px): a count chip, when it was checked, and each person with their email, the groups they are
+  missing and Open. The full drift report (its three lists) is kept, as a card over the list once Check site access has run.
+- People's buttons are the design's 36 px: the carve-out that kept them at 44 px is gone from `migration/src/styles/admin/look-surfaces.css`
+  (Results keeps its own until Phase 5).
+
+*The person* (`UserDetail.svelte`, pages 65 and 76 to 83): a column of cards.
+
+- The head's card: the breadcrumb and "Back", the name, the pill (Active green, Turned off grey), Turn access off (red outline) or on
+  (primary), the email, then SharePoint site access (`SiteAccessHandoff.svelte`, its `drawn` face): the line, a chip for what the check found,
+  "Check site access" and then "Re-check", and a button a group that copies the email and opens the group (Q2's default).
+- "Email them about this" is a card with the design's line; the draft that follows a saved change is on the green wash under "Change saved ·
+  Email preview ready", with To and Subject. It still offers Open email draft and Copy message (Q3: nothing is sent by the app).
+- Roles for all clients: three switches. The third, "Admin can add people", was a tick box under Admin; it moves only while Admin is on, for
+  a Super admin, never on your own page (the same rule). The switch is the drawn track alone (`RoleSwitch.svelte`); On and Off stay in the
+  button for a reader.
+- Access to clients and sessions: rows with a red-outlined "Remove" button (it was a round icon), named as before for the role, place and person.
+- Turn off and Remove ask on the shared `ConfirmDialog` with the design's titles, a box for what is affected, and one line of what is kept.
+
+*The dialogs* (pages 72 to 75), all on the shared `Modal`:
+
+- Add user: the design's line, the chosen person in a card marked "Selected", the note that adding gives no access on the green wash.
+- Give access: Role and "Applies to" are segments of real radios. All clients is always drawn and can be chosen only when a Super admin gives
+  Leadership (the rule is unchanged); its two days are Start date and End date (Q4). Anywhere else the one date is "End date (optional)".
+- History of changes: a dialog over People (it took People's place), its title focused, each change a row under Date and time, Changed by,
+  Person, Change; "Done" closes it. The filters fold and the pages are kept inside it.
+
+**Words that changed** (the design's, unless marked):
+
+| Was | Is |
+|---|---|
+| Who can use the admin page, and what each person may do for all clients, one client or one session. | Manage who can use PMS Admin and what they can do. (with the eyebrow "Access management") |
+| Search people | Search |
+| Choose a client first (People's filter, Give access) | Select a client first |
+| Showing 1 to 5 of 6 people. | Showing 1 to 5 of 6 people |
+| No one has been added yet. Use Add user to start. | No one has been added yet / Add a person, then give them access to all clients, one client or one session. (the line is ours: page 69's is not legible enough to copy) |
+| Back to people (a person) | Back |
+| Back to people (History of changes) | Done |
+| {email}: what they may do, for all clients and for each client. | {email} |
+| Site access: Not checked. This person belongs in ... (a person's page) | SharePoint site access / Not checked yet. This person belongs in ... |
+| Check and fix; Try again (a person's page) | Check site access; Re-check |
+| Open site groups: {group} (a person's page) | Copy email and open group (with ": {group}" when there is more than one) |
+| To: {email}. A copy comes to you. | Optional. Preview the message after saving a change. To: {email}. A copy comes to you. |
+| Manages people, clients, sessions, content and results. | Everything, including access, settings and deleting results. |
+| Creates clients and sessions and chooses each team. | Manage clients, sessions and their teams. |
+| Also allowed to add people (a tick box) | Admin can add people / Available when the Admin role is on. (a switch) |
+| You cannot change your own roles. | Your own roles are read-only. |
+| Turn off {name}'s access? / They will not be able to use the admin page. | Turn off access for {name}? / {name} will not be able to use the admin page. |
+| Their roles stay as they are, so turning access on again gives everything back. They are not deleted, and what they did stays in the history. | Their roles are kept. Turning access back on restores them. Nothing is deleted. |
+| Remove {role} from {name}? / Remove | Remove {role} access? / Remove access |
+| You can give the access again later. | Their other roles won't change. You can give this role again later. |
+| Search for a colleague by name or email. Adding someone gives them no access to any client: you choose that on their page afterwards. | Search the firm directory or enter a full email address. / Adding someone does not give them access. Give them a role separately when they need one. |
+| Give access to {name} | Give access / Assign one role to {name}. |
+| Where: One client, One session, All clients, for a period | Applies to: Client, One session, All clients |
+| First day, Last day | Start date, End date |
+| Access ends on (optional) | End date (optional) (still "Access ends on (optional)" beside a period's two days) |
+| Every time access was given, removed, turned off or on, and every person added, newest first. Nothing here can be changed. | Review changes to people, roles and access across all clients. This history is read-only. |
+
+**Where the code's words or behaviour were kept, for the owner to see.**
+
+1. **Give access from the list is still two steps** (choose or add the person, then the role on their page). The design draws one dialog with a
+   Person field. The two steps carry the code's rule that a person exists before a role is written; one dialog would be a change of behaviour.
+2. **The sentence a confirmation leads with.** Remove keeps the code's "... will no longer be a Producer for Kroger: they will not be able
+   to ..." (it says what is lost, and is tested); the design's is "will lose Designer access for ...". The design says "Her"; the code does
+   not know, and says "Their".
+3. **The site-sync line in Turn off** shows only when sync is on, and names the groups ("This also removes them from ..."), on the design's
+   amber box. The design's is conditional words ("If site sync is on ...").
+4. **The chip beside SharePoint site access** is "Synced" after a check that found or made the groups right, "Needs attention" after one that
+   failed, and "Not synced" where the app does not change groups (the switch is off): there the code has not read who is in a group, so it
+   cannot say "missing". The sentence beside it is the code's.
+5. **"Checked at 10:42"** in the waiting column, not "Checked just now", which stops being true.
+6. **A person who is there already** is still said in the toast ("That person is in the list already."); page 79 draws a green band.
+7. **The list's roles line** keeps the code's form ("Producer: Kroger"); the design's sample joins extras with a dot ("Admin: all clients ·
+   Can add people"), which the list's rows do not carry.
+8. **No close cross** in the dialogs' corners: the shared `Modal` and `ConfirmDialog` have Cancel (or Done) and Escape, as on every other screen.
+9. **The person's History of changes** is the shared `Fold`, its count and latest day beside the title, not under it.
+10. **The loading and could-not-load lines** under their titles are the code's own reasons.
+
+**Tests, failing first.** `scripts/test-paging.js` (`pageNumbers`: failed, then passed). A new spec, `scripts/migration-tests/people-design.spec.ts`,
+eight tests, each shown failing on the build before its step: the list (3 of 3 failed), the person (2 of 2), the dialogs (3 of 3).
+
+**Tests amended, and why** (each follows a drawn change; none is loosened beyond it):
+
+1. `people-wide.spec.ts`: a row beside an open person was held to 80 px (two lines). Page 65 draws three lines; the bound is now 124 px.
+2. `users.spec.ts`, `admin-explains.spec.ts`, `access-email.spec.ts`: the names in the table above (Search, Back, Remove access, the dialogs'
+   titles, Copy email and open group, the switch's reason); Role is chosen as a radio, not from a select; History of changes is looked for
+   as a dialog of rows with Done, and its Clear filters inside the dialog, since People stays behind it.
+3. `admin-explains.spec.ts`: Remove on a person's page was pinned as a round 44 px icon with a tooltip. It is the design's worded red button
+   at 36 px, as a client's Team has been since Prompt 45; the test holds its name, its word, its size and that it still asks.
+4. `reflow.spec.ts`, `devices.spec.ts`: People is no longer in the list of screens held to 44 px (D7; the design now draws People).
+5. `scripts/test-site-sync.js` and `scripts/test-site-access-words.js` read source: the sync sentence is looked for in the confirmation's
+   amber box (it was the lead's second sentence), and Give access's site line above the dialog's `actions` (they were a `div`).
+6. `scripts/test-foundation.js`: 24 screens focus a heading of their own, not 25: History of changes' title is now the shared dialog's,
+   focused through `focusHeading` when asked (`focusTitle`). `users.spec.ts` still checks that focus.
+
+**Gates (Phase 4).** `npm test`: 2,896 tests, 2,895 pass, 0 fail, 1 skipped. `npm run check:svelte`: 601 files, 0 errors. `npm run docs:check`:
+clean. `npm run test:bundle`: 72 pass; participant 195,220 B (unchanged); admin 838,920 B (+3,368 B; 1,080 B of room, so Phase 5 opens with
+the `PHASE_56` entry the owner allowed). No request baseline moved. Chromium: `people-design`, `people-wide`, `users`, `admin-explains`, `access-email`, `a11y`, `keyboard`,
+`contrast`, `aria`, `reflow`, `admin-full-width`, `role-scoping`, `admin-wide`, `line-endings`, `admin-ui`, `admin-calm`, `admin-related`,
+`focus`, `identity-chip`, `client-sessions` and the `site-` specs: all pass (151 on the wide run, and `line-endings` after item 7 below).
+
+7. `line-endings.spec.ts`: People's description was held to break in two even lines, "one session." never alone. The design's line is one
+   short sentence; the test now holds it to one line from 1,280 px, and to no word left alone where it wraps.
+
+`refactor-baseline.spec.ts` (Prompt 44's pixel pictures, `npm run test:refactor`) has no "before" pictures on this machine, so it compares
+nothing here; it is the owner's to record on the Windows checkout if wanted, and People's pictures are meant to differ.
