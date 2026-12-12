@@ -1,0 +1,148 @@
+# Prompt 57: sector template looks (the plan and the record)
+
+Twenty-five new starter looks, one for each sub-sector Deloitte lists under its six industries, each with its own colours and its own
+background drawn in code: vector-style drawings of things from that sector. The eighteen generic looks stay exactly as they are. After this
+the library starts with 43 looks. No screen is restyled, no list or column is added, and the schema stays at version 11.
+
+This file is the plan (Phase 0). Each phase adds its record at the end.
+
+## 1. Where this work sits
+
+The prompt asks for a branch `pms-57-sector-looks` from `main`. A cloud session can push only to its own branch, and the owner asked for
+this prompt in the same session as Prompt 56, so the work is on **`claude/focused-mendel-l16min`, on top of Prompt 56** (commit fbb68fd).
+The prompt allows that ("if Prompt 56 is merged too, use it"). Nothing of Prompt 56's screens is changed here.
+
+## 2. What the code does today (read, not changed)
+
+| File | What it holds |
+|---|---|
+| `migration/src/lib/brand/template-starters.js` | `STARTERS` (18 looks: key, name, industry, primary, accent, plate, art), `ART_KINDS` (six kinds), `paintArt` (the page's three tones top to bottom, then the kind's shapes in white and the accent), `starterTemplate`, `startersToInstall` (by `StarterKey`; a look that is there is never written over) |
+| `migration/src/lib/brand/asset-image.ts` | `artUrl` (a small picture for a card or a preview) and `preparedArt` (the picture saved as a client's or a template's own file, a JPEG at the slot's size) |
+| `migration/src/lib/brand/asset-specs.js` | The background slot: 1,536 x 2,048 px, 3:4, at most 350 KB |
+| `migration/src/lib/brand/scrim.js` | The dark layer the participant page puts over any background picture: 63%, worked out so that white words keep 4.5:1 even over a pure white picture |
+| `migration/src/lib/brand/brand-studio.js` | `brandReport` (the contrast checks), `draftFromTemplate`, `tonesOf`, `artLookOf`; `safeArt` accepts a kind made of lower-case words and hyphens |
+| `migration/src/lib/admin/templates-list.js` | `templateProblems` (what blocks a template's save: every failing check but the accent rows), `sectionsOf` |
+| `migration/src/lib/setup/starter-templates.js`, `migration/src/setup/StarterTemplatesCard.svelte` | Setup's Check and Install, and their words. The counts already come from `STARTERS.length`; two header comments say "18", and the card says "three for each industry" |
+| `scripts/test-template-starters.js`, `scripts/test-setup-starters.js` | The node tests that pin the 18, their colours, the drawing's rules and the install |
+| `server/data/brandtemplates.json` | The local server's 18 |
+
+**Who carries the starters.** The admin page (through `asset-image.ts`) and Setup. The participant page does not, and must not
+(`npm run test:bundle` fails if it grows; `npm run analyze:bundle` shows what each page carries).
+
+## 3. The 25 looks
+
+The sector is the first word of the name, so the Templates tab and the apply dialog show it with no new field. The second part is a plain
+description of the drawing. Keys are the industry's short name and the sector, unique and stable; a look's kind of drawing is the sector's name.
+
+Colours are the prompt's, except the four marked, which fail the checks the existing test holds every starter to (the primary stored as
+the page draws it; the accent visible as the thin rule). Each was moved the smallest step that passes, keeping its hue, as Prompt 54 did.
+
+| # | Industry | Name | Key | Primary | Accent | Plate | Drawing (kind) |
+|---|---|---|---|---|---|---|---|
+| 1 | Consumer | Automotive: Open Road | `consumer-automotive` | #1D2B3A | #E4572E | dark | `automotive`: a road in perspective with a dashed centre line, speed streaks, wheel and gear arcs |
+| 2 | Consumer | Retail: High Street | `consumer-retail` | #A62639 | #F2B134 | light | `retail`: shopping bags and tags, a scalloped awning edge, a barcode band |
+| 3 | Consumer | Hospitality: Evening Lobby | `consumer-hospitality` | #5A3E36 | #D9A441 | dark | `hospitality`: a hotel skyline with lit windows, a service bell, wine glasses |
+| 4 | Consumer | Transport: Route Map | `consumer-transport` | #0F5E7A | #F28F3B | light | `transport`: route lines with station nodes, arrows, a stack of containers |
+| 5 | Consumer | Consumer products: Shelf Line | `consumer-products` | **#2E6D4E** | **#F4A45D** | light | `consumer-products`: boxes, bottles and jars on shelves |
+| 6 | Energy, Resources & Industrials | Energy: Wind and Sun | `eri-energy` | #0B6E6E | #E8B923 | light | `energy`: wind turbines, power lines, a sun arc |
+| 7 | Energy, Resources & Industrials | Manufacturing: Shop Floor | `eri-manufacturing` | #35495E | #F28C28 | light | `manufacturing`: interlocking gears, a conveyor, sawtooth factory roofs |
+| 8 | Energy, Resources & Industrials | Mining: Deep Seam | `eri-mining` | #3E3A35 | #C98A2B | dark | `mining`: layered strata, faceted crystals and rocks, crossed tools |
+| 9 | Energy, Resources & Industrials | Utilities: Grid and Water | `eri-utilities` | #1B5E8A | **#61B8B7** | light | `utilities`: pylons and cables, water drops, a pipe network |
+| 10 | Energy, Resources & Industrials | Chemicals: Lab Bench | `eri-chemicals` | #4B2E83 | #5BC0BE | dark | `chemicals`: hexagonal molecules, flasks, rising bubbles |
+| 11 | Financial Services | Banking: Stone Columns | `fs-banking` | #12355B | #C9A227 | light | `banking`: classical columns under a pediment, coin stacks, a fine grid |
+| 12 | Financial Services | Insurance: Safe Harbour | `fs-insurance` | #1F4D4A | #E2A03F | light | `insurance`: shields, umbrella arcs, rings of protection |
+| 13 | Financial Services | Investment management: Rising Line | `fs-investment-management` | #17202E | #3FB68B | dark | `investment-management`: a rising line chart, candlesticks, a pie segment |
+| 14 | Financial Services | Real estate: City Skyline | `fs-real-estate` | #7A3B2E | #E0B15C | light | `real-estate`: a city skyline, rooflines, a key |
+| 15 | Government & Public Services | Defence: Radar Watch | `gps-defence` | #2B3A2F | #B9A05A | dark | `defence`: radar rings and a sweep, compass lines, direction chevrons (no insignia, no weapon) |
+| 16 | Government & Public Services | Justice: Fair Scales | `gps-justice` | #3B2F4A | #C7A44C | dark | `justice`: scales, columns, a gavel |
+| 17 | Government & Public Services | Healthcare services: Steady Pulse | `gps-healthcare-services` | #0F6B73 | **#EE9FA2** | light | `healthcare-services`: a plain cross in white, a heartbeat line, open hands |
+| 18 | Government & Public Services | Public infrastructure: Long Span | `gps-public-infrastructure` | #2D4F73 | #E9A23B | light | `public-infrastructure`: a cable-stayed bridge, a road, cranes |
+| 19 | Life Sciences & Health Care | Pharmaceuticals: Helix | `lshc-pharmaceuticals` | #5B2A86 | #3DBE9E | dark | `pharmaceuticals`: capsules and pills, a DNA helix, molecule links |
+| 20 | Life Sciences & Health Care | Medical technology: Clear Signal | `lshc-medical-technology` | #0A4F8F | #2EC4B6 | light | `medical-technology`: device outlines, a pulse waveform, circuit lines |
+| 21 | Life Sciences & Health Care | Healthcare providers: Care Ward | `lshc-healthcare-providers` | **#0C6E6D** | **#F2A75B** | light | `healthcare-providers`: a hospital building with a plain cross, a stethoscope curve |
+| 22 | Technology, Media & Telecommunications | Tech: Circuit Board | `tmt-tech` | #1F2A5A | #38D5E6 | dark | `tech`: circuit traces, nodes, code brackets |
+| 23 | Technology, Media & Telecommunications | Entertainment: Spotlight | `tmt-entertainment` | #4A1F5E | #F25C54 | dark | `entertainment`: a film strip, spotlight beams, a play triangle |
+| 24 | Technology, Media & Telecommunications | Telecom: Open Signal | `tmt-telecom` | #0B4F9C | #1ED0C0 | light | `telecom`: signal waves, a tower, connected nodes |
+| 25 | Technology, Media & Telecommunications | Digital media: Play Screen | `tmt-digital-media` | #14213D | #FCA311 | dark | `digital-media`: a play button, a pixel grid, stacked screens, waveforms |
+
+Counts by industry: 5, 5, 4, 4, 3, 4. With the generic three each: 8, 8, 7, 7, 6, 7, which is 43.
+
+**The four colour moves** (checked with `brandReport` before any code):
+
+| Look | The prompt's value | Adopted | Why |
+|---|---|---|---|
+| Consumer products | primary #2F6F4F, accent #F4A259 | #2E6D4E, #F4A45D | the page draws this primary a step darker for white words, and a starter stores what the page draws; the accent against the page was 2.98:1, under 3:1 |
+| Utilities | accent #4FB0AE | #61B8B7 | the accent against the page was 2.70:1 |
+| Healthcare services | accent #E56B6F | #EE9FA2 | the accent against the page was 1.98:1 |
+| Healthcare providers | primary #0E7C7B, accent #F2A65A | #0C6E6D, #F2A75B | the primary, as for Consumer products; the accent was 2.99:1 |
+
+The other 21 are the prompt's values. As with the first 18, on a light plate no accent that shows on the page also reaches 3:1 as the ring
+round the logo plate, so the 14 light-plate looks draw no accent ring (the page's own fallback; an accent row never blocks a save). The 11
+dark-plate looks pass every check.
+
+## 4. How a drawing is organised
+
+- A new file, `migration/src/lib/brand/template-scenes.js`: one small function per sector, `(pen, width, height)`, in a frozen map `SCENES`
+  keyed by kind, and a handful of shared helpers on `pen` (a line or polyline, a rectangle with rounded corners drawn from arcs, a circle or
+  arc, a filled shape, a row of repeats, a gear, a building with windows). `template-starters.js` imports it: `ART_KINDS` becomes the six
+  generic kinds and then the 25, and `paintArt` paints the same three-tone base and then calls the scene. An unknown kind still draws the
+  plain page.
+- **Three layers, flat:** a large faint foreground (filled silhouettes), a mid layer (outlined objects), and fine lines. White and the
+  look's accent only, each between 0.04 and 0.16 of opacity: the range the six kinds use and the existing test holds.
+- **Where things go:** the scene sits in the lower third and at the sides; the middle band, where the welcome words and the button are, has
+  at most faint long lines crossing it. A test holds that no filled shape lies inside the middle box.
+- **Sizes:** every measure is a fraction of the picture's width and height, so the scene holds on a phone upright, an iPad either way and
+  a desktop. It is the same every time: no randomness at all (positions come from small fixed tables and index arithmetic).
+- **What is never drawn:** a real brand, logo or trademark, a car model, an insignia, a flag or national symbol, a weapon, a person's
+  likeness. The cross on the two healthcare looks is a plain plus shape in white, never red on white. Hands are an outline of two curves.
+- Only canvas calls every supported browser has: paths, arcs, curves, rectangles, dashes. No `roundRect`, no filters, no text, no fonts.
+
+## 5. Size expected
+
+About 25 to 30 lines of drawing a scene on shared helpers: an estimated 24,000 to 30,000 characters of source for the new file, about 8,000
+to 10,000 B gzip in the admin page and the same in Setup. The admin page stands at 845,878 B of its 860,000 B (14,122 B of room), so the
+budget should not need to rise; `scripts/bundle-budget.js` gets a `PHASE_57` entry with the numbers before, and the test holds the
+participant page to 195,220 B, unchanged. If the scenes cost more than the room, the drawing is tightened first, and a rise is asked for
+only with the measured number.
+
+## 6. Phases and tests (each test written first and shown failing)
+
+| Phase | Work | Tests |
+|---|---|---|
+| 1. The data | The 25 looks in `STARTERS` (after the 18, which do not move); Setup's words read the count; the two header comments | `scripts/test-template-starters.js`: 43 looks; the first 18 exactly as they were; 5, 5, 4, 4, 3, 4 sector looks with the table's names, colours and plates; unique keys; every colour passes the checks. `scripts/test-setup-starters.js`: a site with the 18 gets "43 looks, 25 new" and Install adds 25; a second run adds none; an edited look is never written over; a site with nothing gets 43; the Overview's line. Setup's card no longer says "three for each industry" |
+| 2. The drawings | `template-scenes.js`, the 25 scenes, the contact sheet | Each scene draws something over the base at the four sizes (phone upright, iPad upright and on its side, desktop); the same calls twice; white and the accent only, 0.04 to 0.16; no filled shape in the middle box; finite coordinates at a small size; 25 kinds, each different from the others. In a browser (Chromium): the prepared picture of every look is under 350 KB, and the words over it pass. A script writes the contact sheet of all 43, plain and as a guest sees them under the scrim, to `docs/design/REFACTOR-57-looks/` |
+| 3. Show it | The Templates tab and the apply dialog with 8 looks in a section and long names; the local server's seed (43) | Browser tests: no sideways scroll at 1,024, 1,280 and 1,440 px and on a phone, names wrap inside their card, keyboard order, axe |
+| 4. Sweep | All gates, the documents (README, DECISIONS, QA-TESTING, the places that say 18), the final report | |
+
+Tests that pin "18" change only because the owner decided the count changes; the commit says so. No request baseline is expected to
+change (Install writes one item a look, as before); if one does it is amended with `--amend` and an explanation.
+
+## 7. Baseline (commit fbb68fd, this machine, Node 22.23)
+
+| Gate | Result |
+|---|---|
+| `npm test` | 2,901 tests: 2,900 pass, 0 fail, 1 skipped |
+| `npm run check:svelte` | 604 files, 0 errors, 0 warnings |
+| `npm run test:bundle` | 73 pass. Participant 195,220 B gzip; admin 845,878 B of 860,000 B; Setup 933,965 B (no budget) |
+| `npm run docs:check` | Clean; 37 unused exports, each in the baseline |
+
+The browsers here are as `docs/REFACTOR-56.md` says: one Chromium, no WebKit or Firefox. The browser failures that are this machine's and
+not the code's are listed there (section 18); none is in a Setup or Templates spec.
+
+## 8. Open questions for the owner
+
+Each has what will be done if there is no answer.
+
+- **Q1. The names.** The second part of each name ("Open Road", "High Street") is mine. Without an answer: as the table has them. A name
+  can be changed later on the Templates tab without harm, since a look is told by its key.
+- **Q2. How strong the drawings are.** The prompt keeps the drawings in the existing faint range (at most 16% white or accent), and the
+  participant page then lays its 63% dark layer over any background. That layer is what guarantees the words read, whatever the picture.
+  So a scene will be quiet on a guest's screen, as the 18 are, and "this is automotive at a glance" may be weaker there than on the
+  Templates tab's cards. Without an answer: the existing range is kept, the contact sheet of Phase 2 shows every look both plain and as a
+  guest sees it, and I stop there for you to judge. Stronger ink (say up to 30%) would not harm readability, because the dark layer is
+  worked out for a pure white picture, but it is a change to a rule the prompt set, so it is yours to decide.
+- **Q3. Order within an industry.** Without an answer: the three generic looks first, then the sector looks in the prompt's order. On a
+  site that already has looks, Install puts the new ones after what is there (as it does today).
+- **Q4. The cross.** A plain white plus on the two healthcare looks, never red on white (a red cross on white is a protected emblem).
+  Without an answer: that.
+- **Q5. Defence.** Radar, compass lines and plain direction chevrons only. Without an answer: that, with no shape that reads as a rank mark.
