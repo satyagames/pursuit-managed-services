@@ -6,6 +6,7 @@
 // adds to a site (by StarterKey: one that is there, even edited, is never written over). Plain JS, no DOM and no request.
 
 import { INDUSTRIES } from '../schema/industries.js';
+import { paintScene } from './template-scenes.js';
 
 const slug = (/** @type {string} */ words) => words.toLowerCase().replaceAll(' ', '-');
 const look = (industry, short, name, primary, accent, plate, art) => ({ key: `${short}-${slug(name)}`, name, industry: INDUSTRIES[industry], primary, accent, plate, art });
@@ -123,7 +124,7 @@ export function paintArt(ctx, width, height, { art, tones, accent = null }) {
         ctx.beginPath(); ctx.arc(column * step + step / 2, row * step + step / 2, step * (0.12 + ((row + column) % 4) * 0.07), 0, Math.PI * 2); ctx.fill();
       }
     }
-  }
+  } else paintScene(ctx, width, height, art, accent);
   ctx.globalAlpha = 1;
 }
 

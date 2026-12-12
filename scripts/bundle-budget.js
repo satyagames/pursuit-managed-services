@@ -720,3 +720,14 @@ export const PHASE_56 = Object.freeze({
   participantBefore: 195_220, adminBefore: 834_915, adminBudgetBefore: 840_000,
   participantUtilities: PHASE_11A.participantUtilities,
 });
+
+/**
+ * Prompt 57 (the 25 sector looks, docs/REFACTOR-57.md), measured from where Prompt 56 left the pages (participant 195,220 B, admin 845,878 B).
+ * The participant page may not grow at all: the looks and their drawings are the admin page's and Setup's. The admin page grew by the 25
+ * looks' names and colours (Phase 1, to 846,855 B) and by the code that draws their 25 scenes (Phase 2, lib/brand/template-scenes.js, to
+ * 854,112 B): about 290 B a scene. Setup installs the looks and does not draw them, so it carries no scene. No picture, font or library was added, and the budget (860,000 B) was not raised.
+ */
+export const PHASE_57 = Object.freeze({
+  participantBefore: 195_220, adminBefore: 845_878,
+  participantUtilities: PHASE_11A.participantUtilities,
+});

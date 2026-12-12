@@ -182,3 +182,69 @@ reworded and the page is 195,220 B again.
 **Gates.** `npm test`: 2,905 tests, 2,904 pass, 0 fail, 1 skipped. `npm run check:svelte`: 604 files, no errors. `npm run docs:check`:
 clean. `npm run test:bundle`: 73 pass; participant 195,220 B (unchanged); admin 846,855 B of 860,000 B (+977 B: the 25 looks' data);
 Setup 935,069 B. Chromium, the Setup starters and Templates specs: 12 pass.
+
+## 10. Phase 2, done: the 25 drawings and the contact sheets
+
+**The drawings** are in a new module, [template-scenes.js](../migration/src/lib/brand/template-scenes.js), beside the starters. `paintArt`
+paints the page's three tones as before and then, for a sector kind, calls `paintScene`; the six generic kinds draw exactly what they drew.
+A scene is one short function over a small pen (`ink`, `line`, `fill`, `box`, `ring`, `bend`, `cap`, `wedge`, and `at` to place an object
+at one size both ways) and a few shared shapes (a building with lit windows, a column, a gear, a plain plus, a hexagon, a heartbeat trace,
+a wave, a route with stations). Each scene has three layers: large faint filled shapes, drawn objects, fine lines. Places come from small
+lists and index arithmetic: nothing is left to chance, so a look is the same picture every time. The module uses no picture, font or word
+and asks for nothing.
+
+**What each draws.** Automotive: a road to the horizon with accent lane marks, speed lines, a wheel and a gear. Retail: an awning, three
+shopping bags, two price tags, a barcode. Hospitality: an evening skyline with lit windows, a service bell, two glasses, a moon and stars.
+Transport: a route map with stations, direction arrows, stacked containers. Consumer products: two shelves of bottles, jars and boxes, an
+unfolded carton, a pack. Energy: three wind turbines on hills, a sun, a line of poles and cables. Manufacturing: sawtooth roofs and
+chimneys, a conveyor with boxes, three gears. Mining: layers of rock with one accent seam, crystals, a crossed pick and shovel, a cut
+stone. Utilities: three pylons with sagging cables, water drops, a pipe with joints and a valve. Chemicals: hexagon molecules, a conical
+and a round flask, test tubes, rising bubbles. Banking: a columned front with a pediment and steps, coin stacks, two coins, a fine ledger
+grid. Insurance: a shield with a tick, smaller shields, an umbrella in rain, sheltering arcs. Investment management: a rising line with
+points and an arrow, candlesticks, a pie, bars. Real estate: a skyline, four houses with accent roofs and doors, a key. Defence: a radar
+half-dial with a sweep and contacts, a compass star, plain chevrons, contour lines, a scale: no insignia, no weapon, no vehicle. Justice:
+scales between two columns, a gavel and block, an open book. Healthcare services: a heartbeat line, a plain white plus in a ring, two open
+hands under a heart. Public infrastructure: a cable-stayed bridge over water, a road deck, two cranes. Pharmaceuticals: a double helix,
+capsules and tablets, a molecule, a blister pack. Medical technology: a monitor with a pulse, a scanner ring, circuit lines, a gauge.
+Healthcare providers: a hospital with a plain white plus and lit windows, trees, a stethoscope. Tech: a chip with circuit traces and
+nodes, code brackets. Entertainment: two spotlight beams, a film strip, a play mark, sparkles, a clapper bar. Telecom: a mast with signal
+arcs and two dishes, buildings, a network of nodes. Digital media: stacked screens with a play mark, pixel squares, a sound waveform, a
+pointer, thumbnails. None shows a brand, logo, model, flag, national symbol or person.
+
+**Where a scene sits.** The picture is always 3:4 and the page covers the screen with it from its middle, so a scene's main objects stand
+on a line about three quarters down, its second motifs sit in the upper corners, and texture runs along the foot. The box where the welcome
+words and the button are (the middle half across, 40% to 56% down) holds no corner of any filled shape; a test checks it. One thing to
+know: Entertainment's two spotlight beams are large and cross that box (their corners are outside it); they are the faintest fill there
+is, 5%.
+
+**Strength (Q2).** Every mark is white or the look's accent at 4% to 16%, the range the generic looks use. Under the page's 63% dark
+layer the scenes are quiet: readable on the Templates cards and in the Brand preview, and a hint behind the guest's words. The contact
+sheets show both, so the owner can judge; making them stronger is one number in `ink` (the ceiling) and the test beside it.
+
+**The contact sheets:** [the 25 sector looks](design/REFACTOR-57-looks/00-the-25-sector-looks.jpg), and one sheet for each industry
+([Consumer](design/REFACTOR-57-looks/01-consumer.jpg), [Energy, Resources & Industrials](design/REFACTOR-57-looks/02-energy-resources-industrials.jpg),
+[Financial Services](design/REFACTOR-57-looks/03-financial-services.jpg), [Government & Public Services](design/REFACTOR-57-looks/04-government-public-services.jpg),
+[Life Sciences & Health Care](design/REFACTOR-57-looks/05-life-sciences-health-care.jpg),
+[Technology, Media & Telecommunications](design/REFACTOR-57-looks/06-technology-media-telecommunications.jpg)) with every one of the 43
+looks as the picture itself and as a guest sees it on an iPad upright, on its side, and on a phone. `npm run look:templates`
+([scripts/shoot-templates.js](../scripts/shoot-templates.js)) draws them again with the app's own painter in Chromium. The guest's view on
+a sheet is a mock made by that script (the same picture, cut as the page cuts it, under the page's own dark layer, with sample words): it
+is not a screenshot of the participant page.
+
+**Changed after looking at the sheets:** the heart of Healthcare services was drawn off the picture and is now between the hands; the
+wheel of Automotive was cut by the edge and is moved in; a Hospitality building, an Energy turbine and a row of Tech's dots reached into
+the calm middle and are lowered or shortened.
+
+**Tests, failing first** (3 of 19 failed before the module existed, then all passed), in `scripts/test-template-starters.js`: every look
+draws at least twelve things; at five screen sizes a sector look has outlines, filled shapes and both inks, white and its accent, and
+nothing else; the same picture twice, and no two sectors alike; the module's source names no chance, clock, picture, font, word or
+request; every mark between 4% and 16%; no filled corner in the calm middle. In the browser (`template-use.spec.ts`) the painted
+backgrounds test now uses each look's real tones, loads the painter's two files, and adds: over the picture's brightest point, under the
+dark layer, the words still reach 4.5:1 (all 43 do; each picture is under the background's 350 KB limit).
+
+**Size.** Participant 195,220 B, unchanged: neither the looks nor the scenes are on it (a new check in `scripts/test-bundle-budget.js`,
+`PHASE_57`). Admin 846,855 B to 854,112 B (+7,257 B, about 290 B a scene), under its 860,000 B budget, which is not raised (5,888 B of
+room). Setup 935,096 B: it installs the looks and does not draw them.
+
+**Gates.** `npm test`: 2,910 tests, 2,909 pass, 0 fail, 1 skipped. `npm run check:svelte`: 605 files, no errors. `npm run docs:check`:
+clean. `npm run test:bundle`: 74 pass. Chromium, the Setup starters and Templates specs: 12 pass.

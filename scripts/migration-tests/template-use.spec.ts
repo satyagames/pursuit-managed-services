@@ -1,15 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
 import { makeImage } from './brand-images.js';
 import { brandPart, openBrand } from './workspace-support.js';
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
 import { STARTERS, starterTemplate } from '../../migration/src/lib/brand/template-starters.js';
-import { INDUSTRIES } from '../../migration/src/lib/schema/industries.js';
 import { slotSpec } from '../../migration/src/lib/brand/asset-specs.js';
+import { artLookOf, draftFromTemplate } from '../../migration/src/lib/brand/brand-studio.js';
+import { SCRIM_ALPHA, worstTextContrast } from '../../migration/src/lib/brand/scrim.js';
+import { painterSource } from '../shoot-templates.js';
 
 // Prompt 54, Phase 4: using an industry template on a client's brand, in the BUILT admin and participant pages, signed in as a person of the
 // lists, against the mocked SharePoint REST. A Producer uses a starter look and saves: the client's colours and background change, the
@@ -231,32 +231,40 @@ test.describe('using an industry template', () => {
   });
 });
 
-test('the starter backgrounds, painted in a browser at the background\'s size: each a real picture under the size limit', async ({ page }) => {
-  const source = (await readFile(fileURLToPath(new URL('../../migration/src/lib/brand/template-starters.js', import.meta.url)), 'utf8'))
-    .replace(/^import \{ INDUSTRIES \}.*$/m, `const INDUSTRIES = ${JSON.stringify(INDUSTRIES)};`);
+test('the starter backgrounds, painted in a browser at the background\'s size: each a real picture under the size limit, and the words over it readable', async ({ page }) => {
+  // The painter is two files since Prompt 57 (the sector looks' scenes): scripts/shoot-templates.js makes one source of them for a browser.
+  const source = await painterSource();
   const spec = slotSpec('background');
+  const looks = STARTERS.map((starter) => ({ name: starter.name, ...artLookOf(draftFromTemplate(starterTemplate(starter, 1))) }));
   await page.goto('about:blank');
-  const sizes = await page.evaluate(async ({ source, width, height }) => {
-    const { STARTERS, paintArt } = await import(`data:text/javascript;charset=utf-8,${encodeURIComponent(source)}`);
-    const out: [string, number, number][] = [];
-    for (const starter of STARTERS) {
+  const sizes = await page.evaluate(async ({ source, looks, width, height }) => {
+    const { paintArt } = await import(`data:text/javascript;charset=utf-8,${encodeURIComponent(source)}`);
+    const out: [string, number, number, string][] = [];
+    for (const look of looks) {
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext('2d')!;
-      paintArt(ctx, width, height, { art: starter.art, tones: [starter.primary, starter.primary, '#000000'], accent: starter.accent });
+      paintArt(ctx, width, height, look);
       const blob = await new Promise<Blob | null>((done) => { canvas.toBlob(done, 'image/jpeg', 0.86); });
       const pixels = ctx.getImageData(0, 0, width, height).data;
       const colours = new Set<number>();
-      for (let at = 0; at < pixels.length; at += 4 * 997) colours.add((pixels[at] << 16) | (pixels[at + 1] << 8) | pixels[at + 2]);
-      out.push([starter.name, blob?.size ?? 0, colours.size]);
+      let brightest = 0;
+      for (let at = 0; at < pixels.length; at += 4) {
+        const colour = (pixels[at] << 16) | (pixels[at + 1] << 8) | pixels[at + 2];
+        if (at % (4 * 997) === 0) colours.add(colour);
+        if (pixels[at] + pixels[at + 1] + pixels[at + 2] > ((brightest >> 16) & 255) + ((brightest >> 8) & 255) + (brightest & 255)) brightest = colour;
+      }
+      out.push([look.name, blob?.size ?? 0, colours.size, `#${brightest.toString(16).padStart(6, '0')}`]);
     }
     return out;
-  }, { source, width: spec.width, height: spec.height });
+  }, { source, looks, width: spec.width, height: spec.height });
   expect(sizes).toHaveLength(43); // (18 until Prompt 57: the owner added the 25 sector looks)
-  for (const [name, bytes, colours] of sizes) {
+  for (const [name, bytes, colours, brightest] of sizes) {
     expect(bytes, `${name}: under the limit`).toBeLessThanOrEqual(spec.maxBytes);
     expect(bytes, `${name}: a picture`).toBeGreaterThan(5_000);
     expect(colours, `${name}: not one flat colour`).toBeGreaterThan(20);
+    // The page lays its dark layer over the picture: the words over the picture's brightest point still pass.
+    expect(worstTextContrast(SCRIM_ALPHA, { photo: brightest }), `${name}: words over ${brightest}`).toBeGreaterThanOrEqual(4.5);
   }
 });

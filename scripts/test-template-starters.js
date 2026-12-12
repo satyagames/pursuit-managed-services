@@ -8,6 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { ART_KINDS, STARTERS, paintArt, starterTemplate, startersToInstall } from '../migration/src/lib/brand/template-starters.js';
 import { brandReport, draftFromTemplate, tonesOf } from '../migration/src/lib/brand/brand-studio.js';
 import { sectionsOf } from '../migration/src/lib/admin/templates-list.js';
@@ -56,7 +57,7 @@ function recorder() {
     createLinearGradient: (...at) => { const stops = []; return { id: `gradient(${at.join(',')})`, stops, addColorStop: (offset, colour) => stops.push([offset, colour]) }; },
     save() {}, restore() {}, beginPath() {}, closePath() {},
   };
-  for (const name of ['fillRect', 'arc', 'moveTo', 'lineTo', 'fill', 'stroke', 'rect', 'translate', 'rotate']) ctx[name] = note(name);
+  for (const name of ['fillRect', 'arc', 'moveTo', 'lineTo', 'quadraticCurveTo', 'fill', 'stroke', 'rect', 'translate', 'rotate']) ctx[name] = note(name);
   for (const key of Object.keys(state)) Object.defineProperty(ctx, key, { get: () => state[key], set: (value) => { state[key] = value; } });
   return ctx;
 }
@@ -133,8 +134,7 @@ describe('a starter\'s background, drawn in code', () => {
       assert.deepEqual(calls[0].slice(0, 5), ['fillRect', 0, 0, 1536, 2048], starter.name);
       assert.match(calls[0][5], /^fill=gradient\(0,0,0,2048\)$/, starter.name);
     }
-    // (The sector looks' scenes are Prompt 57's Phase 2; until then a sector look draws the page's tones alone.)
-    for (const starter of GENERIC) assert.ok(drawn(starter).length >= 12, `${starter.name}: ${drawn(starter).length} strokes`);
+    for (const starter of STARTERS) assert.ok(drawn(starter).length >= 12, `${starter.name}: ${drawn(starter).length} strokes`);
   });
 
   it('is the same every time, differs from one kind to another, and fits a picture of any size', () => {
@@ -160,6 +160,69 @@ describe('a starter\'s background, drawn in code', () => {
     const ctx = recorder();
     paintArt(ctx, 100, 100, { art: 'nothing-such', tones: ['#000000', '#111111', '#222222'], accent: null });
     assert.equal(ctx.calls.length, 1);
+  });
+});
+
+// Prompt 57, Phase 2: a sector look's background is a scene of things from its sector (lib/brand/template-scenes.js), over the same three tones.
+describe('a sector look\'s scene (Prompt 57)', () => {
+  /** The sizes a guest's screen takes, and the size the picture is saved at (the background's own, 3:4). */
+  const SIZES = [[390, 844], [820, 1180], [1180, 820], [1920, 1080], [1536, 2048]];
+  const shape = (calls) => JSON.stringify(calls.map((call) => call.slice(0, -3)));
+
+  it('draws a real scene at every size: far more than the page\'s tones, with filled shapes, outlines and both inks', () => {
+    for (const starter of SECTOR) {
+      for (const [width, height] of SIZES) {
+        const calls = drawn(starter, width, height);
+        assert.ok(calls.filter((call) => call[0] === 'stroke').length >= 12, `${starter.name} at ${width}x${height}: outlines and fine lines`);
+        assert.ok(calls.filter((call) => call[0] === 'fill').length >= 3, `${starter.name} at ${width}x${height}: filled shapes`);
+        const inks = new Set(calls.slice(1).filter((call) => call[0] === 'stroke' || call[0] === 'fill').map((call) => call.at(-2)));
+        assert.deepEqual([...inks].sort(), [`stroke=${starter.accent}`, 'stroke=#FFFFFF'].sort(), `${starter.name}: white and its accent`);
+      }
+    }
+  });
+
+  it('is the same picture every time, and no two sectors draw the same thing', () => {
+    const seen = new Map();
+    for (const starter of SECTOR) {
+      const once = shape(drawn(starter));
+      assert.equal(shape(drawn(starter)), once, starter.name);
+      assert.equal(seen.get(once), undefined, `${starter.name} and ${seen.get(once)}`);
+      seen.set(once, starter.name);
+    }
+    const source = readFileSync(new URL('../migration/src/lib/brand/template-scenes.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /Math\.random|Date\b|performance\b/, 'nothing in a scene depends on chance or the clock');
+    assert.doesNotMatch(source, /fetch\(|import\(|new Image|\.src\b|fillText|strokeText|font\b/, 'no picture, no font, no words and nothing fetched');
+  });
+
+  it('every mark is faint, between 4% and 16%, so the words over it read as on the plain page', () => {
+    for (const starter of SECTOR) {
+      for (const call of drawn(starter).slice(1)) {
+        const alpha = Number(call.at(-1).slice('alpha='.length));
+        assert.ok(alpha >= 0.04 && alpha <= 0.16, `${starter.name}: ${call}`);
+      }
+    }
+  });
+
+  it('leaves the middle calm: no filled shape has a corner in the box where the welcome words and the button are', () => {
+    const [width, height] = [1536, 2048];
+    const inside = ([x, y]) => x > width * 0.25 && x < width * 0.75 && y > height * 0.4 && y < height * 0.56;
+    for (const starter of SECTOR) {
+      const ctx = recorder();
+      let corners = [];
+      const found = [];
+      const wrap = (name, points) => { const was = ctx[name]; ctx[name] = (...args) => { corners.push(...points(args)); return was(...args); }; };
+      wrap('moveTo', ([x, y]) => [[x, y]]);
+      wrap('lineTo', ([x, y]) => [[x, y]]);
+      wrap('quadraticCurveTo', ([, , x, y]) => [[x, y]]);
+      wrap('arc', ([x, y]) => [[x, y]]);
+      ctx.beginPath = () => { corners = []; };
+      const fill = ctx.fill;
+      ctx.fill = (...args) => { if (corners.some(inside)) found.push(corners.find(inside).map(Math.round).join(',')); return fill(...args); };
+      const fillRect = ctx.fillRect;
+      ctx.fillRect = (x, y, w, h) => { if (ctx.calls.length && [[x, y], [x + w, y + h], [x + w / 2, y + h / 2]].some(inside)) found.push(`rect ${x},${y}`); return fillRect(x, y, w, h); };
+      paintArt(ctx, width, height, { art: starter.art, tones: tonesOf(draftFromTemplate(starterTemplate(starter, 1))), accent: starter.accent });
+      assert.deepEqual(found, [], `${starter.name}: a filled shape in the middle`);
+    }
   });
 });
 

@@ -71,7 +71,7 @@ flowchart LR
 | `migration/src/dev/` | The styleguide, `#/styleguide` on the dev server only (absent from builds). | 2 |
 | `migration/src/lib/access/` | Roles and access (Prompt 21): the role matrix (board 10), the one check can(), AccessDenied, the data layer's write guard, who is signed in, grants and their guards, the audit writer, the copy of the old admins list. | 20 |
 | `migration/src/lib/admin/` | The admin page's rules and data: Today, Clients, Content, Guests and QR, Results, the Live display's session, the PIN check. | 52 |
-| `migration/src/lib/brand/` | A client's look: deriving a readable theme from a colour, the stored theme, Brand Studio's rules, picture slots, cropping, compressing and naming. | 19 |
+| `migration/src/lib/brand/` | A client's look: deriving a readable theme from a colour, the stored theme, Brand Studio's rules, picture slots, cropping, compressing and naming. | 20 |
 | `migration/src/lib/common/` | Shared by the pages: the product name, the heading focus rule, kiosk lock-down, the polling schedule and its one timer, the admin page's address. | 10 |
 | `migration/src/lib/data/` | The data layer: dataService.js, the door every page imports, over its parts (core.js holds the state and alone talks to SharePoint REST or, on the local server, its JSON API), and grouping of long id lists into short reads. Every page carries it. | 26 |
 | `migration/src/lib/effects/` | Sounds and confetti, behind one door (`effects.ts`): which moment makes which effect, the cues as data, Web Audio, canvas-confetti. | 6 |
@@ -87,7 +87,7 @@ flowchart LR
 | `migration/src/routes/` | The participant page's screens: Welcome, the Activities hub, the quiz route, the finale, "not live", the preview, and the old addresses that redirect. | 10 |
 | `migration/src/setup/` | Setup's pieces (Svelte): the copy panel, where the lists are, the plan view, and the sample pictures as data. | 30 |
 | `migration/src/unsupported/` | The "needs a recent browser" notice: a page and an ES5 check, put into each HTML shell at build time. | 1 |
-| `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 213 |
+| `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 214 |
 | `scripts/admin-today/` | The parts of `scripts/test-admin-today.js`, by theme (Prompt 51, Phase F): its harness (`fixtures.js`), the rules, the requests on the mocked SharePoint and on the local server. That file runs them in one process, in this order. | 4 |
 | `scripts/local-site/` | The local PCOE stand-in (`npm run local:site`), its scenarios and VJR's dummy dataset, the screenshot harness and the measurements. | 11 |
 | `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 122 |
@@ -218,6 +218,7 @@ A client's look: deriving a readable theme from a colour, the stored theme, Bran
 | `legacy-colours.js` | The older colour fields (Clients.PrimaryColor and SecondaryColor) that the Master screen, the exports and the legacy app read, and how they follow a client's stored theme. | `hexOrNull`, `legacyColours`, `masterColours` |
 | `retired-logos.js` | A logo address the sample seeds used to carry and no longer do (Phase 9b, SAM-1). | `isRetiredLogo`, `withoutRetiredLogo` |
 | `scrim.js` | The dark layer over a client's background picture, worked out rather than guessed. | `WORST_PHOTO`, `SCRIM_COLOUR`, `SOFT_TEXT`, `worstTextContrast`, `minimumScrimAlpha`, `SCRIM_ALPHA` |
+| `template-scenes.js` | The sector looks' drawings (Prompt 57): for each sub-sector of an industry, a scene of things from that sector, drawn in code over the page's own tones (lib/brand/template-starters.js `paintArt` paints the tones, then calls `paintScene`). | `paintScene` |
 | `template-starters.js` | The starter looks. | `STARTERS`, `ART_KINDS`, `paintArt`, `starterTemplate`, `startersToInstall` |
 | `theme.js` | Palette derivation for the participant theme (PMS-IMPLEMENTATION-PLAN.md, 2.2 and 4.4, in git history at 7347c72). | 18 exports |
 

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { PAGES, ROOT, analyzePage } from './analyze-bundle.js';
-import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, checkBudgets, utilityClasses } from './bundle-budget.js';
+import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, PHASE_57, checkBudgets, utilityClasses } from './bundle-budget.js';
 import { SAMPLE_PICTURE_NAMES } from '../migration/src/lib/setup/sample-pictures.js';
 import { pageProblems } from './release-proofs.js';
 
@@ -635,6 +635,18 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.equal(BUDGET.admin, 860_000, 'raised once for Prompt 56, with the owner\'s leave (docs/REFACTOR-56.md, Q13), and no further');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     assert.doesNotMatch(built.participant.html, /Download session results|Reporting settings|Names are never shown on the room display/, "Results' new words are the admin page's");
+  });
+
+  it('Prompt 57 (the 25 sector looks) left the participant page no larger than it found it, with its Tailwind rules and none of the looks, and kept the admin page under its budget, which it did not raise', () => {
+    console.log(`  Prompt 57: the participant page ${bytes(PHASE_57.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip; the admin page ${bytes(PHASE_57.adminBefore)} -> ${bytes(built.admin.htmlGzip)} (the budget is ${bytes(BUDGET.admin)})`);
+    assert.equal(PHASE_57.participantBefore, PHASE_56.participantBefore, 'Prompt 56 left the participant page where it found it, and Prompt 57 is measured from there');
+    assert.ok(built.participant.htmlGzip <= PHASE_57.participantBefore, `the participant page grew by ${built.participant.htmlGzip - PHASE_57.participantBefore} B: nothing of Prompt 57 belongs on it`);
+    assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_57.participantUtilities], "the participant page's Tailwind rules are the ones it had");
+    assert.equal(BUDGET.admin, 860_000, 'Prompt 57 did not raise the admin budget');
+    assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
+    assert.deepEqual(built.participant.modules.map((module) => module.id.replaceAll('\\', '/')).filter((id) => /lib\/brand\/template-/.test(id)), [], 'neither the looks nor their scenes are in the participant page');
+    assert.doesNotMatch(built.participant.html, /Open Road|Stone Columns|Radar Watch/, "the sector looks' names are the admin page's and Setup's");
+    for (const page of [built.admin, built.setup]) assert.match(page.html, /Open Road/, 'the admin page and Setup carry the looks');
   });
 
   it('the Tailwind rules check can fail: a rule added to the participant page, or one taken away, is found', () => {

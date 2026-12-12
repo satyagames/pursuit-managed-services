@@ -383,6 +383,6 @@ seven sizes.
   activity's takeaway and scoreboard, and "Only N answers.", worked by hand from Vine, Harbour and Kroger), [scripts/test-leader-report-glance.js](../scripts/test-leader-report-glance.js)
   (the leader report's At a glance and activity pages), [scripts/test-results-pack.js](../scripts/test-results-pack.js) (the Live display's summary pack, both files read back) and
   [scripts/test-results-csv.js](../scripts/test-results-csv.js) (Summary by activity (CSV)). `npm run look:exports [label]` ([scripts/look-exports.js](../scripts/look-exports.js)) writes every
-  export for the fixtures to `test-results/exports/<label>/`, each PDF page as a PNG and a greyscale copy. `npm run test:report:mutations` has 64 mutations since Phase 13.
+  export for the fixtures to `test-results/exports/<label>/`, each PDF page as a PNG and a greyscale copy. `npm run look:templates` ([scripts/shoot-templates.js](../scripts/shoot-templates.js)) draws the contact sheets of the 43 starter looks, for looking at. `npm run test:report:mutations` has 64 mutations since Phase 13.
 - No linter or formatter is configured: match the existing style by hand. `migration/tsconfig.json` type-checks the TypeScript and Svelte files
   (`npm run check:svelte`); the plain JavaScript modules are not type-checked (`checkJs` is off) and carry JSDoc types instead.
