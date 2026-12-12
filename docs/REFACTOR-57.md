@@ -293,3 +293,59 @@ every picture is under the 350 KB limit). The contact sheets are drawn again at 
 `docs/DECISIONS.md` (the scenes' module and the new browser spec beside the starters' decision), `docs/TESTING.md`
 (`npm run look:templates`), `QA-TESTING.md` (items 509 to 512 and open item 37: Install on a site with the 18, the scenes on real screens,
 the tab and the dialog with 43, the advice a look draws).
+
+## 13. Final report
+
+**What changed.** The library of starter looks is 43: the 18 generic looks, untouched in name, key, colour, place and drawing, and 25 new
+ones, one for each sub-sector (Consumer 5, Energy, Resources & Industrials 5, Financial Services 4, Government & Public Services 4, Life
+Sciences & Health Care 3, Technology, Media & Telecommunications 4). Each new look has its own colours and a background drawn in code: a
+scene of things from its sector (section 10 lists them). Setup's Starter templates installs them by key, so a site with the 18 gets the 25
+and nothing that is there is written. No list, column or schema version changed (version 11); no screen was restyled; no dependency, picture
+file, font or outside address was added.
+
+| Phase | Commit | What |
+|---|---|---|
+| 0 | `7be6091` | The plan (sections 1 to 8) |
+| 1 | `66e4a42` | The 25 looks as data; Setup's words and tests; the local seed |
+| 2 | `5f05ae2` | The 25 scenes (`template-scenes.js`); the contact sheets; the bundle record |
+| 3 | `46c81bd` | A browser test of the Templates tab and the dialog with all 43; no screen changed |
+| 4 | `8694a34` and this one | Scenes three times as strong at the owner's word; rules, QA items, this report |
+
+**Colours moved from the brief** (four, each so that the page's own checks pass as they do for the 18; pinned in
+`scripts/test-template-starters.js` with the brief's shade beside it): Consumer products primary `#2F6F4F` to `#2E6D4E` and accent
+`#F4A259` to `#F4A45D`; Utilities accent `#4FB0AE` to `#61B8B7`; Healthcare services accent `#E56B6F` to `#EE9FA2`; Healthcare providers
+primary `#0E7C7B` to `#0C6E6D` and accent `#F2A65A` to `#F2A75B`. Every other colour is the brief's.
+
+**Size (gzip).**
+
+| Page | Before Prompt 57 | After | |
+|---|---|---|---|
+| Participant | 195,220 B | 195,220 B | unchanged: it carries neither the looks nor the scenes |
+| Admin | 845,878 B | 854,126 B | +8,248 B (the looks' data 977 B, the scenes about 7,270 B); budget 860,000 B, not raised |
+| Setup | 933,965 B | 935,096 B | +1,131 B: it installs the looks and does not draw them |
+
+**Tests.** `npm test`: 2,910 tests, 2,909 pass, 0 fail, 1 skipped (2,901 before Prompt 57). `npm run check:svelte`: 605 files, no errors.
+`npm run docs:check`: clean. `npm run test:bundle`: 74 pass. `npm run oracle -- --seeds 500`: 0 differences. Chromium, every spec: 863
+tests, 836 pass, 5 skipped, 22 fail. Of the 22, 21 are the ones `docs/REFACTOR-56.md` (section 18) lists as this machine's and not the
+code's, each of which failed the same way before Prompt 57 (the 11 of `refactor-baseline.spec.ts`, whose pictures are not in the
+repository; `motion-perf`; `performance.spec.ts`; two of `sharepoint.spec.ts`; two of `participant.spec.ts`; two of
+`art-of-the-possible.spec.ts`; the iPhone landscape row of `devices.spec.ts`; `results-charts-greyscale`). The other one,
+`live-display-sharepoint.spec.ts` (one request every 15 seconds), counts requests against the clock: it failed once in the 45-minute run
+and passed when its file was run alone (9 of 9). No Setup, Templates or brand spec failed.
+
+**Not run here, and why.** WebKit and Firefox (this machine has Chromium alone). `npm run test:refactor` (its pictures are not in the
+repository). `npm run console:errors`, `npm run test:local-site` and the rehearsal (their hosts are refused by this session's network).
+Nothing was tried on a real SharePoint site, iPad, phone or projector: `QA-TESTING.md` items 509 to 512.
+
+**The contact sheets:** [the 25 sector looks](design/REFACTOR-57-looks/00-the-25-sector-looks.jpg) and the six industry sheets beside it,
+at the final strength.
+
+**Open questions for the owner.**
+
+1. **Names** (Q1): the 25 names are as proposed in section 3; none was changed.
+2. **Strength** (Q2): answered, three times as strong. It is one number if a real iPad or projector says otherwise.
+3. **The page's advice on some of the brief's colours** (section 11): an accent or primary near the red used for wrong answers on nine
+   looks, and no accent ring on the fourteen light-plate looks. Nothing fails; say if a colour should move.
+4. **Entertainment's spotlight beams** cross the middle of the picture, at 15% now. The words pass over them; say if they should stop short.
+5. **A Templates card shows a wide band** from the middle of a drawing, so part of a scene. Showing more would be a change to the card,
+   which the brief did not ask for.
