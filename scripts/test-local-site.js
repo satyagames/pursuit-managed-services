@@ -381,8 +381,9 @@ describe('the acceptance test of the stand-in', () => {
       page.on('request', (request) => { if (!request.url().startsWith(`https://${HOST}/`)) outside.push(request.url()); });
       await page.goto(pageUrl('setup.html'));
       const section = page.getByRole('region', { name: 'SharePoint self-test' });
-      page.once('dialog', (dialog) => { void dialog.accept(); });
       await section.getByRole('button', { name: 'Run self-test' }).click();
+      // Prompt 56: Setup asks on the page's own dialog, not the browser's.
+      await page.locator('dialog.confirm[open] .confirm__actions button').nth(1).click();
       await section.getByRole('status').filter({ hasText: /Passed|failed/ }).waitFor({ timeout: 60_000 });
       assert.match(await section.getByRole('status').textContent(), /Passed: 13 of 13 steps/, 'thirteen since Prompt 26 (the size watch); twelve since Prompt 21 Phase 7 (the permission probe)');
       assert.deepEqual(outside, [], 'no request left the site');

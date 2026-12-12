@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { axeCheck, describeFindings } from './a11y-support.js';
 import { VERSION } from '../../migration/src/lib/schema/pms-schema.js';
 import { newFake, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
+import { answerSetup } from './setup-ask.js'; // (Prompt 56, Phase 6: Setup asks on the page's own dialog, not the browser's)
 
 // Prompt 54, Phase 5: Setup's Starter templates, in the built page on the mocked SharePoint. Check reads and lists what Install would add; Install
 // adds the 18 looks and says so; the Overview's Templates line and the rail's word follow; a second Install adds nothing and writes nothing. A site
@@ -60,8 +61,8 @@ for (const ticked of [true, false]) {
     await expect(lists.getByTestId('plan-status')).toHaveText('Nothing on the site was changed.');
     await expect(lists.getByTestId('create-starters')).toBeChecked();
     if (!ticked) await lists.getByTestId('create-starters').uncheck();
-    page.once('dialog', (dialog) => void dialog.accept());
     await lists.getByRole('button', { name: 'Create', exact: true }).click();
+    await answerSetup(page, true);
     await expect(lists.getByTestId('ready-status')).toHaveText(`Raised the lists from version 10 to version ${VERSION}.`);
     if (ticked) {
       await expect(lists.getByTestId('create-starters-status')).toHaveText('Starter templates: 18 looks, 18 new: 18 starter looks added.');

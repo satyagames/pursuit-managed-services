@@ -2,6 +2,7 @@
   // Setup's Lists card (moved out of SetupApp.svelte by Prompt 50, its words and ids as they were): the version of the lists, Show the plan, Create
   // (which only adds), Check Lists and Mark the site as ready, with what the check found and what to fix.
   import SetupCard from './SetupCard.svelte';
+  import { ask } from '../lib/setup/ask.svelte.js';
   import { createFromPlan, installStarterTemplates, planSite, replan, type CreateResult, type SiteRead, type SitePlan } from '../lib/setup/setupData.js';
   import { STARTER_TEMPLATES, installsWithCreate } from '../lib/setup/starter-templates.js';
   import { BUSY_LISTS } from '../lib/setup/provision.js';
@@ -61,7 +62,7 @@
   /** Carries out the plan as it is shown, then reads the site again and shows what is left (nothing, after a clean run). */
   async function createLists() {
     if (page.busy || blocked || local || !plan || plan.empty) return;
-    if (!window.confirm(`Create what the plan shows on this site (${plan.summary})? It only adds: nothing that exists is deleted, renamed or changed in type.`)) return;
+    if (!await ask({ title: 'Create what the plan shows?', lead: `It creates on this site what the plan shows (${plan.summary}). It only adds: nothing that exists is deleted, renamed or changed in type.`, confirm: 'Create' })) return;
     page.busy = true;
     created = null;
     page.readied = null;
@@ -106,9 +107,7 @@
     people here. {local ? 'The local server keeps its lists as files: there is nothing to make here.' : ''}
   </p>
   {#if !local && !blocked}
-    <p class="setup-status setup-status--{page.version.state === 'ok' ? 'success' : page.version.state === 'reading' ? 'info' : 'error'}" data-testid="lists-version">
-      {page.version.state === 'reading' ? 'Reading the version of the lists...' : page.version.words}
-    </p>
+    <SetupStatus text={page.version.state === 'reading' ? 'Reading the version of the lists...' : page.version.words} kind={page.version.state === 'ok' ? 'success' : page.version.state === 'reading' ? 'info' : 'error'} role="none" testid="lists-version" />
   {/if}
 
   <h3>Show the plan</h3>

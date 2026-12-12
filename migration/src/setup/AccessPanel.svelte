@@ -4,6 +4,7 @@
   // the switch-over after which a copied admin signs in without a PIN. The rules are lib/access's; this shows them and says what happened. The old
   // list's PIN hashes are never read into this screen: only names and ids.
   import * as dataService from '../lib/data/dataService.js';
+  import SetupStatus from './SetupStatus.svelte';
   import { forgetAccess, resolveAccess } from '../lib/access/resolve.js';
   import { superAdmins } from '../lib/access/grants.js';
   import { grantsOf } from '../lib/access/can.js';
@@ -108,4 +109,4 @@
     <button class="btn btn--primary" type="submit" disabled={busy}>Copy into the new lists</button>
   </form>
 {/if}
-{#if status}<p class="setup-status setup-status--{failed ? 'error' : busy ? 'info' : 'success'}" role={failed ? 'alert' : 'status'} data-testid="access-status">{status}</p>{/if}
+{#if status}<SetupStatus text={status} kind={failed ? 'error' : busy ? 'info' : 'success'} role={failed ? 'alert' : 'status'} testid="access-status" />{/if}

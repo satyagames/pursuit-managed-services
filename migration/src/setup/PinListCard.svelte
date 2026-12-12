@@ -74,7 +74,7 @@
 
 <SetupCard id="manage-admins-heading" title="PIN list" lead="The admins who unlock the admin page with a PIN: change a PIN, or remove an admin. Roles stay in Admin, People.">
   {#if gateNow.words}
-    <p class="setup-status setup-status--error" data-testid="manage-refused">{gateNow.words}</p>
+    <SetupStatus text={gateNow.words} kind="error" role="none" testid="manage-refused" />
   {/if}
   {#if page.adminRows === null}
     <p>The admins are not read yet.</p>

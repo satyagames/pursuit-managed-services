@@ -12,6 +12,7 @@ import './styles/admin/tokens.css';
 import { mount } from 'svelte';
 import SetupApp from './SetupApp.svelte';
 import './styles/admin/index.css';
+import './styles/admin/look.css';
 import './setup.css';
 
 const target = document.getElementById('setup-app');

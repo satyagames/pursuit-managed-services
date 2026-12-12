@@ -7,6 +7,7 @@ import { another, ds, openAdmin, participantUrl, startLocal, stopLocal, today, t
 import { pickTodayClient, plannedSession } from './today-support.js';
 import { openBrand } from './workspace-support.js';
 import { newFake, onSite, pageUrl, serveSharePoint } from './sharepoint.js';
+import { answerSetup } from './setup-ask.js'; // (Prompt 56, Phase 6: Setup asks on the page's own dialog, not the browser's)
 
 // Phase 10f: the sample clients have VJR's pictures (a logo, a hero and a background each), stored as Brand Studio stores them. On the local
 // server they are in server/data and its uploads, so a participant sees them and Brand Studio opens with them. On SharePoint "Seed sample
@@ -86,8 +87,8 @@ test.describe('on SharePoint (mocked REST)', () => {
     await page.getByRole('button', { name: 'Check Lists' }).click();
     await expect(page.getByTestId('lists-status')).toContainText('All list schemas ready');
     const samples = page.getByRole('region', { name: 'Sample clients' });
-    page.once('dialog', (dialog) => void dialog.accept());
     await samples.getByRole('button', { name: 'Seed sample clients' }).click();
+    await answerSetup(page, true);
     await expect(samples.getByRole('status')).toHaveText('Complete: 76 created, 0 completed, 0 already present. Pictures: 6 uploaded, 0 already in the library.', { timeout: 30_000 });
     await expect(samples.getByRole('list', { name: 'Seeding progress' }).getByText(/: Uploaded$/)).toHaveCount(6);
     for (const client of CLIENTS) {
@@ -103,8 +104,8 @@ test.describe('on SharePoint (mocked REST)', () => {
 
     // Seeding again uploads nothing and writes nothing.
     fake.reset();
-    page.once('dialog', (dialog) => void dialog.accept());
     await samples.getByRole('button', { name: 'Seed sample clients' }).click();
+    await answerSetup(page, true);
     await expect(samples.getByRole('status')).toHaveText('Complete: 0 created, 0 completed, 76 already present.');
     expect(fake.count((entry) => entry.method !== 'GET'), 'the second run writes nothing').toBe(0);
     expect(fake.count((entry) => entry.path.includes('/Files')), 'and neither reads nor sends a picture').toBe(0);

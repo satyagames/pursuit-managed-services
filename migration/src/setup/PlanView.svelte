@@ -58,7 +58,7 @@
 <style>
   .plan { margin-top: 16px; }
   .plan-summary { font-size: 1.05rem; }
-  .plan-list { padding: 8px 0 12px; border-top: 1px solid var(--line, currentColor); }
+  .plan-list { padding: 8px 0 12px; border-top: 1px solid var(--adm-line-soft); }
   h4 { margin: 8px 0 4px; font-size: 1rem; }
   .plan-state { font-weight: 400; }
   ul { margin: 4px 0; padding-left: 20px; }
@@ -66,6 +66,6 @@
   .plan-kept-heading { margin: 8px 0 0; font-weight: 600; }
   em { font-style: normal; }
   details { margin-top: 4px; }
-  summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+  summary { min-height: var(--adm-control-h); display: flex; align-items: center; cursor: pointer; }
   code { overflow-wrap: anywhere; font-size: 0.9em; }
 </style>

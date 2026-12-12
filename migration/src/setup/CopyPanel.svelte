@@ -84,17 +84,21 @@
   .copy-problem p,
   .copy-problem ol { margin: 0 0 0.5rem; }
   .copy-problem li { margin-bottom: 0.35rem; }
-  .copy-small { font-size: 1rem; }
+  .copy-small { font-size: inherit; }
 
   .copy-rows { margin: 0; }
-  .copy-config { margin: 0.75rem 0 0; padding: 0.75rem 1rem; background: var(--adm-surface-2); border-radius: 8px; white-space: pre-wrap; font-size: 1rem; }
+  .copy-config { margin: 0.75rem 0 0; padding: 0.75rem 1rem; background: var(--adm-surface-2); border-radius: 8px; white-space: pre-wrap; font-size: var(--adm-fs-small); }
 
   .copy-row {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem 1rem;
     padding: 0.6rem 0;
-    border-bottom: 1px solid var(--line, currentColor);
+    /* (styles/admin/content.css has a .copy-row of its own, a boxed row of Content: this one is a plain ruled line.) */
+    border: 0;
+    border-bottom: 1px solid var(--adm-line-soft);
+    border-radius: 0;
+    background: none;
   }
 
   dt {
@@ -109,5 +113,5 @@
     overflow-wrap: anywhere;
   }
 
-  .copy-source { color: var(--muted, inherit); }
+  .copy-source { color: var(--adm-text-2); }
 </style>

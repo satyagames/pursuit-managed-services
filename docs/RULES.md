@@ -2268,8 +2268,11 @@ Setup.
   every page and finds nothing; every pair of words is 4.5:1 (`scripts/test-admin-palette.js` prints each).
 - **Every admin button is 36 px** (Phase 8): the one `.btn` rule of `styles/admin/look-surfaces.css` sets `--adm-control-h`, the light edge
   (`--adm-line`, ink on hover) and the body size; the pager, the breadcrumb, a menu's rows, the icon buttons and the Animations switch take the
-  same height. A screen does not set a button's height of its own. Results' and People's own controls, the charts' marks (44 px targets) and
-  Setup, which does not load `look.css`, keep theirs until the owner decides whether they take the new look.
+  same height. A screen does not set a button's height of its own. The charts' marks keep 44 px targets, and so does the Live display.
+  Since Prompt 56 People's and Results' own controls are the design's 36 px, and Setup loads `look.css` too (`setup-main.ts`, before
+  `setup.css`): its buttons and fields are the admin's, its status lines are notices on the design's washes with a mark
+  (`setup/SetupStatus.svelte`), and it asks on the page's own dialog (`lib/setup/ask.svelte.ts`, `setup/SetupAsk.svelte`), never the
+  browser's (`scripts/test-setup-look.js`).
 - **Inter on the admin page and Setup, never on the participant page** (`styles/fonts-admin.css`, `--font-admin`). The faces are built by
   `scripts/build-fonts-inter.py` and committed; builds never need Python.
 - **Every colour is a token of `styles/admin/tokens.css`**, as before: the file moved there from `styles/`, and it is the one file of

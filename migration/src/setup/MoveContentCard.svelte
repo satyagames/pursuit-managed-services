@@ -2,6 +2,7 @@
   // Setup's Moving content card (moved out of SetupApp.svelte by Prompt 50, its words and ids as they were): a seed file made on another copy
   // (npm run export:sharepoint) puts what is missing on this site. A file's admins are left out. Switched on by a clean Check Lists.
   import SetupCard from './SetupCard.svelte';
+  import { ask } from '../lib/setup/ask.svelte.js';
   import { adminsInSeed, importSharePointSeed, type SetupImportResult } from '../lib/setup/setupData.js';
   import { page, record } from '../lib/setup/setup-state.svelte.js';
   import SetupStatus from './SetupStatus.svelte';
@@ -19,7 +20,7 @@
 
   async function importSeed() {
     if (page.busy || !page.ready || !selectedFile) return;
-    if (!window.confirm('Create missing starter records in SharePoint? Existing records will not be overwritten.')) return;
+    if (!await ask({ title: 'Create missing starter records?', lead: 'It creates in SharePoint the records of the file that are not there yet. Existing records will not be overwritten.', confirm: 'Import Missing Records' })) return;
 
     page.busy = true;
     activity = [];

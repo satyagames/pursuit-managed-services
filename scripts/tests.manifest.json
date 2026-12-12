@@ -38,6 +38,7 @@
       "scripts/test-admin-today.js",
       "scripts/test-admin-icons.js",
       "scripts/test-admin-look.js",
+      "scripts/test-setup-look.js",
       "scripts/test-admin-palette.js",
       "scripts/test-admin-v2.js",
       "scripts/test-admin-defaults.js",

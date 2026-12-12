@@ -12,6 +12,7 @@ import { PHASE_20_COLUMNS, PHASE_21_COLUMNS, PHASE_21C_COLUMNS, PHASE_21D_COLUMN
 import { LIBRARY, LISTS, VERSION } from '../../migration/src/lib/schema/pms-schema.js';
 import { makePlan, showPlan, siteApi } from '../../migration/src/lib/setup/provision.js';
 import { emptyRoom, scrollProblems, tipProblems } from '../migration-tests/results-charts-support.js';
+import { answerSetup } from '../migration-tests/setup-ask.js';
 
 // Phase 10f, part D: RUNBOOK.md rehearsed on the mocked SharePoint REST, with the pages OF THE RELEASE PACKAGE (not a dev build), served at the new
 // site's own addresses: ${SITE}/Shared%20Documents/PMS/. Steps 3 to 15, twice: on an empty site, and on a site built by hand with every list and
@@ -137,8 +138,8 @@ const NOTHING_REFUSED = 'Every column of the lists it read came back when named.
 async function selfTest(page: Page, label: string, browserName: string, refused = NOTHING_REFUSED) {
   const section = page.getByRole('region', { name: 'SharePoint self-test' });
   await expect(section).toContainText(`Proves that the ${TITLE.responses} list behaves`);
-  page.once('dialog', (dialog) => { expect(dialog.message()).toContain(`one test item in the ${TITLE.responses} list of THIS site`); void dialog.accept(); });
   await section.getByRole('button', { name: 'Run self-test' }).click();
+  expect(await answerSetup(page, true)).toContain(`one test item in the ${TITLE.responses} list of THIS site`);
   // Playwright's WebKit drops the boundary of a fulfilled $batch reply (migration/playwright.config.ts says so), so the batch step fails there and only there.
   if (browserName === 'webkit') await expect(section.getByRole('status')).toHaveText('Self-test failed: Two reads in one request ($batch).', { timeout: 30_000 });
   else await expect(section.getByRole('status')).toContainText('Passed: 12 of 12 steps', { timeout: 30_000 }); // (11 until Prompt 21 Phase 7's permission probe)
@@ -149,8 +150,8 @@ async function selfTest(page: Page, label: string, browserName: string, refused 
 }
 /** Step 5: Create, and the confirmation it asks for (the runbook says to confirm). */
 async function create(page: Page) {
-  page.once('dialog', (dialog) => { expect(dialog.message()).toContain('It only adds'); void dialog.accept(); });
   await lists(page).getByRole('button', { name: 'Create', exact: true }).click();
+  expect(await answerSetup(page, true)).toContain('It only adds');
 }
 
 /** Steps 8 to 15, the same on both sites once Setup has made them ready. */
@@ -168,8 +169,8 @@ async function fromAdminToResults(page: Page, browser: Browser, site: Site, labe
   // 9. Seed sample clients.
   const samples = page.getByRole('region', { name: 'Sample clients' });
   expect(await seen(page, 'Seed sample clients'), 'Seed sample clients can be seen').toBe(true);
-  page.once('dialog', (dialog) => void dialog.accept());
   await samples.getByRole('button', { name: 'Seed sample clients' }).click();
+  await answerSetup(page, true);
   await expect(samples.getByRole('status')).toHaveText('Complete: 76 created, 0 completed, 0 already present. Pictures: 6 uploaded, 0 already in the library.', { timeout: 30_000 });
   await shoot(page, `${label}-step09-seed`);
   expect([...site.fake.files.keys()].map((key) => key.split('/').pop()).sort()).toEqual(Object.values(SAMPLE_PICTURES).flatMap((entry) => [entry.hero.name, entry.logo.name, entry.background.name]).sort());

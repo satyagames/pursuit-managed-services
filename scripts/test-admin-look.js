@@ -125,13 +125,16 @@ describe('the admin look (Prompt 38)', () => {
     assert.deepEqual(offScale('.x { padding: 10px; }'), ['.x: padding 10px'], 'the check can fail');
   });
 
-  it('the admin page loads the look after admin.css; the participant page and Setup do not', async () => {
+  // (Prompt 56, Phase 6: Setup loads the look too. This held that it did not, which guarded the earlier choice that Setup keeps a look of its own;
+  // the owner's Prompt 56 reverses that choice. scripts/test-setup-look.js holds the new one.)
+  it('the admin page loads the look after admin.css, and so does Setup; the participant page does not', async () => {
     const admin = await readFile(path.join(ROOT, 'migration/src/admin-main.ts'), 'utf8');
     // (Prompt 44: the sheets are styles/admin/index.css, then the look, styles/admin/look.css, its three parts in their order.)
     assert.ok(admin.indexOf("'./styles/admin/look.css'") > admin.indexOf("'./styles/admin/index.css'"), 'after the admin sheets');
     const parts = (await readFile(path.join(ROOT, 'migration/src/styles/admin/look.css'), 'utf8')).match(/@import '\.\/look-[a-z-]+\.css';/g) ?? [];
     assert.deepEqual(parts, ["@import './look-type-bar.css';", "@import './look-surfaces.css';", "@import './look-menus.css';"]);
-    for (const file of ['main.ts', 'setup-main.ts']) assert.doesNotMatch(await readFile(path.join(ROOT, 'migration/src', file), 'utf8'), /admin-look\.css|admin\/look\.css/, file);
+    assert.match(await readFile(path.join(ROOT, 'migration/src/setup-main.ts'), 'utf8'), /admin\/look\.css/, 'setup-main.ts');
+    for (const file of ['main.ts']) assert.doesNotMatch(await readFile(path.join(ROOT, 'migration/src', file), 'utf8'), /admin-look\.css|admin\/look\.css/, file);
   });
 });
 

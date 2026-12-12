@@ -694,3 +694,66 @@ on the final build): `results-design`, `results-restart-inline`, `review-9b`, `l
 
 Both are left as found, for the owner to say whether they belong to Phase 7's sweep. `motion-perf.spec.ts`'s long-task test and
 `refactor-baseline.spec.ts` are as section 15 says.
+
+## 17. Phase 6: Setup in the design language (the record)
+
+**Built ("extended from design": the Dec 11 set draws no frame of Setup).** No action of Setup changed: what each button reads and writes,
+the order of the cards, the rail's areas, the typed-phrase steps of every delete and the words of every status are as they were.
+
+- **Setup loads the admin's look** (`migration/src/setup-main.ts`: `styles/admin/look.css` after `styles/admin/index.css`, then
+  `setup.css`). Its buttons are the admin's (36 px; primary, outlined, outlined danger; the look's disabled face), its type the admin's
+  scale (14 px text, a 20 px card title, a 32 px page title).
+- **Fields** (every select and typed field of Setup) are the admin's field: 36 px, the line's edge, the small radius. Tick boxes are
+  18 px in the primary green.
+- **The rail** takes the workspace sidebar's look: the open area is the green wash with deeper, heavier words (it had a bar at its
+  side); `aria-current`, the dots and their words are unchanged. A group's header keeps its edge.
+- **Status lines are notices**: `setup/SetupStatus.svelte` draws every one (twelve were plain paragraphs in their cards), on the wash of
+  its kind (info, success, error) with a mark before the words, so a result is never colour alone. With no words it takes no room.
+- **Tables** have the sessions table's look: a head band, 11 px upper-case heads, soft rules. Heads may wrap (a phone).
+- **The seven questions** that used the browser's own box are asked on the page's dialog (`lib/setup/ask.svelte.ts`,
+  `setup/SetupAsk.svelte`, drawing the shared `ConfirmDialog`): a title, what will happen, and the action's own word on the confirm
+  button. Cancel and Escape answer no; the focus goes back to the button pressed.
+- **Deletes are kept in place**, restyled by the look: the typed-phrase steps inside "Deletes data for good" are the safety pattern
+  itself and are pinned by Setup's specs.
+- **No colour is written in Setup and no legacy colour variable is read** (`--line`, `--danger` and `--muted` are gone from
+  `setup.css`, `CopyPanel`, `ListAddresses`, `PlanView`); the rows of "This copy of the app" are plain ruled lines again (a rule of
+  Content's with the same class name had boxed them).
+- Not changed (Q12's default): the rail has no entry for "Sessions' own activities".
+
+**Words that changed.** Only the seven questions, which gained a title and lost "Continue?"; what each says will happen is the sentence
+it was.
+
+| Was (the browser's question) | Is (title / what will happen / the confirm button) |
+|---|---|
+| Create the sample clients (Kroger and Domino's), their activities and their pictures? Records that already exist ... | Create the sample clients? / It creates Kroger and Domino's, their activities and their pictures. Records that already exist ... / Seed sample clients |
+| Create missing starter records in SharePoint? Existing records will not be overwritten. | Create missing starter records? / It creates in SharePoint the records of the file that are not there yet. Existing records will not be overwritten. / Import Missing Records |
+| The self-test creates, changes and then deletes one test item in the {list} list of THIS site. Run it on the test site only. Continue? | Run the self-test? / (the same two sentences) / Run self-test |
+| Create what the plan shows on this site ({summary})? It only adds: ... | Create what the plan shows? / It creates on this site what the plan shows ({summary}). It only adds: ... / Create |
+| Apply makes the PMS groups and gives these their own permissions ... and removes nothing. Continue? | Apply the groups and permissions? / (the same sentences) / Apply |
+| Remove {groups} from {n} lists? Anyone who reaches the app only through them ... | Remove {groups} from {n} lists? / Anyone who reaches the app only through them ... / Remove |
+| Let Super admins add people to and take them out of PMS access managers, PMS staff and PMS leadership from the admin page? Only those three groups; ... | Let Super admins manage three site groups? / Super admins will add people to and take them out of ... Only those three groups; ... / Allow |
+
+**Tests, failing first.** `scripts/test-setup-look.js` (new, in the manifest's admin group): the look is loaded after the sheets; no
+colour and no legacy variable in Setup's files; no control sized at 44 px; no browser question (4 of 4 failed, then passed). In
+`scripts/migration-tests/setup-look.spec.ts`, two tests: every control 32 to 36 px, the rail's wash, a status as a notice with a mark;
+and a question as the page's dialog, with Cancel, Escape, the focus back and no browser question (2 of 2 failed on the old build, then passed).
+
+**Tests amended, and why:**
+
+1. `scripts/test-admin-look.js` held that Setup does **not** load the look. That guarded the earlier choice that Setup keeps a look of
+   its own, which this prompt reverses; it now holds that Setup loads it, and that the participant page still does not.
+2. `setup.spec.ts`, `setup-provision.spec.ts`, `sample-pictures.spec.ts`, `schema-upgrade.spec.ts`, `setup-starters.spec.ts`: twenty
+   answers to the browser's question are answers to the page's dialog (`scripts/migration-tests/setup-ask.ts`); where a test read the
+   question's words it reads the dialog's, and the words it looks for are the same.
+3. `scripts/test-package-scripts.js`: the new test file is in the list of what `npm test` runs.
+4. `scripts/rehearsal-tests/runbook.spec.ts` (three answers) and `scripts/test-local-site.js` (one) answer the page's dialog too. Neither
+   could be run in the cloud session: the rehearsal needs a release package (a clean committed tree) and the local site's own host name
+   is refused by the session's network. Both are for the owner's computer (`npm run test:rehearsal`, `npm run test:local-site`).
+
+**Gates.** `npm run check:svelte`: 604 files, no errors. `npm test`: 2,901 tests, 2,900 pass, none fail, 1 skipped (as before).
+`npm run docs:check`: clean. `npm run test:bundle`: 73 pass; the participant page is 195,220 B, as it was; the admin page is unchanged by
+this phase (Setup has no budget: `setup.html` is 1,525,076 bytes on disk, from 1,497,359, the look's sheets and the shared dialog).
+Chromium, every Setup spec with accessibility, keyboard, focus, reflow and contrast: 179 pass, none fail (axe finds nothing on Setup;
+the bar's two links had to keep the bar's own colour over the look's link colour, 1.55:1 otherwise).
+
+**Left for the owner's eye** (`QA-TESTING.md` way): Setup on the real site at 1280 and 1440 px, and each of the seven questions once.

@@ -81,16 +81,16 @@ flowchart LR
 | `migration/src/lib/results/` | Results counted and shown: the tally, the chart model (every number a chart shows), the palette, the figure on paper, names, the takeaways, where a tooltip goes. | 21 |
 | `migration/src/lib/schema/` | The lists and columns: `pms-schema.js`, the names every page carries, and `pms-schema-meta.js`, everything else about them (Setup, the tests and the generators only). | 4 |
 | `migration/src/lib/settings/` | How a page starts: the browser check, where its settings come from (`pms-config.txt`, the build, its address), which site and lists are its own, and the stop screen. | 8 |
-| `migration/src/lib/setup/` | The Setup page's own modules: the plan and Create, Mark the site as ready, the admins, the seed-file import, the sample clients and their pictures, the self-test's probes. | 28 |
+| `migration/src/lib/setup/` | The Setup page's own modules: the plan and Create, Mark the site as ready, the admins, the seed-file import, the sample clients and their pictures, the self-test's probes. | 29 |
 | `migration/src/pager/` | The pager: one question per screen, its answers, and an activity's completion screen. | 5 |
 | `migration/src/preview/` | The one door through which the admin page shows the participant's own screens and pieces (Brand Studio's preview, the activity preview, a guest's avatar): `index.ts`, re-exports only (Prompt 44). | 1 |
 | `migration/src/routes/` | The participant page's screens: Welcome, the Activities hub, the quiz route, the finale, "not live", the preview, and the old addresses that redirect. | 10 |
-| `migration/src/setup/` | Setup's pieces (Svelte): the copy panel, where the lists are, the plan view, and the sample pictures as data. | 29 |
+| `migration/src/setup/` | Setup's pieces (Svelte): the copy panel, where the lists are, the plan view, and the sample pictures as data. | 30 |
 | `migration/src/unsupported/` | The "needs a recent browser" notice: a page and an ES5 check, put into each HTML shell at build time. | 1 |
-| `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 212 |
+| `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 213 |
 | `scripts/admin-today/` | The parts of `scripts/test-admin-today.js`, by theme (Prompt 51, Phase F): its harness (`fixtures.js`), the rules, the requests on the mocked SharePoint and on the local server. That file runs them in one process, in this order. | 4 |
 | `scripts/local-site/` | The local PCOE stand-in (`npm run local:site`), its scenarios and VJR's dummy dataset, the screenshot harness and the measurements. | 11 |
-| `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 120 |
+| `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 121 |
 | `scripts/participant-storage/` | The parts of `scripts/test-participant-storage.js`, by theme (Prompt 51, Phase F): its harness (`fixtures.js`), the request budgets, races and resume, the adapters, the site checks, Phase 9a and later fixes. That file runs them in one process, in this order. | 7 |
 | `scripts/rehearsal-tests/` | The rehearsal of RUNBOOK.md on the mock with a package's own pages (`npm run test:rehearsal`). | 1 |
 | `scripts/schema-baseline/` | The schema as it was before Phase 10c-2b, and the scripts that translated the request baselines (each baseline names the one that touched it). | 14 |
@@ -449,6 +449,7 @@ The Setup page's own modules: the plan and Create, Mark the site as ready, the a
 | Module | What it is (its header) | Exports |
 |---|---|---|
 | `activity.js` | Setup's Activity record (Prompt 50, Phase E), as plain rules: what this page did in this visit, newest first, each entry with its time, what ran, its words (the counts) and how it ended in a word (never colour alone); the newest ACTIVITY_LIMIT only; and the same as text for Download as text, in a file named for the site and the minute. | `OUTCOMES`, `ACTIVITY_LIMIT`, `addEntry`, `timeOf`, `activityText`, `activityFileName` |
+| `ask.svelte.ts` | Setup's one question before an action that writes (Prompt 56, Phase 6): | `asking`, `ask`, `answer` |
 | `backup-tools.js` | Setup's Backup reads (Prompt 50, Phase D), composed from the data service's own calls (no new name there): the content lists in one request (a $batch on SharePoint; a list of more than a page follows by its link), and, when "Include answers" is on, the iPads in the same request and each session's answer items (listSessionParticipants: one read a session, by its indexed SessionId, in the shape saveParticipantResponses takes). | `takeBackup` |
 | `backup.js` | Setup's Backup (Prompt 50, Phase D), as plain rules: which lists a backup holds (the ones Moving content imports, in its order, always; the iPads and their answers when "Include answers" is on; never the admins, whose PIN hashes the import leaves out too), the file's name, its text, and reading it back before it is called ready. | `BACKUP_LISTS`, `fileStamp`, `backupFileName`, `backupText`, `readBack` |
 | `cleanup-tools.js` | Setup's Cleanup tools (Prompt 50, Phase C): the orphans scan and Delete orphans, composed from the data service's own calls (no new name there). | `scanOrphans`, `runOrphanDelete` |

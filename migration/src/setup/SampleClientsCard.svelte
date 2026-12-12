@@ -2,6 +2,7 @@
   // Setup's Sample clients card (moved out of SetupApp.svelte by Prompt 50, its words as they were): Kroger and Domino's with their activities and
   // pictures, only what is missing. Switched on by a clean Check Lists.
   import SetupCard from './SetupCard.svelte';
+  import { ask } from '../lib/setup/ask.svelte.js';
   import { seedSampleClients, type SetupImportResult } from '../lib/setup/setupData.js';
   import { message, page, record } from '../lib/setup/setup-state.svelte.js';
   import SetupStatus from './SetupStatus.svelte';
@@ -14,7 +15,7 @@
 
   async function seedClients() {
     if (page.busy || !page.ready) return;
-    if (!window.confirm("Create the sample clients (Kroger and Domino's), their activities and their pictures? Records that already exist are not changed; only their empty new fields are filled in.")) return;
+    if (!await ask({ title: 'Create the sample clients?', lead: "It creates Kroger and Domino's, their activities and their pictures. Records that already exist are not changed; only their empty new fields are filled in.", confirm: 'Seed sample clients' })) return;
     page.busy = true;
     seedActivity = [];
     seedStatus = 'Seeding...';

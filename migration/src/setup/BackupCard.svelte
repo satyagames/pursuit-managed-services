@@ -79,7 +79,7 @@
 
 <SetupCard id="backup-heading" title="Backup" lead="Download the site's clients, activities, sessions and brand templates, with the answers, as one file that Moving content can bring back.">
   {#if gateNow.words}
-    <p class="setup-status setup-status--error" data-testid="manage-refused">{gateNow.words}</p>
+    <SetupStatus text={gateNow.words} kind="error" role="none" testid="manage-refused" />
   {/if}
   <p>The file holds no admin and no PIN, and none of the pictures in the library. Keep it as private as the answers in it.</p>
   <label class="setup-check">

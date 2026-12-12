@@ -56,7 +56,7 @@
   th,
   td {
     padding: 0.6rem 0.4rem;
-    border-bottom: 1px solid var(--line, currentColor);
+    border-bottom: 1px solid var(--adm-line-soft);
     overflow-wrap: anywhere;
     text-align: left;
     vertical-align: top;

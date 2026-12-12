@@ -5,6 +5,7 @@ import { localDate } from '../../migration/src/lib/admin/admin-today.js';
 import { pickTodayClient, plannedSession } from './today-support.js';
 import { LIBRARY, LISTS, VERSION } from '../../migration/src/lib/schema/pms-schema.js';
 import { makePlan } from '../../migration/src/lib/setup/provision.js';
+import { answerSetup } from './setup-ask.js'; // (Prompt 56, Phase 6: Setup asks on the page's own dialog, not the browser's)
 
 // Phase 10c-3: the built Setup page prepares a site, against the mocked SharePoint REST (scripts/sharepoint-fake.js). Nothing reaches a real
 // tenant: what the real site answers to each request is QA-TESTING.md's to see.
@@ -75,8 +76,8 @@ test('Show the plan reports a column of the wrong type and a rich-text column, w
 // ---- Create (Phase 10c-3, part C) ---------------------------------------------------------------------------------------------------------
 
 async function create(page: Page) {
-  page.once('dialog', (dialog) => { expect(dialog.message()).toContain('It only adds'); void dialog.accept(); });
   await lists(page).getByRole('button', { name: 'Create', exact: true }).click();
+  expect(await answerSetup(page, true)).toContain('It only adds');
 }
 
 test('Create is off until the plan has been shown, then carries it out, says what it made, and reads the site again: "Nothing to create"', async ({ page }) => {
@@ -85,8 +86,8 @@ test('Create is off until the plan has been shown, then carries it out, says wha
   await expect(lists(page).getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
   await showPlan(page);
   await expect(lists(page).getByRole('button', { name: 'Create', exact: true })).toBeEnabled();
-  page.once('dialog', (dialog) => void dialog.dismiss());
   await lists(page).getByRole('button', { name: 'Create', exact: true }).click();
+  await answerSetup(page, false);
   expect(fake.writes(), 'cancelling writes nothing').toEqual([]);
   await create(page);
   await expect(page.getByTestId('create-progress')).toHaveText(CREATED, { timeout: 30_000 });
@@ -217,8 +218,8 @@ test('the seed-file import leaves the file\'s admins out, and says so', async ({
   await expect(page.getByTestId('lists-status')).toContainText('All list schemas ready');
   const seed = { version: 1, data: { clients: [{ id: 'seed-first', name: 'Synthetic First' }], sections: [], questions: [], options: [], sessions: [], adminusers: [{ id: 'admin-1', name: 'Demo Admin', pin: sha256Hex('1234') }] } };
   await page.getByLabel('Private seed file').setInputFiles({ name: 'seed.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(seed)) });
-  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Import Missing Records' }).click();
+  await answerSetup(page, true);
   await expect(page.getByTestId('import-status')).toHaveText("Complete: 1 imported, 0 already present. The file's admin was left out: admins are added with Add an admin.");
   expect(fake.lists.get('adminusers')).toEqual([]);
 });
@@ -255,8 +256,8 @@ test('a new site from nothing: plan, Create (which marks it ready), an admin, th
   await expect(admins(page).getByTestId('admin-names')).toHaveText('Admins on this site: Asha Rao.');
 
   const samples = page.getByRole('region', { name: 'Sample clients' });
-  page.once('dialog', (dialog) => void dialog.accept());
   await samples.getByRole('button', { name: 'Seed sample clients' }).click();
+  await answerSetup(page, true);
   await expect(samples.getByRole('status')).toContainText('Complete: 76 created, 0 completed, 0 already present.', { timeout: 30_000 });
 
   // (Prompt 47: Today goes live on a session that exists; the producer plans Kroger's under Clients, here through the data layer.)
