@@ -92,9 +92,8 @@
   font-weight: var(--fw-semibold);
 }
 
-/* (D7: Results' own controls keep their 44 px until its phase of Prompt 56, the Live display among them. People's are the design's 36 px since
- * Prompt 56, Phase 4: the Dec 11 design draws them.) */
-#admin-panel[aria-labelledby='admin-tab-results'] .btn:not(.pager__button),
+/* (D7: the Live display's controls keep their 44 px: its frame, design page 55, draws the wall and none of them. Results' own are the design's
+ * 36 px since Prompt 56, Phase 5, as People's since Phase 4.) */
 .live .btn {
   min-height: var(--target-min);
 }

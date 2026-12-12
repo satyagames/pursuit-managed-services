@@ -29,6 +29,8 @@
   --adm-bg: #f4f6f4; /* the page */
   --adm-surface: #ffffff; /* cards, inputs */
   --adm-surface-2: #f4f6f4; /* a table's head band, inset areas */
+  --adm-wall-accent: #a9e36a; /* Prompt 56: the Live display's small capitals on the dark wall (Dec 11 design, page 55): 11.1:1 on #222222 */
+  --adm-warm: #f6f2ec; /* Prompt 56: the warm ground of Results' Charts and People panels (Dec 11 design, pages 47 to 53) */
   --adm-chip: #eef1ef; /* a neutral chip ("Unused", "Ended"), the grey notice */
   --adm-primary: #12613f; /* primary buttons, a selected segment, the selected tab card, a switch that is on, links, correct bars */
   --adm-primary-hover: #0c4a30; /* hover and pressed */

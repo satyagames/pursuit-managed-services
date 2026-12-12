@@ -71,7 +71,8 @@ test('a visit to an older session does not move it above a newer one, and the ex
   await expect(card(page, live)).toBeVisible();
   await expect.poll(() => cardIds(page)).toEqual(['dominos-2026-10-15', 'kroger-2026-10-09', 'kroger-2026-10-01']);
   // "All answers (CSV)" lists the people in the order they joined, as before Phase 16: the screen's order is the screen's only.
-  const [file] = await Promise.all([page.waitForEvent('download'), card(page, live).getByRole('button', { name: 'All answers (CSV)' }).click()]);
+  await page.locator('.results-actions').getByRole('button', { name: 'Download' }).click(); // (Prompt 56: the files are a dialog)
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByTestId('downloads').getByRole('button', { name: 'All answers (CSV)' }).click()]);
   const text = await readFile((await file.path())!, 'utf8');
   expect(text).toContain('Early Arrival');
   expect(text.indexOf('Early Arrival')).toBeLessThan(text.indexOf('Just Arrived'));

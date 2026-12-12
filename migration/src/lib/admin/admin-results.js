@@ -34,7 +34,13 @@ const RECENT_MS = 120_000;
 const MAX_LOOKS = 2;
 
 /** What Results asks before it removes a visit (Phase 9b, DI-9), and says when an answer arrived first. The data service refuses in the same words. */
-export const REMOVE_VISIT_CONFIRM = "Remove this visit? It has no answers. If it was made by a guest's code, that code stays used: issue a replacement code if the guest needs to start again.";
+export const REMOVE_VISIT = Object.freeze({
+  /** @param {string} name */
+  title: (name) => `Remove ${name}'s visit?`,
+  lead: 'This visit has no answers to keep. Removing it deletes this visit from the session only.',
+  code: "If it was made by a guest's code, that code stays used: issue a replacement code if the guest needs to start again.",
+  confirm: 'Remove visit',
+});
 export const REMOVE_VISIT_REFUSED = 'This visit now has answers, so it was not removed.';
 
 /**
@@ -217,10 +223,10 @@ export function glanceOf(rows, counts) {
   const answered = rows.filter((row) => row.answered > 0).length;
   const finished = rows.filter((row) => row.status === 'completed').length;
   return [
-    { key: 'joined', figure: String(rows.length), label: 'joined' },
-    { key: 'answered', figure: String(answered), label: 'answered' },
-    { key: 'answers', figure: String(counts.answers), label: counts.answers === 1 ? 'answer' : 'answers' },
-    { key: 'finished', figure: `${finished} of ${rows.length}`, label: 'finished every activity' },
+    { key: 'joined', figure: String(rows.length), label: 'Joined' },
+    { key: 'answered', figure: String(answered), label: 'Answered' },
+    { key: 'answers', figure: String(counts.answers), label: 'Total answers' },
+    { key: 'finished', figure: `${finished} of ${rows.length}`, label: 'Finished every activity' },
   ];
 }
 
@@ -231,20 +237,30 @@ export function glanceOf(rows, counts) {
  */
 export function leadFigures(rows, check) {
   const finished = rows.filter((row) => row.status === 'completed').length;
+  const summary = checkSummary(check);
   return [
-    { key: 'guests', figure: String(rows.length), label: rows.length === 1 ? 'guest' : 'guests' },
-    { key: 'completion', figure: `${rows.length ? Math.round((finished / rows.length) * 100) : 0}%`, label: 'finished every activity' },
-    // (A shift is a figure, "+12%"; anything else is said beside a dash: "not measured", "no guest answered both".)
-    shiftFigure(checkSummary(check).shift),
+    { key: 'guests', figure: String(rows.length), label: 'Guests', note: '' },
+    { key: 'completion', figure: `${rows.length ? Math.round((finished / rows.length) * 100) : 0}%`, label: 'Finished every activity',
+      note: rows.length ? `${finished} of ${rows.length} ${rows.length === 1 ? 'guest' : 'guests'}` : 'No guests joined' },
+    // (A shift is a figure, "+12%"; anything else is a dash with the reason under it: "Not measured", "No guest answered both".)
+    /^[+-]?\d+%$/.test(summary.shift)
+      ? { key: 'shift', figure: summary.shift, label: 'Confidence shift', note: check ? `${check.answeredBoth} ${check.answeredBoth === 1 ? 'guest' : 'guests'} answered both` : '' }
+      : { key: 'shift', figure: '–', label: 'Confidence shift', note: `${summary.shift.charAt(0).toUpperCase()}${summary.shift.slice(1)}` },
   ];
 }
 
-/** The confidence shift as a lead figure: the percentage, or a dash with lib/results/confidence-shift.js's reason beside the label. @param {string} words */
-function shiftFigure(words) {
-  return /^[+-]?\d+%$/.test(words)
-    ? { key: 'shift', figure: words, label: 'confidence shift' }
-    : { key: 'shift', figure: '–', label: `confidence shift · ${words.charAt(0).toLowerCase()}${words.slice(1)}` };
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** A session's day in full, as the chosen session's head says it: "Tue, 8 December 2026" (the day as stored, not the device's). @param {string | undefined} date */
+export function longDay(date) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(date ?? ''));
+  if (!match) return '';
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  return `${DAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]}, ${day} ${MONTHS[month - 1]} ${year}`;
 }
+
+/** A guest's visit history, for its cell: how many times they came back (the list holds a count, not a time), or ''. @param {{ resumeCount?: number }} track */
+export const visitHistory = (track) => (track.resumeCount ? `Resumed ${track.resumeCount}×` : '');
 
 // ---- (Prompt 51, Phase D) The words and small rules AdminResults.svelte wrote inline, out of it unchanged; its state is
 // lib/admin/results-state.svelte.ts. ----

@@ -67,19 +67,24 @@ describe('what a session delete removes, and in which order (Phase 16)', () => {
 });
 
 describe('the words of a session delete (Phase 16)', () => {
-  it('the warning is built from the session, says permanently, and names what is kept', () => {
+  // (Prompt 56, Phase 5, design page 52: "Delete Regional briefing?", one line, then a box listing what goes. The numbers are the same three.)
+  it('the warning is built from the session, says it cannot be undone, lists what goes and names what is kept', () => {
     const warning = deleteSessionWarning({ clientName: 'Kroger', date: '2026-10-15', status: 'completed' }, { ipads: 4, answers: 34, codes: 6 });
-    assert.equal(warning.lead, 'You are about to delete all data of Kroger, 2026-10-15 from the SharePoint lists: 4 iPads, 34 answers, 6 guest codes. This is permanent and cannot be undone.');
+    assert.equal(warning.title, 'Delete Kroger, 15 Oct 2026?');
+    assert.equal(deleteSessionWarning({ clientName: 'Kroger', title: 'Regional briefing', date: '2026-10-15' }, { ipads: 0, answers: 0, codes: 0 }).title, 'Delete Regional briefing?');
+    assert.equal(warning.lead, 'This cannot be undone. Save the results before you delete the session.');
+    assert.equal(warning.heading, 'This will permanently delete:');
+    assert.deepEqual(warning.items, ['34 answers', '4 iPads registered for this session', '6 guest codes', 'Its visit log, guest list and guests\' pictures']);
     assert.ok(warning.points.includes(DELETE_SESSION.kept));
     assert.ok(!warning.points.includes(DELETE_SESSION.inProgress));
     const open = deleteSessionWarning({ clientName: "Domino's", date: '2026-10-14', status: 'in-progress' }, { ipads: 1, answers: 1, codes: 0 });
-    assert.match(open.lead, /Domino's, 2026-10-14 from the SharePoint lists: 1 iPad, 1 answer, 0 guest codes\./);
+    assert.deepEqual(open.items.slice(0, 3), ['1 answer', '1 iPad registered for this session', '0 guest codes']);
     assert.ok(open.points.includes(DELETE_SESSION.inProgress), 'an in-progress session that is not live says it may be deleted');
   });
 
   it('the buttons say what they do, and the rest of the words are in one place', () => {
-    assert.equal(DELETE_SESSION.confirm, 'Delete permanently');
-    assert.equal(DELETE_SESSION.title, "Delete this session's data permanently?");
+    assert.equal(DELETE_SESSION.confirm, 'Delete session');
+    assert.equal(DELETE_SESSION.keepFirst, 'Save results first');
     assert.equal(DELETE_SESSION.live, 'This session is live. End it in Today first.');
     assert.equal(progressText({ done: 140, total: 380 }), 'Deleting 140 of 380...');
     assert.match(stoppedText(3), /^Stopped: 3 items are left\./);
@@ -87,7 +92,7 @@ describe('the words of a session delete (Phase 16)', () => {
     assert.match(refusedText('PMSVisitLog'), /may not delete items in PMSVisitLog/);
     assert.equal(deletedText({ clientName: 'Kroger', date: '2026-10-15' }), 'Kroger 2026-10-15 deleted');
     assert.equal(countsText({ ipads: 2, answers: 0, codes: 1 }), '2 iPads, 0 answers, 1 guest code');
-    assert.match(changedText({ ipads: 2, answers: 5, codes: 1 }), /now 2 iPads, 5 answers, 1 guest code\. .*Delete permanently again\./);
+    assert.match(changedText({ ipads: 2, answers: 5, codes: 1 }), /now 2 iPads, 5 answers, 1 guest code\. .*Delete session again\./);
     for (const text of [...Object.values(DELETE_SESSION), stoppedText(2), refusedText('X'), changedText({ ipads: 1, answers: 1, codes: 1 })]) {
       assert.doesNotMatch(text, /purge|cascade|OK\b/i, `plain words: ${text}`);
     }

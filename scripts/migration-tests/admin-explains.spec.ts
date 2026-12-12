@@ -100,7 +100,8 @@ test('Results: the session\'s People are folded under its charts, with a count',
   const button = card.getByRole('button', { name: /^People/ });
   const charts = await card.locator('details.tally').boundingBox();
   expect((await button.boundingBox())!.y, 'below the charts').toBeGreaterThan(charts!.y);
-  await expect(button.locator('svg[data-icon="users"]')).toHaveCount(1); // (Prompt 38's icon set: users)
+  // (Prompt 56, Phase 5, design page 47: the panel's head is its title over its count, a chevron at the right; the users icon of Prompt 38 is not drawn.)
+  await expect(button.locator('svg[data-icon="users"]')).toHaveCount(0);
   await checkFold(page, button, /Person 1/, /^People · 3 people( · QR codes: .*)? Show$/);
 });
 

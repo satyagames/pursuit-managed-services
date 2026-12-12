@@ -11,7 +11,7 @@ import { getSessionResults, type SessionResults } from './adminData.js';
 import { loadLiveStructure, readLive, type LiveRead, type LiveStructure } from './live-session.js';
 import { createPageWatcher, type PageWatcher } from '../common/page-watch.js';
 import { adminDelay } from '../common/poll-schedule.js';
-import { heldNameSources } from './admin-results.js';
+import { heldNameSources, leadFigures, resultRows } from './admin-results.js';
 import { wallAddress } from './live-wall.js';
 import {
   LIVE_WORDS, crumbLabelOf, csvClientName, exportFailedText, liveBrand, metaLineOf, pagerStep, pickerMessage, presentScaleFor, sectionTitleOf,
@@ -433,6 +433,8 @@ export function createLive(props: LiveProps) {
 
   const newTabAddress = $derived(structure ? wallAddress(window.location.href, structure.session.id) : '#');
   /** "48 answers from 6 iPads · updated 11:59:18", or what the page is doing. */
+  /** The wall's three figures (Prompt 56): Results' lead figures for this session; counts, no names. */
+  const figures = $derived(results ? leadFigures(resultRows(results, undefined, { hide: true }), results.confidenceCheck ?? null) : []);
   const metaLine = $derived(metaLineOf(Boolean(results), answered, updated, message));
   /** The breadcrumb's session: its client and its date (Prompt 34: "Results › Kroger · 2026-09-18 › Live"). */
   const crumbLabel = $derived(crumbLabelOf(Boolean(structure), brand.name, structure?.session.date));
@@ -461,7 +463,7 @@ export function createLive(props: LiveProps) {
     get count() { return count; }, get wall() { return wall; }, get withNames() { return withNames; }, get chartSections() { return chartSections; },
     get unreadableText() { return unreadableText; }, get at() { return at; }, get current() { return current; },
     get currentChart() { return currentChart; }, get currentTitle() { return currentTitle; }, get scale() { return scale; }, refreshStructure,
-    wake, go, enter, leave, onKeydown, noteScroll, exportCurrent, get newTabAddress() { return newTabAddress; }, get metaLine() { return metaLine; },
+    wake, go, enter, leave, onKeydown, noteScroll, exportCurrent, get newTabAddress() { return newTabAddress; }, get metaLine() { return metaLine; }, get figures() { return figures; },
     get crumbLabel() { return crumbLabel; }, select, toggleAnswer, get wallPage() { return wallPage; }, get onOpen() { return onOpen; },
     get onBack() { return onBack; },
   };

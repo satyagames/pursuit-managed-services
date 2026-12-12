@@ -87,13 +87,14 @@ test.describe('the admin page on every device profile', () => {
   for (const profile of PROFILES) {
     // (Prompt 52, D7: the admin page follows the design's sizes, 32 px at the least, on a touch screen too; Results and the Live
     // display keep 44 px (People's are the Dec 11 design's 36 px since Prompt 56). The participant page's 44 px is above.)
-    test(`${profile.name}: every tab fits, with the design's targets on touch (44 px on Results and the Live display)`, async ({ browser, browserName }) => {
+    test(`${profile.name}: every tab fits, with the design's targets on touch (44 px on the Live display)`, async ({ browser, browserName }) => {
       test.setTimeout(120_000);
       const { context, page, applied } = await onDevice(browser, browserName, profile);
       await ds.activateClient('c-kroger', today);
       await openAdmin(page, local);
       const problems: string[] = [];
-      const full = "#admin-panel[aria-labelledby='admin-tab-results'], .live";
+      // (Prompt 56, Phase 5: Results' own controls are the Dec 11 design's 36 px; the Live display, drawn only as the wall, keeps 44.)
+      const full = '.live';
       const look = async (label: string) => { await settle(page); for (const problem of await layoutProblems(page, { touch: profile.touch, insets: applied, floor: 32, full })) problems.push(`${label}: ${problem}`); };
       await look('Today');
       for (const tab of ['Clients', 'Content', 'Guests and QR', 'Results']) {

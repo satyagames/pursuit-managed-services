@@ -569,3 +569,128 @@ the `PHASE_56` entry the owner allowed). No request baseline moved. Chromium: `p
 
 `refactor-baseline.spec.ts` (Prompt 44's pixel pictures, `npm run test:refactor`) has no "before" pictures on this machine, so it compares
 nothing here; it is the owner's to record on the Windows checkout if wanted, and People's pictures are meant to differ.
+
+## 16. Phase 5: Results (the record)
+
+**Built (pages 46 to 62).** Results is rebuilt in three steps. No number, counting rule or export changed: every figure is still
+`lib/results/results-chart-model.js`'s and `lib/results/dashboard-model.js`'s, every file is made as it was, and names are still never on the
+wall or in its files.
+
+*Sessions* (`migration/src/admin/AdminResults.svelte`, pages 47 to 54 and 57):
+
+- The head is the shared `PageHead` with the eyebrow "Session reporting"; Refresh and when it was last read are at its right. Under it one
+  row: the Dashboard / Sessions switch, Hide names, and one primary **Download**.
+- Three lead figures in one strip (Guests, Finished every activity, Confidence shift), each with its note; the figures are
+  `leadFigures`' as before (Q5: "+12%" stays as it is written).
+- The sessions are a list at the left ("Sessions", "Open a session to see its results."); the chosen session is a stack of cards at the
+  right: the session's own card (eyebrow "Selected session", the client, its title and long day, its status chip, Live display, and
+  "At a glance": four figures, a label over each), Charts (a fold; one card per question, grouped by activity, headed "01 · Title"),
+  People (the shared `Fold`'s new `drawn` face) and a Danger zone card.
+- People's rows are columns under heads: Guest, Answers, Joined / method, Visit history, Status, Actions. "Resumed 2×" is the design's
+  short form of the visit's history (Q7).
+- **Download** opens one dialog, "Download session results": the five files as rows in three groups (For leaders, For the room, Data), the
+  look choice, a status line, and "Download all", which makes the five in turn (Q8). While a file is being made a banner with a progress
+  bar says so. The dashboard's By-client rows and the Delete warning's "Save results first" open the same dialog.
+- Restart is a dialog ("Restart point": "Very beginning" or "Start of an activity", then "Restart guest"); it was a form under the row.
+- Remove asks on the shared `ConfirmDialog` (it was the browser's own question). Delete session's warning lists what goes under "This will
+  permanently delete:", a line each, and what is kept under it.
+- Results' buttons are the design's 36 px: the carve-out that kept them at 44 px is gone from `styles/admin/look-surfaces.css`. The Live
+  display alone keeps 44 px (it is used on a touch screen across a room).
+
+*The Live display* (pages 55 and 56): additions only.
+
+- In full screen the wall says "Deloitte. / Live display", shows a **Live** chip beside the way out while the session is in progress, the
+  session's three lead figures (counts and a percentage, read with names hidden), and "Names are never shown on the room display."
+- `LiveFigures.svelte` is new; `lib/admin/live-state.svelte.ts` gives it `figures`.
+
+*The dashboard* (`LeaderDashboard.svelte`, `ReportingSettings.svelte`, pages 59 to 62):
+
+- The view switch on its own row; the head with the eyebrow and the design's line; Save this view, Reset, Reporting settings (a Super
+  admin's), and **Export report (CSV)** last and primary.
+- The filters are one row (a Filters button, what is applied now as a line, a "Names hidden" chip) over one panel. The panel's choices wait
+  for **Apply filters** (Q9's default), which is off until something differs. Period is a choice in the panel (it was a row of chips), and
+  every filter is in the one panel (there is no "More filters"). Hide names is Results' one switch and still acts at once.
+- The headline sentence (the code's own, Q10) stands in a green wash under "{period} snapshot". The six key figures are one strip. Comments
+  is a card of its own (three, then "View more comments"). "How the key figures are calculated" is a card made of the words the i buttons
+  already say (Q11: no worked examples). The i button is 36 px.
+- Ended sessions without a summary are said in an amber notice; Rebuild asks on `ConfirmDialog`.
+- Reporting settings is a dialog over the dashboard (eyebrow "Super admin"; it was a view in its place). A save closes it, unless stored
+  quarters wait to be moved; its two questions are `ConfirmDialog`s, not the browser's own.
+
+**Words that changed** (the design's, unless marked):
+
+| Was | Is |
+|---|---|
+| (no eyebrow on Results or the dashboard) | Session reporting |
+| joined / answered / answers / finished every activity (At a glance, the word after each figure) | Joined / Answered / Total answers / Finished every activity (a label over each figure) |
+| Remove this visit? It has no answers. (the browser's question) | Remove {name}'s visit? / This visit has no answers to keep. Removing it deletes this visit from the session only. / Remove visit |
+| Restart from: The very beginning, or a radio for each activity / Restart | Restart point: Very beginning, or Start of an activity with an Activity choice / Restart guest |
+| Downloads (a box of buttons, a file each, in each session's card) | Download, then "Download session results" with its five rows, Close and Download all |
+| Download PDF pack / Download PowerPoint pack | PDF pack / PowerPoint pack |
+| Delete this session's data permanently? / Delete permanently / Download the leader report first if you want to keep the results: | Delete {session}? / Delete session / Save results first |
+| {n} iPads, {n} answers, {n} guest codes ... This is permanent | This cannot be undone. Save the results before you delete the session. / This will permanently delete: (a line each) |
+| Export report | Export report (CSV) |
+| More filters | (gone: one Filters panel, with Apply filters) |
+| Fiscal year starts in (the field's label) | Fiscal-year start month (the history of changes still says "Fiscal year starts in: June to July") |
+| Back to the dashboard | Cancel (Close while stored quarters wait) |
+| The browser's two questions in Reporting settings | Change the fiscal-year start month? / Move the stored quarters? (the same sentences under them) |
+| (new, the wall) | Deloitte. / Live display; Live; Names are never shown on the room display. |
+
+**Differences from the design that are kept, and why:**
+
+1. **The wall's ground, card and palette** (page 55 draws a deep green ground, a white card and green bars). The wall keeps its #222222
+   ground, its own card and the chart palette of `results-tokens.css` (Q6: the palette stays; rule 8), and its large type: a 96 px figure and
+   a card fitted to the screen are pinned by `live-display.spec.ts` and the `results-charts-*` specs for a room to read.
+2. **The wall's three figures are not a band of their own.** Drawn as the design's band they took about 110 px from the card, and five of
+   those pinned tests failed (the hero figure fell to 87 px). They stand at the right of the question's place instead, and the two new
+   lines in the corners of the controls' row: nothing takes room from the card. Below 1,100 px of width (a phone as the wall) they are not drawn.
+3. **A session with no guests shows "0%"** for Finished every activity, not a dash: the figure is the code's.
+4. **The dialogs have no × in the corner**: Close, Cancel and Escape, as every dialog of the page.
+5. **The Clients filter stays a list of tick boxes** (more than one client can be chosen; the design draws a select).
+6. **The minimum sample stays a number field** (the design draws a select of "10 guests"): any whole number from 1 is allowed, as before.
+7. **The dashboard has no Refresh or "updated" time** and its tiles have no second line: nothing in the model gives them.
+8. **A chart card keeps its own frame and "View as table"**; Charts' summary keeps its line of counts.
+9. **The download banner and status lines are the code's own words** ("Preparing...", "Saved all 5 files").
+
+**Tests, failing first.** `scripts/test-admin-results.js`, `scripts/test-session-delete.js`, `scripts/test-review-9b.js` amended first
+(7 failed, then passed). A new spec, `scripts/migration-tests/results-design.spec.ts`, five tests (5 of 5 failed on the old build, then
+passed). In `leader-dashboard.spec.ts` two tests (the keyboard through Period and Apply filters; the head, snapshot, strip and 36 px
+controls), in `reporting-settings.spec.ts` the dialog, and in `live-display.spec.ts` the wall's additions: 4 of 4 failed on the old build,
+then passed.
+
+**Tests amended, and why** (each follows a drawn change; none is loosened beyond it):
+
+1. `results-restart-inline.spec.ts`, `admin-today.spec.ts`: Restart is a dialog with the design's words; the same rules are held (nothing
+   chosen at first, the activity's answered count, what is written).
+2. `review-9b.spec.ts`, `scripts/test-review-9b.js`: Remove asks on the page's dialog (`REMOVE_VISIT`), not the browser's.
+3. `leader-report.spec.ts`, `results-order.spec.ts`, `session-delete.spec.ts`, `leader-dashboard.spec.ts`: a file is reached through
+   Download and its dialog; the names PDF pack and PowerPoint pack; the Delete warning's title, list and buttons.
+4. `admin-explains.spec.ts`: Results' People fold no longer draws the users icon; its spoken name is unchanged.
+5. `reflow.spec.ts`, `devices.spec.ts`: Results is no longer in the list of screens held to 44 px (D7); the Live display still is.
+6. `leader-dashboard.spec.ts`: the period is chosen in the panel and applied; "More filters" is looked for as gone; comments are read in
+   their own card.
+7. `reporting-settings.spec.ts`: the dialog (its title focused, no "Back to the dashboard", the new label, Escape and a save close it), and
+   the two questions as the page's dialogs; a browser question is now a failure. What is written and audited is held as it was.
+8. `scripts/test-foundation.js`: 23 screens focus a heading of their own, not 24 (Reporting settings' title is the shared dialog's).
+9. `scripts/test-bundle-budget.js`, `scripts/bundle-budget.js`: the admin budget is 860,000 B (it was 840,000 B), with a `PHASE_56` entry
+   and its test; the owner allowed the raise (Q13). The participant page is held to no growth at all.
+
+No request baseline moved.
+
+**Gates (Phase 5).** `npm test`: 2,897 tests, 2,896 pass, 0 fail, 1 skipped. `npm run check:svelte`: 602 files, 0 errors. `npm run docs:check`:
+clean. `npm run test:bundle`: 73 pass; participant 195,220 B (unchanged); admin 845,879 B of the 860,000 B budget (+6,959 B in this phase).
+`npm run oracle -- --seeds 500`: no difference. `npm run test:report`: 168 pass. `npm run test:charts`: 71 pass. Chromium (the wide run on this phase's build, and every spec the wall's last change could touch run again
+on the final build): `results-design`, `results-restart-inline`, `review-9b`, `leader-report`, `results-order`, `session-delete`, `admin-explains`,
+`leader-dashboard`, `reporting-settings`, `live-display` (and its `-smoke` and `-sharepoint`), `results-charts-fit`, `results-charts-layout`,
+`confidence-check`, `a11y`, `contrast`, `keyboard`, `aria`, `reflow`, `line-endings`, `admin-wide`, `admin-full-width`, `alignment`,
+`clients`, `admin-today`, `role-scoping`, `hide-names`, `admin-palette`, `motion`: all pass.
+
+**Two browser tests fail, and failed before this phase** (each was run on the build of the Phase 4 commit, 618be15, with the same result):
+
+1. `results-charts-greyscale.spec.ts`: "choice: the correct answer (Dark Green) against the tint" measures 1.01:1, under its 1.5:1. The
+   bars of a choice chart are all drawn in one gradient. No chart file changed in Prompt 56.
+2. `devices.spec.ts`, iPhone landscape, the admin page: on Clients, the row buttons of one client end past the right edge. Clients is not
+   part of this prompt.
+
+Both are left as found, for the owner to say whether they belong to Phase 7's sweep. `motion-perf.spec.ts`'s long-task test and
+`refactor-baseline.spec.ts` are as section 15 says.

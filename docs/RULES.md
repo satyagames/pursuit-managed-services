@@ -1631,7 +1631,7 @@ Results is a leader's view as well (boards 9 and 12): `admin/LeaderDashboard.sve
 6. **Results has two views.** `admin/ResultsTab.svelte`: Dashboard and Sessions; a role that runs no session (Leadership) opens on the dashboard, every
    other on Sessions as before (this changed Phase 4's `role-scoping.spec.ts` test of Leadership's cards, which now opens Sessions first). Only the view
    shown is mounted.
-7. **The board.** Filters (period chips FY, Q1 to Q4, Month, Custom; Compare with; Clients; Industry; More filters: Facilitator, the summary's writer,
+7. **The board.** Filters (Prompt 56: one panel behind a Filters button, its choices waiting for **Apply filters**: Period, a choice of FY, Q1 to Q4, Month, Custom; Compare with; Clients; Industry; Region; Facilitator, the summary's writer,
    ASSUMED; Activity type; Guest group; Minimum sample; Hide names), Save this view (kept while the page is open: nothing is kept in the browser between
    loads, ASSUMED), Reset, Export report (one CSV row a session, through `csvCell`); the headline sentence built from the numbers; six tiles; the index by
    client against a line at 100; the trend of the four quarters up to the one in view, each against their mean (ASSUMED); By client with an arrow that opens
@@ -1650,7 +1650,7 @@ Results is a leader's view as well (boards 9 and 12): `admin/LeaderDashboard.sve
 ## Rules from Prompt 21, Phase 6 (polish; keep them holding)
 
 1. **Hide names is one switch for every Results surface.** `admin/ResultsTab.svelte` holds it, kept while the page is open and starting from
-   `HIDE_NAMES_BY_DEFAULT` (decision B's one setting), and gives it to the dashboard (More filters) and to Sessions (the head, beside Refresh). With it on,
+   `HIDE_NAMES_BY_DEFAULT` (decision B's one setting), and gives it to the dashboard (the Filters panel's Privacy, which acts at once) and to Sessions (the head, beside Refresh). With it on,
    everyone in a session is "Guest 1", "Guest 2" ..., numbered in the order they joined (`withNamesHidden` in `lib/results/participant-names.js`, the one
    rule that names a participant): the Sessions rows and each chart's names (`resultRows` and `namesFor` with `{ hide }`), and the leader report's pages,
    comments and answers to removed questions and All answers (CSV) (`buildLeaderReport(records, { hideNames })`, which adds `NAMES_HIDDEN_NOTE` to its notes
@@ -1709,10 +1709,9 @@ Results is a leader's view as well (boards 9 and 12): `admin/LeaderDashboard.sve
    shift is measured; X and Y are the paired guests' means (`pairedMeansByScale`); when the sessions in view use scales of different lengths, each
    scale gives its own, "2.0 to 3.0 on the 5-point scale and 4.0 to 5.0 on the 7-point scale" (the manager's choice, QA item 278); "low sample" joins them when the shift tile is low. **Export report** adds `Shift %`, `Moved to confident %`,
    `Guests answered both` for the client and `Session shift %`, `Session moved to confident %`, `Session guests answered both`, whole numbers.
-4. **Region** filters like Industry (`filters.region`, `filterOptions().regions`), under More filters: Period, Compare with, Clients and Industry stay
-   the four in view.
+4. **Region** filters like Industry (`filters.region`, `filterOptions().regions`), in the same Filters panel (Prompt 56: every filter is in the one panel; there is no "More filters").
 5. **The reporting settings are a Super admin's alone** (`settings.manage`: Super admin Yes, every other role no). Reporting settings
-   (`admin/ReportingSettings.svelte`, opened from the dashboard) sets `FiscalYearStartMonth` (January to December) and `MinSample` (a whole number, 1 or
+   (`admin/ReportingSettings.svelte`, a dialog opened from the dashboard since Prompt 56, its two questions the page's own dialogs) sets `FiscalYearStartMonth` (January to December) and `MinSample` (a whole number, 1 or
    more; empty means 10) with `updateAppSettings`, and writes one audit line (`settings`: who, the old value and the new).
 6. **A client's Industry and Region** are set in Clients' drawer (**Add client**, **Edit client details**; Prompt 52: Industry is one of Deloitte's six,
    `INDUSTRIES`) by whoever has `clients.manage`; plain text, trimmed, spaces single, at most 60 characters, empty allowed (`lib/admin/client-tags.js`);

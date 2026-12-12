@@ -7,7 +7,9 @@
   // other uses are as they were: `tone` 'danger' for the confirming button, `status` (progress, in a status region), `error` (in an alert),
   // and `children`, shown under the points (Results puts the leader report's buttons there). `confirmText`, when given, must be typed
   // before the confirming button works: more friction for an action with no undo, off unless a screen asks for it (DECISIONS.md).
-  let { title, lead, points = [], confirmLabel, cancelLabel = 'Cancel', busy = false, tone = 'primary', status = '', error = '', confirmText = '', children, onConfirm, onCancel }: {
+  // Prompt 56, Phase 5: `eyebrow`, the design's small capitals over the title ("People", and "Danger" in the danger colour).
+  let { eyebrow = '', title, lead, points = [], confirmLabel, cancelLabel = 'Cancel', busy = false, tone = 'primary', status = '', error = '', confirmText = '', children, onConfirm, onCancel }: {
+    eyebrow?: string;
     title: string;
     lead: string;
     points?: string[];
@@ -37,6 +39,7 @@
 
 <dialog bind:this={dialog} class="confirm" aria-labelledby="confirm-title" oncancel={(event) => { event.preventDefault(); if (!busy) onCancel(); }}>
   <div class="confirm__body">
+    {#if eyebrow}<p class="confirm__eyebrow" class:confirm__eyebrow--danger={tone === 'danger'}>{eyebrow}</p>{/if}
     <h2 id="confirm-title">{title}</h2>
     <p class="confirm__lead">{lead}</p>
     {#if points.length > 0}
@@ -56,6 +59,20 @@
 </dialog>
 
 <style>
+  .confirm__eyebrow {
+    margin: 0;
+    color: var(--adm-primary);
+    font-size: var(--adm-fs-label);
+    line-height: var(--adm-lh-label);
+    font-weight: var(--fw-semibold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .confirm__eyebrow--danger {
+    color: var(--adm-danger);
+  }
+
   .confirm {
     width: min(var(--adm-dialog-w), calc(100vw - 2rem));
     max-height: calc(100dvh - 2rem);

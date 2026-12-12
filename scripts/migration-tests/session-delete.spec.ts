@@ -7,7 +7,7 @@ import { axeCheck, describeFindings } from './a11y-support.js';
 import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
 
 // Phase 16, Part 2, in the BUILT admin page against the mocked SharePoint REST (scripts/sharepoint-fake.js; not the real tenant): "Delete session..."
-// on a Results card opens a warning, and only its "Delete permanently" deletes, once. The rules are scripts/test-session-delete.js.
+// on a Results card opens a warning, and only its "Delete session" ("Delete permanently" until Prompt 56) deletes, once. The rules are scripts/test-session-delete.js.
 
 const PIN = '2468';
 const OLD = 'kroger-2026-10-09';
@@ -51,7 +51,8 @@ async function openResults(page: Page, fake: Fake) {
   await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(card(page, LIVE)).toBeVisible();
 }
-const dialog = (page: Page) => page.getByRole('dialog', { name: DELETE_SESSION.title });
+// (Prompt 56, Phase 5, design page 52: the warning is titled with the session, "Delete Kroger, 9 Oct 2026?".)
+const dialog = (page: Page) => page.getByRole('dialog', { name: /^Delete .+\?$/ });
 
 test('Delete session... is at the foot of every session; opening the warning writes nothing; Cancel and Escape delete nothing (Phase 16, Prompt 34)', async ({ page }) => {
   const { fake } = await site();
@@ -72,7 +73,11 @@ test('Delete session... is at the foot of every session; opening the warning wri
   await expect(dialog(page)).toBeVisible();
   await expect(dialog(page)).toContainText(deleteSessionWarning({ clientName: 'Kroger', date: '2026-10-09', status: 'completed' }, { ipads: 2, answers: 2, codes: 1 }).lead);
   await expect(dialog(page)).toContainText(DELETE_SESSION.kept); // (Prompt 52, Phase 3: the template is kept, the session's own copy goes)
-  await expect(dialog(page).getByRole('button', { name: 'Leader report (PDF)' }), 'the report can be kept first').toBeVisible();
+  // (Design page 52: "Save results first" and a Download button that opens the files; they were a box of buttons in the warning.)
+  await dialog(page).getByRole('button', { name: 'Download' }).click();
+  await expect(page.getByTestId('downloads').getByRole('button', { name: 'Leader report (PDF)' }), 'the report can be kept first').toBeVisible();
+  await page.getByTestId('downloads').getByRole('button', { name: 'Close' }).click();
+  await dialog(page).getByRole('button', { name: DELETE_SESSION.cancel }).focus();
   await expect(dialog(page).getByRole('button', { name: DELETE_SESSION.cancel })).toBeFocused();
   // Enter on the default button cancels.
   await page.keyboard.press('Enter');
@@ -87,7 +92,7 @@ test('Delete session... is at the foot of every session; opening the warning wri
   expect(holding(fake, OLD)).toEqual(before);
 });
 
-test('only "Delete permanently" deletes, once even on a double click; only that card goes, the others keep their place and open panels (Phase 16)', async ({ page }) => {
+test('only "Delete session" deletes, once even on a double click; only that card goes, the others keep their place and open panels (Phase 16)', async ({ page }) => {
   const { fake } = await site();
   await openResults(page, fake);
   // (Prompt 34: the charts are open unless folded.)
@@ -139,11 +144,13 @@ test('an answer that arrives while the warning is open is said, with the new num
   await openResults(page, fake);
   await show(page, OLD);
   await card(page, OLD).getByRole('button', { name: DELETE_SESSION.button }).click();
-  await expect(dialog(page)).toContainText('2 iPads, 2 answers, 1 guest code');
+  // (Prompt 56, Phase 5, design page 57: what goes is a list under "This will permanently delete:", a line each.)
+  await expect(dialog(page).locator('.delete-goes li')).toHaveText(['2 answers', '2 iPads registered for this session', '1 guest code', "Its visit log, guest list and guests' pictures"]);
   await onSite(fake, (ds) => ds.saveParticipantResponses({ trackId: tracks[1].id, sessionId: OLD, clientId: 'c-kroger', responses: [{ questionId, answer: 'y', firstAnswer: 'y', attempts: 1, correct: null, answeredAt: '2026-10-09T11:00:00.000Z' }] }));
   await dialog(page).getByRole('button', { name: DELETE_SESSION.confirm }).click();
   await expect(dialog(page).getByRole('alert')).toContainText('Something changed while this was open: there are now 2 iPads, 3 answers, 1 guest code.');
-  await expect(dialog(page)).toContainText('2 iPads, 3 answers, 1 guest code. This is permanent');
+  await expect(dialog(page).locator('.delete-goes li').first(), 'the list is counted again').toHaveText('3 answers');
+  await expect(dialog(page)).toContainText('This cannot be undone.');
   expect(holding(fake, OLD).sessions).toBe(1);
   await dialog(page).getByRole('button', { name: DELETE_SESSION.confirm }).click();
   await expect(card(page, OLD)).toHaveCount(0);

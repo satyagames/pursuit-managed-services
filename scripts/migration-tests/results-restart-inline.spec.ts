@@ -2,8 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { sha256Hex } from '../../migration/src/lib/admin/sha256.js';
 import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, type Fake } from './sharepoint.js';
 
-// Phase 16, Part 3: Results' Restart... opens its form under the row of the iPad it restarts (it opened at the foot of the page), one at a time,
-// with focus on the first choice, Escape to close and focus back on the row's button. What a restart does and asks of the site is unchanged.
+// Phase 16, Part 3: Results' Restart... opened its form under the row of the iPad it restarts, one at a time, with focus on the first choice,
+// Escape to close and focus back on the row's button. Prompt 56, Phase 5 (design page 50): the form is a dialog of the page, so "under the
+// row" and "one at a time" are gone with the inline form (a dialog is alone by nature); what is still pinned here is what guarded behaviour:
+// focus on the first choice, Escape and Cancel give the focus back to the row's button, and a restart writes what it wrote, once.
 
 const PIN = '2468';
 
@@ -33,42 +35,37 @@ async function openResults(page: Page, fake: Fake, sessionId: string) {
 }
 const rowNamed = (page: Page, name: string) => page.locator('article[data-session] li.row').filter({ has: page.locator('.row__title', { hasText: name }) });
 
-test('Restart... opens its form under that iPad\'s row, takes focus, and Escape gives it back (Phase 16)', async ({ page }) => {
+test('Restart... opens its dialog, takes focus, and Escape or Cancel gives it back to the row (Phase 16; a dialog since Prompt 56)', async ({ page }) => {
   const { fake, session } = await site();
   await openResults(page, fake, session.id);
   const row = rowNamed(page, 'Person 2');
   await row.getByRole('button', { name: 'Restart...' }).click();
-  const form = page.locator('#restart-form');
+  const form = page.getByRole('dialog', { name: 'Restart Person 2' });
   await expect(form).toBeVisible();
-  expect(await row.evaluate((item) => item.lastElementChild?.id), 'the form is the last child of that row').toBe('restart-form');
-  await expect(row.getByRole('button', { name: 'Restart...' })).toHaveAttribute('aria-expanded', 'true');
-  await expect(form.getByRole('heading', { name: 'Restart Person 2' })).toBeVisible();
-  await expect(form.getByRole('radio', { name: /The very beginning/ })).toBeFocused();
+  await expect(form.getByRole('radio', { name: /Very beginning/ })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(form).toHaveCount(0);
   await expect(row.getByRole('button', { name: 'Restart...' })).toBeFocused();
-  // One at a time: opening another row's form closes this one.
-  await row.getByRole('button', { name: 'Restart...' }).click();
   await rowNamed(page, 'Person 1').getByRole('button', { name: 'Restart...' }).click();
-  await expect(page.locator('#restart-form')).toHaveCount(1);
-  expect(await rowNamed(page, 'Person 1').evaluate((item) => item.lastElementChild?.id)).toBe('restart-form');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(page.getByRole('dialog', { name: 'Restart Person 1' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(rowNamed(page, 'Person 1').getByRole('button', { name: 'Restart...' })).toBeFocused();
 });
 
-test('a restart from the form in the row does what it did, with the same requests, and focus comes back to the row (Phase 16)', async ({ page }) => {
+test('a restart from the dialog does what it did, with the same requests, and focus comes back to the row (Phase 16)', async ({ page }) => {
   const { fake, session, tracks } = await site();
   await openResults(page, fake, session.id);
   const row = rowNamed(page, 'Person 2');
   await row.getByRole('button', { name: 'Restart...' }).click();
-  await page.locator('#restart-form').getByRole('radio', { name: /The very beginning/ }).check();
+  await page.getByRole('dialog').getByRole('radio', { name: /Very beginning/ }).check();
   fake.reset();
-  await page.getByRole('button', { name: 'Restart', exact: true }).click();
+  await page.getByRole('button', { name: 'Restart guest', exact: true }).click();
   await expect(page.getByText('Person 2 restarted · 1 answers removed')).toBeVisible();
   const writes = fake.writes().map((entry) => `${entry.method} ${entry.list}`);
   // restartParticipantTrack: the answers item rewritten, then the visit stamped. Nothing else is written.
   expect(writes).toEqual(['MERGE responses', 'MERGE tracks']);
   expect(fake.item('tracks', tracks[1].id)!.RestartedAt).toBeTruthy();
-  await expect(page.locator('#restart-form')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(rowNamed(page, 'Person 2').getByRole('button', { name: 'Restart...' })).toBeFocused();
 });

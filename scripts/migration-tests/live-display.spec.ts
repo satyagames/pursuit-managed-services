@@ -779,3 +779,41 @@ test('the wall at 1080p: a hero figure of 96 px, labels of 28 px, flat #222222, 
   await page.setViewportSize({ width: 1366, height: 768 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1366);
 });
+
+// Prompt 56, Phase 5 (design page 55, "Full Screen Result"): the wall says whose display it is and that it is live, shows the session's three
+// lead figures, and says that names are never shown. Nothing of a person is on it: the figures are counts and a percentage. The design draws
+// the figures as a band of their own; here they stand at the right of the question's place and the two lines in the corners of the controls'
+// row, so that none of it takes room from the card: the wall's type sizes and its fit (the tests above) are as they were.
+test('Prompt 56: the wall has its eyebrow and Live mark, the three lead figures and the names line, no name anywhere, and the card as large as it was', async ({ page }) => {
+  await liveKroger();
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openAdmin(page, local);
+  await page.getByRole('button', { name: 'Live display' }).click();
+  await expect(meta(page)).toContainText(/answers from/);
+  await expect(display(page).getByTestId('wall-figures'), 'the figures are the wall\'s only').toHaveCount(0);
+  await expect(display(page).getByTestId('wall-live')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show the wall full screen' }).click();
+  await expect(display(page)).toHaveAttribute('data-presenting', 'true');
+  await expect(display(page).locator('.live__wall-eyebrow')).toHaveText('Deloitte. / Live display');
+  await expect(display(page).getByTestId('wall-live')).toHaveText('Live');
+  const figures = display(page).getByTestId('wall-figures');
+  await expect(figures.locator('[data-wall-figure]')).toHaveCount(3);
+  await expect(figures.locator('[data-wall-figure="guests"]')).toHaveText('Guests 3');
+  await expect(figures).toContainText('Finished every activity');
+  await expect(figures).toContainText('Confidence shift');
+  await expect(display(page).getByTestId('wall-no-names')).toHaveText('Names are never shown on the room display.');
+  const words = await display(page).innerText();
+  expect(words, 'no name on the wall').not.toMatch(/Person \d|Guest \d|iPad \d/);
+  // No room is taken: the figures are on the place's own line, the two lines beside the controls, clear of them, and the card is whole.
+  const box = async (selector: string) => (await display(page).locator(selector).first().boundingBox())!;
+  const [place, band, pager, left, right, card] = [await box('.live__eyebrow > span'), (await figures.boundingBox())!, await box('.live__pager'), await box('.live__wall-eyebrow'), await box('[data-testid="wall-no-names"]'), await box('.result-card')];
+  expect(Math.abs(band.y - place.y), 'the figures on the line of the place').toBeLessThan(place.height);
+  expect(left.x + left.width, 'the eyebrow clear of the controls').toBeLessThan(pager.x);
+  expect(right.x, 'the names line clear of the controls').toBeGreaterThan(pager.x + pager.width);
+  expect(left.y, 'in the controls\' row').toBeGreaterThanOrEqual(pager.y - 1);
+  expect(card.y + card.height, 'the whole card is on the screen').toBeLessThanOrEqual(1080);
+  for (const size of await display(page).locator('.result-card__hero-figure').evaluateAll((all) => all.map((each) => parseFloat(getComputedStyle(each).fontSize)))) expect(size, 'the hero figure as large as it was').toBeGreaterThanOrEqual(96);
+  await shoot(page, 'live-display-wall-figures-1920x1080', { full: false });
+  await page.getByRole('button', { name: 'Exit full screen' }).click();
+  await expect(display(page).getByTestId('wall-figures')).toHaveCount(0);
+});

@@ -49,8 +49,16 @@
     flex: none;
   }
 
-  /* (Prompt 45, design page 20: a segmented control, the chosen view filled with the primary; it is also aria-pressed.) */
+  /* (Prompt 56, design page 47: a segmented control in a soft frame, the chosen view filled with the primary; it is also aria-pressed.) */
+  .results-views {
+    padding: var(--adm-s1);
+    border-color: var(--adm-line);
+    border-radius: var(--adm-radius-sm);
+  }
+
   .results-views__choice {
-    min-height: 44px;
+    min-height: var(--adm-segment-h);
+    border-radius: var(--adm-radius-bar);
+    font-size: var(--adm-fs-small);
   }
 </style>

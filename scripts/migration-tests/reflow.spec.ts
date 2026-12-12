@@ -144,9 +144,9 @@ test.describe('admin', () => {
       await page.goto(adminUrl);
       if (style) await page.addStyleTag({ content: style });
       const problems: string[] = [];
-      // (Prompt 52, D7: the admin page's targets are the design's, 32 px at the least; Results keeps 44 px. People's are the Dec 11 design's 36 px since Prompt 56.)
-      const full = "#admin-panel[aria-labelledby='admin-tab-results']";
-      const look = async (label: string) => { await settle(page); for (const problem of await layoutProblems(page, { touch: true, floor: 32, full })) problems.push(`${label}: ${problem}`); };
+      // (Prompt 52, D7: the admin page's targets are the design's, 32 px at the least. Results kept 44 px until the Dec 11 design drew it:
+      // People's are 36 px since Prompt 56, Phase 4, and Results' since Phase 5. Only the Live display, which is not opened here, keeps 44.)
+      const look = async (label: string) => { await settle(page); for (const problem of await layoutProblems(page, { touch: true, floor: 32 })) problems.push(`${label}: ${problem}`); };
       await page.getByRole('textbox', { name: 'PIN' }).fill(PIN);
       await look('the PIN gate');
       await page.getByRole('button', { name: 'Unlock' }).click();

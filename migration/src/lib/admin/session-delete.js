@@ -1,4 +1,5 @@
 import * as dataService from '../data/dataService.js';
+import { dayWords } from '../access/people.js';
 
 // "Delete session..." on Admin → Results (Phase 16): what deleting a session's data removes, in which order, what it refuses, and the words the screen,
 // the tests and the documents use. Plain JS with JSDoc and no DOM; the requests are the data service's (dataService.listItemKeys and deleteByKey,
@@ -40,11 +41,10 @@ export const KEPT = Object.freeze([
 /** A delete of a session's data: what the screen says, in one place. */
 export const DELETE_SESSION = Object.freeze({
   button: 'Delete session...',
-  title: "Delete this session's data permanently?",
-  confirm: 'Delete permanently',
+  confirm: 'Delete session',
   cancel: 'Cancel',
   retry: 'Try again',
-  keepFirst: 'Download the leader report first if you want to keep the results:',
+  keepFirst: 'Save results first',
   kept: 'The client and its template of activities are kept. This session\'s own copy of the activities is deleted with it.',
   inProgress: 'This session was never ended, but it is not the live one, so it can be deleted.',
   live: 'This session is live. End it in Today first.',
@@ -63,17 +63,21 @@ const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one :
 export const countsText = ({ ipads, answers, codes }) => `${plural(ipads, 'iPad')}, ${plural(answers, 'answer')}, ${plural(codes, 'guest code')}`;
 
 /**
- * The warning, built from the session (never typed in per client): the dialog's lead and its points.
- * @param {{ clientName: string, date?: string, status?: string }} session
+ * The warning, built from the session (never typed in per client): the dialog's title, its line, the list of what goes and its points
+ * (Prompt 56, design page 52).
+ * @param {{ clientName: string, title?: string, date?: string, status?: string }} session
  * @param {{ ipads: number, answers: number, codes: number }} counts
  */
 export function deleteSessionWarning(session, counts) {
-  const name = [session.clientName, session.date].filter(Boolean).join(', ');
+  const name = session.title || [session.clientName, dayWords(session.date)].filter(Boolean).join(', ');
   return {
-    lead: `You are about to delete all data of ${name} from the SharePoint lists: ${countsText(counts)}. This is permanent and cannot be undone.`,
+    title: `Delete ${name}?`,
+    lead: 'This cannot be undone. Save the results before you delete the session.',
+    heading: 'This will permanently delete:',
+    items: [plural(counts.answers, 'answer'), `${plural(counts.ipads, 'iPad')} registered for this session`, plural(counts.codes, 'guest code'), 'Its visit log, guest list and guests\' pictures'],
     points: [
       DELETE_SESSION.kept,
-      'Its visit log, guest list, guests\' pictures and guest codes go too. A printed guest code of this session stops working.',
+      'A printed guest code of this session stops working.',
       ...(session.status === 'in-progress' ? [DELETE_SESSION.inProgress] : []),
     ],
   };

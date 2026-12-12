@@ -7,7 +7,7 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { UNREADABLE_FIX, namesByVisit, unreadableNotice } from '../migration/src/lib/results/unreadable.js';
-import { REMOVE_VISIT_CONFIRM, REMOVE_VISIT_REFUSED, canRemoveVisit } from '../migration/src/lib/admin/admin-results.js';
+import { REMOVE_VISIT, REMOVE_VISIT_REFUSED, canRemoveVisit } from '../migration/src/lib/admin/admin-results.js';
 import { visitGoneNotice } from '../migration/src/lib/participant/visit-notice.js';
 import { isRetiredLogo, withoutRetiredLogo } from '../migration/src/lib/brand/retired-logos.js';
 import { SAMPLE_NOTICE, SAMPLE_ORIGINS, SAMPLE_REPORT_LINE, confirmedLine, confirmedTheme, isSampleClient, needsConfirmation, sampleState } from '../migration/src/lib/admin/sample-notice.js';
@@ -149,7 +149,11 @@ describe('DI-6: answers that could not be read are said so, in the same words, o
 
 describe('DI-9: a visit with no answers can be removed from Results, and a page that holds it is told what to do (D)', () => {
   it('asks first, in these words, and says the same when an answer arrived', () => {
-    assert.equal(REMOVE_VISIT_CONFIRM, "Remove this visit? It has no answers. If it was made by a guest's code, that code stays used: issue a replacement code if the guest needs to start again.");
+    // (Prompt 56, Phase 5, design page 51: the question is a dialog of the page, not the browser's own; the sentence about the guest's code is kept.)
+    assert.equal(REMOVE_VISIT.title('Cameron Fox'), "Remove Cameron Fox's visit?");
+    assert.equal(REMOVE_VISIT.lead, 'This visit has no answers to keep. Removing it deletes this visit from the session only.');
+    assert.equal(REMOVE_VISIT.code, "If it was made by a guest's code, that code stays used: issue a replacement code if the guest needs to start again.");
+    assert.equal(REMOVE_VISIT.confirm, 'Remove visit');
     assert.equal(REMOVE_VISIT_REFUSED, 'This visit now has answers, so it was not removed.');
   });
 

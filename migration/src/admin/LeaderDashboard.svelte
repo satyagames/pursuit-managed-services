@@ -24,6 +24,7 @@
   import MetricInfo from './MetricInfo.svelte';
   import ReportExports from './ReportExports.svelte';
   import ReportingSettings from './ReportingSettings.svelte';
+  import ConfirmDialog from './ui/ConfirmDialog.svelte';
 
   // The Leadership dashboard (Prompt 21, Phase 5; wireframe board 9): Results as a leader's view, from the sessions' summaries (PMSSessionSummary), never
   // every answer. The person sees only their scope: the clients they hold, or every client for their period (lib/admin/session-summaries.js); a Producer sees
@@ -31,6 +32,9 @@
   // filters while the page is open, across its tabs (ASSUMED: nothing is kept between page loads, scripts/test-participant-storage.js; a view kept across
   // visits needs a place of its own, docs/history/RELEASE-21E.md).
   // Hide names is Results' one switch (ResultsTab), shared with Sessions and every export; it rides in the saved view.
+  // Prompt 56, Phase 5 (design pages 59 to 62): the filters are a row (a Filters button, the choices as a line, a "Names hidden" chip) over a
+  // panel whose choices wait for "Apply filters" (`draft` is what the panel shows, `filters` what the figures use); the headline is drawn in a
+  // green wash under the period; Comments is a card of its own; Rebuild asks in ui/ConfirmDialog; Reporting settings is a dialog.
   // Prompt 22: a Super admin opens Reporting settings from here (the fiscal-year start month and the minimum sample); the figures are read again after.
   let { access = null, onToast, hideNames = false, onHideNames = () => {}, viewSwitch }: {
     access?: any;
@@ -47,6 +51,14 @@
   let startMonth = $state(6);
   let minSample = $state<number | null>(null);
   let filters = $state<Filters>(defaultFilters());
+  /** What the Filters panel shows: it becomes `filters` on Apply filters. */
+  let draft = $state<Filters>(defaultFilters());
+  const dirty = $derived(JSON.stringify(draft) !== JSON.stringify(filters));
+  /** Rebuild summaries asks first. */
+  let asking = $state(false);
+  /** Comments: three first, the rest on "View more comments". */
+  let allQuotes = $state(false);
+  const FIRST_QUOTES = 3;
   let open = $state<string[]>([]);
   let rebuilding = $state('');
   let missing = $state<string[]>([]);
@@ -62,17 +74,19 @@
   const clientById = $derived(new Map(clients.map((client) => [client.id, client])));
   const board = $derived(dashboardOf({ summaries, clients, filters: { ...filters, hideNames }, startMonth, minSample, mayName }));
   const options = $derived(filterOptions(summaries, clients));
-  /** The folded filters' one line: the period, the clients, the comparison and any other filter set. */
-  const filterLine = $derived([
-    filters.span === 'fy' ? `FY ${filters.year}` : filters.span.startsWith('q') ? `${filters.span.toUpperCase()} ${filters.year}` : filters.span === 'month' ? filters.month : `${filters.from || '...'} to ${filters.to || '...'}`,
-    filters.clientIds.length ? `${filters.clientIds.length} ${filters.clientIds.length === 1 ? 'client' : 'clients'}` : 'all clients',
-    filters.industry || filters.region || filters.facilitator || filters.kind || filters.group ? 'more filters set' : 'all guests',
-  ].join(' · '));
+  /** The filters' row, as a line of what is applied now: the period, the clients, the comparison, the minimum sample, and any other filter set. */
   /** No client, session or period given (nothing is read), or no summary yet: said instead of the filters and figures (Prompt 21, Phase 6). */
   const reach = $derived(access ? reachOf(access) : null);
   const empty = $derived(emptyStateOf({ reach, summaries, waiting: mayRebuild ? missing.length : 0 }));
   const shownClients = $derived([...clients].filter((client) => summaries.some((each) => each.clientId === client.id)).sort((a, b) => String(a.name).localeCompare(String(b.name))));
-  const years = $derived([...new Set([...options.years, filters.year])].sort());
+  const filterLine = $derived([
+    board.window.words,
+    filters.clientIds.length ? `${filters.clientIds.length} ${filters.clientIds.length === 1 ? 'client' : 'clients'}` : 'All clients',
+    `Compare: ${filters.compare === 'client' ? (shownClients.find((each) => each.id === filters.compareClient)?.name ?? 'a client') : (BASELINES.find((each) => each.id === filters.compare)?.label ?? '').toLowerCase()}`,
+    `Minimum sample: ${filters.minSample ?? board.minSample}`,
+    ...(filters.industry || filters.region || filters.facilitator || filters.kind || filters.group ? ['More filters set'] : []),
+  ]);
+  const years = $derived([...new Set([...options.years, filters.year, draft.year])].sort());
   let clientPage = $state(1);
   let clientsHeading = $state<HTMLElement>();
   const clientPager = $derived(pagerState({ total: board.byClient.length, pageSize: PER_PAGE.dashboardClients, page: clientPage }));
@@ -97,7 +111,7 @@
 
   async function rebuild() {
     if (rebuilding || !missing.length) return;
-    if (!window.confirm(rebuildQuestion(missing.length))) return;
+    asking = false;
     rebuilding = 'Starting...';
     try {
       const result = await rebuildSummaries(missing, { writtenBy: access?.person?.name ?? '', startMonth, onProgress: (done, of) => { rebuilding = `Rebuilt ${done} of ${of}...`; } });
@@ -117,6 +131,7 @@
 
   function reset() {
     filters = defaultFilters({ startMonth });
+    draft = { ...filters };
     onHideNames(filters.hideNames);
     savedView = null;
     void tick().then(() => focusHeading(heading));
@@ -132,11 +147,17 @@
   }
 
   function setSpan(span: string) {
-    filters = { ...filters, span, ...(span.startsWith('q') ? { period: `${filters.year}-Q${span.slice(1)}` } : {}) };
+    draft = { ...draft, span, ...(span.startsWith('q') ? { period: `${draft.year}-Q${span.slice(1)}` } : {}) };
   }
 
   function toggleClient(id: string, on: boolean) {
-    filters = { ...filters, clientIds: on ? [...filters.clientIds, id] : filters.clientIds.filter((each) => each !== id) };
+    draft = { ...draft, clientIds: on ? [...draft.clientIds, id] : draft.clientIds.filter((each) => each !== id) };
+  }
+
+  /** Apply filters: the figures follow the panel's choices. */
+  function apply() {
+    filters = { ...draft };
+    clientPage = 1;
   }
 
   function toggleRow(id: string) {
@@ -167,26 +188,28 @@
     },
     isEmpty: (data) => data !== null && data.read.summaries.length === 0,
     words: 'Could not load the dashboard.',
-    done: () => { const saved = restore(); filters = saved ?? defaultFilters({ startMonth }); if (saved) onHideNames(Boolean(saved.hideNames)); },
+    done: () => { const saved = restore(); filters = saved ?? defaultFilters({ startMonth }); draft = { ...filters }; if (saved) onHideNames(Boolean(saved.hideNames)); },
   });
   onMount(() => {
     void tick().then(() => focusHeading(heading));
   });
 </script>
 
-{#if settingsOpen}
-  <ReportingSettings {access} onBack={closeSettings} onSaved={() => void loader.load()} {onToast} />
-{:else}
+{#if settingsOpen}<ReportingSettings {access} onBack={closeSettings} onSaved={() => void loader.load()} {onToast} />{/if}
+{#if asking}
+  <ConfirmDialog title="Rebuild summaries?" lead={rebuildQuestion(missing.length)} confirmLabel="Rebuild summaries" onConfirm={() => void rebuild()} onCancel={() => { asking = false; }} />
+{/if}
 <section class="panel dash" aria-busy={loader.loading || Boolean(rebuilding)} aria-labelledby="dash-title">
-  <PageHead id="dash-title" title="Leadership dashboard" focusable bind:heading
-    description="Each figure comes from the sessions' summaries, written when a session ends. Press i beside a figure to see how it is worked out.">
+  <!-- (Design page 59: the view switch on its own row; the title, its line, and the actions, Export last and primary.) -->
+  <div class="dash__views">{@render viewSwitch?.()}</div>
+  <PageHead id="dash-title" eyebrow="Session reporting" title="Leadership dashboard" focusable bind:heading
+    description="Based on summaries from ended sessions. Saved views last only while this page is open.">
     {#snippet actions()}
     <div class="dash__actions">
-      {@render viewSwitch?.()}
       <button class="btn btn--small" type="button" onclick={saveView}>Save this view</button>
       <button class="btn btn--small" type="button" onclick={reset}>Reset</button>
-      <button class="btn btn--small btn--primary" type="button" onclick={exportReport} disabled={board.empty}>Export report</button>
-      {#if maySettings}<button class="btn btn--small" id="dash-settings" type="button" onclick={() => { settingsOpen = true; }}>Reporting settings</button>{/if}
+      {#if maySettings}<button class="btn btn--small" id="dash-settings" type="button" aria-haspopup="dialog" onclick={() => { settingsOpen = true; }}>Reporting settings</button>{/if}
+      <button class="btn btn--small btn--primary" type="button" onclick={exportReport} disabled={board.empty}>Export report (CSV)</button>
     </div>
     {/snippet}
   </PageHead>
@@ -195,112 +218,111 @@
   {#snippet skeleton()}<p role="status">Loading the dashboard...</p>{/snippet}
   {#snippet content()}
     {#if mayRebuild && missing.length}
-      <p class="notice dash__rebuild" role="status">
-        {missing.length} ended {missing.length === 1 ? 'session has' : 'sessions have'} no summary yet, so {missing.length === 1 ? 'it is' : 'they are'} not in these figures.
-        <button class="btn btn--small" type="button" onclick={() => void rebuild()} disabled={Boolean(rebuilding)}>{rebuilding || 'Rebuild summaries'}</button>
-      </p>
+      <div class="dash__rebuild" role="status" data-testid="dash-rebuild">
+        <p><strong>{missing.length} ended {missing.length === 1 ? 'session is' : 'sessions are'} missing {missing.length === 1 ? 'its summary' : 'summaries'}</strong><span>{missing.length === 1 ? 'It is' : 'They are'} not included in this dashboard yet.</span></p>
+        <button class="btn btn--small" type="button" aria-haspopup="dialog" onclick={() => { asking = true; }} disabled={Boolean(rebuilding)}>{rebuilding || 'Rebuild summaries'}</button>
+      </div>
     {/if}
     {#if empty}
       <div class="dash__empty" role="status"><h3>{empty.title}</h3><p>{empty.line}</p></div>
     {:else}
 
-    <!-- (Prompt 38: the filters fold behind one Filters button, with a line of what they are now.) -->
-    <details class="adm-fold dash__fold" data-testid="dash-filters">
-      <summary><Icon name="sliders" />Filters <span class="adm-fold__summary">{filterLine}</span></summary>
-    <form class="dash__filters" aria-label="Filters" onsubmit={(event) => event.preventDefault()}>
-      <fieldset class="dash__group">
-        <legend>Period</legend>
-        <div class="dash__chips">
-          {#each SPANS as span (span.id)}
-            <button class="btn btn--small dash__chip" type="button" aria-pressed={filters.span === span.id} onclick={() => setSpan(span.id)}>{span.label}</button>
-          {/each}
-        </div>
-        <label class="dash__field"><span>Fiscal year</span>
-          <select value={filters.year} onchange={(event) => { const year = (event.currentTarget as HTMLSelectElement).value; filters = { ...filters, year, period: filters.span.startsWith('q') ? `${year}-Q${filters.span.slice(1)}` : year }; }}>
-            {#each years as year (year)}<option value={year}>{year}</option>{/each}
-          </select>
-        </label>
-        {#if filters.span === 'month'}
-          <label class="dash__field"><span>Month</span><input type="month" value={filters.month} onchange={(event) => { filters = { ...filters, month: (event.currentTarget as HTMLInputElement).value }; }} /></label>
-        {:else if filters.span === 'custom'}
-          <label class="dash__field"><span>From</span><input type="date" value={filters.from} onchange={(event) => { filters = { ...filters, from: (event.currentTarget as HTMLInputElement).value }; }} /></label>
-          <label class="dash__field"><span>To</span><input type="date" value={filters.to} onchange={(event) => { filters = { ...filters, to: (event.currentTarget as HTMLInputElement).value }; }} /></label>
-        {/if}
-      </fieldset>
+    <!-- (Prompt 38: the filters fold behind one Filters button, with a line of what they are now. Prompt 56: the row and the panel as drawn;
+         the panel's choices wait for Apply filters.) -->
+    <details class="adm-card dash__fold" data-testid="dash-filters">
+      <summary><span class="dash__fold-button"><Icon name="sliders" size={16} />Filters<Icon name="chevron-down" size={16} /></span><span class="dash__line" data-testid="dash-filter-line">{#each filterLine as part (part)}<span>{part}</span>{/each}</span>{#if hideNames}<span class="chip chip--ok dash__hidden">Names hidden</span>{/if}</summary>
+    <form class="dash__filters" aria-label="Filters" onsubmit={(event) => { event.preventDefault(); apply(); }}>
+      <label class="dash__field"><span>Period</span>
+        <select value={draft.span} onchange={(event) => setSpan((event.currentTarget as HTMLSelectElement).value)}>
+          {#each SPANS as span (span.id)}<option value={span.id}>{span.label}</option>{/each}
+        </select>
+        <small>FY, Q1 to Q4, month, or custom dates</small>
+      </label>
+      <label class="dash__field"><span>Fiscal year</span>
+        <select value={draft.year} onchange={(event) => { const year = (event.currentTarget as HTMLSelectElement).value; draft = { ...draft, year, period: draft.span.startsWith('q') ? `${year}-Q${draft.span.slice(1)}` : year }; }}>
+          {#each years as year (year)}<option value={year}>{year}</option>{/each}
+        </select>
+      </label>
+      {#if draft.span === 'month'}
+        <label class="dash__field"><span>Month</span><input type="month" value={draft.month} onchange={(event) => { draft = { ...draft, month: (event.currentTarget as HTMLInputElement).value }; }} /></label>
+      {:else if draft.span === 'custom'}
+        <label class="dash__field"><span>From</span><input type="date" value={draft.from} onchange={(event) => { draft = { ...draft, from: (event.currentTarget as HTMLInputElement).value }; }} /></label>
+        <label class="dash__field"><span>To</span><input type="date" value={draft.to} onchange={(event) => { draft = { ...draft, to: (event.currentTarget as HTMLInputElement).value }; }} /></label>
+      {/if}
       <label class="dash__field"><span>Compare with</span>
-        <select value={filters.compare} onchange={(event) => { filters = { ...filters, compare: (event.currentTarget as HTMLSelectElement).value }; }}>
+        <select value={draft.compare} onchange={(event) => { draft = { ...draft, compare: (event.currentTarget as HTMLSelectElement).value }; }}>
           {#each BASELINES as baseline (baseline.id)}<option value={baseline.id}>{baseline.label}</option>{/each}
         </select>
       </label>
-      {#if filters.compare === 'client'}
+      {#if draft.compare === 'client'}
         <label class="dash__field"><span>Client to compare with</span>
-          <select value={filters.compareClient} onchange={(event) => { filters = { ...filters, compareClient: (event.currentTarget as HTMLSelectElement).value }; }}>
+          <select value={draft.compareClient} onchange={(event) => { draft = { ...draft, compareClient: (event.currentTarget as HTMLSelectElement).value }; }}>
             <option value="">Choose a client</option>
             {#each shownClients as client (client.id)}<option value={client.id}>{client.name}</option>{/each}
           </select>
         </label>
       {/if}
-      <details class="dash__more">
-        <summary>Clients{filters.clientIds.length ? ` (${filters.clientIds.length} chosen)` : ' (all)'}</summary>
+      <details class="dash__more dash__field">
+        <summary>Clients{draft.clientIds.length ? ` (${draft.clientIds.length} chosen)` : ' (all)'}</summary>
         <fieldset class="dash__group"><legend class="dash__quiet">Clients</legend>
           {#each shownClients as client (client.id)}
-            <label class="choice"><input type="checkbox" checked={filters.clientIds.includes(client.id)} onchange={(event) => toggleClient(client.id, (event.currentTarget as HTMLInputElement).checked)} /><span>{client.name}</span></label>
+            <label class="choice"><input type="checkbox" checked={draft.clientIds.includes(client.id)} onchange={(event) => toggleClient(client.id, (event.currentTarget as HTMLInputElement).checked)} /><span>{client.name}</span></label>
           {/each}
         </fieldset>
       </details>
       <label class="dash__field"><span>Industry</span>
-        <select value={filters.industry} onchange={(event) => { filters = { ...filters, industry: (event.currentTarget as HTMLSelectElement).value }; }}>
+        <select value={draft.industry} onchange={(event) => { draft = { ...draft, industry: (event.currentTarget as HTMLSelectElement).value }; }}>
           <option value="">All industries</option>
           {#each options.industries as industry (industry)}<option value={industry}>{industry}</option>{/each}
         </select>
       </label>
-      <details class="dash__more">
-        <summary>More filters</summary>
-        <div class="dash__group">
-          <label class="dash__field"><span>Region</span>
-            <select value={filters.region} onchange={(event) => { filters = { ...filters, region: (event.currentTarget as HTMLSelectElement).value }; }}>
-              <option value="">All regions</option>
-              {#each options.regions as region (region)}<option value={region}>{region}</option>{/each}
-            </select>
-          </label>
-          <label class="dash__field"><span>Facilitator</span>
-            <select value={filters.facilitator} onchange={(event) => { filters = { ...filters, facilitator: (event.currentTarget as HTMLSelectElement).value }; }}>
-              <option value="">Anyone</option>
-              {#each options.facilitators as name (name)}<option value={name}>{name}</option>{/each}
-            </select>
-          </label>
-          <label class="dash__field"><span>Activity type</span>
-            <select value={filters.kind} onchange={(event) => { filters = { ...filters, kind: (event.currentTarget as HTMLSelectElement).value }; }}>
-              <option value="">Any type</option>
-              {#each options.kinds as kind (kind.id)}<option value={kind.id}>{kind.label}</option>{/each}
-            </select>
-          </label>
-          <label class="dash__field"><span>Guest group</span>
-            <select value={filters.group} onchange={(event) => { filters = { ...filters, group: (event.currentTarget as HTMLSelectElement).value }; }}>
-              <option value="">Every group</option>
-              {#each options.groups as group (group)}<option value={group}>{group}</option>{/each}
-            </select>
-          </label>
-          <label class="dash__field"><span>Minimum sample</span>
-            <input type="number" min="1" max="1000" inputmode="numeric" value={filters.minSample ?? board.minSample} onchange={(event) => { const value = Number((event.currentTarget as HTMLInputElement).value); filters = { ...filters, minSample: value > 0 ? value : null }; }} />
-          </label>
-          {#if mayName}
-            <label class="choice"><input type="checkbox" checked={hideNames} disabled={!mayName} onchange={(event) => onHideNames((event.currentTarget as HTMLInputElement).checked)} /><span>Hide names</span></label>
-          {/if}
+      <label class="dash__field"><span>Region</span>
+        <select value={draft.region} onchange={(event) => { draft = { ...draft, region: (event.currentTarget as HTMLSelectElement).value }; }}>
+          <option value="">All regions</option>
+          {#each options.regions as region (region)}<option value={region}>{region}</option>{/each}
+        </select>
+      </label>
+      <label class="dash__field"><span>Facilitator</span>
+        <select value={draft.facilitator} onchange={(event) => { draft = { ...draft, facilitator: (event.currentTarget as HTMLSelectElement).value }; }}>
+          <option value="">All facilitators</option>
+          {#each options.facilitators as name (name)}<option value={name}>{name}</option>{/each}
+        </select>
+      </label>
+      <label class="dash__field"><span>Activity type</span>
+        <select value={draft.kind} onchange={(event) => { draft = { ...draft, kind: (event.currentTarget as HTMLSelectElement).value }; }}>
+          <option value="">All activity types</option>
+          {#each options.kinds as kind (kind.id)}<option value={kind.id}>{kind.label}</option>{/each}
+        </select>
+      </label>
+      <label class="dash__field"><span>Guest group</span>
+        <select value={draft.group} onchange={(event) => { draft = { ...draft, group: (event.currentTarget as HTMLSelectElement).value }; }}>
+          <option value="">All guest groups</option>
+          {#each options.groups as group (group)}<option value={group}>{group}</option>{/each}
+        </select>
+      </label>
+      <label class="dash__field"><span>Minimum sample</span>
+        <input type="number" min="1" max="1000" inputmode="numeric" value={draft.minSample ?? board.minSample} onchange={(event) => { const value = Number((event.currentTarget as HTMLInputElement).value); draft = { ...draft, minSample: value > 0 ? value : null }; }} />
+      </label>
+      {#if mayName}
+        <div class="dash__field"><span>Privacy</span>
+          <label class="choice dash__privacy"><input type="checkbox" checked={hideNames} disabled={!mayName} onchange={(event) => onHideNames((event.currentTarget as HTMLInputElement).checked)} /><span>Hide names</span></label>
         </div>
-      </details>
+      {/if}
+      <div class="dash__apply"><span class="muted">Guest aliases apply to the dashboard and its export.{dirty ? ' These choices are not applied yet.' : ''}</span><button class="btn btn--small btn--primary" type="submit" disabled={!dirty}>Apply filters</button></div>
     </form>
     </details>
 
-    <p class="dash__headline" aria-live="polite">{board.headline}</p>
+    <!-- (Design page 59: the period's eyebrow over the headline, in the green wash. The sentence is lib/results/dashboard-model.js's.) -->
+    <div class="dash__snapshot"><p class="page-eyebrow">{board.window.words} snapshot</p>
+    <p class="dash__headline" aria-live="polite">{board.headline}</p></div>
 
     {#if !board.empty}
-      <ul class="dash__tiles" aria-label="Key figures">
+      <ul class="adm-card dash__tiles dash__tiles--strip" aria-label="Key figures">
         {#each board.tiles as each (each.id)}
           <li class="dash__tile">
             <span class="dash__tile-name">{METRICS[each.id].label}<MetricInfo id={each.id} /></span>
             <span class="dash__tile-value" class:dash__tile-value--none={'value' in each && each.value === null}>{each.text}</span>
-            {#if each.low}<span class="tag">Low sample (n = {each.n})</span>{/if}
+            {#if each.low}<span class="chip chip--warn">Low sample (n = {each.n})</span>{/if}
           </li>
         {/each}
       </ul>
@@ -322,8 +344,8 @@
                 </span>
                 <span class="dash__bar-value">{row.index === null ? 'Not measured' : whole(row.index)}{row.low ? ' (low sample)' : ''}</span>
                 <span class="dash__shift" data-testid="client-shift">
-                  <span>{said.shift}{#if row.shiftLow} <span class="tag">Low sample (n = {row.shift.n})</span>{/if}</span>
-                  {#if said.moved}<span>{said.moved}{#if row.movedLow} <span class="tag">Low sample (n = {row.moved.started})</span>{/if}</span>{/if}
+                  <span>{said.shift}{#if row.shiftLow} <span class="chip chip--warn">Low sample (n = {row.shift.n})</span>{/if}</span>
+                  {#if said.moved}<span>{said.moved}{#if row.movedLow} <span class="chip chip--warn">Low sample (n = {row.moved.started})</span>{/if}</span>{/if}
                   <span>{said.answered}</span>
                 </span>
               </li>
@@ -364,8 +386,8 @@
                 <span>Index {row.index === null ? 'not measured' : whole(row.index)}{row.low ? ' (low sample)' : ''}</span>
                 <span>Change {row.change === null ? 'none to compare' : `${row.change > 0 ? '+' : ''}${whole(row.change)}`}<MetricInfo id="change" /></span>
                 <span class="dash__shift dash__shift--row">
-                  <span>{said.shift}{#if row.shiftLow} <span class="tag">Low sample (n = {row.shift.n})</span>{/if}</span>
-                  {#if said.moved}<span>{said.moved}{#if row.movedLow} <span class="tag">Low sample (n = {row.moved.started})</span>{/if}</span>{/if}
+                  <span>{said.shift}{#if row.shiftLow} <span class="chip chip--warn">Low sample (n = {row.shift.n})</span>{/if}</span>
+                  {#if said.moved}<span>{said.moved}{#if row.movedLow} <span class="chip chip--warn">Low sample (n = {row.moved.started})</span>{/if}</span>{/if}
                   <span>{said.answered}</span>
                 </span>
               </div>
@@ -378,11 +400,11 @@
                       <span>{each.guests} guests, {each.completed} finished</span>
                       <span>Session index {each.index === null ? 'not measured' : whole(each.index)}{each.low ? ' (low sample)' : ''}<MetricInfo id="session-index" /></span>
                       <span class="dash__shift">
-                        <span>{told.shift}{#if each.shiftLow} <span class="tag">Low sample (n = {each.shift.n})</span>{/if}</span>
-                        {#if told.moved}<span>{told.moved}{#if each.movedLow} <span class="tag">Low sample (n = {each.moved.started})</span>{/if}</span>{/if}
+                        <span>{told.shift}{#if each.shiftLow} <span class="chip chip--warn">Low sample (n = {each.shift.n})</span>{/if}</span>
+                        {#if told.moved}<span>{told.moved}{#if each.movedLow} <span class="chip chip--warn">Low sample (n = {each.moved.started})</span>{/if}</span>{/if}
                         <span>{told.answered}</span>
                       </span>
-                      {#if !access || can(access, 'results.export', { clientId: row.clientId, sessionId: each.id, date: each.date })}<ReportExports sessionId={each.id} clientName={row.name} {hideNames} {onToast} />{/if}
+                      {#if !access || can(access, 'results.export', { clientId: row.clientId, sessionId: each.id, date: each.date })}<ReportExports trigger sessionId={each.id} clientName={row.name} {hideNames} {onToast} />{/if}
                     </li>
                   {/each}
                 </ul>
@@ -457,53 +479,136 @@
         </section>
       {/if}
 
+      <div class="dash__grid">
       <section class="card dash__card" aria-labelledby="dash-themes">
         <h3 id="dash-themes">{METRICS.themes.label}<MetricInfo id="themes" /></h3>
         {#if board.themes.length === 0}<p class="muted">No Survey feedback was written in these sessions.</p>
         {:else}
+          <p class="muted">Frequently used words in survey comments.</p>
           <ul class="dash__themes">{#each board.themes as theme (theme.word)}<li>{theme.word} <span class="muted">({theme.count})</span></li>{/each}</ul>
-          <ul class="dash__quotes" aria-label="Comments">
-            {#each board.quotes as quote, at (at)}<li>"{quote.text}" <span class="muted">{quote.name}</span></li>{/each}
-          </ul>
         {/if}
+      </section>
+      <!-- (Design page 59: the comments are a card of their own; three first, the rest of what was read on "View more comments".) -->
+      <section class="card dash__card" aria-labelledby="dash-comments" data-testid="dash-comments">
+        <h3 id="dash-comments">Comments</h3>
+        {#if board.quotes.length === 0}<p class="muted">No Survey feedback was written in these sessions.</p>
+        {:else}
+          <p class="muted">Survey responses · {hideNames || !mayName ? 'names hidden' : 'names shown'}</p>
+          <ul class="dash__quotes" aria-label="Comments">
+            {#each allQuotes ? board.quotes : board.quotes.slice(0, FIRST_QUOTES) as quote, at (at)}<li>"{quote.text}" <span class="muted">{quote.name}</span></li>{/each}
+          </ul>
+          {#if board.quotes.length > FIRST_QUOTES}<div><button class="btn btn--small" type="button" aria-expanded={allQuotes} onclick={() => { allQuotes = !allQuotes; }}>{allQuotes ? 'View fewer comments' : 'View more comments'}</button></div>{/if}
+        {/if}
+      </section>
+      </div>
+
+      <!-- (Design page 62: how each key figure is worked out, in the words behind its i mark. No worked example is added: Q11.) -->
+      <section class="card dash__card" aria-labelledby="dash-how" data-testid="dash-how">
+        <h3 id="dash-how">How the key figures are calculated</h3>
+        <dl class="dash__how">
+          {#each board.tiles as each (each.id)}<div><dt>{METRICS[each.id].label}</dt><dd>{METRICS[each.id].formula}</dd><dd class="muted">{METRICS[each.id].meaning}</dd></div>{/each}
+        </dl>
       </section>
     {/if}
     {/if}
   {/snippet}
   </AsyncPanel>
 </section>
-{/if}
 
 <style>
   .dash__actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--adm-s2);
   }
 
-  .dash__filters {
+  .dash__views {
+    display: flex;
+    margin-bottom: var(--adm-s4);
+  }
+
+  /* (Design page 59) The filters' row: a Filters button, what is applied now as a line with rules between, and the Names hidden chip. */
+  .dash__fold {
+    margin-bottom: var(--adm-s4);
+    padding: var(--adm-s3) var(--adm-s4);
+  }
+
+  .dash__fold > summary {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 0.75rem 1.25rem;
-    margin: 0.5rem 0 1rem;
+    align-items: center;
+    gap: var(--adm-s3);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .dash__fold > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .dash__fold-button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--adm-s2);
+    min-height: var(--adm-control-h);
+    padding: 0 var(--adm-s3);
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius-sm);
+    font-size: var(--adm-fs-small);
+    font-weight: var(--fw-semibold);
+  }
+
+  .dash__fold[open] .dash__fold-button :global(.icon:last-child) {
+    transform: rotate(180deg);
+  }
+
+  .dash__line {
+    display: flex;
+    flex: 1 1 12rem;
+    flex-wrap: wrap;
+    gap: var(--adm-s1) 0;
+    font-size: var(--adm-fs-body);
+  }
+
+  .dash__line span + span {
+    margin-left: var(--adm-s2);
+    padding-left: var(--adm-s2);
+    border-left: 1px solid var(--adm-ink);
+  }
+
+  /* (Design page 60) The panel: the fields in a grid, a line and Apply filters at its foot. */
+  .dash__filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    align-items: start;
+    gap: var(--adm-s3) var(--adm-s4);
+    margin: var(--adm-s4) 0 0;
+    padding-top: var(--adm-s4);
+    border-top: 1px solid var(--adm-line-soft);
   }
 
   .dash__group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 0.5rem 1rem;
+    display: grid;
+    gap: var(--adm-s1);
     border: 0;
     margin: 0;
     padding: 0;
   }
 
-  .dash__group legend,
+  .dash__field {
+    display: grid;
+    gap: var(--adm-s1);
+    min-width: 0;
+    font-size: var(--adm-fs-body);
+  }
+
   .dash__field > span {
-    display: block;
-    margin-bottom: 0.25rem;
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
+  }
+
+  .dash__field small {
+    color: var(--adm-ink-2);
+    font-size: var(--adm-fs-label);
   }
 
   .dash__quiet {
@@ -514,30 +619,104 @@
     clip-path: inset(50%);
   }
 
-  .dash__chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-  }
-
-  .dash__chip[aria-pressed='true'] {
-    border-color: var(--ink);
-    background: var(--ink);
-    color: var(--adm-on-primary);
-  }
-
   .dash__field select,
-  .dash__field input {
-    min-height: 44px;
+  .dash__field input:not([type='checkbox']) {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--adm-control-h);
+    padding: 0 var(--adm-s3);
+    border: 1px solid var(--adm-line-strong);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface);
+    color: var(--adm-ink);
     font: inherit;
   }
 
   .dash__more > summary {
-    min-height: 44px;
     display: flex;
     align-items: center;
+    min-height: var(--adm-control-h);
+    margin-top: calc(var(--adm-s1) + 20px);
+    padding: 0 var(--adm-s3);
+    border: 1px solid var(--adm-line-strong);
+    border-radius: var(--adm-radius-sm);
     cursor: pointer;
-    font-weight: 600;
+  }
+
+  .dash__privacy {
+    min-height: var(--adm-control-h);
+  }
+
+  .dash__apply {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--adm-s3);
+    padding-top: var(--adm-s3);
+    border-top: 1px solid var(--adm-line-soft);
+    font-size: var(--adm-fs-small);
+  }
+
+  /* The amber notice of sessions without a summary, Rebuild at its right. */
+  .dash__rebuild {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--adm-s3);
+    margin-bottom: var(--adm-s4);
+    padding: var(--adm-s3) var(--adm-s4);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-warn-wash);
+    color: var(--adm-warn-ink);
+    font-size: var(--adm-fs-body);
+  }
+
+  .dash__rebuild p {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+  }
+
+  /* The headline, in the green wash under the period's small capitals. */
+  .dash__snapshot {
+    display: grid;
+    gap: var(--adm-s1);
+    margin-bottom: var(--adm-s4);
+    padding: var(--adm-s4);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-primary-wash);
+  }
+
+  .dash__snapshot :global(.page-eyebrow) {
+    margin: 0;
+  }
+
+  .dash__how {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+    gap: var(--adm-s3);
+    margin: 0;
+  }
+
+  .dash__how > div {
+    display: grid;
+    align-content: start;
+    gap: var(--adm-s1);
+    padding: var(--adm-s3);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface-2);
+    font-size: var(--adm-fs-body);
+  }
+
+  .dash__how dt {
+    font-weight: var(--fw-semibold);
+  }
+
+  .dash__how dd {
+    margin: 0;
   }
 
   .dash__empty {
@@ -551,9 +730,10 @@
   }
 
   .dash__headline {
-    margin: 0 0 1rem;
-    font-size: 1.25rem;
-    font-weight: 600;
+    margin: 0;
+    font-size: var(--adm-fs-h2);
+    line-height: var(--adm-lh-h2);
+    font-weight: var(--fw-bold);
   }
 
   .dash__table {
@@ -569,30 +749,35 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
     gap: var(--adm-gutter);
-    margin: 0 0 1rem;
+    margin: 0 0 var(--adm-s4);
     padding: 0;
     list-style: none;
   }
 
+  /* (Design page 59) The six key figures: one strip, a label and its i over each figure. */
+  .dash__tiles--strip {
+    padding: var(--adm-s4) var(--adm-s5);
+  }
+
   .dash__tile {
     display: grid;
-    gap: 0.25rem;
-    padding: 0.75rem 1rem;
-    border-top: 4px solid var(--viz-brand);
-    border-radius: 6px;
-    background: var(--adm-surface);
-    box-shadow: var(--adm-shadow);
+    align-content: start;
+    gap: var(--adm-s1);
+    min-width: 0;
   }
 
   .dash__tile-name {
     display: flex;
     align-items: center;
-    font-weight: 600;
+    color: var(--adm-ink-2);
+    font-size: var(--adm-fs-small);
+    font-weight: var(--fw-semibold);
   }
 
   .dash__tile-value {
-    font-size: 2rem;
-    font-weight: 700;
+    font-size: 1.75rem;
+    font-weight: var(--fw-bold);
+    line-height: 1.15;
   }
 
   /* Prompt 39: "Not measured" or "None yet" where a figure would be: muted words at the running size, so they do not shout (16 px, not the brief's
@@ -635,15 +820,20 @@
   }
 
   .dash__card {
-    margin-bottom: 1rem;
-    padding: 1rem;
+    margin-bottom: var(--adm-s4);
+    padding: var(--adm-s5);
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius);
+    background: var(--adm-surface);
+    box-shadow: none;
   }
 
   .dash__card h3 {
     display: flex;
     align-items: center;
-    margin: 0 0 0.5rem;
-    font-size: 1.15rem;
+    margin: 0 0 var(--adm-s2);
+    font-size: var(--adm-fs-h2);
+    line-height: var(--adm-lh-h2);
   }
 
   .dash__bars,
@@ -773,10 +963,4 @@
     font-weight: 600;
   }
 
-  .dash__rebuild {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-  }
 </style>

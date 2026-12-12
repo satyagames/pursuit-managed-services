@@ -681,8 +681,9 @@ test.describe('capabilities that moved', () => {
     await expect(card.getByRole('button', { name: 'End session' }), 'ending a session is on Today').toHaveCount(0);
     await card.getByRole('button', { name: /^People/ }).click(); // (Prompt 33: the participants are folded under the charts.)
     await card.getByRole('button', { name: 'Restart...' }).click();
-    await page.getByText('The very beginning').click();
-    await page.getByRole('button', { name: 'Restart', exact: true }).click();
+    // (Prompt 56, Phase 5, design page 50: Restart is a dialog; "Very beginning" and "Restart guest".)
+    await page.getByRole('dialog').getByText('Very beginning').click();
+    await page.getByRole('button', { name: 'Restart guest', exact: true }).click();
     await expect(page.locator('.toast')).toContainText('restarted · 1 answers removed');
     expect((await ds.getParticipantResponses(track.id))?.responses ?? []).toHaveLength(0);
     await guest.context.close();

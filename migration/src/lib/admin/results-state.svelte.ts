@@ -13,7 +13,7 @@ import { namesByVisit, unreadableNotice } from '../results/unreadable.js';
 import { createPageWatcher, type PageWatcher } from '../common/page-watch.js';
 import { adminDelay } from '../common/poll-schedule.js';
 import {
-  REMOVE_VISIT_CONFIRM, codeStates, forgetNameSources, guestGroups, holdNameSources, keepShownOrder, newestFirst, readNameSources, resultRows, rowsInOrder,
+  codeStates, forgetNameSources, guestGroups, holdNameSources, keepShownOrder, newestFirst, readNameSources, resultRows, rowsInOrder,
   rowsToLookForAgain, sessionsNeedingNames, type NameSources,
 } from './admin-results.js';
 import { answerCounts, answersOf, chartsOf, namesFor, picturesFor } from '../results/results-chart-model.js';
@@ -80,12 +80,12 @@ export function createResults(props: ResultsProps) {
   let restartTrack = $state<TrackRow | null>(null);
   let restartSectionId = $state<string | null | undefined>(undefined);
   /** The id of the Restart form (one is open at a time). */
-  const RESTART_FORM = 'restart-form';
   /** The card whose row holds the open Restart form: a visit is one row of one card, so the form opens under that row only. */
   let restartIn = $state<string | null>(null);
   let busy = $state(false);
   /** The session whose data the person is about to delete (Phase 16): the numbers the warning shows, and where the delete has got to. */
   let deleting = $state<Deleting | null>(null);
+  let removing = $state<TrackRow | null>(null);
   let pageHeading = $state<HTMLElement>();
   let active = false;
   let refreshing = false;
@@ -174,25 +174,19 @@ export function createResults(props: ResultsProps) {
    * Restart... opens its form under the iPad's own row (Phase 16: it opened at the foot of the page), one at a time; pressed again, it closes.
    * Focus goes to the first choice, and back to the row's Restart... button when the form closes.
    */
+  // (Prompt 56, Phase 5, design page 50: Restart... opens a dialog of the page. ui/Modal gives the focus back to the row's button when it closes.)
   function openRestart(row: TrackRow, sessionId: string) {
-    if (restartTrack?.track.id === row.track.id && restartIn === sessionId) { closeRestart(); return; }
+    if (busy) return;
     restartTrack = row;
     restartIn = sessionId;
     restartSectionId = undefined;
-    void tick().then(() => {
-      const form = document.getElementById(RESTART_FORM);
-      form?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      form?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true });
-    });
   }
 
   function closeRestart() {
-    const id = restartTrack?.track.id;
-    const sessionId = restartIn;
+    if (busy) return;
     restartTrack = null;
     restartIn = null;
     restartSectionId = undefined;
-    if (id && sessionId) void focusRestartButton(id, sessionId);
   }
 
   async function focusRestartButton(trackId: string, sessionId: string) {
@@ -205,8 +199,18 @@ export function createResults(props: ResultsProps) {
   }
 
   /** Removes a visit that has no answers (Phase 9b, DI-9). The data service reads its answers again first and refuses, in words, if one has arrived. */
-  async function removeVisit(row: TrackRow) {
-    if (busy || !window.confirm(REMOVE_VISIT_CONFIRM)) return;
+  // (Prompt 56, Phase 5, design page 51: the question is ui/ConfirmDialog, not the browser's own.)
+  function openRemove(row: TrackRow) {
+    if (!busy) removing = row;
+  }
+
+  function closeRemove() {
+    if (!busy) removing = null;
+  }
+
+  async function confirmRemove() {
+    const row = removing;
+    if (busy || !row) return;
     busy = true;
     requestVersion += 1;
     try {
@@ -217,12 +221,11 @@ export function createResults(props: ResultsProps) {
       if (active) onToast(cause instanceof Error ? cause.message : 'Could not remove this visit.', 'error');
     } finally {
       busy = false;
+      removing = null;
     }
-    // Whatever happened, show what is there now: a visit that gained an answer, or was already gone.
     if (active) await loader.refresh().catch((cause) => loader.fail(cause));
   }
 
-  /** Opens the warning. Nothing is read or written: the numbers are the card's, and they are read again when the person confirms. */
   function openDelete(card: SessionCard) {
     if (busy) return;
     deleting = { card, counts: cardCounts(card), working: false, status: '', error: '', failed: false };
@@ -464,11 +467,11 @@ export function createResults(props: ResultsProps) {
     get updated() { return updated; }, get shutResults() { return shutResults; }, set shutResults(value) { shutResults = value; },
     get chosen() { return chosen; }, set chosen(value) { chosen = value; }, get restartTrack() { return restartTrack; },
     get restartSectionId() { return restartSectionId; }, set restartSectionId(value) { restartSectionId = value; },
-    get RESTART_FORM() { return RESTART_FORM; }, get restartIn() { return restartIn; }, get busy() { return busy; },
+    get restartIn() { return restartIn; }, get busy() { return busy; },
     get deleting() { return deleting; }, get pageHeading() { return pageHeading; }, set pageHeading(value) { pageHeading = value; },
     get local() { return local; }, get namesHeld() { return namesHeld; }, get sourcesHeld() { return sourcesHeld; },
     get refreshAll() { return refreshAll; }, get loader() { return loader; }, get face() { return face; }, goToPage, choose, openRestart,
-    closeRestart, answeredIn, removeVisit, openDelete, closeDelete, confirmDelete, confirmRestart, readRosterForFaces, may,
+    closeRestart, answeredIn, openRemove, closeRemove, confirmRemove, get removing() { return removing; }, openDelete, closeDelete, confirmDelete, confirmRestart, readRosterForFaces, may,
     get onToast() { return onToast; }, get onLiveDisplay() { return onLiveDisplay; }, get hideNames() { return hideNames; },
     get mayName() { return mayName; }, get onHideNames() { return onHideNames; }, get viewSwitch() { return viewSwitch; },
   };

@@ -1633,7 +1633,7 @@ adds. Use a test copy of the site first, after items 216 to 228.
     group): **expect** the figures to follow, and a figure under the minimum sample to say "Low sample".
 252. **The i buttons.** *(Still to see.)* With a mouse, hover each i; with the keyboard, Tab to it: **expect** the formula, the meaning and an example, Escape to
     hide them, and on an iPad a tap to keep them open. The words are those of `lib/results/metric-words.js`.
-253. **Names (decision B).** *(Still to see, and for the manager.)* As Leadership: **expect** the comments to show names, and **Hide names** (More filters) to
+253. **Names (decision B).** *(Still to see, and for the manager.)* As Leadership: **expect** the comments to show names, and **Hide names** (Filters, Privacy) to
     show Guest 1, Guest 2. Decide which is the default (`HIDE_NAMES_BY_DEFAULT`, one setting). **Save this view** keeps the filters while the page is open
     only (nothing is kept between page loads: ASSUMED until a place for saved views is decided).
 254. **A screen reader.** *(Still to see.)* With VoiceOver or NVDA on the dashboard: **expect** the heading announced when it opens, the headline read when a
@@ -1645,7 +1645,7 @@ adds. Use a test copy of the site first, after items 216 to 228.
 256. **Hide names in the files.** *(Still to see.)* With the switch on, save **Leader report (PDF)** and **All answers (CSV)**: **expect** Guest 1, Guest 2
     on every page and row, "Names are hidden: each person is shown as Guest 1, Guest 2 … in the order they joined." among the notes, and no recorded
     name in either file (the counting rules' fixed words still explain "Unnamed participant"). With it off, the names as before.
-257. **One switch.** *(Still to see.)* Tick Hide names on Sessions, press **Dashboard**, open More filters: **expect** it ticked there too; reload the
+257. **One switch.** *(Still to see.)* Tick Hide names on Sessions, press **Dashboard**, open Filters: **expect** it ticked there too; reload the
     page: **expect** it back at the default (`HIDE_NAMES_BY_DEFAULT`; nothing is kept between page loads). As a Designer or an Admin (no Results) there is
     nothing to see; a role without `results.names` is never offered it.
 258. **Turned off while the page is open.** *(Still to see.)* As a Producer, open the admin page and leave it on Today. In another browser, as a Super
@@ -1720,7 +1720,7 @@ WebKit, and on the local site (docs/history/RELEASE-22.md), not on the real site
     not to.
 275. **Industry and Region.** *(Still to see.)* As an Admin, on two clients' pages (**About this client**) give each an Industry and a Region (the box
     offers the values already used): **expect** the labels on the client's page and its Clients row, one line each in History of changes. As
-    Leadership, filter the dashboard by an Industry, then by a Region (More filters): **expect** only that client; clear both. As a Designer, Content
+    Leadership, filter the dashboard by an Industry, then by a Region (Filters, then **Apply filters**): **expect** only that client; clear both. As a Designer, Content
     shows the labels and no way to change them.
 276. **The minimum sample.** *(Still to see.)* As a Super admin, dashboard, **Reporting settings**: try 0 (**expect** "The minimum sample is a whole
     number, 1 or more." and nothing saved), then 3: **expect** a "Low sample" tag to go from a small client; set it back (empty means 10). As an Admin
