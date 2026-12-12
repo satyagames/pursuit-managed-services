@@ -248,3 +248,34 @@ room). Setup 935,096 B: it installs the looks and does not draw them.
 
 **Gates.** `npm test`: 2,910 tests, 2,909 pass, 0 fail, 1 skipped. `npm run check:svelte`: 605 files, no errors. `npm run docs:check`:
 clean. `npm run test:bundle`: 74 pass. Chromium, the Setup starters and Templates specs: 12 pass.
+
+## 11. Phase 3, done: the Templates tab and the dialog with the whole library
+
+**No screen changed.** With all 43 looks installed, the Templates tab and the "Use an industry template" dialog already hold six to eight
+looks an industry and names as long as "Investment management: Rising Line": the cards wrap to the next row, a name wraps to two or three
+lines inside its card, nothing scrolls sideways, and the dialog's two buttons stay in reach. So this phase is the test that holds it so,
+and no restyle (the brief asks for none).
+
+**The test,** [template-sectors.spec.ts](../scripts/migration-tests/template-sectors.spec.ts), in the built admin page against the mocked
+SharePoint, a Super admin, the 43 looks as Install writes them:
+
+- The Templates tab at 1440, 1024 and 768 px: each industry shows its looks in order (8, 8, 7, 7, 6, 7), the three generic first; no name
+  is cut short; no card lies outside its row or over another; the page does not scroll sideways; Tab goes through the eight Consumer cards
+  in the order shown; axe finds nothing.
+- The dialog at 1280 and 768 px, for every industry: the same for its cards and names; Tab goes from the industry buttons through the
+  eight Consumer cards in order; choosing "Consumer products: Shelf Line" shows it in the preview; no part of the dialog scrolls
+  sideways; "Use this look" is whole on the screen and can be pressed; axe finds nothing.
+
+**Shown failing.** The screens passed the new test as they stood, so it was shown to fail the other way: with the two names set to one
+line with an ellipsis (a change made for the check and taken out again), it failed at every size, naming "Automotive: Open Road",
+"Hospitality: Evening Lobby", "Transport: Route Map" and "Consumer products: Shelf Line".
+
+**The local seed** was done in Phase 1 (`server/data/brandtemplates.json` holds the 43).
+
+**Seen on the way, for the owner (nothing changed).** The dialog's preview shows the page's own advice for a look, as it does for the
+generic looks. Of the 25: six have an accent near the red used for wrong answers (Automotive, Transport, Consumer products,
+Manufacturing, Healthcare services, Entertainment; and three of the generic 18 already did), three have a primary near it (Retail,
+Hospitality, Real estate; Bold Retail already did), and the fourteen on a light plate say the accent ring is not drawn on the white logo
+plate (as the eleven generic looks on a light plate do). These are the brief's colours; the advice is not an error and no check fails
+because of it. On a Templates card the picture is cut to a wide band from the middle of the drawing, so a card shows part of a scene; the
+dialog's cards and the Brand preview show more.
