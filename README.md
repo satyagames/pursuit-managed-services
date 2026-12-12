@@ -170,7 +170,7 @@ are never touched. A look's background always becomes **a file of the client's o
 painted), so no two clients and no template share a picture. A look with no background keeps the client's, unless **Replace background** is
 ticked. The screen then says "Started from: Fresh Green (Consumer)", "customised since" after a hand edit, and **Change template...** picks
 another. A Producer can apply a look but not edit colours or pictures by hand; a Designer, an Admin and a Super admin can do both; Leadership
-sees none of it. The library starts with **18 starter looks**, three for each industry, which Setup installs (**Starter templates**); their
+sees none of it. The library starts with **43 starter looks**, three generic ones for each industry and, since Prompt 57, one for each of its sectors (25: "Automotive: Open Road", "Mining: Deep Seam"...), which Setup installs (**Starter templates**); their
 backgrounds are drawn by the page, so nothing is downloaded. Super admins and Admins keep the library on the **Templates** tab.
 
 Every screen opens the same way: its title, one sentence on what it is for, and at most one main action in green. Since Prompt 52 the admin page follows the
@@ -194,7 +194,7 @@ own dialog, where Cancel and Escape answer no.
 | | **Lists** | **Show the plan** (reads only: what is missing and what it will not touch), **Create** (only adds; never deletes, renames or retypes a column), **Check Lists** (strict), **Mark the site as ready**. |
 | | **Admins** | The PIN list for facilitators; a name and a 6 to 12 digit PIN, stored only as a hash. Also the SharePoint groups the app uses, and the access lists' permissions (**Apply**). |
 | | **Sample clients** | Optional: Kroger and Domino's with their activities and pictures. Run twice, it makes nothing. |
-| | **Starter templates** | Optional: the 18 starter brand templates. **Check** says what is missing and writes nothing; **Install** adds only what is missing and never changes a look that is there. Create installs them when it makes the templates list. |
+| | **Starter templates** | Optional: the 43 starter brand templates (a site that has the first 18 gets the 25 sector looks). **Check** says what is missing and writes nothing; **Install** adds only what is missing and never changes a look that is there. Create installs them when it makes the templates list. |
 | | **Self-test** | Optional, on a test site: a step-by-step check of how this SharePoint site answers, with each step's request count. |
 | | **Move content** | Import the seed file exported from another copy (never brings admins). |
 | Manage (site owners) | **Sessions** | Find sessions and see how much data each holds; delete the data of one or several; clear the live session; expire unused guest codes. |

@@ -82,7 +82,7 @@ dark-plate looks pass every check.
 
 ## 4. How a drawing is organised
 
-- A new file, `migration/src/lib/brand/template-scenes.js`: one small function per sector, `(pen, width, height)`, in a frozen map `SCENES`
+- A new module of scenes beside the starters in `migration/src/lib/brand/` (made in Phase 2): one small function per sector, `(pen, width, height)`, in a frozen map `SCENES`
   keyed by kind, and a handful of shared helpers on `pen` (a line or polyline, a rectangle with rounded corners drawn from arcs, a circle or
   arc, a filled shape, a row of repeats, a gear, a building with windows). `template-starters.js` imports it: `ART_KINDS` becomes the six
   generic kinds and then the 25, and `paintArt` paints the same three-tone base and then calls the scene. An unknown kind still draws the
@@ -110,7 +110,7 @@ only with the measured number.
 | Phase | Work | Tests |
 |---|---|---|
 | 1. The data | The 25 looks in `STARTERS` (after the 18, which do not move); Setup's words read the count; the two header comments | `scripts/test-template-starters.js`: 43 looks; the first 18 exactly as they were; 5, 5, 4, 4, 3, 4 sector looks with the table's names, colours and plates; unique keys; every colour passes the checks. `scripts/test-setup-starters.js`: a site with the 18 gets "43 looks, 25 new" and Install adds 25; a second run adds none; an edited look is never written over; a site with nothing gets 43; the Overview's line. Setup's card no longer says "three for each industry" |
-| 2. The drawings | `template-scenes.js`, the 25 scenes, the contact sheet | Each scene draws something over the base at the four sizes (phone upright, iPad upright and on its side, desktop); the same calls twice; white and the accent only, 0.04 to 0.16; no filled shape in the middle box; finite coordinates at a small size; 25 kinds, each different from the others. In a browser (Chromium): the prepared picture of every look is under 350 KB, and the words over it pass. A script writes the contact sheet of all 43, plain and as a guest sees them under the scrim, to `docs/design/REFACTOR-57-looks/` |
+| 2. The drawings | The scenes file, its 25 scenes, the contact sheet | Each scene draws something over the base at the four sizes (phone upright, iPad upright and on its side, desktop); the same calls twice; white and the accent only, 0.04 to 0.16; no filled shape in the middle box; finite coordinates at a small size; 25 kinds, each different from the others. In a browser (Chromium): the prepared picture of every look is under 350 KB, and the words over it pass. A script writes the contact sheet of all 43, plain and as a guest sees them under the scrim, to a folder `REFACTOR-57-looks` under `docs/design/` |
 | 3. Show it | The Templates tab and the apply dialog with 8 looks in a section and long names; the local server's seed (43) | Browser tests: no sideways scroll at 1,024, 1,280 and 1,440 px and on a phone, names wrap inside their card, keyboard order, axe |
 | 4. Sweep | All gates, the documents (README, DECISIONS, QA-TESTING, the places that say 18), the final report | |
 
@@ -146,3 +146,39 @@ Each has what will be done if there is no answer.
 - **Q4. The cross.** A plain white plus on the two healthcare looks, never red on white (a red cross on white is a protected emblem).
   Without an answer: that.
 - **Q5. Defence.** Radar, compass lines and plain direction chevrons only. Without an answer: that, with no shape that reads as a rank mark.
+
+## 9. Phase 1: the data (the record)
+
+**The owner's answer:** "Go with Phase 1." with no answer to Q1 to Q5, so each goes as section 8 says without an answer.
+
+**Built.** `STARTERS` holds 43 looks: the 18 of Prompt 54, unmoved, then the 25 sector looks of section 3 in the order of the industries.
+A sector look's key is its industry and its sector (`consumer-automotive`; `consumer-products`, not the word twice), so its title can be
+changed later; its kind of drawing is the sector's name (`automotive`, `real-estate`). `ART_KINDS` is the six generic kinds and then the 25.
+Until Phase 2 a sector look draws the page's three tones alone (an unknown kind always did). `starterTemplate` and `startersToInstall` are
+unchanged: a site with the 18 gets the 25, each placed after what its industry has (places 4 to 8), and no look that is there is written.
+
+**Words.** Setup's counts already came from the number of looks, so they now say 43 with no change of code ("43 looks, 25 new: Install would
+add 25 starter looks. Nothing was changed."; "18 of 43 starter looks present, 0 custom"). One sentence of the card changed: "Adds the 43
+starter looks, three for each industry **and one for each of its sectors**, that the admin page's Templates screen starts with" (it said
+"three for each industry").
+
+**Moved forward from Phase 3:** the local server's seed (`server/data/brandtemplates.json`) holds the 43 now, because a test holds it to
+exactly what Install writes.
+
+**Tests, failing first** (19 of 28 failed, then all passed): `scripts/test-template-starters.js` (43 looks; the first 18 as they were; the
+25 by industry with their names, keys, colours and plates; unique keys; every look passes the page's checks; 31 kinds; a site with none
+gets 43 in order; a site with the 18 gets the 25) and `scripts/test-setup-starters.js` (the same on the mocked SharePoint: Check, Install,
+a second run, an edited look left alone). In the browser, `setup-starters.spec.ts` gained the site-with-18 case.
+
+**Tests amended, and why.** Every number that was 18, 17 or 3 in those two files, in `setup-starters.spec.ts` and in
+`template-use.spec.ts` (the Consumer looks in the apply dialog: 3 became 8; the painted backgrounds: 18 became 43) changed for one reason:
+the owner decided the library holds 43. No rule those tests guard was loosened: an edited look is still never written over, a second run
+still writes nothing, the first 18 are still pinned shade by shade.
+
+**Found on the way.** The Phase 0 commit's `npm run docs:check` was red (the plan named a file and a folder that do not exist yet); the
+plan's wording is corrected. A comment's word in the starters file made Tailwind add a rule to the participant page (8 B); the comment is
+reworded and the page is 195,220 B again.
+
+**Gates.** `npm test`: 2,905 tests, 2,904 pass, 0 fail, 1 skipped. `npm run check:svelte`: 604 files, no errors. `npm run docs:check`:
+clean. `npm run test:bundle`: 73 pass; participant 195,220 B (unchanged); admin 846,855 B of 860,000 B (+977 B: the 25 looks' data);
+Setup 935,069 B. Chromium, the Setup starters and Templates specs: 12 pass.

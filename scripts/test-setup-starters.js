@@ -1,7 +1,7 @@
-// Prompt 54, Phase 5: Setup's Starter templates. Run: node --test scripts/test-setup-starters.js (part of `npm test`).
+// Prompt 54, Phase 5, and Prompt 57: Setup's Starter templates. Run: node --test scripts/test-setup-starters.js (part of `npm test`).
 //
-// What this holds, on the mocked SharePoint: Check reads once and writes nothing; Install adds the 18 starter looks by their StarterKey; a second
-// run adds nothing and writes nothing ("18 looks, 0 new"); a starter an admin edited or hid is left exactly as it is, one that was deleted comes
+// What this holds, on the mocked SharePoint: Check reads once and writes nothing; Install adds the 43 starter looks by their StarterKey (18 until Prompt 57,
+// whose owner added 25 sector looks: the counts here changed for that reason alone); a second run adds nothing and writes nothing ("43 looks, 0 new"); a starter an admin edited or hid is left exactly as it is, one that was deleted comes
 // back, and an admin's own looks are counted and never touched; a site whose templates list is not made yet is said so, in words; the Overview's
 // line; a site of version 10 brought to 11 by Setup (the plan names the one list, Create makes it, Mark the site as ready raises the version) and
 // then given its starters; and Backup holds the templates, which Moving content puts back where they are missing. What it does not hold: what a
@@ -36,38 +36,41 @@ describe('Setup: Starter templates (Prompt 54, Phase 5)', () => {
     const { fake, ds } = await siteWith();
     fake.reset();
     const found = await readStarters(ds);
-    assert.deepEqual([found.state, found.add.length, found.present, found.custom], ['read', 18, 0, 0]);
-    assert.equal(found.words, '18 looks, 18 new: Install would add 18 starter looks. Nothing was changed.');
+    assert.deepEqual([found.state, found.add.length, found.present, found.custom], ['read', 43, 0, 0]);
+    assert.equal(found.words, '43 looks, 43 new: Install would add 43 starter looks. Nothing was changed.');
     assert.equal(fake.writes().length, 0);
     assert.equal(fake.count(), 1, 'one read');
   });
 
-  it('Install adds the 18 starter looks, each under its key, filed and ordered within its industry', async () => {
+  it('Install adds the 43 starter looks, each under its key, filed and ordered within its industry', async () => {
     const { fake, ds } = await siteWith();
     const done = await installStarters(ds);
-    assert.deepEqual([done.state, done.added, done.present], ['done', 18, 0]);
-    assert.equal(done.words, '18 looks, 18 new: 18 starter looks added.');
+    assert.deepEqual([done.state, done.added, done.present], ['done', 43, 0]);
+    assert.equal(done.words, '43 looks, 43 new: 43 starter looks added.');
     const made = rows(fake);
-    assert.equal(made.length, 18);
+    assert.equal(made.length, 43);
     assert.deepEqual(made.map((row) => row.StarterKey).sort(), STARTERS.map((starter) => starter.key).sort());
     assert.ok(made.every((row) => row.Kind === 'Starter' && row.Status === 'Active' && row.AppId === `tpl-${row.StarterKey}`));
     for (const industry of new Set(STARTERS.map((starter) => starter.industry))) {
-      assert.deepEqual(made.filter((row) => row.Industry === industry).map((row) => row.SortOrder).sort(), [1, 2, 3], industry);
+      // (Prompt 57: three generic looks and the industry's sector looks, in places 1 to 6, 7 or 8.)
+      const places = made.filter((row) => row.Industry === industry).map((row) => row.SortOrder).sort((a, b) => a - b);
+      assert.deepEqual(places, places.map((_, at) => at + 1), industry);
+      assert.ok(places.length >= 6 && places.length <= 8, industry);
     }
     assert.equal(JSON.parse(made[0].ThemeJson).assets.background, null, 'a starter stores no picture: its background is drawn');
   });
 
-  it('a second run changes nothing and writes nothing: "18 looks, 0 new"', async () => {
+  it('a second run changes nothing and writes nothing: "43 looks, 0 new"', async () => {
     const { fake, ds } = await siteWith();
     await installStarters(ds);
     const before = JSON.stringify(rows(fake));
     fake.reset();
     const again = await installStarters(ds);
-    assert.deepEqual([again.state, again.added, again.present], ['done', 0, 18]);
-    assert.equal(again.words, '18 looks, 0 new: every starter look is here already. Nothing was changed.');
+    assert.deepEqual([again.state, again.added, again.present], ['done', 0, 43]);
+    assert.equal(again.words, '43 looks, 0 new: every starter look is here already. Nothing was changed.');
     assert.equal(fake.writes().length, 0);
     assert.equal(JSON.stringify(rows(fake)), before);
-    assert.equal((await readStarters(ds)).words, '18 looks, 0 new: every starter look is here already. Nothing was changed.');
+    assert.equal((await readStarters(ds)).words, '43 looks, 0 new: every starter look is here already. Nothing was changed.');
   });
 
   it('an edited or hidden starter is left exactly as it is; a deleted one comes back; an admin\'s own looks are counted and never touched', async () => {
@@ -79,16 +82,40 @@ describe('Setup: Starter templates (Prompt 54, Phase 5)', () => {
     await ds.createBrandTemplate({ id: 'tpl-mine', name: 'Mine', industry: 'Consumer', status: 'Active', order: 9, kind: 'Custom', starterKey: '', themeVersion: 1, theme: { primary: '#224466', accent: null, assets: { background: null } } });
     const edited = JSON.stringify(fake.item('brandtemplates', 'tpl-consumer-fresh-green'));
     const check = await readStarters(ds);
-    assert.deepEqual([check.add.map((template) => template.id), check.present, check.custom], [['tpl-fs-trust-navy'], 17, 1]);
-    assert.equal(check.words, '18 looks, 1 new: Install would add 1 starter look. Nothing was changed.');
+    assert.deepEqual([check.add.map((template) => template.id), check.present, check.custom], [['tpl-fs-trust-navy'], 42, 1]);
+    assert.equal(check.words, '43 looks, 1 new: Install would add 1 starter look. Nothing was changed.');
     fake.reset();
     const done = await installStarters(ds);
-    assert.equal(done.words, '18 looks, 1 new: 1 starter look added.');
+    assert.equal(done.words, '43 looks, 1 new: 1 starter look added.');
     assert.deepEqual(fake.writes().map((entry) => `${entry.method} ${entry.list}`), ['POST brandtemplates'], 'one write: the look that was missing');
     assert.equal(JSON.stringify(fake.item('brandtemplates', 'tpl-consumer-fresh-green')), edited, 'the edited starter is as the admin left it');
     assert.equal(fake.item('brandtemplates', 'tpl-consumer-bold-retail').Status, 'Hidden');
     assert.equal(fake.item('brandtemplates', 'tpl-mine').Title, 'Mine');
-    assert.equal(templatesLine(await readStarters(ds)), '18 starter looks present, 1 custom');
+    assert.equal(templatesLine(await readStarters(ds)), '43 starter looks present, 1 custom');
+  });
+
+  it('Prompt 57: a site that has the 18 looks of Prompt 54: Check says "43 looks, 25 new", Install adds the 25 and touches none of the 18, a second run adds none', async () => {
+    const { fake, ds } = await siteWith();
+    for (const template of startersToInstall([]).add.slice(0, 18)) await ds.createBrandTemplate(template);
+    await ds.updateBrandTemplate('tpl-consumer-fresh-green', { name: 'Our Green', theme: { primary: '#123456', accent: null, assets: { background: null } } });
+    const before = JSON.stringify(rows(fake));
+    fake.reset();
+    const check = await readStarters(ds);
+    assert.deepEqual([check.add.length, check.present, check.custom], [25, 18, 0]);
+    assert.equal(check.words, '43 looks, 25 new: Install would add 25 starter looks. Nothing was changed.');
+    assert.equal(templatesLine(check), '18 of 43 starter looks present, 0 custom');
+    assert.equal(fake.writes().length, 0);
+    const done = await installStarters(ds, { found: check });
+    assert.deepEqual([done.state, done.added, done.present], ['done', 25, 18]);
+    assert.equal(done.words, '43 looks, 25 new: 25 starter looks added.');
+    assert.deepEqual(fake.writes().map((entry) => `${entry.method} ${entry.list}`), Array.from({ length: 25 }, () => 'POST brandtemplates'), 'one write a new look, and none to a look that was there');
+    assert.equal(JSON.stringify(rows(fake).slice(0, 18)), before, 'the eighteen, the edited one among them, are as they were');
+    assert.equal(fake.item('brandtemplates', 'tpl-consumer-automotive').Title, 'Automotive: Open Road');
+    assert.equal(fake.item('brandtemplates', 'tpl-consumer-automotive').SortOrder, 4, 'after the three its industry had');
+    fake.reset();
+    const again = await installStarters(ds);
+    assert.deepEqual([again.added, again.present, fake.writes().length], [0, 43, 0]);
+    assert.equal(templatesLine(await readStarters(ds)), '43 starter looks present, 0 custom');
   });
 
   it('a look someone else added a moment ago (409) is counted as here, not as a failure', async () => {
@@ -96,7 +123,7 @@ describe('Setup: Starter templates (Prompt 54, Phase 5)', () => {
     const check = await readStarters(ds);
     fake.add('brandtemplates', { AppId: 'tpl-consumer-fresh-green', Title: 'Fresh Green', Industry: 'Consumer', SortOrder: 1, Status: 'Active', Kind: 'Starter', StarterKey: 'consumer-fresh-green', ThemeVersion: 1, ThemeJson: '{}' });
     const done = await installStarters(ds, { found: check });
-    assert.deepEqual([done.state, done.added, done.present], ['done', 17, 1]);
+    assert.deepEqual([done.state, done.added, done.present], ['done', 42, 1]);
   });
 
   it('a write that fails stops the run and says what was added; running it again carries on', async () => {
@@ -105,16 +132,16 @@ describe('Setup: Starter templates (Prompt 54, Phase 5)', () => {
     fake.failWrite({ at: 5, status: 500 });
     const stopped = await installStarters(ds, { found: check });
     assert.equal(stopped.state, 'stopped');
-    assert.match(stopped.words, /^Stopped after \d+ of 18 starter looks: .+ Running it again carries on from there\.$/);
+    assert.match(stopped.words, /^Stopped after \d+ of 43 starter looks: .+ Running it again carries on from there\.$/);
     const again = await installStarters(ds);
     assert.equal(again.state, 'done');
-    assert.equal(rows(fake).length, 18);
+    assert.equal(rows(fake).length, 43);
   });
 
   it('the Overview\'s line: how many starter looks are here and how many are an admin\'s own', () => {
     assert.equal(templatesLine(null), 'Not read yet: press Check under Starter templates.');
-    assert.equal(templatesLine({ state: 'read', present: 18, custom: 0 }), '18 starter looks present, 0 custom');
-    assert.equal(templatesLine({ state: 'read', present: 16, custom: 3 }), '16 of 18 starter looks present, 3 custom');
+    assert.equal(templatesLine({ state: 'read', present: 43, custom: 0 }), '43 starter looks present, 0 custom');
+    assert.equal(templatesLine({ state: 'read', present: 18, custom: 3 }), '18 of 43 starter looks present, 3 custom');
     assert.equal(templatesLine({ state: 'no-list', present: 0, custom: 0 }), 'The templates list is not made yet: Show the plan, then Create (Lists).');
     assert.equal(STARTER_TEMPLATES.title, 'Starter templates');
   });
@@ -143,9 +170,9 @@ describe('a site of version 10 brought to version 11 (Prompt 54, Phase 5)', () =
     assert.equal(installsWithCreate(after, true), false, 'a plan that does not make the templates list installs nothing: a site whose owner removed a starter keeps it removed');
 
     const done = await installStarters(ds);
-    assert.equal(done.words, '18 looks, 18 new: 18 starter looks added.');
-    assert.equal((await ds.listBrandTemplates()).length, 18);
-    assert.equal(templatesLine(await readStarters(ds)), '18 starter looks present, 0 custom');
+    assert.equal(done.words, '43 looks, 43 new: 43 starter looks added.');
+    assert.equal((await ds.listBrandTemplates()).length, 43);
+    assert.equal(templatesLine(await readStarters(ds)), '43 starter looks present, 0 custom');
   });
 });
 
@@ -157,16 +184,16 @@ describe('Backup and Moving content hold the templates (Prompt 54, Phase 5)', ()
     await from.ds.updateBrandTemplate('tpl-consumer-fresh-green', { name: 'Our Green' });
     const taken = await takeBackup({ data: from.ds, includeAnswers: false });
     assert.equal(taken.state, 'done');
-    assert.equal(taken.counts.brandtemplates, 18);
+    assert.equal(taken.counts.brandtemplates, 43);
 
     const to = await siteWith();
     await to.ds.createBrandTemplate({ ...taken.backup.data.brandtemplates.find((template) => template.id === 'tpl-consumer-fresh-green'), name: 'Kept as it is here' });
     const results = await importSeed(to.ds, JSON.parse(JSON.stringify(taken.backup)));
     const mine = results.filter((result) => result.list === to.titles.brandtemplates);
-    assert.equal(mine.filter((result) => result.status === 'Imported').length, 17);
+    assert.equal(mine.filter((result) => result.status === 'Imported').length, 42);
     assert.deepEqual(mine.filter((result) => result.status === 'Skipped existing').map((result) => result.id), ['tpl-consumer-fresh-green']);
     assert.equal(to.fake.item('brandtemplates', 'tpl-consumer-fresh-green').Title, 'Kept as it is here');
-    assert.equal(rows(to.fake).length, 18);
+    assert.equal(rows(to.fake).length, 43);
   });
 
   it('a seed file from before version 11 holds no templates and is still accepted', async () => {
@@ -187,12 +214,12 @@ describe('the rail and the local data (Prompt 54, Phase 5)', () => {
     assert.equal(AREAS.find((area) => area.id === 'templates').target, 'templates-heading');
     const facts = { local: false, blocked: false, version: 'ok', check: null, admins: 1, sizes: null, selfTest: null };
     assert.equal(areaStatuses(facts).templates.word, 'Optional');
-    assert.equal(areaStatuses({ ...facts, templates: { state: 'read', present: 16, total: 18 } }).templates.word, 'Optional');
-    assert.equal(areaStatuses({ ...facts, templates: { state: 'read', present: 18, total: 18 } }).templates.word, 'Ready');
-    assert.equal(areaStatuses({ ...facts, templates: { state: 'no-list', present: 0, total: 18 } }).templates.word, 'Needs attention');
+    assert.equal(areaStatuses({ ...facts, templates: { state: 'read', present: 18, total: 43 } }).templates.word, 'Optional');
+    assert.equal(areaStatuses({ ...facts, templates: { state: 'read', present: 43, total: 43 } }).templates.word, 'Ready');
+    assert.equal(areaStatuses({ ...facts, templates: { state: 'no-list', present: 0, total: 43 } }).templates.word, 'Needs attention');
   });
 
-  it('the local server starts with the 18 starter looks, exactly as Install writes them: npm run dev shows a full library', () => {
+  it('the local server starts with the 43 starter looks, exactly as Install writes them: npm run dev shows a full library', () => {
     const seeded = JSON.parse(readFileSync(new URL('../server/data/brandtemplates.json', import.meta.url), 'utf8'));
     assert.deepEqual(seeded, startersToInstall([]).add);
     assert.equal(startersToInstall(seeded).add.length, 0, 'and Install on it adds nothing');

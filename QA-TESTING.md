@@ -2183,10 +2183,10 @@ Only a real site shows these. Do them on a copy of the live site first. The reco
 
 485. **The upgrade to version 11.** *(Still to see.)* On the copy, at version 10: open `setup.html` of the new package, Lists, Show the plan.
      **Expect** one list to create, `PMSBrandTemplates` with nine columns, and nothing else. Leave "Install the starter templates..." ticked,
-     Create. **Expect** "Raised the lists from version 10 to version 11." and "Starter templates: 18 looks, 18 new: 18 starter looks added."
+     Create. **Expect** "Raised the lists from version 10 to version 11." and "Starter templates: 43 looks, 43 new: 43 starter looks added."
      Until then `index.html` and `admin.html` of the new package stop with PMS-LST-011, and the old package's pages keep working.
-486. **Starter templates, again.** *(Still to see.)* In Setup, Starter templates: Check, then Install. **Expect** "18 looks, 0 new: every starter
-     look is here already. Nothing was changed.", and the Overview's Templates line "18 starter looks present, 0 custom". Edit one starter's
+486. **Starter templates, again.** *(Still to see.)* In Setup, Starter templates: Check, then Install. **Expect** "43 looks, 0 new: every starter
+     look is here already. Nothing was changed.", and the Overview's Templates line "43 starter looks present, 0 custom". Edit one starter's
      name on the Templates tab, delete another, Install again: **expect** one look added and the edited one as you left it.
 487. **The Templates tab.** *(Still to see.)* As a Super admin and as an Admin: six industries, three looks each, each card with its drawn
      background. Add an option with an uploaded picture (at least 1536 by 2048), set its focal point, Save template; Move, Hide, Duplicate,

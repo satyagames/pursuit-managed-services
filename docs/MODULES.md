@@ -218,7 +218,7 @@ A client's look: deriving a readable theme from a colour, the stored theme, Bran
 | `legacy-colours.js` | The older colour fields (Clients.PrimaryColor and SecondaryColor) that the Master screen, the exports and the legacy app read, and how they follow a client's stored theme. | `hexOrNull`, `legacyColours`, `masterColours` |
 | `retired-logos.js` | A logo address the sample seeds used to carry and no longer do (Phase 9b, SAM-1). | `isRetiredLogo`, `withoutRetiredLogo` |
 | `scrim.js` | The dark layer over a client's background picture, worked out rather than guessed. | `WORST_PHOTO`, `SCRIM_COLOUR`, `SOFT_TEXT`, `worstTextContrast`, `minimumScrimAlpha`, `SCRIM_ALPHA` |
-| `template-starters.js` | The eighteen starter looks (Prompt 54): three for each of Deloitte's six industries, as the owner listed them, with the shades moved so that the page's own checks pass (docs/REFACTOR-54.md lists every move; scripts/test-template-starters.js pins them). | `ART_KINDS`, `STARTERS`, `paintArt`, `starterTemplate`, `startersToInstall` |
+| `template-starters.js` | The starter looks. | `STARTERS`, `ART_KINDS`, `paintArt`, `starterTemplate`, `startersToInstall` |
 | `theme.js` | Palette derivation for the participant theme (PMS-IMPLEMENTATION-PLAN.md, 2.2 and 4.4, in git history at 7347c72). | 18 exports |
 
 ## `lib/common/`

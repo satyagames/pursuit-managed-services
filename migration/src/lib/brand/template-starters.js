@@ -1,15 +1,20 @@
-// The eighteen starter looks (Prompt 54): three for each of Deloitte's six industries, as the owner listed them, with the shades moved so that
-// the page's own checks pass (docs/REFACTOR-54.md lists every move; scripts/test-template-starters.js pins them). No client's colours, logo or
-// name is in any of them. Each has a background that is drawn here, in code, from the look's own tones: no picture file and nothing fetched.
+// The starter looks. Eighteen generic ones (Prompt 54): three for each of Deloitte's six industries, as the owner listed them, with the shades
+// moved so that the page's own checks pass (docs/REFACTOR-54.md lists every move; scripts/test-template-starters.js pins them). Then twenty-five
+// sector looks (Prompt 57): one for each sub-sector of an industry, named "Sector: title", after the eighteen, which do not move
+// (docs/REFACTOR-57.md lists them and the four shades that moved). No client's colours, logo or name is in any of them. Each has a background that is drawn here, in code, from the look's own tones: no picture file and nothing fetched.
 // `paintArt` is that drawing, on any 2D canvas context; `starterTemplate` is a starter as a brand template; `startersToInstall` is what Setup
 // adds to a site (by StarterKey: one that is there, even edited, is never written over). Plain JS, no DOM and no request.
 
 import { INDUSTRIES } from '../schema/industries.js';
 
-/** The kinds of drawn background. */
-export const ART_KINDS = Object.freeze(['bands', 'rings', 'lattice', 'dunes', 'arcs', 'dots']);
+const slug = (/** @type {string} */ words) => words.toLowerCase().replaceAll(' ', '-');
+const look = (industry, short, name, primary, accent, plate, art) => ({ key: `${short}-${slug(name)}`, name, industry: INDUSTRIES[industry], primary, accent, plate, art });
 
-const look = (industry, short, name, primary, accent, plate, art) => ({ key: `${short}-${name.toLowerCase().replaceAll(' ', '-')}`, name, industry: INDUSTRIES[industry], primary, accent, plate, art });
+// A sector look: its key is the industry and the sector ("consumer-automotive"; "consumer-products", not the word twice), so its title can change.
+const sector = (industry, short, name, title, primary, accent, plate) => {
+  const kind = slug(name);
+  return { key: kind.startsWith(`${short}-`) ? kind : `${short}-${kind}`, name: `${name}: ${title}`, industry: INDUSTRIES[industry], primary, accent, plate, art: kind };
+};
 
 /** @type {readonly { key: string, name: string, industry: string, primary: string, accent: string, plate: 'light' | 'dark', art: string }[]} */
 export const STARTERS = Object.freeze([
@@ -31,7 +36,36 @@ export const STARTERS = Object.freeze([
   look(5, 'tmt', 'Signal Violet', '#5B3FD0', '#1ABDD2', 'light', 'dots'),
   look(5, 'tmt', 'Electric Blue', '#1457E0', '#F69BC6', 'light', 'lattice'),
   look(5, 'tmt', 'Night Network', '#12182B', '#2ED3B7', 'dark', 'arcs'),
+  // Prompt 57: the sector looks. Each one's drawing is of its own kind, named for the sector.
+  sector(0, 'consumer', 'Automotive', 'Open Road', '#1D2B3A', '#E4572E', 'dark'),
+  sector(0, 'consumer', 'Retail', 'High Street', '#A62639', '#F2B134', 'light'),
+  sector(0, 'consumer', 'Hospitality', 'Evening Lobby', '#5A3E36', '#D9A441', 'dark'),
+  sector(0, 'consumer', 'Transport', 'Route Map', '#0F5E7A', '#F28F3B', 'light'),
+  sector(0, 'consumer', 'Consumer products', 'Shelf Line', '#2E6D4E', '#F4A45D', 'light'),
+  sector(1, 'eri', 'Energy', 'Wind and Sun', '#0B6E6E', '#E8B923', 'light'),
+  sector(1, 'eri', 'Manufacturing', 'Shop Floor', '#35495E', '#F28C28', 'light'),
+  sector(1, 'eri', 'Mining', 'Deep Seam', '#3E3A35', '#C98A2B', 'dark'),
+  sector(1, 'eri', 'Utilities', 'Grid and Water', '#1B5E8A', '#61B8B7', 'light'),
+  sector(1, 'eri', 'Chemicals', 'Lab Bench', '#4B2E83', '#5BC0BE', 'dark'),
+  sector(2, 'fs', 'Banking', 'Stone Columns', '#12355B', '#C9A227', 'light'),
+  sector(2, 'fs', 'Insurance', 'Safe Harbour', '#1F4D4A', '#E2A03F', 'light'),
+  sector(2, 'fs', 'Investment management', 'Rising Line', '#17202E', '#3FB68B', 'dark'),
+  sector(2, 'fs', 'Real estate', 'City Skyline', '#7A3B2E', '#E0B15C', 'light'),
+  sector(3, 'gps', 'Defence', 'Radar Watch', '#2B3A2F', '#B9A05A', 'dark'),
+  sector(3, 'gps', 'Justice', 'Fair Scales', '#3B2F4A', '#C7A44C', 'dark'),
+  sector(3, 'gps', 'Healthcare services', 'Steady Pulse', '#0F6B73', '#EE9FA2', 'light'),
+  sector(3, 'gps', 'Public infrastructure', 'Long Span', '#2D4F73', '#E9A23B', 'light'),
+  sector(4, 'lshc', 'Pharmaceuticals', 'Helix', '#5B2A86', '#3DBE9E', 'dark'),
+  sector(4, 'lshc', 'Medical technology', 'Clear Signal', '#0A4F8F', '#2EC4B6', 'light'),
+  sector(4, 'lshc', 'Healthcare providers', 'Care Ward', '#0C6E6D', '#F2A75B', 'light'),
+  sector(5, 'tmt', 'Tech', 'Circuit Board', '#1F2A5A', '#38D5E6', 'dark'),
+  sector(5, 'tmt', 'Entertainment', 'Spotlight', '#4A1F5E', '#F25C54', 'dark'),
+  sector(5, 'tmt', 'Telecom', 'Open Signal', '#0B4F9C', '#1ED0C0', 'light'),
+  sector(5, 'tmt', 'Digital media', 'Play Screen', '#14213D', '#FCA311', 'dark'),
 ]);
+
+/** The kinds of drawn background: the six generic ones, then one for each sector look (its sector's name). */
+export const ART_KINDS = Object.freeze(['bands', 'rings', 'lattice', 'dunes', 'arcs', 'dots', ...STARTERS.slice(18).map((starter) => starter.art)]);
 
 const WHITE = '#FFFFFF';
 

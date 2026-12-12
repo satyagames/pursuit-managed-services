@@ -328,5 +328,466 @@
       },
       "art": "arcs"
     }
+  },
+  {
+    "id": "tpl-consumer-automotive",
+    "name": "Automotive: Open Road",
+    "industry": "Consumer",
+    "status": "Active",
+    "order": 4,
+    "kind": "Starter",
+    "starterKey": "consumer-automotive",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#1D2B3A",
+      "accent": "#E4572E",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "automotive"
+    }
+  },
+  {
+    "id": "tpl-consumer-retail",
+    "name": "Retail: High Street",
+    "industry": "Consumer",
+    "status": "Active",
+    "order": 5,
+    "kind": "Starter",
+    "starterKey": "consumer-retail",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#A62639",
+      "accent": "#F2B134",
+      "assets": {
+        "background": null
+      },
+      "art": "retail"
+    }
+  },
+  {
+    "id": "tpl-consumer-hospitality",
+    "name": "Hospitality: Evening Lobby",
+    "industry": "Consumer",
+    "status": "Active",
+    "order": 6,
+    "kind": "Starter",
+    "starterKey": "consumer-hospitality",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#5A3E36",
+      "accent": "#D9A441",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "hospitality"
+    }
+  },
+  {
+    "id": "tpl-consumer-transport",
+    "name": "Transport: Route Map",
+    "industry": "Consumer",
+    "status": "Active",
+    "order": 7,
+    "kind": "Starter",
+    "starterKey": "consumer-transport",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#0F5E7A",
+      "accent": "#F28F3B",
+      "assets": {
+        "background": null
+      },
+      "art": "transport"
+    }
+  },
+  {
+    "id": "tpl-consumer-products",
+    "name": "Consumer products: Shelf Line",
+    "industry": "Consumer",
+    "status": "Active",
+    "order": 8,
+    "kind": "Starter",
+    "starterKey": "consumer-products",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#2E6D4E",
+      "accent": "#F4A45D",
+      "assets": {
+        "background": null
+      },
+      "art": "consumer-products"
+    }
+  },
+  {
+    "id": "tpl-eri-energy",
+    "name": "Energy: Wind and Sun",
+    "industry": "Energy, Resources & Industrials",
+    "status": "Active",
+    "order": 4,
+    "kind": "Starter",
+    "starterKey": "eri-energy",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#0B6E6E",
+      "accent": "#E8B923",
+      "assets": {
+        "background": null
+      },
+      "art": "energy"
+    }
+  },
+  {
+    "id": "tpl-eri-manufacturing",
+    "name": "Manufacturing: Shop Floor",
+    "industry": "Energy, Resources & Industrials",
+    "status": "Active",
+    "order": 5,
+    "kind": "Starter",
+    "starterKey": "eri-manufacturing",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#35495E",
+      "accent": "#F28C28",
+      "assets": {
+        "background": null
+      },
+      "art": "manufacturing"
+    }
+  },
+  {
+    "id": "tpl-eri-mining",
+    "name": "Mining: Deep Seam",
+    "industry": "Energy, Resources & Industrials",
+    "status": "Active",
+    "order": 6,
+    "kind": "Starter",
+    "starterKey": "eri-mining",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#3E3A35",
+      "accent": "#C98A2B",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "mining"
+    }
+  },
+  {
+    "id": "tpl-eri-utilities",
+    "name": "Utilities: Grid and Water",
+    "industry": "Energy, Resources & Industrials",
+    "status": "Active",
+    "order": 7,
+    "kind": "Starter",
+    "starterKey": "eri-utilities",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#1B5E8A",
+      "accent": "#61B8B7",
+      "assets": {
+        "background": null
+      },
+      "art": "utilities"
+    }
+  },
+  {
+    "id": "tpl-eri-chemicals",
+    "name": "Chemicals: Lab Bench",
+    "industry": "Energy, Resources & Industrials",
+    "status": "Active",
+    "order": 8,
+    "kind": "Starter",
+    "starterKey": "eri-chemicals",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#4B2E83",
+      "accent": "#5BC0BE",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "chemicals"
+    }
+  },
+  {
+    "id": "tpl-fs-banking",
+    "name": "Banking: Stone Columns",
+    "industry": "Financial Services",
+    "status": "Active",
+    "order": 4,
+    "kind": "Starter",
+    "starterKey": "fs-banking",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#12355B",
+      "accent": "#C9A227",
+      "assets": {
+        "background": null
+      },
+      "art": "banking"
+    }
+  },
+  {
+    "id": "tpl-fs-insurance",
+    "name": "Insurance: Safe Harbour",
+    "industry": "Financial Services",
+    "status": "Active",
+    "order": 5,
+    "kind": "Starter",
+    "starterKey": "fs-insurance",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#1F4D4A",
+      "accent": "#E2A03F",
+      "assets": {
+        "background": null
+      },
+      "art": "insurance"
+    }
+  },
+  {
+    "id": "tpl-fs-investment-management",
+    "name": "Investment management: Rising Line",
+    "industry": "Financial Services",
+    "status": "Active",
+    "order": 6,
+    "kind": "Starter",
+    "starterKey": "fs-investment-management",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#17202E",
+      "accent": "#3FB68B",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "investment-management"
+    }
+  },
+  {
+    "id": "tpl-fs-real-estate",
+    "name": "Real estate: City Skyline",
+    "industry": "Financial Services",
+    "status": "Active",
+    "order": 7,
+    "kind": "Starter",
+    "starterKey": "fs-real-estate",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#7A3B2E",
+      "accent": "#E0B15C",
+      "assets": {
+        "background": null
+      },
+      "art": "real-estate"
+    }
+  },
+  {
+    "id": "tpl-gps-defence",
+    "name": "Defence: Radar Watch",
+    "industry": "Government & Public Services",
+    "status": "Active",
+    "order": 4,
+    "kind": "Starter",
+    "starterKey": "gps-defence",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#2B3A2F",
+      "accent": "#B9A05A",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "defence"
+    }
+  },
+  {
+    "id": "tpl-gps-justice",
+    "name": "Justice: Fair Scales",
+    "industry": "Government & Public Services",
+    "status": "Active",
+    "order": 5,
+    "kind": "Starter",
+    "starterKey": "gps-justice",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#3B2F4A",
+      "accent": "#C7A44C",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "justice"
+    }
+  },
+  {
+    "id": "tpl-gps-healthcare-services",
+    "name": "Healthcare services: Steady Pulse",
+    "industry": "Government & Public Services",
+    "status": "Active",
+    "order": 6,
+    "kind": "Starter",
+    "starterKey": "gps-healthcare-services",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#0F6B73",
+      "accent": "#EE9FA2",
+      "assets": {
+        "background": null
+      },
+      "art": "healthcare-services"
+    }
+  },
+  {
+    "id": "tpl-gps-public-infrastructure",
+    "name": "Public infrastructure: Long Span",
+    "industry": "Government & Public Services",
+    "status": "Active",
+    "order": 7,
+    "kind": "Starter",
+    "starterKey": "gps-public-infrastructure",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#2D4F73",
+      "accent": "#E9A23B",
+      "assets": {
+        "background": null
+      },
+      "art": "public-infrastructure"
+    }
+  },
+  {
+    "id": "tpl-lshc-pharmaceuticals",
+    "name": "Pharmaceuticals: Helix",
+    "industry": "Life Sciences & Health Care",
+    "status": "Active",
+    "order": 4,
+    "kind": "Starter",
+    "starterKey": "lshc-pharmaceuticals",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#5B2A86",
+      "accent": "#3DBE9E",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "pharmaceuticals"
+    }
+  },
+  {
+    "id": "tpl-lshc-medical-technology",
+    "name": "Medical technology: Clear Signal",
+    "industry": "Life Sciences & Health Care",
+    "status": "Active",
+    "order": 5,
+    "kind": "Starter",
+    "starterKey": "lshc-medical-technology",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#0A4F8F",
+      "accent": "#2EC4B6",
+      "assets": {
+        "background": null
+      },
+      "art": "medical-technology"
+    }
+  },
+  {
+    "id": "tpl-lshc-healthcare-providers",
+    "name": "Healthcare providers: Care Ward",
+    "industry": "Life Sciences & Health Care",
+    "status": "Active",
+    "order": 6,
+    "kind": "Starter",
+    "starterKey": "lshc-healthcare-providers",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#0C6E6D",
+      "accent": "#F2A75B",
+      "assets": {
+        "background": null
+      },
+      "art": "healthcare-providers"
+    }
+  },
+  {
+    "id": "tpl-tmt-tech",
+    "name": "Tech: Circuit Board",
+    "industry": "Technology, Media & Telecommunications",
+    "status": "Active",
+    "order": 4,
+    "kind": "Starter",
+    "starterKey": "tmt-tech",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#1F2A5A",
+      "accent": "#38D5E6",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "tech"
+    }
+  },
+  {
+    "id": "tpl-tmt-entertainment",
+    "name": "Entertainment: Spotlight",
+    "industry": "Technology, Media & Telecommunications",
+    "status": "Active",
+    "order": 5,
+    "kind": "Starter",
+    "starterKey": "tmt-entertainment",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#4A1F5E",
+      "accent": "#F25C54",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "entertainment"
+    }
+  },
+  {
+    "id": "tpl-tmt-telecom",
+    "name": "Telecom: Open Signal",
+    "industry": "Technology, Media & Telecommunications",
+    "status": "Active",
+    "order": 6,
+    "kind": "Starter",
+    "starterKey": "tmt-telecom",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#0B4F9C",
+      "accent": "#1ED0C0",
+      "assets": {
+        "background": null
+      },
+      "art": "telecom"
+    }
+  },
+  {
+    "id": "tpl-tmt-digital-media",
+    "name": "Digital media: Play Screen",
+    "industry": "Technology, Media & Telecommunications",
+    "status": "Active",
+    "order": 7,
+    "kind": "Starter",
+    "starterKey": "tmt-digital-media",
+    "themeVersion": 1,
+    "theme": {
+      "primary": "#14213D",
+      "accent": "#FCA311",
+      "plate": "dark",
+      "assets": {
+        "background": null
+      },
+      "art": "digital-media"
+    }
   }
 ]

@@ -14,7 +14,7 @@ import { slotSpec } from '../../migration/src/lib/brand/asset-specs.js';
 // Prompt 54, Phase 4: using an industry template on a client's brand, in the BUILT admin and participant pages, signed in as a person of the
 // lists, against the mocked SharePoint REST. A Producer uses a starter look and saves: the client's colours and background change, the
 // background is a new file named for the client, the template and a second client are as they were, and the participant page shows it. The
-// dialog's states; the line that says where the look started; who has the button. And the eighteen drawn backgrounds, painted in a real browser.
+// dialog's states; the line that says where the look started; who has the button. And the drawn backgrounds (43 since Prompt 57), painted in a real browser.
 
 const mail = (name: string) => `${name}@deloitte.com`;
 const me = (name: string, title: string) => ({ Id: 7, Title: title, Email: mail(name), LoginName: `i:0#.f|membership|${mail(name)}`, IsSiteAdmin: false });
@@ -75,7 +75,7 @@ test.describe('using an industry template', () => {
     await page.getByRole('button', { name: 'Use industry template' }).click();
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page).getByRole('button', { name: 'Consumer', exact: true })).toHaveAttribute('aria-pressed', 'true'); // (Kroger has no industry: the first)
-    await expect(dialog(page).locator('.use__card')).toHaveCount(3);
+    await expect(dialog(page).locator('.use__card')).toHaveCount(8); // (Consumer: three generic looks and, since Prompt 57, its five sector looks)
     await expect(dialog(page).getByRole('button', { name: 'Use this look' })).toBeDisabled();
     await dialog(page).getByTestId('use-fresh-green').click();
     await expect(dialog(page).getByTestId('use-preview')).toBeVisible();
@@ -231,7 +231,7 @@ test.describe('using an industry template', () => {
   });
 });
 
-test('the eighteen starter backgrounds, painted in a browser at the background\'s size: each a real picture under the size limit', async ({ page }) => {
+test('the starter backgrounds, painted in a browser at the background\'s size: each a real picture under the size limit', async ({ page }) => {
   const source = (await readFile(fileURLToPath(new URL('../../migration/src/lib/brand/template-starters.js', import.meta.url)), 'utf8'))
     .replace(/^import \{ INDUSTRIES \}.*$/m, `const INDUSTRIES = ${JSON.stringify(INDUSTRIES)};`);
   const spec = slotSpec('background');
@@ -253,7 +253,7 @@ test('the eighteen starter backgrounds, painted in a browser at the background\'
     }
     return out;
   }, { source, width: spec.width, height: spec.height });
-  expect(sizes).toHaveLength(18);
+  expect(sizes).toHaveLength(43); // (18 until Prompt 57: the owner added the 25 sector looks)
   for (const [name, bytes, colours] of sizes) {
     expect(bytes, `${name}: under the limit`).toBeLessThanOrEqual(spec.maxBytes);
     expect(bytes, `${name}: a picture`).toBeGreaterThan(5_000);
