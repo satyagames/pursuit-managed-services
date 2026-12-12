@@ -62,6 +62,9 @@
    on a real iPad and the projector, Change template, Backup and Moving content, the site groups' permissions on the new list). At the end of
    this file. Item 485 first: the upgrade.
 35. Items **497 and 498** (Prompt 55: Today opens on today's date; no sample notice on the Clients list). At the end of this file.
+36. Items **499 to 508** (Prompt 56: the Dec 11 design on the real site: the profile dropdown on a narrow laptop, Sessions & team's row,
+   Brand's head, People beside the list and alone, Results' dialogs, the dashboard's Filters and Reporting settings, the Live display on a
+   projector, Setup's new look and its seven questions). At the end of this file.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2223,3 +2226,36 @@ Only a real site shows these. Do them on a copy of the live site first. The reco
      on its day.
 498. **The Clients list.** *(Still to see.)* **Expect** no "Sample content" notice, no Mark as confirmed and no "Confirmed by ..." line under
      Kroger and Domino's (confirmed or not). Open Kroger's Activities: **expect** the notice, or the confirmed line, there as before.
+
+### Prompt 56: the Dec 11 design (profile dropdown, Sessions & team, Brand, People, Results) and Setup's look
+
+No test on a computer shows these: they need the real site, a real laptop, iPad, projector or account.
+
+499. **The profile dropdown on a narrow laptop.** *(Still to see.)* At 1,280 and 1,024 px wide, and at 125% and 150% zoom, press the role chip.
+     **Expect** the card whole inside the window (384 px wide, under the chip), the roles' box readable with **Expires**, and **Copy role
+     details** to put the name, email and roles on the clipboard of the real browser (Edge and Chrome under the firm's policy). Escape and a
+     press outside close it; the focus returns to the chip.
+500. **Sessions & team.** *(Still to see.)* On a client with ten or more sessions. **Expect** the last column headed ACTIONS, with "View
+     activities" and an outlined **Edit** side by side on every row and neither wrapped at 1,280 px.
+501. **Brand customization's head.** *(Still to see.)* As a Designer and as a Producer. **Expect** the buttons in the section's head with one
+     line under them, and a Producer offered the template only.
+502. **People.** *(Still to see.)* With the real directory. **Expect** the list at full width, a person beside it from 1,100 px and as a page
+     of its own below that (an iPad upright), the waiting column from 1,600 px, **Add user** finding a colleague by name, and **Give access**
+     saying in the dialog why a role is refused.
+503. **History of changes.** *(Still to see.)* On a person with fifty or more changes. **Expect** the dialog to scroll inside itself and Done
+     to stay in reach.
+504. **Results' dialogs.** *(Still to see.)* On a live session with real guests: **Restart...** (the very beginning, and the start of one
+     activity) and **Remove...** on a guest. **Expect** the iPad to follow as before, and the dialog's words to match what happened.
+505. **Download session results.** *(Still to see.)* Press **Download all** in Edge and Chrome under the firm's policy. **Expect** five files
+     saved in turn (the browser may ask once to allow several downloads) and each to open in Excel, PowerPoint and a PDF reader.
+506. **The dashboard.** *(Still to see.)* As Leadership with a year of sessions. **Expect** Filters to change nothing until **Apply filters**,
+     the line beside Filters to say what is applied, and **Reporting settings** (Super admin) to save and close; a change of the fiscal year
+     asks before it rebuilds.
+507. **The Live display on a projector.** *(Still to see.)* At 1,920 x 1,080 and at the room's real resolution, in full screen. **Expect** the
+     three figures on the line with the place, "Deloitte. / Live display" and the no-names line in the corners, nothing cut by the
+     projector's overscan, and the corner lines gone on a small screen (below 1,100 px).
+508. **Setup on the real site.** *(Still to see.)* On a COPY of the site, as a site owner, at 1,280 and 1,440 px and on an iPad. **Expect** the
+     admin's buttons and fields, the open area of the rail on the green wash, each result as a notice with a mark, and each of the seven
+     questions (seed the samples, import starter records, the self-test, Create, Apply, Remove from lists, let Super admins manage the three
+     groups) on the page's own dialog: Cancel and Escape do nothing, the focus returns to the button. The typed-phrase deletes are as they
+     were. A screen reader says the dialog's title and its sentence.

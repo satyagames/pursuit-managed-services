@@ -320,7 +320,7 @@
 
   /* Design page 64: the role filters are pills, the chosen one the green wash with a green edge; it is also aria-pressed. */
   .users__chip {
-    min-height: 28px;
+    min-height: 32px; /* (D7: no control of the admin page under 32 px; the design draws 28) */
     padding-inline: var(--adm-s3);
     border-radius: 999px;
     font-size: var(--adm-fs-label);
@@ -352,7 +352,7 @@
   }
 
   .people__clear {
-    min-height: 24px;
+    min-height: 32px;
     padding: 0;
     border: 0;
     background: none;

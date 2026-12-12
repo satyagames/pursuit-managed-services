@@ -757,3 +757,121 @@ Chromium, every Setup spec with accessibility, keyboard, focus, reflow and contr
 the bar's two links had to keep the bar's own colour over the look's link colour, 1.55:1 otherwise).
 
 **Left for the owner's eye** (`QA-TESTING.md` way): Setup on the real site at 1280 and 1440 px, and each of the seven questions once.
+
+## 18. Phase 7: the sweep, and the final report
+
+### The walk: each design page beside the build
+
+`docs/design/REFACTOR-56-compare/` holds 59 sheets, `pNN.jpg` for the design's page NN: the design on the left, the built admin page on the
+right, both at the design's 1,360 px (page 83 at its 1,024 px). They are made by two specs run with `PMS_DESIGN_SET=v3` on the built page
+(`design-compare.spec.ts`, the screens the Dec 11 set left as they were, under their new page numbers; `design-compare-56.spec.ts`, the
+screens it draws anew) and `scripts/design-compare-sheet.js`. The header comment of `design-compare-56.spec.ts` gives the three commands.
+
+Not every page has a sheet: the title strips (1, 2, 12, 17, 21, 33, 38, 46, 58, 63) are not screens, and where several pages draw one
+screen in different states one stands for them: 53 (the report's banner, which shows only while a file is being made); 66, 67 and 76 to 82
+(a person beside the list in other states and an Admin's view: 65 is the layout, and `people-design.spec.ts` and `users.spec.ts` hold the
+states); 69 to 71 (nobody yet, loading, could not load); 74 (Give access with a refusal).
+
+**Fixed in the walk and the full run:**
+
+1. People's role pills were 28 px high and "Clear filters" 24 px, as the design draws them. The admin's own review (`admin-review.spec.ts`)
+   holds every control to 32 px or more (D7), and it was not among the specs Phase 4 ran. Both are 32 px now; the pills look the same.
+2. `participant.spec.ts`'s old Restart test still pressed the radio of an activity; it now uses the dialog of page 50 (a select under
+   "Start of an activity", then "Restart guest"). What it checks is written is unchanged. It was not among the specs Phase 5 ran.
+3. `admin-ui.spec.ts`'s title-row test: Results now carries its eyebrow over the title and Refresh in the title row (page 47), as Clients
+   carries its eyebrow; the test says so for Results. The other screens are held as before.
+
+**Differences seen in the walk and kept** (beyond those each phase's record lists: sections 12 to 17):
+
+| Pages | Difference | Why it stays |
+|---|---|---|
+| 47, 59 | The line under "Results" and under "Leadership dashboard" wraps to two lines at 1,360 px; the design draws one | The shared rule for a screen's line (Prompt 46, `styles/admin/text.css`) keeps it to a readable width on every screen; `line-endings.spec.ts` pins it |
+| 47 to 49 | Charts are two cards to a row with the chart palette's bars; the design draws one column of green bars | Q6: the palette stays; the cards' layout and "View as table" are the charts' own, pinned by the `results-charts-*` specs |
+| 59 | The view switch is above the title and the title is "Leadership dashboard"; the design keeps the "Results" head, with Refresh, over a smaller "Leadership dashboard" | The dashboard is what Leadership opens Results on, and its heading takes the focus (`leader-dashboard.spec.ts`); nothing in the dashboard's model gives a time it was read (section 16, item 7) |
+| 59, 60 | Trend by quarter, the index by client and Confidence before and after are the chart model's horizontal bars; "By client" is a card of folds, not a wide table; no Art of the Possible table without such answers | Every number and mark comes from `results-chart-model.js` and the dashboard's model (rule 8); the frames around them are the design's |
+| 55 | The wall: the #222222 ground, the large type, the controls' row | Section 16, items 1 and 2 |
+| 64, 65 | The build's samples show fewer people and other names | The test site's data; the frame matches |
+| 4 | The design's sample has two role rows and other initials | The test site's person; the card matches |
+
+### What changed, phase by phase
+
+| Phase | Commit | What |
+|---|---|---|
+| 0 | 7c9e14e, 9abdd86, c1598a8 | The Dec 11 set kept as `docs/design/PMS-Admin-v3-designs.pdf`; the plan (page map, tokens, gaps, questions, baselines) |
+| 1 | 08ad8c5 | The profile dropdown (page 4): the card, "Role assignments" with Expires, "Copy role details" |
+| 2 | 1ba4dff | Sessions & team (page 18): one Actions column with "View activities" and an outlined Edit |
+| 3 | 923f790 | Brand customization (pages 34, 35): the three buttons in the section's head with one line |
+| 4 | 618be15 | People (pages 64 to 83): the head, the filter card, pills, the list's rows and numbered pager, a person's cards and switches, Add user, Give access and History of changes as dialogs |
+| 5 | 3c9bacc | Results (pages 47 to 62): the head, the strip, the sessions' card, the chosen session, People a row each, Restart, Remove and Download as dialogs, the Live display's lines, the dashboard's Filters with Apply, Reporting settings as a dialog, "How the key figures are calculated" |
+| 6 | 2365a53 | Setup in the admin's look; its seven questions on the page's own dialog |
+| 7 | this commit | The walk and its sheets, three fixes, the documents |
+
+### Where the build goes beyond, or differs from, the design
+
+Each phase's record lists them with the reason: section 12 (the chip's "+1" and "Ends", its 44 px height on the bar), 13 (End time, the
+helper lines and "Email them about this" in the panels), 14 (Change template, "Started from", a Producer's view), 15 (ten items: Give access
+in two steps, the confirmations' sentences, the site-sync words, the chips beside site access, "Checked at", no close cross, the History
+fold), 16 (nine items: the wall, "0%", the Clients filter's tick boxes, the minimum sample's field, no Refresh on the dashboard, the charts'
+frames, the code's status words), 17 (Setup: extended from the design; deletes in place; the rail's entries), and the table above.
+
+### Contrast adjustments
+
+- Phase 1: the card's three new pairs of colours are held to 4.5:1 in `scripts/admin-today/rules.js`.
+- Phase 6: the two links on Setup's bar took the admin look's link colour, 1.55:1 on the dark bar; they keep the bar's own text colour.
+- Phase 5 added two tokens to `styles/admin/tokens.css`: `--adm-wall-accent` (the wall's small capitals, 11.1:1 on #222222) and
+  `--adm-warm` (the ground of the Charts and People panels). No token changed its value, and the chart palette is untouched (Q6). axe finds nothing on the
+  admin page or Setup.
+
+### Bundle (gzip -9, as `scripts/bundle-budget.js` measures)
+
+| Page | Before Prompt 56 | After | Budget |
+|---|---|---|---|
+| Participant | 195,220 B | 195,220 B (unchanged) | 400,000 B target |
+| Admin | 834,915 B of 840,000 B | 845,878 B (+10,963 B) | 860,000 B, raised by the owner (Q13); `PHASE_56` records the numbers before |
+| Setup | 927,559 B | 933,965 B (+6,406 B) | none |
+
+### Tests
+
+| Gate | Before (section 10) | After |
+|---|---|---|
+| `npm test` | 2,892 tests, 2,891 pass, 1 skipped | 2,901 tests, 2,900 pass, none fail, 1 skipped |
+| `npm run check:svelte` | 601 files, no errors | 604 files, no errors |
+| `npm run docs:check`, `npm run docs:modules` | clean | clean |
+| `npm run test:bundle` | 72 pass | 73 pass |
+| `npm run oracle -- --seeds 500` | | 500 sessions, 0 differences |
+| `npm run test:migration`, Chromium | | 852 tests: 828 passed and 24 failed in the first whole run; of the 24, three were this prompt's and are fixed (above), and 21 fail the same way on a build of the commit before the prompt (c1598a8), listed below |
+
+**The 21 that fail on this machine before and after the prompt** (each run on the build of c1598a8 with the same result, except the picture
+baselines, which section 15 explains):
+
+- `refactor-baseline.spec.ts`, 11 tests: its pictures are not kept in the repository, so a first run on a machine records them and
+  reports each as failed (the ones this run wrote were deleted, not committed). They are the owner's to run (`npm run test:refactor`);
+  after this prompt the admin's and Setup's pictures on the owner's machine must be recorded again, since the screens changed on purpose.
+- `motion-perf.spec.ts` (a long task) and `performance.spec.ts` (time to a usable screen on a slowed CPU): timings of this container.
+- `sharepoint.spec.ts`, 2 tests, and `participant.spec.ts`, 2 tests (end and reopen; Today after switching tabs): the participant page's
+  and Today's request counts and timing; no file of theirs changed in this prompt.
+- `art-of-the-possible.spec.ts`, 2 tests: a guest's picture is asked of the real site's address, which this session's network refuses;
+  and a contrast finding on the guest's matrix, a participant screen this prompt did not touch.
+- `devices.spec.ts`, iPhone landscape, Clients: a row's buttons end past the right edge. Clients is not part of this prompt.
+- `results-charts-greyscale.spec.ts`: a choice chart's correct answer against the tint, 1.01:1 in greyscale. No chart file changed in
+  this prompt.
+
+WebKit and Firefox could not be run: the container has one Chromium and may not download another browser (Q14). They are the owner's.
+`npm run test:rehearsal`, `npm run test:local-site` and `npm run console:errors` are the owner's too: each opens the local site's own host
+name, which this session's network refuses (section 17, item 4). After the fixes above, the People, access, accessibility, keyboard,
+reflow, contrast, line-endings and review specs ran again in Chromium: 98 pass, none fail.
+
+### Open questions for the owner
+
+1. **The gaps of Phase 0 that were not built**, each with what was built instead (section 9 and 11): "Send email" (Q3: the message is
+   copied); a Start date for every role (Q4: for Leadership over a period only); "+12.5 pts" (Q5: the code's percent of the scale);
+   green chart bars (Q6: the palette stays); the time of each resume (Q7: "Resumed 2×"); the design's snapshot sentence and worked
+   examples under "How the key figures are calculated" (Q10, Q11: the code's sentence, the six explanations); Setup's rail (Q12: as it is).
+2. **Unanswered and built as proposed:** Q1 (Copy role details copies the name, the email and each role line), Q2 (one button copies the
+   email and opens the group), Q9 (filters wait for Apply filters).
+3. **The differences kept** in sections 15 and 16 and in the table above: each is the code's rule or a pinned test against the drawing.
+   Any of them can be changed if the owner prefers the drawing; each would be a change of behaviour with its own test.
+4. **Tests that fail before and after** (the list above): which belong to a later piece of work. The two that are about the app and not
+   the machine are the iPhone-landscape Clients row and the greyscale contrast of a choice chart's correct answer.
+5. **The picture baselines** (`npm run test:refactor`), kept on the owner's machine, need recording again after looking at the new screens.
+6. **The real site**: items 499 to 508 of `QA-TESTING.md`.
