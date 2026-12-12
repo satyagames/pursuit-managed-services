@@ -150,7 +150,8 @@ describe('a starter\'s background, drawn in code', () => {
     for (const starter of STARTERS) {
       for (const call of drawn(starter).slice(1)) {
         const alpha = Number(call.at(-1).slice('alpha='.length));
-        assert.ok(alpha > 0 && alpha <= 0.16, `${starter.name}: ${call}`);
+        // (A generic look's marks stay at 16% or less. A sector look's are three times as strong since the owner asked for it: see its own test below.)
+        assert.ok(alpha > 0 && alpha <= (SECTOR.includes(starter) ? 0.48 : 0.16), `${starter.name}: ${call}`);
         for (const ink of [call.at(-3).slice(5), call.at(-2).slice(7)]) assert.ok(['', '#FFFFFF', starter.accent].includes(ink) || ink.startsWith('gradient'), `${starter.name}: ${ink}`);
       }
     }
@@ -194,11 +195,13 @@ describe('a sector look\'s scene (Prompt 57)', () => {
     assert.doesNotMatch(source, /fetch\(|import\(|new Image|\.src\b|fillText|strokeText|font\b/, 'no picture, no font, no words and nothing fetched');
   });
 
-  it('every mark is faint, between 4% and 16%, so the words over it read as on the plain page', () => {
+  // (4% to 16% in Phase 2. The owner, on the contact sheets: "yes stronger on guest page". Three times that, 12% to 48%; the page's dark layer
+  // over the picture is what keeps the words readable, and the browser test checks them over each picture's brightest point.)
+  it('every mark is between 12% and 48%: strong enough to show under the page\'s dark layer, and never solid', () => {
     for (const starter of SECTOR) {
       for (const call of drawn(starter).slice(1)) {
         const alpha = Number(call.at(-1).slice('alpha='.length));
-        assert.ok(alpha >= 0.04 && alpha <= 0.16, `${starter.name}: ${call}`);
+        assert.ok(alpha >= 0.12 - 1e-9 && alpha <= 0.48 + 1e-9, `${starter.name}: ${call}`);
       }
     }
   });

@@ -1,7 +1,7 @@
 // The sector looks' drawings (Prompt 57): for each sub-sector of an industry, a scene of things from that sector, drawn in code over the page's
 // own tones (lib/brand/template-starters.js `paintArt` paints the tones, then calls `paintScene`). Flat vector style, in three layers: large
-// faint filled shapes, drawn objects, and fine lines; in white and the look's accent only, each mark between 4% and 16%, so the words over it
-// read as on the plain page. A scene sits low and at the sides: the middle, where the welcome words and the button are, holds no filled shape.
+// faint filled shapes, drawn objects, and fine lines; in white and the look's accent only, each mark between 12% and 48%: the page's dark
+// layer over a background keeps the words readable. A scene sits low and at the sides: the middle, where the welcome words and the button are, holds no filled shape.
 // The same picture every time: places come from small lists and index arithmetic, never chance. Generic shapes only: no brand, logo, model,
 // insignia, flag or person. Sizes follow the picture's own width and height. Plain JS on a 2D canvas context; no DOM, no request, no words.
 
@@ -9,6 +9,9 @@ const TAU = Math.PI * 2;
 const PI = Math.PI;
 const { sin, cos, abs } = Math;
 /** The two inks: white, and the look's accent. */
+/** How much stronger a scene is drawn than the mark its code names (4% to 16% there, so 12% to 48%): the page lays a dark layer over a
+ * background, and under it a fainter drawing hardly shows. The owner chose this on the contact sheets (docs/REFACTOR-57.md, Q2). */
+const STRENGTH = 3;
 const W = 0;
 const A = 1;
 
@@ -546,7 +549,7 @@ export function paintScene(ctx, width, height, kind, accent) {
     ink(which, alpha, thick = 0.004) {
       const colour = which === A && accent ? accent : '#FFFFFF';
       ctx.fillStyle = colour; ctx.strokeStyle = colour;
-      ctx.globalAlpha = Math.max(0.04, Math.min(0.16, alpha));
+      ctx.globalAlpha = Math.max(0.04, Math.min(0.16, alpha)) * STRENGTH;
       ctx.lineWidth = Math.max(1, unit * thick);
       return p;
     },

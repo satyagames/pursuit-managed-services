@@ -171,7 +171,7 @@ painted), so no two clients and no template share a picture. A look with no back
 ticked. The screen then says "Started from: Fresh Green (Consumer)", "customised since" after a hand edit, and **Change template...** picks
 another. A Producer can apply a look but not edit colours or pictures by hand; a Designer, an Admin and a Super admin can do both; Leadership
 sees none of it. The library starts with **43 starter looks**, three generic ones for each industry and, since Prompt 57, one for each of its sectors (25: "Automotive: Open Road", "Mining: Deep Seam"...), which Setup installs (**Starter templates**); their
-backgrounds are drawn by the page, so nothing is downloaded. Super admins and Admins keep the library on the **Templates** tab.
+backgrounds are drawn by the page, so nothing is downloaded: a pattern for a generic look, a scene of things from the sector for a sector look (`npm run look:templates` draws the contact sheets in `docs/design/REFACTOR-57-looks/`). Super admins and Admins keep the library on the **Templates** tab.
 
 Every screen opens the same way: its title, one sentence on what it is for, and at most one main action in green. Since Prompt 52 the admin page follows the
 design's v2 look (`docs/design/PMS-Admin-v2-designs.pdf`): Inter, 12 to 14 px text and 36 px buttons (decision D7); the participant page keeps its 16 px

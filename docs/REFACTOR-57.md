@@ -217,7 +217,7 @@ words and the button are (the middle half across, 40% to 56% down) holds no corn
 know: Entertainment's two spotlight beams are large and cross that box (their corners are outside it); they are the faintest fill there
 is, 5%.
 
-**Strength (Q2).** Every mark is white or the look's accent at 4% to 16%, the range the generic looks use. Under the page's 63% dark
+**Strength (Q2; changed in Phase 4, section 12: the owner asked for stronger).** As Phase 2 left it, every mark was white or the look's accent at 4% to 16%, the range the generic looks use. Under the page's 63% dark
 layer the scenes are quiet: readable on the Templates cards and in the Brand preview, and a hint behind the guest's words. The contact
 sheets show both, so the owner can judge; making them stronger is one number in `ink` (the ceiling) and the test beside it.
 
@@ -279,3 +279,17 @@ Hospitality, Real estate; Bold Retail already did), and the fourteen on a light 
 plate (as the eleven generic looks on a light plate do). These are the brief's colours; the advice is not an error and no check fails
 because of it. On a Templates card the picture is cut to a wide band from the middle of the drawing, so a card shows part of a scene; the
 dialog's cards and the Brand preview show more.
+
+## 12. Phase 4: stronger drawings, the sweep, and the final report
+
+**Stronger on the guest's page (the owner's answer to Q2: "yes stronger on guest page").** A scene's marks are now three times as strong:
+12% to 48% where they were 4% to 16% (`STRENGTH` in `template-scenes.js`; one number). The generic looks are as they were, 16% or less.
+The test that held 4% to 16% was changed first, to 12% to 48%, and shown failing before the code changed; it changed because the owner
+decided the strength, and for no other reason. What keeps the words readable is the page's dark layer over any background, which is
+worked out for a pure white picture: the browser test finds each picture's brightest point and checks the words over it (all 43 pass, and
+every picture is under the 350 KB limit). The contact sheets are drawn again at the new strength.
+
+**Documents.** README (what a sector look's background is, and the contact sheets), `docs/RULES.md` (the rule for a scene),
+`docs/DECISIONS.md` (the scenes' module and the new browser spec beside the starters' decision), `docs/TESTING.md`
+(`npm run look:templates`), `QA-TESTING.md` (items 509 to 512 and open item 37: Install on a site with the 18, the scenes on real screens,
+the tab and the dialog with 43, the advice a look draws).

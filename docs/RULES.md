@@ -2365,6 +2365,10 @@ The decisions are in [DECISIONS.md](DECISIONS.md#brand-templates-prompt-54); the
   `scripts/test-seeds.js` pins.
 - **A starter's background is drawn, not stored:** `paintArt` draws only from the look's own tones, in white and the accent, faintly. No file,
   no font, no network. A new kind of drawing is a name in `ART_KINDS` with its test.
+- **A sector look's background is a scene** (Prompt 57; `lib/brand/template-scenes.js`, called by `paintArt`): things from the sector, in
+  white and the look's accent only, each mark between 12% and 48% (the six generic kinds stay at 16% or less), the same picture every time,
+  with no filled shape in the middle where the welcome words are. No picture, font, word or request; no brand, logo, model, insignia, flag,
+  national symbol or person. `scripts/test-template-starters.js` holds each of these; `npm run look:templates` draws the contact sheets.
 - **Setup installs starters by `StarterKey`, only where missing,** and never writes to a template that is there (`startersToInstall`,
   `lib/setup/starter-templates.js`). Create installs them only when its own plan makes the templates list (`installsWithCreate`).
 - **The templates are read only when needed:** by the Templates tab, by the dialog as it opens, and by a client's Brand screen once when its

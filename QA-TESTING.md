@@ -65,6 +65,8 @@
 36. Items **499 to 508** (Prompt 56: the Dec 11 design on the real site: the profile dropdown on a narrow laptop, Sessions & team's row,
    Brand's head, People beside the list and alone, Results' dialogs, the dashboard's Filters and Reporting settings, the Live display on a
    projector, Setup's new look and its seven questions). At the end of this file.
+37. Items **509 to 512** (Prompt 57: the 25 sector looks on a COPY of the live site: Install on a site that has the 18, the scenes on a real
+   iPad, phone and projector, the Templates tab and the dialog with the whole library). At the end of this file.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2259,3 +2261,19 @@ No test on a computer shows these: they need the real site, a real laptop, iPad,
      questions (seed the samples, import starter records, the self-test, Create, Apply, Remove from lists, let Super admins manage the three
      groups) on the page's own dialog: Cancel and Escape do nothing, the focus returns to the button. The typed-phrase deletes are as they
      were. A screen reader says the dialog's title and its sentence.
+
+### Prompt 57: the 25 sector looks
+
+509. **Install on a site that has the 18.** *(Still to see.)* On a COPY of the site, in Setup, Starter templates: Check, then Install.
+     **Expect** "43 looks, 25 new" before, "25 starter looks added." after, a second Check saying nothing is missing, and a look that was
+     edited on the Templates tab left as it was. No list or column is added: the lists stay at version 11.
+510. **The scenes on real screens.** *(Still to see.)* Apply one sector look of each industry to a test client and look on an iPad upright
+     and on its side, a phone and the projector. **Expect** the scene to show quietly behind the words, the words as readable as on the
+     plain page, nothing busy behind the welcome words or the button, and no banding. Note any scene that does not read as its sector, or
+     that should be stronger or fainter (one number, `STRENGTH`, in the scenes' module).
+511. **The Templates tab and the dialog with 43.** *(Still to see.)* As a Super admin on a laptop and an iPad. **Expect** six to eight cards an
+     industry, the three generic looks first, long names on two or three lines and never cut, nothing scrolling sideways, and "Use this
+     look" in reach in the dialog for every industry.
+512. **The advice a look draws.** *(Still to see.)* In the dialog, choose Retail: High Street, Transport: Route Map and Healthcare services:
+     Steady Pulse. **Expect** the page's own advice under the preview (a primary or an accent near the red used for wrong answers; no accent
+     ring on a light plate). Tell the owner if a colour should move because of it.
