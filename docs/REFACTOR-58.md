@@ -369,3 +369,60 @@ in it (`ADDED_58`), as each earlier prompt named its own. `scripts/tests.manifes
 
 **For Phase 2 to watch.** The fields take the page's tokens and write no colour of their own (the palette lint holds that). The admin's
 global rules for a button (its minimum height, its ring) have not met them yet; Phase 2 checks each of the 56 places beside its design page.
+
+## 15. Phase 2: the fields on every screen (done, 13 Dec 2026)
+
+**What changed.** Every native dropdown, date field and time field on the admin page and Setup is now `Select`, `DatePicker` or
+`TimeSelect` from `migration/src/admin/ui/`, except the three named below. Nothing a screen saves or reads changed: the values are the
+same strings (`yyyy-mm-dd`, `HH:MM`, the option's own value), and no request baseline moved.
+
+| Screen | Fields now the shared components |
+|---|---|
+| `migration/src/admin/AdminToday.svelte` | The day button opens the calendar itself (`DatePicker` in its bare form); the concealed date input and its rules are gone |
+| `migration/src/admin/AdminClients.svelte` | Status and industry filters (36 px), the drawer's selects |
+| `migration/src/admin/ClientSessions.svelte` | Date, start time, end time (only times after the start, and "No end time"), team |
+| `migration/src/admin/ContentActivities.svelte`, `AdminContent.svelte`, `QuestionEditor.svelte`, `MatrixEditor.svelte` | Session picker, the bridge's Activity, question type, the grid's selects |
+| `migration/src/admin/AdminResults.svelte`, `migration/src/admin/charts/MatrixChart.svelte`, `LeaderDashboard.svelte`, `ReportingSettings.svelte` | Restart's Activity, the chart's tool, the dashboard's eleven filters, the settings |
+| `migration/src/admin/AdminGuests.svelte`, `AdminPeople.svelte`, `ClientTeam.svelte`, `GiveAccess.svelte`, `AuditReview.svelte` | Status, group ("New group..." is still a row), industry; role and scope; person; access dates (with Clear); the audit's filters |
+| `migration/src/setup/SessionsCard.svelte` | Six fields |
+
+**Left native, on purpose.** The two selects in `migration/src/admin/BrandStudio.svelte` (Phase 3 rebuilds that screen), the source
+client in `migration/src/admin/CopyActivitiesDialog.svelte` (Phase 5 rebuilds that dialog), and the dashboard's month field
+(`type="month"`: the design shows no month picker, and the prompt names dropdowns, dates and times).
+
+**Names.** A label beside a field names it as before (`for`). A date field is named by its label alone and described by its date, so
+"Start date" still finds one field. `aria-required` is not on the date button (axe refuses it on a plain button); the form's own check
+and the word in the label carry it.
+
+**The specs.** `scripts/migration-tests/fields.ts` is new: `chooseOption`, `pickDate`, `pickTime`, `expectFieldValue`,
+`expectFieldWords`, `optionWords`, `fieldValue`. Each drives the new field as a person does (open, press the row or the day) and still
+drives a native one. Eighteen files in that folder and `scripts/rehearsal-tests/runbook.spec.ts` call it where they called `selectOption`, `fill`
+on a date or read an `option`. No assertion was removed or weakened: each still checks the same value, words or request. Two rules were
+restated for the new element, not loosened: the tab-order rule in `scripts/migration-tests/admin-content.spec.ts` reads a combobox by
+its id as it reads a select, and the bridge test in `content-brand.spec.ts` reads the chosen activity's title from the field's own words.
+
+**Failing first, said plainly.** In this phase the screens were swapped before the specs were moved, so the failing run is the old
+specs against the new fields (14 of the first 112), not a new test written ahead. The fields' own rules were tested first in Phase 1.
+
+**The full run.**
+
+| Check | Result |
+|---|---|
+| `npm test` | 2,936 tests: 2,935 pass, 1 skipped, 0 fail |
+| `npm run check:svelte` | 0 errors, 0 warnings |
+| `npm run docs:check` | Passes |
+| `npm run test:bundle` | Passes. Participant 195,220 B (unchanged, the file is byte for byte Phase 1's); admin 859,331 B of 860,000 B (5,149 B more); Setup 944,123 B (9,025 B more; Setup has no budget) |
+| Styleguide, the fields' spec | 6 of 6 pass |
+| `npm run test:migration`, Chromium only (the one browser on this machine) | 863 tests: 837 pass, 5 skipped, 21 fail on the first full run. Of the 21, 19 fail the same way on the Phase 1 commit, and one passes there only now and then; the one that was this phase's (the bridge test) is mended and its file passes 13 of 13 |
+
+The 19 that fail before this phase too: eleven in `refactor-baseline.spec.ts` (the repo keeps no Linux pictures), the Results picture in
+`art-of-the-possible.spec.ts`, the iPhone landscape admin in `devices.spec.ts`, two Admin Today tests in `participant.spec.ts` ("End
+session" not found), `performance.spec.ts`, `results-charts-greyscale.spec.ts`, and two request counts in `sharepoint.spec.ts`. The guest
+contrast check in `art-of-the-possible.spec.ts` passes one time in four on the Phase 1 commit as well. WebKit and Firefox were not run
+here; the owner's machine runs them.
+
+**Differences from the plan.**
+
+- The dashboard's field edges moved from `--adm-line-strong` to `--adm-line`, so its native inputs match the new fields beside them.
+- The admin page has 669 B of room left. Phase 3 will need the budget raised by what it measures, with the `PHASE_58` entry.
+- `scripts/local-site/shoot.js` still calls `selectOption` once, inside a catch; it takes pictures and pins nothing, and is left for Phase 6.

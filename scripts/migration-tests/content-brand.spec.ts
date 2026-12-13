@@ -296,7 +296,7 @@ test('the bridge: Open Brand switches view; "Preview an activity in this look...
   await expect(frame).toBeVisible();
   expect(await frame.evaluate((element) => (element as HTMLElement).dataset.client)).toBe('c-kroger');
   expect(await frame.evaluate((element) => getComputedStyle(element).getPropertyValue('--bg-mid').trim().toUpperCase())).toBe('#5B3A99');
-  await expect(page.locator('dialog[open]')).toContainText(await bridge.getByLabel('Activity').locator(`option[value="${chosen}"]`).innerText());
+  await expect(page.locator('dialog[open]')).toContainText((await bridge.getByLabel('Activity').innerText()).trim());
 });
 
 test('keyboard: Up, Down, Home and End on the tab cards; a click puts focus on the new heading without moving the page', async ({ page }) => {
