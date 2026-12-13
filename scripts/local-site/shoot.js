@@ -444,7 +444,9 @@ async function adminStates(deviceKey) {
   let view = await open(deviceKey, 'admin');
   await unlock(view.page);
   await shot(view, { flow, id: '01-today-nothing-live', title: 'Today, nothing live' });
-  await view.page.getByLabel('Client', { exact: true }).selectOption({ label: 'Kroger' }).catch(() => {});
+  // (Today's Client is the page's own listbox since Prompt 47: open it and choose the row. Prompt 58 took the last native select away.)
+  await view.page.getByLabel('Client', { exact: true }).click().catch(() => {});
+  await view.page.getByRole('option', { name: /Kroger/ }).first().click({ timeout: 3000 }).catch(() => view.page.keyboard.press('Escape'));
   await view.page.waitForTimeout(1500);
   await shot(view, { flow, id: '02-today-kroger-picked', title: 'Today, Kroger picked, readiness' });
   await view.page.getByRole('button', { name: 'Go live' }).click().catch(() => {});

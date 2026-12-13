@@ -260,13 +260,27 @@ The dashboard reads totals, never answers ([RULES.md](RULES.md) has the rules):
    first (`t-<id>-bg-<hash>` in the picture library), then the item, then removes the picture it replaced. Move, Hide, Show, Duplicate and Delete
    are one write of the list each (Duplicate also a read and a save of the picture) and one line in `PMSAuditLog`. No client is read or written.
 2. **A client's Brand screen** reads the templates only when the client's look names a source (once, to say "no longer available"), and when
-   **Use an industry template...** is opened. Choosing a look writes nothing: it fills the draft. A template's picture, if it has one, is read
+   **Use industry template** is pressed. Choosing a look writes nothing: it fills the draft. A template's picture, if it has one, is read
    then by its address (`readPictureBytes`, one GET); a starter's drawing is painted in the page. Either is held in the page until Save.
 3. **Save brand, after a look was applied:** the held picture is uploaded under the client's own name, as any background is; then the client's
    item is written on the client as it is now, by `updateClientWith` for a person who may edit the brand, or by `applyClientLook` (the look's
    columns alone, after the write guard) for one who may only apply; then one line in `PMSAuditLog`. The participant page reads the client's theme as it always did, and never a template.
 4. **Setup's Starter templates:** Check is one read of the list; Install is that read and one create for each missing look. Backup reads the
    list with the content lists in the same request.
+
+## Copy activities from another client (Prompt 58)
+
+1. **Opening the dialog** reads nothing: the clients and activities are the ones the Activities page holds. **Choosing a source** reads its
+   sessions and activities in one batch (to find its latest session), then the questions and options of that session's activities in
+   another; what the target holds is read, in a third, only for the activities it already has by name. Ticking and the Review step read
+   nothing: the plan is worked out in the page (`planCopyInto`, `lib/admin/copy-into.js`).
+2. **Copy** reads the target again (its client, its sessions, the live session's id and its activities, one batch) and refuses in words a
+   live, started or ended session, an archived client, or a role that may not edit. Then, paced three at a time: for each activity to
+   update, its new options, its new questions, its own row with the new list of questions, and the removal of what it had; for the new
+   activities, the data layer's `copyActivities` (options, questions, the activity, switched off); last, the session's list of activities
+   with the new ones at its end, and one line in `PMSAuditLog`.
+3. **Nothing else is written:** not the source, not another session of the target, not the client template when a session is the target.
+   The participant page reads the session's activities as it always did.
 
 ## How often each open page looks
 

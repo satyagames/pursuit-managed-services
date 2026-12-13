@@ -109,7 +109,8 @@ and the brand files (the Open Sans TTFs the font generators read among them).
   that column is never asked to hold one). An activity is written options, then questions, then its own record, so it appears whole
   or not at all; a failed write deletes what that activity had written, and a re-run skips what is whole and writes the rest (a
   record whose id is taken is written over). An activity is skipped when the client has one with that title, or one copied from it
-  before (it may have been renamed). `deleteActivity` (the activity record first, so participants stop
+  before (it may have been renamed). (Prompt 58: the admin's Copy from another client no longer skips by title; `lib/admin/copy-into.js` updates
+  such an activity and calls `copyActivities` for the new ones alone. `copyActivities` itself is unchanged.) `deleteActivity` (the activity record first, so participants stop
   seeing it at once; recorded answers are never touched) keeps Results honest: the session that owns the activity stops listing it. (Until Prompt 52, Phase 3,
   `addSectionsToLiveSession` added an activity made while its client was live to the live session; a session now has its own rows, and
   the call is gone: see "Rules from Prompt 52, Phase 3".) `addGuests` and `provisionGuestCodes` check the session once (live, not ended,
@@ -2328,7 +2329,8 @@ The decisions are in [DECISIONS.md](DECISIONS.md#schema-10-and-per-session-activ
   names what is left (`leftovers`); it never lists a half-made activity.
 - **Go live and Start never add activities to a session that exists.** Only planning a session, Go live when it makes the session, and
   Setup's Sessions' own activities give a session its copy. A test that pins the old rule is wrong, not the code.
-- **The template is what Clients counts, what Content lists and what Copy activities copies into.** A reader that wants "the client's
+- **The template is what Clients counts and what Content lists** (and, until Prompt 58, what Copy activities copied into: it now copies into
+  what the Activities page shows, `lib/admin/copy-into.js`). A reader that wants "the client's
   activities" takes `templateOf()`; one that wants a session's takes the rows its `SectionIds` names (`activitiesOf()`,
   `lib/admin/session-activities.js`). Never count a client's rows without one of the two: the list holds every session's copies.
 - **The participant page's reads do not change.** They are by `ClientId`, and the page shows the rows the session names. A new join, or a
@@ -2384,6 +2386,27 @@ The decisions are in [DECISIONS.md](DECISIONS.md#brand-templates-prompt-54); the
 - **A Today address is followed whole.** A hash change to `#today?session=<id>` on an open page keeps its query (`onHashChange` in
   `AdminApp.svelte` passes it to `open`, as for Clients); before Prompt 55 it was cut to `#today` and the old opening rule hid it.
 - **The Clients list draws no sample notice.** `SampleNotice` is drawn by Activities alone; `theme.sample` and the report's cover line stay.
+
+## Rules from Prompt 58 (the page's own fields, Templates, Copy activities; keep them holding)
+
+The record is [REFACTOR-58.md](REFACTOR-58.md); the decisions are in
+[DECISIONS.md](DECISIONS.md#the-second-11-dec-design-set-prompt-58).
+
+- **No native select, date or time field on the admin page or Setup.** Use `Select`, `DatePicker` and `TimeSelect`
+  (`migration/src/admin/ui/`); `scripts/test-field-rules.js` fails on a native one. A spec works them through
+  `scripts/migration-tests/fields.ts` (`chooseOption`, `pickDate`, `pickTime`, `expectFieldValue`), never `selectOption` or `fill`.
+- **A field's list is fixed to the window** by `floating.ts`, so a drawer or a dialog never cuts it; Escape closes the list and does not
+  reach the drawer or dialog around it.
+- **The Templates tab's addresses:** the overview, an industry's page and a template's editor each have their own; the editor returns to
+  the page it was opened from. Leaving with something unsaved asks, except through Cancel.
+- **Copy activities is `lib/admin/copy-into.js`.** It copies into one owner (a session, or the client template), never both, and reads the
+  target again before it writes. Do not add a path that writes activities into a live, started or ended session: `copyRefusal` is the one
+  place that says who and what is refused, and the dialog and the write both ask it.
+- **An update never shows a half-made activity:** new options, new questions, then the activity's own row, then the old rows are removed;
+  whatever fails before the activity's row is undone (a row written over is written back). Keep that order.
+- **A copy writes one audit line** (action `content`). The line holds counts and a client's name, never a question or an answer.
+- **`copyActivities` stays as it is:** Setup, Go live and a new session's copy use it, and it still skips by title. Change the admin's copy
+  in `copy-into.js`, not there.
 
 ## Architecture (Prompt 44; keep it holding)
 

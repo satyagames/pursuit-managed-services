@@ -157,27 +157,30 @@ opens. On a laptop the page uses the whole screen.
 | Workspace tab | What it holds |
 |---|---|
 | **Sessions & team** | Two counts, the live line; **Sessions**: a table of the client's sessions (date and time with the **end time**, title, period, status, team, View activities) with **Add session** and **Edit** as drawers (an upcoming session's date, times and title; a live one's title; an ended one's date and time only after a confirmation that says the results move to another period); **Team access**: who may work on the client and, optionally, on a single session, with Add team member and Edit access as drawers. |
-| **Activities** | **Each session owns its activities** (schema 10): a Session picker (each session, and the **Client template** a new session copies), the order with each activity's detail, Add and Edit activity and question as drawers (all seven question types), **Reorder** (saved once), delete dialogs, **Save to client template**, and a preview. Editing one session never changes another. |
-| **Brand customization** | Two parts: **Assets** (hero badge, client logo, background, cropped and compressed in the browser) and **Appearance** (colours, the logo plate, contrast checks, the Animations switch), with the **participant preview** at real device sizes, **Use an industry template** (below), Copy brand from another client (colours, plate and background; never the logo or the welcome picture), and a preview of an activity in this look. |
+| **Activities** | **Each session owns its activities** (schema 10): a Session picker (each session, and the **Client template** a new session copies), the order with each activity's detail, Add and Edit activity and question as drawers (all seven question types), **Reorder** (saved once), delete dialogs, **Save to client template**, and a preview. Editing one session never changes another. **Copy from another client...** (Prompt 58) brings another client's latest session's activities into the session shown, in three steps with a review: a new activity comes last and switched off, one the session already has by name is updated, and a live session takes no copy. |
+| **Brand customization** | Two parts: **Assets** (hero badge, client logo, background, cropped and compressed in the browser) and **Appearance** (colours, the logo plate, contrast checks, the Animations switch), with the **participant preview** at real device sizes, **Use industry template** (below), Copy brand from another client (colours, plate and background; never the logo or the welcome picture), and a preview of an activity in this look. |
 | **Guests & QR** | Add and Edit guest as a drawer (name, group, **Industry** and **Region**), paste a list, a search and a status filter, generate single-use QR codes, show one in a dialog (Copy link, Download PNG, Print), a "···" menu (Replace, Disable, Delete QR code), print a sheet of cards, and a list of recent app entries. |
 
 **Brand templates (Prompt 54)**
 
-A Producer does not design a client's look by hand: they pick one. On a client's Brand customization, **Use an industry template...** opens the
-looks of the client's industry (the other five are a chip away), shows the welcome screen in each with the client's own name, logo and words,
-and fills the draft with the chosen look's colours, plate and background; **Save brand** keeps it. The client's logo, welcome picture and words
+A Producer does not design a client's look by hand: they pick one. On a client's Brand customization, **Use industry template** opens "Apply an industry template"
+(Prompt 58): the six industries as cards (it opens on the client's own), the looks of the chosen one as pictures, then a review that shows the
+welcome screen with the client's own name, logo and words; **Apply template** fills the draft with the chosen look's colours, plate and background; **Save brand** keeps it. The client's logo, welcome picture and words
 are never touched. A look's background always becomes **a file of the client's own** (a template's picture is copied, a starter's drawing is
 painted), so no two clients and no template share a picture. A look with no background keeps the client's, unless **Replace background** is
 ticked. The screen then says "Started from: Fresh Green (Consumer)", "customised since" after a hand edit, and **Change template...** picks
 another. A Producer can apply a look but not edit colours or pictures by hand; a Designer, an Admin and a Super admin can do both; Leadership
 sees none of it. The library starts with **43 starter looks**, three generic ones for each industry and, since Prompt 57, one for each of its sectors (25: "Automotive: Open Road", "Mining: Deep Seam"...), which Setup installs (**Starter templates**); their
-backgrounds are drawn by the page, so nothing is downloaded: a pattern for a generic look, a scene of things from the sector for a sector look (`npm run look:templates` draws the contact sheets in `docs/design/REFACTOR-57-looks/`). Super admins and Admins keep the library on the **Templates** tab.
+backgrounds are drawn by the page, so nothing is downloaded: a pattern for a generic look, a scene of things from the sector for a sector look (`npm run look:templates` draws the contact sheets in `docs/design/REFACTOR-57-looks/`). Super admins and Admins keep the library on the **Templates** tab: an overview with a search and the first three looks of each industry, a page for each industry, and an editor (Template details, Brand styling, a sample preview).
 
 Every screen opens the same way: its title, one sentence on what it is for, and at most one main action in green. Since Prompt 52 the admin page follows the
 design's v2 look (`docs/design/PMS-Admin-v2-designs.pdf`): Inter, 12 to 14 px text and 36 px buttons (decision D7); the participant page keeps its 16 px
 text and 44 px targets. Prompt 56 brought the profile dropdown, Sessions & team, Brand customization's head, People and Results to the designer's
 Dec 11 set (`docs/design/PMS-Admin-v3-designs.pdf`; each page beside the build in `docs/design/REFACTOR-56-compare/`, the record in
-[docs/REFACTOR-56.md](docs/REFACTOR-56.md)), and gave Setup the same look.
+[docs/REFACTOR-56.md](docs/REFACTOR-56.md)), and gave Setup the same look. Prompt 58 applied the designer's second 11 Dec set
+(`docs/design/PMS-Admin-v4-designs.pdf`): the page's own dropdown, date and time fields on every screen in place of the browser's, the
+Templates tab, "Apply an industry template" and Copy activities (the pictures in `docs/design/REFACTOR-58-compare/`, the record in
+[docs/REFACTOR-58.md](docs/REFACTOR-58.md)).
 
 ### Setup page: `setup.html`
 

@@ -5,6 +5,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
 import {
   WEEKDAYS, cellWords, clampDay, fieldDay, inRange, monthGrid, monthOf, monthWords, moveDay, shiftMonth, validDay,
 } from '../migration/src/lib/admin/field-dates.js';
@@ -247,5 +249,27 @@ describe('where an open list or calendar is drawn', () => {
     assert.equal(left.left, 8);
     const phone = placePopover({ anchor: { top: 100, bottom: 136, left: 20, right: 300 }, size: { width: 400, height: 300 }, viewport: { width: 320, height: 568 } });
     assert.equal(phone.left, 8);
+  });
+});
+
+// Prompt 58, Phase 6: the guard that keeps Phase 2's work. A source scan of the admin's and Setup's components.
+describe('the admin page and Setup use the page\'s own fields', () => {
+  const SRC = path.join(import.meta.dirname, '..', 'migration', 'src');
+  const walk = (dir) => readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name);
+    return statSync(full).isDirectory() ? walk(full) : [full];
+  });
+  const NATIVE = /<select[\s>]|type=["'](?:date|time|datetime-local)["']/;
+
+  it('no component of theirs draws the browser\'s own dropdown, date or time field', () => {
+    const screens = ['admin', 'setup'].flatMap((folder) => walk(path.join(SRC, folder))).filter((file) => file.endsWith('.svelte'));
+    assert.ok(screens.length > 50);
+    const own = screens.filter((file) => NATIVE.test(readFileSync(file, 'utf8'))).map((file) => path.relative(SRC, file).split(path.sep).join('/'));
+    assert.deepEqual(own, [], 'use Select, DatePicker or TimeSelect (migration/src/admin/ui/)');
+  });
+
+  it('the guard can fail: it knows a native field when it sees one', () => {
+    for (const markup of ['<select id="a">', '<select>', '<input type="date" />', "<input type='time'>"]) assert.ok(NATIVE.test(markup), markup);
+    for (const markup of ['<Select id="a" />', '<input type="text" />', 'a selection']) assert.ok(!NATIVE.test(markup), markup);
   });
 });

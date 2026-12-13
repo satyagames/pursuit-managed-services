@@ -67,6 +67,9 @@
    projector, Setup's new look and its seven questions). At the end of this file.
 37. Items **509 to 512** (Prompt 57: the 25 sector looks on a COPY of the live site: Install on a site that has the 18, the scenes on a real
    iPad, phone and projector, the Templates tab and the dialog with the whole library). At the end of this file.
+38. Items **513 to 520** (Prompt 58: the page's own dropdown, date and time fields on a laptop, an iPad and with a screen reader; the
+   Templates tab; "Apply an industry template"; Copy activities on a COPY of the live site first: into a session, an update, a live
+   session, Stop, the audit line). At the end of this file. Item 517 first of the copy items: it writes.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -502,8 +505,8 @@ done once on the site.
    fill themselves in), add the subtitle and the welcome line, *Save*. A client with sessions has its slug locked.
 2. **Content**: pick the client in the switcher (it opens on whichever is live). Its activities are switched on, each with
    questions that have answers (and a correct answer where it is graded). Today's readiness list tells you if not. To start from
-   another client's work, *Copy from another client...*: choose the source, tick the activities, read the counts (and which will
-   be skipped because the client has them), *Copy*. The copies start switched off. A copy that cannot be finished is removed again, and
+   another client's work, *Copy from another client...*: choose the source, tick the activities, read the counts (and which the
+   session already has, which will be updated), *Review & copy*, then *Copy*. New activities start switched off. A copy that cannot be finished is removed again, and
    *Run it again* copies only what is missing.
 3. **The client's look** (colours, logo, hero art, background): **Content → Brand** (or **Brand** on the client's row on Clients), see "Setting up a new client's look" below.
    With no picture at all, participants see the name in type on a white plate.
@@ -2196,7 +2199,7 @@ Only a real site shows these. Do them on a copy of the live site first. The reco
      As a Producer, a Designer and Leadership: **expect** no Templates tab.
 488. **A Producer applies a look.** *(Still to see.)* As a Producer on a client they hold: Brand customization, Use an industry template...
      **Expect** the dialog to open on the client's industry, the preview to show the client's own name and logo, the colour fields switched off
-     with the line that says why, and after Use this look and Save brand: "Started from: ..." under the title, a new background file in the
+     with the line that says why, and after Use this template, Apply template and Save brand: "Started from: ..." under the title, a new background file in the
      picture library named for the client, and one line in History of changes.
 489. **The guests see it.** *(Still to see.)* With that client live, open the participant page on an iPad and a phone. **Expect** the new colours
      and background after a reload, the words readable over the drawn background on every screen, and the logo and welcome words unchanged.
@@ -2273,7 +2276,34 @@ No test on a computer shows these: they need the real site, a real laptop, iPad,
      that should be stronger or fainter (one number, `STRENGTH`, in the scenes' module).
 511. **The Templates tab and the dialog with 43.** *(Still to see.)* As a Super admin on a laptop and an iPad. **Expect** six to eight cards an
      industry, the three generic looks first, long names on two or three lines and never cut, nothing scrolling sideways, and "Use this
-     look" in reach in the dialog for every industry.
+     template" in reach in the dialog for every industry.
 512. **The advice a look draws.** *(Still to see.)* In the dialog, choose Retail: High Street, Transport: Route Map and Healthcare services:
      Steady Pulse. **Expect** the page's own advice under the preview (a primary or an accent near the red used for wrong answers; no accent
      ring on a light plate). Tell the owner if a colour should move because of it.
+
+### Prompt 58: the page's own fields, the Templates tab, "Apply an industry template", Copy activities
+
+513. **The fields on real devices.** *(Still to see.)* On a Windows laptop in Edge and Chrome, and on an iPad in Safari: open a dropdown, the
+     date field and a time field in Add session, Add guest, the dashboard's Filters and Setup. **Expect** the list or the calendar to open
+     under its field (above it near the bottom of the window), never cut by a drawer or a dialog, to close on a press outside and on
+     Escape without closing the drawer, and a touch to choose. On the iPad the on-screen keyboard must not open for a dropdown.
+514. **The fields with a screen reader.** *(Still to see.)* With NVDA or VoiceOver: a dropdown is announced with its name and its value, the
+     arrows read each option, the date grid reads the full date of each day, and a required field that is empty says so.
+515. **The Templates tab.** *(Still to see.)* As a Super admin with the 43 looks: the overview shows three looks an industry with "View all",
+     the search finds a look by its name or its industry, an industry's page shows them all, Back returns there from the editor, and
+     leaving the editor with a change asks first. **Expect** each address to open again after a reload.
+516. **Apply an industry template.** *(Still to see.)* As a Producer on a client they hold: Use industry template, an industry, a look, Use
+     this template. **Expect** the review to show the client's own logo and words in the look, Back to keep the choice, Apply template to
+     fill the draft, and nothing on the guests' iPads until Save brand.
+517. **Copy activities into a session.** *(Still to see.)* On a COPY of the site, on a client with an upcoming session chosen in the Session
+     picker: Copy from another client..., a source with several activities, Review & copy, Copy. **Expect** "Copying into the ... session",
+     the new activities last and switched off in that session only (the client template and other sessions unchanged), and SharePoint's
+     own lists to show the new rows with the session's id.
+518. **An update.** *(Still to see.)* Copy the same source into the same session again after changing a question's words in the session.
+     **Expect** "Already in ..." on each row, the Review step to list them under Updated with what they replace, and afterwards the
+     source's words back, each activity in its place with its live switch as it was, and no second copy of anything.
+519. **A live session, and Stop.** *(Still to see.)* With a session live, choose it in the picker and open the dialog: **expect** the line
+     that a live session cannot receive a copy and no way to start one. On another session, start a large copy and press Stop: **expect**
+     the activity being written to be as it was, the rest listed as not tried, and "Run it again" to finish them.
+520. **The audit line.** *(Still to see.)* As a Super admin, People, History of changes. **Expect** one line for each copy, saying from which
+     client and how many were added, updated, failed and not tried, with the person who did it.
