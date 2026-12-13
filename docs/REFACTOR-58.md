@@ -426,3 +426,51 @@ here; the owner's machine runs them.
 - The dashboard's field edges moved from `--adm-line-strong` to `--adm-line`, so its native inputs match the new fields beside them.
 - The admin page has 669 B of room left. Phase 3 will need the budget raised by what it measures, with the `PHASE_58` entry.
 - `scripts/local-site/shoot.js` still calls `selectOption` once, inside a catch; it takes pictures and pins nothing, and is left for Phase 6.
+
+## 16. Phase 3: the Templates tab (done, 13 Dec 2026)
+
+**Built** (pages 87 to 91), in `migration/src/admin/AdminTemplates.svelte`, `migration/src/admin/BrandStudio.svelte` (its template mode),
+`migration/src/admin/BrandPreviewPanel.svelte`, `migration/src/admin/AssetUploader.svelte`, `migration/src/admin/TemplateThumb.svelte` and
+the rules in `migration/src/lib/admin/templates-list.js` (`overviewOf`, `industryPageOf`, `industryHash`, `industrySlug`).
+
+- **Overview.** The title and the design's line, the "Available in Brand customization" panel, "Search templates" with the count
+  ("43 templates across 6 industries"), and one section for each of the six industries: its name, a count, "View all" above three, "Add
+  template", and its first three looks as cards (the picture band, the name, a "Hidden" chip where it applies, "Edit", the menu).
+- **One industry** at `#templates/industry/<slug>`: "Back to templates", the name, its line, its own search and count, Add template, every
+  card three to a row.
+- **The editor**: "Edit Bold Retail" or "New template" and the design's line; the cards Template details (Name, Industry and Status as the
+  shared Select), Brand styling (Assets and Appearance, the dashed "Background image (optional)" box, "Reset to standard blue" at its foot)
+  and Participant preview (its line, "Device" and "Screen", the caption in three parts); the bar "Save template" and "Revert to saved", and
+  for a new one "Enter a template name to continue.", "Cancel" and "Create template".
+- **The fault of section 7.1, mended.** Each page of the tab is now an entry of the browser's history, and the browser's Back from a
+  template with unsaved changes asks first and stays when told to.
+
+**Tests first.** Node: six new tests of the overview, the counts, the search, an industry's page and its address, failing on the missing
+functions before they were written. Browser: `scripts/migration-tests/templates.spec.ts` gained two tests and its first test the design's
+words; run against the build before the change, 3 of its 5 failed; they pass now.
+
+**Tests that changed, and why.** All for the design's words or its first-three rule (decision 6), none loosened:
+
+- `scripts/migration-tests/templates.spec.ts`: "Add template to Consumer", "No templates yet", "Create template" for a new one, "Projects
+  that already use this look keep it."; the name's line is read from the bar, where page 89 draws it.
+- `scripts/migration-tests/template-sectors.spec.ts`: the overview is held to each industry's first three looks, and everything it checked
+  for all 43 (every name whole, no card astray, no sideways scroll, the keyboard's order, axe) is checked on each industry's page.
+- `scripts/migration-tests/template-use.spec.ts`: one press of "Create template" where it pressed "Save template" on a new one.
+- `scripts/test-templates-list.js`: the name's line is "Enter a template name to continue."
+
+**Checks.** `npm test` 2,943 tests, 2,942 pass, 1 skipped, 0 fail. `check:svelte` 0 and 0. `docs:check` passes. Browser (Chromium): the
+template, brand and accessibility specs, 77 of 77. The client's Brand screen is as recorded (`scripts/brand-studio-markup.html` unchanged).
+
+**The budget.** The admin page is 861,744 B, over the 860,000 B it had. `scripts/bundle-budget.js` raises it to 875,000 B with the
+`PHASE_58` entry and its test (question 8 of section 10); the participant page is 195,220 B, unchanged.
+
+**Differences from the design.**
+
+- All six industries are listed, an empty one with "No templates yet" (section 9, item 5); a search leaves only the sections with a match
+  and shows every match, not three.
+- A hidden look's "Hidden" chip (section 9).
+- The background box keeps a small picture tile at its left ("No image" until one is chosen) where the design draws an icon, so a chosen
+  picture and its focal point are shown in the same place.
+- A starter look whose background is drawn in code keeps its line "This look's background is drawn from its colours..." above the box.
+- Only the first thing that stops a save is in the bar; any further ones (a contrast check) are listed at the card's foot.
+- Contrast checks stay in the Appearance tab (section 7.1).

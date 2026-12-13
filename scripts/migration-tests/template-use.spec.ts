@@ -135,7 +135,7 @@ test.describe('using an industry template', () => {
     await page.locator('.asset-row input[type="file"]').setInputFiles({ name: 'back.jpg', mimeType: 'image/jpeg', buffer: await makeImage(page, { width: 1536, height: 2048, type: 'image/jpeg', paint: 'photo' }) });
     await page.getByRole('button', { name: 'Use this picture' }).click();
     await expect(page.locator('.asset-row')).toContainText('Not saved yet');
-    await page.getByRole('button', { name: 'Save template' }).click();
+    await page.getByRole('button', { name: 'Create template' }).click();
     await expect(page.getByText('Template saved.')).toBeVisible();
     const source = JSON.parse(rows(fake, 'brandtemplates')[0].ThemeJson).assets.background as string;
     fake.item('clients', 'c-kroger').Industry = 'Financial Services';

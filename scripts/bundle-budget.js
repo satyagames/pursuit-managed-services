@@ -26,8 +26,11 @@ export const BUDGET = Object.freeze({
    * raise was the site owner's: this one is for the owner to confirm (docs/REFACTOR-54.md, section 3); the way size is measured is unchanged.
    * Raised to 860,000 B for Prompt 56 (12 Dec 2026: the Figma Dec 11 update; the owner's answer to Q13 of docs/REFACTOR-56.md was "You can raise
    * the budget"), when the admin page stood at 845,879 B after Phase 5 (PHASE_56 says what the bytes are); the way size is measured is unchanged.
+   * Raised to 875,000 B for Prompt 58 (13 Dec 2026: the second 11 Dec design set; the owner let question 8 of docs/REFACTOR-58.md stand:
+   * "the budget is raised by what each phase measures"), when the admin page stood at 861,629 B after Phase 3 (PHASE_58 says what the bytes
+   * are); the way size is measured is unchanged.
    */
-  admin: 860_000,
+  admin: 875_000,
 });
 
 /**
@@ -729,5 +732,17 @@ export const PHASE_56 = Object.freeze({
  */
 export const PHASE_57 = Object.freeze({
   participantBefore: 195_220, adminBefore: 845_878,
+  participantUtilities: PHASE_11A.participantUtilities,
+});
+
+/**
+ * Prompt 58 (the second 11 Dec design set, docs/REFACTOR-58.md), measured from where Prompt 57 left the pages (participant 195,220 B, admin
+ * 854,126 B). The participant page may not grow at all: nothing of this prompt is on it. The admin page grew by the three shared fields
+ * (Select, DatePicker, TimeSelect and their rules) in place of the browser's own on every screen (Phases 1 and 2, to 859,331 B), and by the
+ * Templates overview, an industry's page and the editor's three cards (Phase 3, to 861,744 B). No library, font or picture was added. The
+ * budget was 860,000 B and is 875,000 B.
+ */
+export const PHASE_58 = Object.freeze({
+  participantBefore: 195_220, adminBefore: 854_126, adminBudgetBefore: 860_000,
   participantUtilities: PHASE_11A.participantUtilities,
 });
