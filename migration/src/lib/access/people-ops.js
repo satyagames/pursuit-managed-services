@@ -122,6 +122,8 @@ const DID = {
   'site-add': (line) => `Added to the site's ${line.detail} group`,
   'site-remove': (line) => `Taken out of the site's ${line.detail} group`,
   // (Prompt 28: the sender prepared the message; the line says nothing of delivery.)
+  // (Prompt 58: activities copied from another client; the line's detail says from whom and how many.)
+  content: (line) => line.detail || 'Activities copied',
   'access-email': (line) => `Email ${String(line.detail || 'prepared').replace(/^./, (first) => first.toLowerCase())}`,
 };
 

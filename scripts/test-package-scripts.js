@@ -129,7 +129,7 @@ const ADDED_54 = ['scripts/test-schema-11.js', 'scripts/test-templates-data.js',
 /** Prompt 56 (the Figma Dec 11 update): Phase 6's check that Setup is in the admin's design language. */
 const ADDED_56 = ['scripts/test-setup-look.js'];
 /** Prompt 58 (the second Figma Dec 11 set): Phase 1's rules of the admin's own fields (a month's weeks, the times, the keys of a list, where a list opens). */
-const ADDED_58 = ['scripts/test-field-rules.js'];
+const ADDED_58 = ['scripts/test-field-rules.js', 'scripts/test-copy-into.js'];
 
 describe('the test manifest (scripts/tests.manifest.json)', async () => {
   const { allFiles, filesFor, readManifest } = await import('./run-tests.js');

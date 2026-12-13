@@ -739,8 +739,9 @@ export const PHASE_57 = Object.freeze({
  * Prompt 58 (the second 11 Dec design set, docs/REFACTOR-58.md), measured from where Prompt 57 left the pages (participant 195,220 B, admin
  * 854,126 B). The participant page may not grow at all: nothing of this prompt is on it. The admin page grew by the three shared fields
  * (Select, DatePicker, TimeSelect and their rules) in place of the browser's own on every screen (Phases 1 and 2, to 859,331 B), and by the
- * Templates overview, an industry's page and the editor's three cards (Phase 3, to 861,744 B). No library, font or picture was added. The
- * budget was 860,000 B and is 875,000 B.
+ * Templates overview, an industry's page and the editor's three cards (Phase 3, to 861,744 B), the steps and review of "Apply an industry
+ * template" (Phase 4, to 864,231 B), and Copy activities' three steps, its plan and its update write (Phase 5, to 869,346 B). No library,
+ * font or picture was added. The budget was 860,000 B and is 875,000 B.
  */
 export const PHASE_58 = Object.freeze({
   participantBefore: 195_220, adminBefore: 854_126, adminBudgetBefore: 860_000,

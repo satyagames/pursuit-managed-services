@@ -508,3 +508,73 @@ before the change 6 of the 10 failed; all 10 pass now.
 
 **Differences from the design.** The close button at the top right is not built (Cancel and Escape close it, as every dialog of the page).
 The step list marks step 2 once a look is chosen, where the page marks step 1 with both drawn. A look's card has no strip of tones here.
+
+## 18. Phase 5: Copy activities (done, 13 Dec 2026)
+
+**Built** (page 39; decisions 2 and 3) in `migration/src/admin/CopyActivitiesDialog.svelte`, with every rule, the plan, the write and the
+words in a new module, `migration/src/lib/admin/copy-into.js`, which is handed the data layer as
+`migration/src/lib/admin/session-activities.js` is. The data layer gained no call: `copyActivities` (Setup, Go live and a new session's
+copy use it) is as it was, and the new copy is built from the calls the data layer already had.
+
+- **The button** "Copy from another client..." is at the right of the Activities foot in every view; while a session is chosen "Save to
+  client template" is to its left. It is disabled for an archived client, with the reason as its title.
+- **The dialog**, 1,000 px, "Copy activities from another client", in three steps drawn across its top (the current one carries
+  `aria-current="step"`), with a line saying where the copy goes: "Copying into the 12 Dec 2026 session." or "Copying into the client
+  template."
+  1. **Choose source & activities**: "Copy from client" (the shared Select with the client icon; it takes the focus), a line saying whose
+     activities these are ("the activities of Kroger's latest session, 18 Sep 2026", or the client template's when the source has no
+     session), "Select activities to copy" with "5 of 5 selected" (all ticked on opening, as drawn), "Search activities...", **Select all**,
+     and a row for each activity with its questions and options and the chip "Already in Domino's" where the target has one of that name.
+     At the right, **Copy summary**: activities, questions and options, and, where any will be updated, the note "Activities already in
+     Domino's" with the design's sentence and "View details".
+  2. **Review**: what is **Added** (last, switched off) and what is **Updated** ("5 questions · 20 options replace 4 questions · 16
+     options"), with the line that an update keeps the activity's place, name and live switch and cannot be undone. Its heading takes the
+     focus. **Cancel**, **Back**, **Copy 3 activities**.
+  3. **Copy**: the progress bar and **Stop**, then the outcome: "Added 2 and updated 3 activities in the 12 Dec 2026 session.", with what
+     failed or was not tried, and **Run it again** for what is missing.
+- **The source** is the other client's latest session (latest date and start time, any stage), without its confidence check; a client with
+  no session offers its client template. Read in two batches; what the target holds is read only for activities it has by name.
+- **An update** keeps the activity's id, place, name and live switch. Its new options, then its new questions, are written first, then its
+  own row with the new list of questions, then what it had is removed. A failure before its own row puts back or removes what was
+  written, so it is as it was. Its description follows the source's.
+- **Refused in words**, in the dialog and again by the write: a live session ("A live session cannot receive a copy. Choose another
+  session, or the client template."), a session that has ended, a session that has started (see the differences below), an archived
+  client, and a role that cannot edit the client's activities (`can()` with `content.edit`; the data layer's guard refuses each row too).
+- **Audit**: one line for each copy, action `content` (a new word of the audit list's text column, in the schema's words and in the audit
+  review; no new column, schema version 11 stays): the target client and session, and "Copied activities from Kroger: 2 added, 3 updated,
+  0 failed, 0 not tried."
+
+**Tests first.** Node: `scripts/test-copy-into.js`, 17 tests (which activities a source offers, the plan, every refusal, add and update on
+the mocked SharePoint with the request counts, a second run, an update failing half way, an update over rows copied before, Stop and two
+failures in a row, the client template as a target, the audit line), written before the module and failing on its absence. Browser: the
+copy journeys were rewritten with the dialog and were not run against the build before it.
+
+**Tests that changed, and why** (decisions 2 and 3 alone; the writes, their order, the failure rule and "Run it again" are held as before):
+
+- `scripts/migration-tests/admin-content.spec.ts`: the copy journey goes through the three steps, and its second half now checks that a
+  second copy **updates** the two activities (same ids, its live switch and place kept, the source's words back) where it checked they
+  were skipped; the failure journey reads the new words; a new journey copies into a session, reads the audit line and checks a started
+  session is refused.
+- `scripts/migration-tests/admin-content-sharepoint.spec.ts`: choosing a source is two batches where it was one (the source's sessions are
+  read to find its latest); the writes of a copy and of a second run are counted as before (32 and 26).
+- `scripts/test-foundation.js`: the count of screens that focus a heading through the shared helper goes from 24 to 25 (the Review step).
+- `scripts/test-schema.js` and `scripts/test-access.js`: the audit list's new word, recorded as `template` was in Prompt 54.
+- No request baseline was re-recorded. The data layer's own copy tests (`scripts/test-admin-content.js`,
+  `scripts/test-session-activities.js`) are unchanged, because `copyActivities` is unchanged.
+
+**Checks.** `npm test` 2,965 tests, 0 fail. Browser (Chromium): the two Content specs, 23 of 23. Admin page 869,346 B of 875,000 B;
+participant 195,220 B.
+
+**Differences from the design, and one thing for the owner.**
+
+- The title is "Copy activities from another client" (the page's "Copy brand..." is a slip, section 9), and the lead says "from another
+  client".
+- The summary's three counts have no icons (the admin's icon set has one meaning for each icon and none for a question or an option), and
+  the dialog has no close button at its top right (Cancel and Escape close it, as every dialog of the page).
+- A line under the steps says where the copy goes; the design does not draw it, and decision 2 makes it matter.
+- **A session that has started but is not the live one** (another session took its place) is refused like a live one, because an update
+  would replace questions that already have answers. The owner's decision named live and ended sessions; say if a started session
+  should take a copy.
+- An activity copied here before and renamed since is left alone and shown as "Copied before, renamed since": the match is by name
+  (decision 3), and its old rows share their ids with the new copy.
+- The Activities page's own "Copy the client template" and the Brand screen's "Copy brand from another client" are untouched.

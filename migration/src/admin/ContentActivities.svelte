@@ -477,11 +477,8 @@
 <div class="acts__foot">
   <p class="content-look" data-testid="content-look">Participant look: {look} <button class="btn btn--with-icon content-look__edit" type="button" onclick={onEditBrand}>Open brand<Icon name="arrow-right" size={16} /></button></p>
   <div class="acts__foot-tools">
-    {#if inSession}
-      <button class="btn" type="button" onclick={() => { saving = 'ask'; }} disabled={busy || owned.length === 0} data-testid="save-template">Save to client template</button>
-    {:else}
-      <button class="btn" type="button" onclick={() => { copyOpen = true; }} disabled={archived || busy} title={archived ? 'Restore this client on Clients to add activities' : undefined}>Copy from another client...</button>
-    {/if}
+    {#if inSession}<button class="btn" type="button" onclick={() => { saving = 'ask'; }} disabled={busy || owned.length === 0} data-testid="save-template">Save to client template</button>{/if}
+    <button class="btn" type="button" onclick={() => { copyOpen = true; }} disabled={archived || busy} title={archived ? 'Restore this client on Clients to add activities' : undefined} data-testid="copy-from-client">Copy from another client...</button>
   </div>
 </div>
 
@@ -521,7 +518,9 @@
     onConfirm={() => void saveTemplate()} onCancel={() => { saving = null; }} />
 {/if}
 {#if copyOpen}
-  <CopyActivitiesDialog target={client} {clients} {sections} onDone={copied} onClose={() => { copyOpen = false; }} />
+  <CopyActivitiesDialog target={client} {clients} {sections} {owned} {access} {liveSessionId} session={inSession ? sessions.find((entry) => entry.id === sessionId) ?? null : null}
+    where={inSession ? `the ${(choice?.label ?? '').split(' · ')[0]} session` : 'the client template'}
+    hint={!inSession && choices.length === 1 ? `${client.name} has no session yet. Plan one on Sessions & team and it starts with these activities.` : ''} onDone={copied} onClose={() => { copyOpen = false; }} />
 {/if}
 
 <style>

@@ -78,7 +78,16 @@ const quiet = (page: Page) => page.waitForTimeout(400);
 const titles = (page: Page) => page.locator('.acts__rows .acts__select .acts__title');
 // (Prompt 52: Add activity is a drawer; the copy dialog is its own.)
 const dialogOf = (page: Page) => page.getByTestId('activity-drawer');
-const copyOf = (page: Page) => page.getByRole('dialog', { name: /^Copy activities to / });
+// (Prompt 58, Phase 5: the dialog is three steps and opens with every activity ticked; the source is the other client's latest session.)
+const copyOf = (page: Page) => page.getByRole('dialog', { name: 'Copy activities from another client' });
+/** Ticks these activities and no other, and goes to the Review step. */
+async function reviewOnly(page: Page, ...names: RegExp[]) {
+  const all = copyOf(page).getByRole('checkbox', { name: 'Select all' });
+  await all.check();
+  await all.uncheck();
+  for (const name of names) await copyOf(page).getByRole('checkbox', { name }).check();
+  await copyOf(page).getByRole('button', { name: 'Review & copy' }).click();
+}
 
 test('Content loads in 3 requests from the PIN, and an activity or a client picked costs one each, on SharePoint', async ({ page }) => {
   const fake = await site('c-kroger');
@@ -148,6 +157,10 @@ test('Content refreshes the live switches with ONE request every 15 seconds, non
   measured.contentRefresh = { perFifteenSeconds: windows, hiddenTab: 0 };
 });
 
+// Choosing a source (Prompt 58): its sessions and activities in one batch, to find its latest session, then their questions and options in
+// another. What the target holds is read only for an activity it already has by name (none here).
+const OPENING_COPY = ['POST /$batch', 'POST /$batch'];
+
 test('copying two activities on SharePoint: every record once, the activity last, three writes at a time, and the request counts', async ({ page }) => {
   const fake = await site('c-kroger');
   await openOn(page, fake);
@@ -161,16 +174,16 @@ test('copying two activities on SharePoint: every record once, the activity last
   await expect(copyOf(page).getByRole('checkbox', { name: /^Kroger's History/ })).toBeVisible();
   await quiet(page);
   const opening = fake.requests.map(shape);
-  expect(opening, 'choosing the source: one batch of its questions and options').toEqual(['POST /$batch']);
-  await copyOf(page).getByRole('checkbox', { name: /^Kroger's History/ }).check();
-  await copyOf(page).getByRole('checkbox', { name: /^Guess the Brand/ }).check();
-  await expect(copyOf(page).getByTestId('copy-summary')).toContainText("Copying 2 activities, 6 questions, 24 options to Domino's.");
+  // (Prompt 58: the source's sessions and activities, to find its latest session; then its questions and options beside what the target holds.)
+  expect(opening, 'choosing the source: its sessions and activities, then the questions and options').toEqual(OPENING_COPY);
+  await reviewOnly(page, /^Kroger's History/, /^Guess the Brand/);
+  await expect(copyOf(page).getByTestId('copy-adds')).toContainText('Added (2)');
 
   const seen = watchInFlight(page);
   fake.reset();
   const started = Date.now();
   await copyOf(page).getByRole('button', { name: 'Copy 2 activities' }).click();
-  await expect(copyOf(page).getByTestId('copy-result')).toContainText("Copied 2 activities to Domino's. They are not live yet.", { timeout: 30_000 });
+  await expect(copyOf(page).getByTestId('copy-result')).toContainText(/Added 2 activities to /, { timeout: 30_000 });
   const elapsed = Date.now() - started;
   const writes = fake.requests.filter((entry) => entry.method === 'POST' && ['options', 'questions', 'sections'].includes(entry.list ?? ''));
   expect(writes.map((entry) => entry.list).filter((list) => list === 'options')).toHaveLength(24);
@@ -197,8 +210,7 @@ test('a failed write in a copy on SharePoint leaves nothing of that activity, an
   await page.evaluate(() => { window.location.hash = '#clients/dominos/activities'; });
   await expect(titles(page).first()).toHaveText("Domino's History");
   await page.getByRole('button', { name: 'Copy from another client...' }).click();
-  await copyOf(page).getByRole('checkbox', { name: /^Kroger's History/ }).check();
-  await copyOf(page).getByRole('checkbox', { name: /^Guess the Brand/ }).check();
+  await reviewOnly(page, /^Kroger's History/, /^Guess the Brand/);
   let options = 0;
   fake.failNext({ status: 503, times: 1, when: (entry) => entry.method === 'POST' && entry.list === 'options' && (options += 1) === 8 });
   await copyOf(page).getByRole('button', { name: 'Copy 2 activities' }).click();
@@ -209,7 +221,8 @@ test('a failed write in a copy on SharePoint leaves nothing of that activity, an
   expect(fake.item('sections', 'sec-guess-the-brand~c-dominos')).toBeTruthy();
   fake.reset();
   await copyOf(page).getByRole('button', { name: 'Run it again' }).click();
-  await expect(copyOf(page).getByTestId('copy-result')).toContainText("Copied 1 activity to Domino's", { timeout: 30_000 });
+  await expect(copyOf(page).getByTestId('copy-result')).toContainText(/Added 1 activity to /, { timeout: 30_000 });
+  await expect(copyOf(page).getByTestId('copy-result')).not.toContainText('Not copied');
   const writes = fake.requests.filter((entry) => entry.method === 'POST' && ['options', 'questions', 'sections'].includes(entry.list ?? ''));
   expect(writes).toHaveLength(26);
   measured.copyRerunAfterFailure = { writes: writes.length, requests: fake.requests.length };
@@ -304,9 +317,9 @@ test('smoke: Content, a new activity, the copy dialog, and Guests with its print
   await expect(titles(page).last()).toHaveText('Menu Deep Dive');
   expect(fake.item('sections', fake.lists.get('sections')!.find((row) => row.Title === 'Menu Deep Dive')!.AppId)).toMatchObject({ ClientId: 'c-dominos', Enabled: false, SortOrder: 3 });
   await page.getByRole('button', { name: 'Copy from another client...' }).click();
-  await copyOf(page).getByRole('checkbox', { name: /^Guess the Brand/ }).check();
+  await reviewOnly(page, /^Guess the Brand/);
   await copyOf(page).getByRole('button', { name: 'Copy 1 activity' }).click();
-  await expect(copyOf(page).getByTestId('copy-result')).toContainText('Copied 1 activity', { timeout: 30_000 });
+  await expect(copyOf(page).getByTestId('copy-result')).toContainText('Added 1 activity', { timeout: 30_000 });
   await copyOf(page).getByRole('button', { name: 'Close' }).click();
   // The preview is the Domino's look. (Prompt 52: Preview is in the selected activity's head.)
   await page.locator('[data-activity="sec-dominos-history"] .acts__select').click();

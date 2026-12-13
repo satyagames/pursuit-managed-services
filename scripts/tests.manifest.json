@@ -28,6 +28,7 @@
       "scripts/test-data-surface.js",
       "scripts/test-data-modules.js",
       "scripts/test-session-activities.js",
+      "scripts/test-copy-into.js",
       "scripts/test-request-baseline.js",
       "scripts/test-polling.js",
       "scripts/test-page-watch.js",

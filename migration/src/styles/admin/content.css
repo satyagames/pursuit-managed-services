@@ -262,37 +262,6 @@ body.admin .activity__actions .btn--icon:disabled {
   margin: 0;
 }
 
-.copy-list {
-  display: grid;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.copy-row {
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--adm-line);
-  border-radius: 0.65rem;
-}
-
-.copy-row__text {
-  display: grid;
-}
-
-.copy-summary {
-  display: grid;
-  gap: 0.35rem;
-  padding: 0.6rem 0.9rem;
-  border-radius: 0.6rem;
-  background: var(--adm-idle-bg);
-  color: var(--adm-ink);
-}
-
-.copy-summary__skips {
-  color: var(--adm-warn-ink);
-}
-
 .copy-progress,
 .guests-progress progress {
   width: 100%;
