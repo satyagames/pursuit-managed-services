@@ -207,11 +207,11 @@
       </div>
       <aside class="copy__summary" aria-labelledby="copy-sum" data-testid="copy-summary">
         <h3 id="copy-sum">Copy summary</h3>
-        <ul class="copy__totals" role="status">
+        <div role="status"><ul class="copy__totals">
           <li>{plural(plan?.totals.activities ?? 0, 'activity', 'activities')}</li>
           <li>{plural(plan?.totals.questions ?? 0, 'question', 'questions')}</li>
           <li>{plural(plan?.totals.options ?? 0, 'option', 'options')}</li>
-        </ul>
+        </ul></div>
         {#if already}
           <div class="copy__info" role="note" data-testid="copy-update-note"><Icon name="info" size={20} /><div><strong>Activities already in {target.name}</strong><p>{already}</p></div></div>
           <details class="copy__details">

@@ -578,3 +578,38 @@ participant 195,220 B.
 - An activity copied here before and renamed since is left alone and shown as "Copied before, renamed since": the match is by name
   (decision 3), and its old rows share their ids with the new copy.
 - The Activities page's own "Copy the client template" and the Brand screen's "Copy brand from another client" are untouched.
+
+## 19. Phase 6: the sweep, the documents and the pictures (done, 13 Dec 2026)
+
+**The guard.** `scripts/test-field-rules.js` now reads every screen under `migration/src/admin` and `migration/src/setup` and fails on the
+browser's own list, date or time field, so the three shared fields stay the only ones (rule 1 of the Prompt 58 rules in
+[RULES.md](RULES.md)).
+
+**The documents.** `README.md`, [DECISIONS.md](DECISIONS.md) ("The second 11 Dec design set (Prompt 58)"), [RULES.md](RULES.md) ("Rules
+from Prompt 58"), [DATA-FLOW.md](DATA-FLOW.md) ("Copy activities from another client (Prompt 58)") and `QA-TESTING.md` (open item 38,
+items 513 to 520: what only a real site can show) say what the code does now.
+
+**The pictures.** `docs/design/REFACTOR-58-compare/` holds the design page beside the build for pages 19, 38, 39, 88, 89, 90 and 91, and
+the build alone for the three fields open and the two Review steps (`apply-review.jpg`, `copy-review.jpg`, `field-select-open.jpg`,
+`field-date-open.jpg`, `field-time-open.jpg`). They were taken at 1360 px from the local server's seed data, so the clients and counts
+differ from the design's.
+
+**The full browser run (Chromium, 866 journeys, 46 minutes): 838 passed, 5 skipped, 23 failed.**
+
+- Two were this prompt's and are repaired: Copy activities' totals were a list carrying a status role, which axe refuses (the role is on a
+  wrapper now); and Activities scrolled sideways at 390 px once its foot held two buttons (the foot wraps).
+- One timed out once and passed alone (`devices`, iPhone portrait).
+- Nineteen fail the same way on the commit of Phase 1, before any screen changed: eleven of `refactor-baseline` (this computer has no
+  recorded pictures for Linux), the Results picture of `art-of-the-possible`, `devices` iPhone landscape, two Admin Today journeys of
+  `participant.spec`, `performance`, `results-charts-greyscale`, and two request counts of `sharepoint.spec`.
+- One is not explained: the guest's axe check of `art-of-the-possible` finds a contrast fault on the matrix view of the participant page,
+  twice. This prompt changed no byte of that page (195,220 B before and after), and it was not run against the older build.
+
+**The numbers at the end.** Participant 195,220 B (unchanged). Admin 854,126 B before the prompt, 869,364 B after it, of 875,000 B.
+`npm test` 2,967 tests, 0 fail, 1 skipped. The recount (`npm run oracle -- --seeds 500`): 0 differences. The console is clean on all
+three pages (`npm run console:errors`). After the two repairs, the two Content specs and the accessibility spec: 38 of 38.
+
+**Not checked here.** The browser journeys of Copy activities were rewritten with the screen and were not shown failing against the old
+one (the plain tests of `scripts/test-copy-into.js` were). The change to `scripts/local-site/shoot.js` (Today's Client field is the
+page's own now) was not run. Firefox and WebKit were not run. A real site, iPad and projector: `QA-TESTING.md`, items 513 to 520.
+

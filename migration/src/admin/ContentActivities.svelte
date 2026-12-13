@@ -782,6 +782,7 @@
 
   .acts__foot-tools {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--adm-s2);
   }
 
