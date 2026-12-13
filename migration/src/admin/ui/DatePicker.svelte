@@ -4,6 +4,7 @@
   // month as a grid of days, Sunday first. The focus goes to the chosen day (else today). Keys in the grid: the arrows move a day or a week,
   // Home and End to the week's ends, PageUp and PageDown a month (a year with Shift), Enter or Space chooses, Escape closes and changes
   // nothing (and never reaches the drawer or dialog around it). Days outside `min` and `max` are off and the keys stop at them. The value
+  // button is named by its label and described by its date (a button named by a label would otherwise never say its value). The value
   // is yyyy-mm-dd, as a native date field's is; every date is reckoned at noon UTC (lib/admin/field-dates.js), so no time zone moves a day.
   import { tick, type Snippet } from 'svelte';
   import { WEEKDAYS, cellWords, clampDay, fieldDay, inRange, monthGrid, monthOf, monthWords, moveDay, shiftMonth, validDay } from '../../lib/admin/field-dates.js';
@@ -12,7 +13,7 @@
   import { floating, labelWords } from './floating.js';
 
   let { id = undefined, value = $bindable(''), min = '', max = '', today = undefined, placeholder = 'Select date', format = fieldDay, clearable = false, disabled = false,
-    invalid = false, required = false, label = '', describedby = undefined, size = 44, wide = true, icon = undefined, mark = 'calendar', bare = false, testid = undefined, onchange = undefined,
+    invalid = false, label = '', describedby = undefined, size = 44, wide = true, icon = undefined, mark = 'calendar', bare = false, testid = undefined, onchange = undefined,
     class: extra = '', children = undefined }: {
     id?: string;
     /** yyyy-mm-dd, or '' for none. */
@@ -28,7 +29,6 @@
     clearable?: boolean;
     disabled?: boolean;
     invalid?: boolean;
-    required?: boolean;
     /** The field's name where no <label for> gives one. */
     label?: string;
     describedby?: string;
@@ -131,8 +131,8 @@
     </button>
   {:else}
     <FieldButton bind:el={button} {id} {size} {wide} {invalid} {icon} {mark} {disabled} class={extra} empty={!shown} aria-haspopup="dialog" aria-expanded={open}
-      aria-controls={open ? popId : undefined} aria-label={label || named ? `${label || named}, ${shown || placeholder}` : undefined} aria-describedby={describedby}
-      aria-invalid={invalid || undefined} aria-required={required || undefined} data-value={validDay(value) ? value : ''} data-testid={testid}
+      aria-controls={open ? popId : undefined} aria-label={label || named || undefined} aria-describedby={[label || named ? `${popId}-words` : '', describedby ?? ''].join(' ').trim() || undefined}
+      wordsId={`${popId}-words`} aria-invalid={invalid || undefined} data-value={validDay(value) ? value : ''} data-testid={testid}
       onclick={() => (open ? hide() : show())} onkeydown={(event) => { if (open) onKey(event); }}>
       {#if children}{@render children()}{:else}{shown || placeholder}{/if}
     </FieldButton>

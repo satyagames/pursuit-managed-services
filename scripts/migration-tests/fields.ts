@@ -6,6 +6,17 @@ import { expect, type Locator } from '@playwright/test';
 
 const isNative = (field: Locator) => field.evaluate((node) => ['SELECT', 'INPUT'].includes(node.tagName));
 
+/**
+ * The field itself, held by its own mark from here on: an open list carries its field's name, and choosing can bring a second field
+ * whose label holds the first one's words, so a locator by label alone could come to mean two things half way through.
+ */
+async function only(target: Locator) {
+  const field = target.and(target.page().locator('button, select, input'));
+  const mark = `f${Date.now().toString(36)}${Math.floor(Math.random() * 1e6)}`;
+  await field.evaluate((node, value) => node.setAttribute('data-spec-field', value), mark);
+  return target.page().locator(`[data-spec-field="${mark}"]`);
+}
+
 /** The open list or calendar a field's button owns. */
 const owned = async (field: Locator) => field.page().locator(`[id="${await field.getAttribute('aria-controls')}"]`);
 
@@ -13,7 +24,8 @@ const owned = async (field: Locator) => field.page().locator(`[id="${await field
  * Chooses a row of a dropdown: by its value or its exact words (a string, as Playwright's own selectOption takes), or by one of them
  * ({ label } or { value }).
  */
-export async function chooseOption(field: Locator, want: string | { label?: string; value?: string }) {
+export async function chooseOption(target: Locator, want: string | { label?: string; value?: string }) {
+  const field = await only(target);
   if (await isNative(field)) { await field.selectOption(want as string); return; }
   if ((await field.getAttribute('aria-expanded')) !== 'true') await field.click();
   const rows = (await owned(field)).getByRole('option');
@@ -27,7 +39,8 @@ export async function chooseOption(field: Locator, want: string | { label?: stri
 }
 
 /** Picks a day (yyyy-mm-dd) in a date field's calendar, turning the months as far as it takes; '' presses Clear. */
-export async function pickDate(field: Locator, iso: string) {
+export async function pickDate(target: Locator, iso: string) {
+  const field = await only(target);
   if (await isNative(field)) { await field.fill(iso); return; }
   if ((await field.getAttribute('aria-expanded')) !== 'true') await field.click();
   const calendar = await owned(field);
@@ -42,25 +55,29 @@ export async function pickDate(field: Locator, iso: string) {
 }
 
 /** Chooses a time (HH:MM) in a time field's list; '' chooses its "no time" row. */
-export async function pickTime(field: Locator, time: string) {
+export async function pickTime(target: Locator, time: string) {
+  const field = await only(target);
   if (await isNative(field)) { await field.fill(time); return; }
   await chooseOption(field, { value: time });
 }
 
 /** The field holds this value (a select's value, a date as yyyy-mm-dd, a time as HH:MM). */
-export async function expectFieldValue(field: Locator, value: string) {
+export async function expectFieldValue(target: Locator, value: string) {
+  const field = await only(target);
   if (await isNative(field)) await expect(field).toHaveValue(value);
   else await expect(field).toHaveAttribute('data-value', value);
 }
 
 /** The words the field shows for its value (a select's chosen row, a date as the screen writes it). */
-export async function expectFieldWords(field: Locator, words: string | RegExp) {
+export async function expectFieldWords(target: Locator, words: string | RegExp) {
+  const field = await only(target);
   if (await field.evaluate((node) => node.tagName === 'SELECT')) await expect(field.locator('option:checked')).toHaveText(words);
   else await expect(field).toHaveText(words);
 }
 
 /** The words of every row a dropdown offers, in order (it is opened to read them and closed again). */
-export async function optionWords(field: Locator) {
+export async function optionWords(target: Locator) {
+  const field = await only(target);
   if (await isNative(field)) return (await field.locator('option').allTextContents()).map((words) => words.trim());
   const wasOpen = (await field.getAttribute('aria-expanded')) === 'true';
   if (!wasOpen) await field.click();

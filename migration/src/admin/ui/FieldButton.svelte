@@ -7,7 +7,7 @@
   import type { HTMLButtonAttributes } from 'svelte/elements';
   import Icon, { type IconName } from '../Icon.svelte';
 
-  let { el = $bindable(), size = 44, wide = true, invalid = false, empty = false, icon, mark = 'chevron-down', children, class: extra = '', ...rest }: HTMLButtonAttributes & {
+  let { el = $bindable(), size = 44, wide = true, invalid = false, empty = false, icon, mark = 'chevron-down', wordsId = undefined, children, class: extra = '', ...rest }: HTMLButtonAttributes & {
     el?: HTMLButtonElement;
     /** The field's height in px. */
     size?: 36 | 40 | 44;
@@ -18,13 +18,15 @@
     empty?: boolean;
     icon?: IconName;
     mark?: IconName;
+    /** An id for the words, where the field's value is read as its description (the DatePicker). */
+    wordsId?: string;
     children: Snippet;
   } = $props();
 </script>
 
 <button bind:this={el} type="button" class={['fld', `fld--${size}`, extra]} class:fld--wide={wide} class:fld--empty={empty} class:fld--invalid={invalid} {...rest}>
   {#if icon}<span class="fld__icon"><Icon name={icon} size={16} /></span>{/if}
-  <span class="fld__words">{@render children()}</span>
+  <span class="fld__words" id={wordsId}>{@render children()}</span>
   <span class="fld__mark"><Icon name={mark} size={16} /></span>
 </button>
 

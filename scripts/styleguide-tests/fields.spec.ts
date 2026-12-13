@@ -132,7 +132,8 @@ test('DatePicker: a button that opens a calendar; arrows, PageDown, Home, End, E
   const field = page.locator('#sg-date');
   const out = page.locator('#sg-date-out');
 
-  await expect(page.getByRole('button', { name: /^Session date/ })).toHaveId('sg-date');
+  await expect(page.getByRole("button", { name: "Session date", exact: true })).toHaveId("sg-date");
+  await expect(field).toHaveAccessibleDescription("10 Dec 2026");
   await expect(field).toHaveAttribute('aria-haspopup', 'dialog');
   await expect(field).toHaveAttribute('aria-expanded', 'false');
   await expect(field).toContainText('10 Dec 2026');

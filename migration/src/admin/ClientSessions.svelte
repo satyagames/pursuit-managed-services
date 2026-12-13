@@ -279,7 +279,7 @@
       {:else}
         <div class="plan__pair">
           <div class="field"><label class="field__label" for="plan-date">Visit date <span class="field__star" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
-            <DatePicker id="plan-date" bind:value={date} disabled={busy} required invalid={submitted && Boolean(problems.date)} describedby={submitted && problems.date ? 'plan-date-problem' : undefined} />
+            <DatePicker id="plan-date" bind:value={date} disabled={busy} invalid={submitted && Boolean(problems.date)} describedby={submitted && problems.date ? 'plan-date-problem' : undefined} />
             {#if submitted && problems.date}<span id="plan-date-problem" class="error small">{problems.date}</span>{/if}
           </div>
           <div class="field"><label class="field__label" for="plan-time">Start time <span class="field__star" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
