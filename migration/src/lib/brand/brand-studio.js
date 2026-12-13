@@ -343,3 +343,6 @@ export function parseColour(text) {
   const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(text ?? '').trim());
   return match ? normalizeHex(`#${match[1]}`) : null;
 }
+
+/** A look's two colours in words, for the review of a template being applied (Prompt 58): "Primary #1B6F47, accent #F5C242". @param {{ primary: string, accent: string | null }} look */
+export const colourWords = (look) => `Primary ${look.primary}, ${look.accent ? `accent ${look.accent}` : 'no accent'}`;

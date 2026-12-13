@@ -71,4 +71,10 @@ export const MEANING = Object.freeze({
   'alert-triangle': 'a warning or an error',
   'check-circle': 'ready',
   info: 'information',
+  'ind-consumer': 'the Consumer industry',
+  'ind-energy': 'the Energy, Resources & Industrials industry',
+  'ind-finance': 'the Financial Services industry',
+  'ind-public': 'the Government & Public Services industry',
+  'ind-health': 'the Life Sciences & Health Care industry',
+  'ind-tech': 'the Technology, Media & Telecommunications industry',
 });

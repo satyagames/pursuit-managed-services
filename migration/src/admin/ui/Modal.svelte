@@ -8,7 +8,9 @@
   import { onMount, type Snippet } from 'svelte';
   import { focusHeading } from '../../lib/common/focus.js';
 
-  let { eyebrow = '', title, lead = '', busy = false, width = 0, testid = '', focusTitle = false, children, actions, onClose }: {
+  let { eyebrow = '', title, lead = '', busy = false, width = 0, testid = '', focusTitle = false, side, children, actions, onClose }: {
+    /** (Prompt 58, design page 38) A panel down the dialog's left side (the steps of "Apply an industry template"); above the rest when narrow. */
+    side?: Snippet;
     focusTitle?: boolean;
     eyebrow?: string;
     title: string;
@@ -38,14 +40,18 @@
   });
 </script>
 
-<dialog bind:this={dialog} class="modal" aria-labelledby={titleId} data-testid={testid || undefined} style:--modal-w={width ? `${width}px` : undefined}
-  oncancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
+{#snippet main()}
   {#if eyebrow}<p class="modal__eyebrow">{eyebrow}</p>{/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <h2 id={titleId} class="modal__title" bind:this={heading} tabindex={focusTitle ? -1 : undefined}>{title}</h2>
   {#if lead}<p class="modal__lead">{lead}</p>{/if}
   {#if children}<div class="modal__body">{@render children()}</div>{/if}
   {#if actions}<div class="modal__actions">{@render actions()}</div>{/if}
+{/snippet}
+
+<dialog bind:this={dialog} class="modal" class:modal--split={!!side} aria-labelledby={titleId} data-testid={testid || undefined} style:--modal-w={width ? `${width}px` : undefined}
+  oncancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
+  {#if side}<div class="modal__side">{@render side()}</div><div class="modal__main">{@render main()}</div>{:else}{@render main()}{/if}
 </dialog>
 
 <style>
@@ -60,6 +66,28 @@
     background: var(--adm-surface);
     color: var(--adm-ink);
     box-shadow: var(--adm-shadow-dialog);
+  }
+
+  .modal--split[open] {
+    display: grid;
+    grid-template-columns: 17.5rem minmax(0, 1fr);
+    padding: 0;
+  }
+
+  .modal__side {
+    padding: var(--adm-s5);
+    background: var(--adm-surface-2);
+  }
+
+  .modal__main {
+    min-width: 0;
+    padding: var(--adm-s5);
+  }
+
+  @media (max-width: 899px) {
+    .modal--split[open] {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   .modal::backdrop {

@@ -474,3 +474,37 @@ template, brand and accessibility specs, 77 of 77. The client's Brand screen is 
 - A starter look whose background is drawn in code keeps its line "This look's background is drawn from its colours..." above the box.
 - Only the first thing that stops a save is in the bar; any further ones (a contrast check) are listed at the card's foot.
 - Contrast checks stay in the Appearance tab (section 7.1).
+
+## 17. Phase 4: "Apply an industry template" (done, 13 Dec 2026)
+
+**Built** (page 38) in `migration/src/admin/UseTemplateDialog.svelte`, with a side panel added to `migration/src/admin/ui/Modal.svelte`
+(the `side` snippet; a dialog that passes none is drawn as before) and the rules in `migration/src/lib/admin/template-use.js`
+(`APPLY_STEPS`, `stepNow`, `INDUSTRY_ICON`, `applySummary`).
+
+- A 1,040 px dialog in two panels. Left: the mark, "Apply an industry template", the steps 1 Choose industry, 2 Choose a look, 3 Review &
+  apply (the current one carries `aria-current="step"`), and "What this does" with the client's name. Under 900 px the panel is above.
+- Right: "Choose an industry template for Kroger", the design's line, **Industry** as six radio cards with an icon each and a tick on the
+  chosen one (it opens on the client's own; every role that may apply sees all six), **Choose a look** as picture radio cards three to a
+  row, "Current" on the one the client started from, **Cancel** and **Use this template**.
+- **Review & apply** (extended from the design): the look on the real welcome screen with the client's logo and words, what will change
+  (colours, logo plate, background), the contrast result, the "Replace background" switch (off) where it applies, **Cancel**, **Back**
+  and **Apply template**. Its heading takes the focus; Back returns it to the chosen look.
+- Unchanged: applying fills the draft only; Save brand stores it, makes the background the client's own file and writes the audit line.
+
+**Tests first.** Node: four tests of the steps, the six icons and the review's summary, failing on the missing exports. Browser:
+`scripts/migration-tests/template-use.spec.ts` and the dialog tests of `template-sectors.spec.ts` rewritten for the steps; on the build
+before the change 6 of the 10 failed; all 10 pass now.
+
+**Tests that changed, and why** (the design's controls and words, decision 6; none loosened):
+
+- `template-use.spec.ts`: an industry is a radio (checked, not pressed); "Use this template" then "Apply template" where it pressed "Use
+  this look"; the preview, the checks and Replace background are read on the review; "No templates yet for Consumer...".
+- `template-sectors.spec.ts`: the eight looks are one radio group, so the keyboard's order is checked with Tab into the group and the
+  arrows through it; the reach of the buttons, no sideways scroll and axe are checked on both screens of the dialog.
+- `scripts/test-foundation.js`: its count of screens that focus a heading through the shared helper goes from 23 to 24 (the review).
+
+**Checks.** `npm test` 2,947 tests, 0 fail. Browser (Chromium): template, brand, role and accessibility specs, 67 of 67. Admin page
+864,231 B of 875,000 B; participant 195,220 B.
+
+**Differences from the design.** The close button at the top right is not built (Cancel and Escape close it, as every dialog of the page).
+The step list marks step 2 once a look is chosen, where the page marks step 1 with both drawn. A look's card has no strip of tones here.

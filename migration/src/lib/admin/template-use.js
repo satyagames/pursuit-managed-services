@@ -1,8 +1,8 @@
-// Using an industry template on a client's brand (Prompt 54): the rules of the "Use an industry template" dialog (admin/UseTemplateDialog.svelte)
+// Using an industry template on a client's brand (Prompt 54; the three steps and the review, Prompt 58): the rules of the "Apply an industry template" dialog (admin/UseTemplateDialog.svelte)
 // and of the line on Brand customization that says where a look started (admin/BrandStudio.svelte). Plain JS with JSDoc, no DOM and no request
 // (scripts/test-template-use.js). What a look brings is lib/brand/brand-studio.js `applyLookFrom`; the sections are lib/admin/templates-list.js.
 
-import { draftFromTemplate } from '../brand/brand-studio.js';
+import { colourWords, draftFromTemplate } from '../brand/brand-studio.js';
 import { INDUSTRIES } from '../schema/industries.js';
 
 /** The industry the dialog opens on: the client's own when it is one of the six, else the first. @param {string | undefined} industry */
@@ -38,3 +38,31 @@ export function keepsOwnBackground(draft, template) {
 
 /** The audit list's line for a look used on a client. @param {{ name: string, industry: string }} template @param {{ name: string }} client */
 export const applyAuditWords = (template, client) => `Applied the template "${template.name}" (${template.industry}) to ${client.name}`;
+
+/** The dialog's three steps (Prompt 58, the 11 Dec design, page 38). */
+export const APPLY_STEPS = Object.freeze(['Choose industry', 'Choose a look', 'Review & apply']);
+
+/** The step the dialog is on: the first until a look is chosen, the second then, the third on the review. @param {{ chosen: boolean, reviewing: boolean }} state */
+export const stepNow = ({ chosen, reviewing }) => (!chosen ? 1 : reviewing ? 3 : 2);
+
+/** Each industry's icon on its card (admin/icons.js). */
+export const INDUSTRY_ICON = Object.freeze(Object.fromEntries(INDUSTRIES.map((industry, at) => [industry, ['ind-consumer', 'ind-energy', 'ind-finance', 'ind-public', 'ind-health', 'ind-tech'][at]])));
+
+/**
+ * What the review step says will change, one line each for the colours, the logo plate and the background.
+ * @param {{ assets: { background: string | null } }} draft The client's look as it is being edited. @param {any} template
+ * @param {{ clientName: string, replaceBackground: boolean }} how
+ * @returns {{ label: string, words: string }[]}
+ */
+export function applySummary(draft, template, { clientName, replaceBackground }) {
+  const look = draftFromTemplate(template);
+  const own = Boolean(draft.assets.background);
+  const background = look.assets.background ? `${template.name}'s picture, copied as ${clientName}'s own file when you save`
+    : look.art ? `${template.name}'s drawn background, stored as ${clientName}'s own file when you save`
+      : !own ? "None: the page's colours" : replaceBackground ? `${clientName}'s background picture is taken off` : `${clientName}'s own background stays`;
+  return [
+    { label: 'Colours', words: colourWords(look) },
+    { label: 'Logo plate', words: look.plate === 'dark' ? 'Dark' : 'Light' },
+    { label: 'Background', words: background },
+  ];
+}

@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { applyAuditWords, isCurrent, keepsOwnBackground, openingIndustry, startedFromWords, useButtonLabel } from '../migration/src/lib/admin/template-use.js';
+import { APPLY_STEPS, INDUSTRY_ICON, applyAuditWords, applySummary, isCurrent, keepsOwnBackground, openingIndustry, startedFromWords, stepNow, useButtonLabel } from '../migration/src/lib/admin/template-use.js';
 import { applyLookFrom, changesForSave, customised, draftFromClient } from '../migration/src/lib/brand/brand-studio.js';
 import { sectionsOf } from '../migration/src/lib/admin/templates-list.js';
 import { INDUSTRIES } from '../migration/src/lib/schema/industries.js';
@@ -48,6 +48,40 @@ describe('the dialog', () => {
   it('the button reads Use industry template, and Change template once the client has started from one', () => {
     assert.equal(useButtonLabel(null), 'Use industry template');
     assert.equal(useButtonLabel({ templateId: 'tpl-fresh', name: 'Fresh Green', industry: 'Consumer', appliedAt: '' }), 'Change template');
+  });
+});
+
+// Prompt 58, Phase 4 (the 11 Dec design, page 38): "Apply an industry template" in three steps.
+describe('the three steps (Prompt 58)', () => {
+  it('are Choose industry, Choose a look and Review & apply; the step is the first until a look is chosen, the third on the review', () => {
+    assert.deepEqual([...APPLY_STEPS], ['Choose industry', 'Choose a look', 'Review & apply']);
+    assert.equal(stepNow({ chosen: false, reviewing: false }), 1);
+    assert.equal(stepNow({ chosen: true, reviewing: false }), 2);
+    assert.equal(stepNow({ chosen: true, reviewing: true }), 3);
+    assert.equal(stepNow({ chosen: false, reviewing: true }), 1, 'nothing is reviewed until a look is chosen');
+  });
+
+  it('each of the six industries has an icon of its own', () => {
+    assert.deepEqual(Object.keys(INDUSTRY_ICON), [...INDUSTRIES]);
+    assert.equal(new Set(Object.values(INDUSTRY_ICON)).size, 6);
+  });
+
+  it('the review says what will change: the colours, the logo plate and the background', () => {
+    const draft = draftFromClient(CLIENT);
+    assert.deepEqual(applySummary(draft, FRESH, { clientName: 'Acme', replaceBackground: false }), [
+      { label: 'Colours', words: 'Primary #1B6F47, accent #F5C242' },
+      { label: 'Logo plate', words: 'Light' },
+      { label: 'Background', words: "Fresh Green's picture, copied as Acme's own file when you save" },
+    ]);
+  });
+
+  it('a look with no background says the client keeps its own, or loses it when Replace background is on', () => {
+    const draft = draftFromClient(CLIENT);
+    assert.equal(applySummary(draft, PLAIN, { clientName: 'Acme', replaceBackground: false })[2].words, "Acme's own background stays");
+    assert.equal(applySummary(draft, PLAIN, { clientName: 'Acme', replaceBackground: true })[2].words, "Acme's background picture is taken off");
+    assert.equal(applySummary(draft, PLAIN, { clientName: 'Acme', replaceBackground: false })[0].words, 'Primary #1B6F47, accent #F5C242');
+    const bare = draftFromClient({ ...CLIENT, theme: { primary: '#5B3A99', accent: null, assets: {} } });
+    assert.equal(applySummary(bare, template('tpl-n', 'None', 'Consumer', { theme: { primary: '#123456', accent: null, plate: 'dark', assets: { background: null } } }), { clientName: 'Acme', replaceBackground: false }).map((row) => row.words).join(' | '), "Primary #123456, no accent | Dark | None: the page's colours");
   });
 });
 
