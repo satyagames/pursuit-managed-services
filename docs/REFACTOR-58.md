@@ -1,0 +1,307 @@
+# Prompt 58: the second 11 Dec 2026 design set (Templates, the two dialogs, the fields)
+
+Branch `claude/quirky-knuth-mz0p8k`, from `main` at the merge of Prompts 52, 54, 55, 56 and 57 (5ea6f3f). Nothing is pushed to `main`, and no
+pull request is opened here.
+
+This file is the plan (Phase 0). No code has changed: the only commits so far are the design file and this document. The record of each phase
+is added below as it is built, after the owner says to go on.
+
+## 1. The source and how it was read
+
+- `docs/design/PMS-Admin-v4-designs.pdf` is a byte copy of the owner's "PMS Admin - Updated designs_Dec_11_948.pdf" (91 pages). The older sets
+  stay (`docs/design/PMS-Admin-v3-designs.pdf`, 83 pages, Prompt 56; `docs/design/PMS-Admin-v2-designs.pdf`, 44 pages, Prompt 52).
+- Every page was rendered with `pdftoppm -r 100` and looked at; the fields were rendered again at 200 dpi and measured by reading pixels along
+  a line across each one. The PDF's text is Type 3 glyphs with no readable font names and no text layer, so **every word below was read from
+  the pictures and every size and colour was measured from pixels** (sizes are right to about 1 px). Each phase renders its pages again before
+  it is built.
+- **The set draws no open field.** No page shows an open dropdown list, an open calendar or an open time list: every select, date and time
+  field is drawn closed. The only open list in the set is the row menu of page 45 (Guests & QR). So the closed fields are built to the
+  design, and every open state (the list of a select, the calendar, the time list) is **extended from design**, in the language of the page
+  45 menu and of the Today picker the app already has. This is the first open question for the owner (section 10).
+
+## 2. Page map (verified)
+
+Pages 1, 2, 12, 17, 21, 33, 40, 48, 60, 65 and 86 are the title strips between groups.
+
+| PDF pages | Screen | What this prompt does |
+|---|---|---|
+| 3, 5 to 11 | Today (4 is the profile dropdown) | Compare. The date button ("Tue, 8 December 2026", page 3) opens the new calendar |
+| 13 to 16 | Clients, Add and Edit client | Fields: the Industry select of the panel, the two filters ("All industries", "All statuses") |
+| 18 to 20 | Sessions & team, Add session, Add team member | Page 19: "Select date", "Select time", Period (read-only words), Assigned team. Page 20: Team member, Role, Access scope |
+| 22 to 32 | Activities | The SESSION select (page 22: "4 Dec 2026 · Live session"); page 31: Question type. **None of these pages draws "Copy from another client..."** |
+| 34 to 37 | Brand customization | Compare. The head still reads "Reset to standard blue", "Copy brand from another client", "Use industry template" |
+| 38 | **Apply an industry template** | New (Phase 4). Drawn over AT&T's Brand screen |
+| 39 | **Copy activities** dialog, and the button's place | New (Phase 5). Drawn over Domino's Activities; the button shows at the right of the foot, under the Questions card |
+| 41 to 47 | Guests & QR | Fields: "All QR statuses"; the Add and Edit guest panel's Group and Industry. Page 45 is the one open menu of the set |
+| 49 to 59 | Results > Sessions, the Live display | Fields: the Restart dialog's Activity select (page 52) |
+| 61 to 64 | Results > Dashboard | Fields: the eleven filters (page 62); Reporting settings' two selects (page 63) |
+| 66 to 85 | People | Fields: Client, Session ("Select a client first", greyed), Status (pages 66 on); Give access' Client, Session and dates (pages 75, 76, 82) |
+| 87, 90 | **Templates: the overview** | New (Phase 3). 87: nine looks, three industries, no "View all". 90: 21 looks, counts 8, 7, 6, "View all >" on each |
+| 88 | **Templates: Edit** | New (Phase 3) |
+| 89 | **Templates: New template** | New (Phase 3) |
+| 91 | **Templates: one industry** | New (Phase 3). Consumer, eight cards, three to a row |
+
+Where the map differs from the prompt's: the Activities group is pages 22 to 32 and the title strip is 21; Brand's strip is 33; pages 38 and 39
+sit in the Brand group but 39 is drawn over Activities.
+
+## 3. The fields: what the design draws (measured)
+
+All values are from pixels, in design px. "Now" is what the code has (`migration/src/styles/admin/base.css`,
+`migration/src/styles/admin/look-surfaces.css`, `migration/src/styles/admin/tokens.css`).
+
+| Thing | The design | Now | Plan |
+|---|---|---|---|
+| Height, toolbar and filter fields (Clients' filters 15, Guests' status 43, the dashboard's filters 62, Today's date button 3) | 36 | 36 on the dashboard and Setup; 44 for a `.select` elsewhere | 36 (`--adm-control-h`) |
+| Height, People's filter card (66) and the Give access dialog (75, 76) | 40 | 44 | 40 (a new token) |
+| Height, the panels (19, 20, 14, 42), the template editor (88), the copy dialog's client field (39) | 44 | 44 (`--adm-input-h`) | 44, unchanged |
+| Border | 1 px, #DEE6E0 in the panels and on the dashboard; #D9E2DD on People; #C7D2C9 in the template editor; #D5E1DF in the copy dialog | 1 px `--adm-line` (#DEE6E0) | One border, `--adm-line`. The three near shades are the designer's drift between frames (listed in section 9) |
+| Radius | 8 to 10 (the corner reads 8 on the 36 px fields and nearer 10 on the 44 px ones) | 8 (`--adm-radius-sm`) | 8; looked at again beside each page in Phase 6 |
+| Fill | White; a disabled field is #EFF2F0 with #5C6B63 words (page 66, "Select a client first") | White; disabled `--adm-disabled-bg` (#E7EEEA), `--adm-disabled-text` (#52635C) | Keep the tokens (the same look; the text passes 4.5:1) |
+| Words in the field | 14 px on 36 and 40 px fields, 16 px in the 44 px fields; ink #192521 | The same | Unchanged |
+| A placeholder ("Select date", "Select time", "Select an industry") | #52635C, the secondary ink | The option's own colour | `--adm-ink-2` (it passes 4.5:1 on white) |
+| The mark at the right of a select | Two are drawn: a small filled triangle on pages 13 to 47 (frames carried over from the v2 set) and an open chevron on every frame new or redrawn since (38, 39, 62, 66 to 91) | The chevron `--adm-chevron` | The chevron everywhere, 16 px, 12 px from the edge (the newer frames win; section 9) |
+| The mark at the right of a date field | A calendar, 16 px, #52635C (75, 76); page 19 draws "Select date" with the old triangle | The browser's own | The calendar icon everywhere a date is chosen |
+| A leading icon | Page 39's client field (a grid mark before "Avangrid"); Today's date button (a calendar before the words) | None on a select | An optional leading icon on the Select |
+| Focus | Not drawn | 2 px outline and the green glow (`base.css`) | Unchanged, on the field's button |
+| The open list (page 45's menu is the only one drawn) | White, 1 px #DEE6E0, radius 12, a soft shadow, about 193 px wide, rows about 36 px, 14 px semibold words, a hairline before a danger row | `MoreMenu`: radius 8, rows 36, `--adm-shadow`; the Today picker: rows 44, `--adm-shadow-pop` | **Extended from design:** white, 1 px `--adm-line`, radius 8, `--adm-shadow-pop`, 4 px padding, rows 36 px (44 px on a touch pointer), at least the field's width, at most 320 px high and then it scrolls; the chosen row has a check at its right and semibold words; the row under the pointer or the keys has the `--adm-surface-2` wash |
+| The calendar | Not drawn | The browser's own | **Extended from design:** a popover 296 px wide: a head with the month and year ("December 2026") between Previous month and Next month (the 36 px outlined arrows of Today's navigator, page 3); a row of weekday letters (Monday first is not assumed: Sunday first, as the US firm reads a week); a grid of 36 px cells; today has a ring in the primary green, the chosen day is filled with it and written in white, a day outside `min` and `max` is greyed and cannot be chosen; a foot with **Today** and, where the field is optional, **Clear** |
+| The time list | Not drawn | The browser's own | **Extended from design:** the Select's list, 15 minutes a row ("9:30 AM"), opening on the chosen time or 9:00 AM |
+
+## 4. The field inventory
+
+56 fields today: 47 native selects, 7 date inputs, 2 time inputs (`grep -rn '<select\|type="date"\|type="time"' migration/src`). "D" is the
+shared drawer, "M" the shared modal; both are a `<dialog>` whose body scrolls, so the list of a field inside one is placed with fixed
+coordinates measured from the field (as `migration/src/admin/MoreMenu.svelte` does) and is never clipped. Escape inside an open list closes
+the list only (it prevents the dialog's own cancel, as the Today picker does).
+
+| # | Where | Field | Options | Drawn? | Becomes |
+|---|---|---|---|---|---|
+| 1 | Today (`AdminToday.svelte`) | The hidden date input behind the date button | A date | 3 (the button) | DatePicker's calendar, opened by the button; the navigator's rules are unchanged |
+| 2 to 4 | Clients (`AdminClients.svelte`) | The panel's Industry; the list's Industry and Status filters | 6 + a placeholder; 7; 4 | 14, 16; 15 | Select (44; 36, 36) |
+| 5 to 7 | Add and Edit session (`ClientSessions.svelte`, D) | Visit date, Start time, End time | A date; two times | 19 (End time is the owner's addition of Prompt 56) | DatePicker, TimeSelect, TimeSelect (the end list starts after the start; "No end time" is its first row) |
+| 8 | The same | Assigned team | 2 | 19 | Select |
+| 9 to 11 | Add team member (`ClientTeam.svelte`, D) | Person (filtered by the search box above it), Role, Access scope | One per person found; 3; 2, one of them disabled when the client has no session | 20 | Select (a disabled option is supported) |
+| 12 | Activities (`ContentActivities.svelte`) | Session | One per session and "Client template" | 22 | Select (36) |
+| 13 | Activities (`AdminContent.svelte`) | The bridge's Activity | One per activity | No | Select |
+| 14, 15 | The question panel (`QuestionEditor.svelte`, D) | Type, Layout | 7; 2 | 31 (Type) | Select |
+| 16 | The matrix editor (`MatrixEditor.svelte`, D) | A criterion's direction, in each row | 3 | No | Select, by its `aria-label` |
+| 17 | Copy activities (`CopyActivitiesDialog.svelte`) | Copy from client | One per other client | 39 | Select with a leading icon (Phase 5) |
+| 18, 19 | The template editor (`BrandStudio.svelte`) | Industry, Status | 6; 2 | 88, 89 | Select (44) (Phase 3) |
+| 20 to 22 | Guests & QR (`AdminGuests.svelte`) | The QR status filter; the panel's Group (with "New group...") and Industry | 5; one per group; 7 | 43; 42, 44 | Select (the "New group..." row keeps its meaning) |
+| 23 | Results (`AdminResults.svelte`, M) | The Restart dialog's Activity | One per activity | 52 | Select |
+| 24 to 34 | The dashboard (`LeaderDashboard.svelte`) | Period, Fiscal year, From, To, Compare with, Client to compare with, Industry, Region, Facilitator, Activity type, Guest group | 7; by data; two dates; 4; by data | 62 | Select (36) and DatePicker (36) |
+| 35 | Reporting settings (`ReportingSettings.svelte`, M) | Fiscal-year start month (Minimum sample is a number field today; page 63 draws it as a select, kept as Prompt 56 left it) | 12 | 63 | Select |
+| 36 to 38 | People (`AdminPeople.svelte`) | Client, Session ("Select a client first" while no client is chosen), Status | By data; by data; 3 | 66 | Select (40) |
+| 39 to 43 | Give access (`GiveAccess.svelte`, M) | Client, Session, Start date, End date, the optional end date | By data; three dates | 75, 76, 82 | Select and DatePicker (40) |
+| 44 to 46 | History of changes (`AuditReview.svelte`, M) | What was done, From, To | 9; two dates | No | Select and DatePicker |
+| 47, 48 | The matrix chart (`charts/MatrixChart.svelte`) | Sort by, Show | 4; by data | No | Select (36) |
+| 49 to 54 | Setup's Sessions card (`setup/SessionsCard.svelte`) | Client, Stage, Order, Pick, Years, "or before" | By data; 5; 2; 3; 3 (numbers); a date | No frames for Setup | Select and DatePicker (36). A number value stays a number |
+
+Left as they are, restyled to the same closed field: the dashboard's month field (`type="month"`, shown only for the "Month" span: the
+browser's own month chooser, which the design does not draw) and its Minimum sample number field. No list is too long for the Select: the
+longest are the clients and the people, and the list scrolls and takes type-ahead.
+
+## 5. The three components (Phase 1)
+
+New files in `migration/src/admin/ui/` (Select, DatePicker, TimeSelect, and one shared popover placer), with their rules as plain JS in
+`migration/src/lib/admin/` (a month's grid, a date's words, the list of times, type-ahead). The admin page and Setup import them; the
+participant page does not (`npm run test:bundle` holds that).
+
+- **Select.** A button with `role="combobox"`, `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls` and `aria-activedescendant`; the
+  list is `role="listbox"` with `role="option"` rows and `aria-selected`. A `<label for>` names it, or `aria-label`; `aria-describedby`,
+  `aria-invalid`, `aria-required` and `disabled` pass through. `value` binds like a native select's and `onchange` fires once per choice.
+  Keys: Down, Up, Home, End, typing a letter (the type-ahead rule the Today picker already has, `listboxMove` and `typeAheadIndex` in
+  `migration/src/lib/admin/today-sessions.js`), Enter or Space to choose, Escape to close without choosing, Tab to choose and move on (as a
+  native select does). A press outside closes it. An option may be disabled; a placeholder shows while the value is empty.
+- **DatePicker.** A button showing "Select date" or the date as the design writes it ("10 Dec 2026"), with the calendar icon; it opens a
+  `role="dialog"` popover holding a `role="grid"` of days. Keys: the arrows move a day or a week, PageUp and PageDown a month, Shift with
+  them a year, Home and End the week's ends, Enter chooses, Escape closes. The value is `yyyy-mm-dd`. Every date is built at noon UTC, the
+  rule of `migration/src/lib/admin/today-day.js`, so no time zone moves a day. `min` and `max` grey the days outside them. Today's navigator
+  uses the calendar alone (its own button stays the trigger).
+- **TimeSelect.** The Select with a list of times, 15 minutes apart, written "9:30 AM"; the value is `HH:MM`. A stored time that is not on a
+  quarter hour (an older session at 9:20) is shown as a row of its own, so opening the panel never changes it. The design draws a select,
+  not a typing field, so a time is chosen, not typed; type-ahead finds "2" for 2:00 PM. The end-after-start rule stays where it is
+  (`migration/src/lib/admin/session-plan.js` and the data layer's own check).
+- All three are in the styleguide (`migration/src/dev/AdminStyleguide.svelte`), closed and open.
+
+## 6. Copy activities: how it works now, and what changes (decisions 2 and 3)
+
+**Now** (`migration/src/admin/CopyActivitiesDialog.svelte`, `migration/src/lib/data/content-copy.js`, `migration/src/lib/admin/admin-content.js`):
+
+- The button "Copy from another client..." shows at the right of the Activities foot **only while the Session picker is on "Client template"**.
+  While a session is chosen, that place holds "Save to client template".
+- The dialog lists the other clients that have a **template** (activities no session owns), reads the chosen client's template with its
+  questions and options (one batch), and shows a tick list and the counts.
+- A copy lands in the **target client's template**, after its last activity, switched off, with ids derived from the source's
+  (`copyIdFor`). An activity is **skipped** when the target's template already has one of that title (the key is the title with its spaces
+  collapsed, trimmed and lower-cased: `titleKey`), or one copied from the same source before. No session is touched, live or not.
+- Each activity is written options first, then questions, then the activity; one that fails is removed again; two failures in a row, or
+  Stop, end the run; "Run it again" writes only what is missing. No audit line is written.
+- Access: the data layer's write guard asks `content.edit` for every row; an archived client refuses.
+
+**After:**
+
+| | Now | After |
+|---|---|---|
+| The button | In the "Client template" view only | In every view, at the right of the foot where page 39 draws it; in a session's view "Save to client template" stays to its left |
+| The source | The source client's template | The source client's **latest session's** activities: the session with the latest date and start time among the source's sessions (its confidence check is left out, as now). One read of the source's sessions and activities, then one of their questions and options: two batches for a source, as now plus the sessions |
+| The target | The client's template | The **session chosen in the picker**: the copies carry its id and it lists them last |
+| An activity the target has | Skipped | **Updated**, after the Review step. The match is the same title key. The target activity keeps its id, its place, its name and its live switch; its questions and options are replaced by the source's, and its description follows the source's |
+| A Live session | Not touched (the copy went to the template) | The dialog says in words that a live session cannot receive a copy, and Copy is disabled |
+| An Ended session | Not touched | Refused in words: the screen already refuses "Copy the client template" and "Add confidence check" for an ended session, and a copy is the same kind of change (not loosened) |
+| A client with no session | Copies into its template | "Plan a session on Sessions & team first": no copy (see question 2 in section 10) |
+| Audit | None | One line per copy, action `content` (a new word of the audit list's text column, as `template` was in Prompt 54: no new column and no new version): the source client, the target session, and how many were added, updated, failed and not attempted |
+
+**How an update is written**, so that nothing half-made is ever on show: the new options, then the new questions (ids derived from the
+source's and the session's, so a second run writes over the first), then the activity's own row with its new list of questions (the moment
+the change shows), then the old questions and options are deleted. A failure before the activity's row leaves the activity as it was and
+removes what was written; when the new ids are the ones already in use (the activity was copied from this source before), the content read
+for the Review step is written back. The run stays paced (`runPaced`), stoppable between activities, and "Run it again" completes what is
+missing.
+
+**The plan** (a pure function beside `planCopy`, with tests first): for each chosen activity, **added** or **updated**; for an update, the
+questions and options it has now and will have, so the Review step can say "5 questions, 20 options replace 4 questions, 16 options" and
+warn where answers exist. The counts are the ones the first step shows ("5 questions · 20 options"), counted the same way in both.
+
+**The tests that change, and why** (decisions 2 and 3; nothing else about them is loosened): in `scripts/test-admin-content.js` "copying
+again does nothing; skipping is by title" and "a copy made for the live client lands in its template"; in
+`scripts/test-session-activities.js` "Copy activities (client to client) lands in the target's template, also while the target is live";
+in `scripts/migration-tests/admin-content.spec.ts` and `scripts/migration-tests/admin-content-sharepoint.spec.ts` the two copy journeys
+each (the request counts are counted again and amended, with the reason). `scripts/test-local-site.js` copies the Template client's
+activities to a new client through the data layer, into its template: that call (`copyActivities` with no session) keeps working as it does,
+because Setup and Go live use it.
+
+## 7. The gap list
+
+### 7.1 Templates (pages 87 to 91; Phase 3)
+
+| The design | Now (`AdminTemplates.svelte`, `BrandStudio.svelte` in template mode) | Plan |
+|---|---|---|
+| Title "Templates"; "Create and manage reusable looks for your projects, organized by industry." | "Looks a client's brand can start from, by industry. ..." | The design's words |
+| An info panel at the right of the head: "Available in Brand customization" / "Applying a template copies its look to the project. Later template edits don't change existing projects." | Part of the description | Build |
+| "Search templates" and "9 templates across 3 industries" | Neither | Build: the search matches a look's name and its industry; the count follows it ("2 templates across 1 industry") |
+| One section per industry: the name, a count badge, "View all >" when it has more than three, "+ Add template" (outlined) | The name; a dashed "Add option" card at the end of the grid | Build. All six industries are listed, an empty one with "No templates yet" and its Add template (pages 87 and 90 draw three industries because their sample has three) |
+| The first three looks of each industry | All of them, wrapping | The first three, in their saved order; the rest behind View all |
+| A card: a picture band (about 3.9:1), the name, "Edit >", a "..." button | A 16:9 picture and a strip of the three tones; the whole picture is the Edit button; a "..." menu | The band is `TemplateThumb` at the design's shape, still the look's own background and scene; "Edit" is a link by name; the menu keeps Move up, Move down, Hide or Show, Duplicate, Delete. A hidden look keeps its "Hidden" chip beside the name (not drawn; without it nothing says which looks are hidden) |
+| One industry's page (91): "< Back to templates", the name, "Browse and manage reusable looks for Consumer projects.", "Search Consumer templates", "8 templates", Add template, every card three to a row | None | Build, at `#templates/industry/<slug>` (the slug is the industry's name in lower case with dashes); `#templates/<id>` and `#templates/new?industry=` stay |
+| The editor (88): breadcrumb, "Edit Bold Retail", the lead, three cards (Template details, Brand styling, Participant preview), the bar | One card of fields and tabs, the preview beside it, the bar | Build the three cards from the same parts (`BrandColours.svelte`, `AssetUploader.svelte`, `BrandPreviewPanel.svelte`), so the client's Brand screen is not touched and its pinned markup (`scripts/brand-studio-markup.html`) does not change |
+| Background image (optional): a dashed box, "No image uploaded. The background uses the template colours.", "1536 × 2048 px · 3:4 portrait", "PNG, JPEG or WebP · Up to 350 KB", "Upload picture..." | The Brand screen's asset row | The design's box and words (the sizes are the ones the code already enforces for a template's picture; checked in Phase 3) |
+| The preview's caption "iPhone · 390 × 844 px / Welcome / #B4232C" | "iPhone · 390 × 844 px · Welcome · (colour). The real screen with sample content." | The design's caption in the template editor |
+| The bar: "No changes to save", "Revert to saved", "Save template"; a new one: "Enter a template name to continue.", "Cancel", "Create template" | "No changes to save", "Revert to saved", "Save template" for both | The design's. Create template is disabled until there is a name and no blocking contrast failure |
+| Contrast checks | In the Appearance tab | They stay in the Appearance tab (the design's tab is not drawn open); the bar says the first failure, as now |
+
+Kept from Prompt 54, each with its test: Save blocked while a contrast check fails (the accent's never blocks); the picture stored as the
+template's own file; an audit line for every change; a starter look asks twice before it is deleted; the unsaved-changes guard. One fault found
+while reading is fixed here, with a test first: the browser's Back button from an edited template drops the edits without asking
+(`AdminTemplates.svelte` follows the address without the guard).
+
+### 7.2 Apply an industry template (page 38; Phase 4)
+
+| The design | Now (`UseTemplateDialog.svelte`) | Plan |
+|---|---|---|
+| A wide dialog (about 1,040 px) in two panels | One 670 px modal | Build; under about 900 px the left panel becomes a strip above |
+| Left: an icon, "Apply an industry template", steps 1 Choose industry, 2 Choose a look, 3 Review & apply, and "What this does": "Fills AT&T's colours, logo plate and background from a proven industry look. You can still customize everything later." | The title "Use an industry template" and a lead | Build. The steps are a list with the current one marked (`aria-current="step"`) |
+| Right: "Choose an industry template for AT&T" and its lead | The lead | The design's words |
+| **Industry**: six cards with an icon each, the chosen one with a check | Six chips | Radio cards (one `radiogroup`); six new icons, each with its meaning in `migration/src/admin/icon-meanings.js`. Opens on the client's industry; every role that may apply sees all six (as now) |
+| **Choose a look**: picture cards with a radio and the name; "Current" on the one the client started from | Cards with a "Current" chip | Radio cards, three to a row, wrapping (an industry has up to eight today; no sideways scroll, which `scripts/migration-tests/template-sectors.spec.ts` holds) |
+| Cancel and "Use this template →" | Cancel and "Use this look" | The design's |
+| Step 3 is not drawn | The preview, the contrast line and the Replace background switch sit under the cards | **Extended from design:** the same dialog, "Review & apply": the chosen look on the real welcome screen with the client's logo and words, the contrast result, what will change (colours, logo plate, background), the "Replace background" switch (off by default), **Back** and **Apply template** |
+
+Kept: applying fills the draft only, and nothing is saved until Save brand; the background becomes the client's own file at that save; the
+"Started from" line; the audit line.
+
+### 7.3 Copy activities (page 39; Phase 5)
+
+Built as section 6 says, in three steps as page 39 draws them: a head with an icon, the title **"Copy activities from another client"**
+(the page writes "Copy brand from another client": a slip of the design, section 9) and the lead; the step bar; "Copy from client";
+"Select activities to copy" with "5 of 5 selected", "Search activities...", the Select all row with its count, and a row per activity (a
+checkbox, the name, "5 questions · 20 options", the chip "Already in Domino's"); the Copy summary panel (activities, questions, options, the
+note, "View details"); Cancel and "Review & copy →". Then Review (extended from design: added or updated per activity, what changes, a warning
+where questions are replaced) with Back and Copy; then Copy (progress, Stop, the outcome in words: copied, updated, failed, not attempted, and
+Close), as the dialog does now.
+
+**The button's place.** Page 39 shows "Copy from another client..." at the right end of the foot under the two cards, level with
+"Participant look: Custom" and "Open brand →" at its left. That is the place the code's foot tools already have. Pages 22 to 32 (frames
+carried over from the v2 set) draw the foot without it. Plan: the button is always there for a role that may edit content and a client that
+is not archived (disabled, with its reason, as now).
+
+### 7.4 Compare only
+
+Today, Clients, Sessions & team, Brand, Guests & QR, Results and People were built from these frames in Prompts 52 and 56; the contact sheets
+show no new difference beyond the fields. Each page is put beside the build in Phase 6 and any real difference is fixed or listed.
+
+## 8. Words that change
+
+| Where | Now | After |
+|---|---|---|
+| Templates, the lead | "Looks a client's brand can start from, by industry. A look is copied into a client when it is used; changing one here never changes a client." | "Create and manage reusable looks for your projects, organized by industry." and the info panel's two lines |
+| Templates, the add button | "Add option" | "Add template" |
+| Templates, an empty industry | "No options yet" | "No templates yet" (not drawn) |
+| The editor's title | The look's name | "Edit Bold Retail" |
+| The editor's lead | "A look a client's brand can start from: ..." | "Define a reusable look with colours, a logo plate and an optional background. Templates don't store client names, logos or copy." |
+| The Status help | "Active is offered when a look is chosen for a client. ..." | "Active templates can be selected in Brand customization. Hidden templates stay in the library. Projects that already use this look keep it either way." |
+| The delete dialog's point | "Clients that already used this look keep it." | "Projects that already use this look keep it." (not drawn; changed so the tab says one word throughout) |
+| The apply dialog | "Use an industry template", "Use this look" | "Apply an industry template", "Choose an industry template for AT&T", "Use this template", "Apply template" |
+| The copy dialog | "Copy activities to Domino's", "Copy from", "Copy 2 activities" | "Copy activities from another client", "Copy from client", "Review & copy", "Copy" |
+| The copy's outcome | "Copied 2 activities to Domino's. They are not live yet." | "Added 2 and updated 3 activities in the 12 Dec 2026 session." (an added activity is still not live; an updated one keeps its switch) |
+| A date field with no date | The browser's "mm/dd/yyyy" | "Select date"; a chosen date reads "10 Dec 2026" |
+| A time field | The browser's "--:-- --" | "Select time"; "9:30 AM" |
+
+The Brand screen's button stays "Use industry template" (pages 34 to 37) and its own dialog "Copy brand from another client" is not touched.
+
+## 9. Where the build will differ from the design, and why
+
+1. Every open list, the calendar and the time list: not drawn (section 1).
+2. Step 3 of the apply dialog and steps 2 and 3 of the copy dialog: not drawn.
+3. Page 39's title "Copy brand from another client" is built as "Copy activities from another client" (the owner's decision 6).
+4. One border colour and one mark for every select, where the frames drift between four greys and two marks (section 3).
+5. A hidden look's "Hidden" chip on its card; all six industries on the overview.
+6. Contrast, expected (each is measured and listed in Phase 6): the placeholder and disabled words use the passing secondary ink; the count
+   badge and "Current" chip use the chip tokens that already pass.
+
+## 10. Open questions for the owner
+
+1. **Open lists and the calendar are not in the design.** Section 3 says how I will draw them. If the designer has frames for them, send
+   them before Phase 1; otherwise I build as described.
+2. **"Client template" as a place to copy to.** The Session picker's last choice is the client's template (what each new session starts
+   with), and today that is the only place a copy can go. The decision says a copy goes to the selected session and a client with no
+   session cannot receive one. Read strictly, the template can no longer be filled from another client. I recommend keeping it: when the
+   picker is on "Client template", the same dialog copies into the template with the same added and updated rules. Say if you want it
+   refused there instead.
+3. **A source client with no session.** I recommend it is still offered, with its template as the source and a line saying so; the strict
+   reading leaves it out of the list.
+4. **"Latest session" of the source:** the one with the latest date and start time, whatever its stage (so a session planned for next week
+   wins over last week's ended one). Say if you mean the latest that has ended or is live.
+5. **An Ended session as the target:** refused, as section 6 says. Confirm.
+6. **"Use this template →" then "Apply template".** With a third step, the first screen's button moves on to Review, and Review's button
+   applies. Confirm, or say that "Use this template" should apply at once and step 3 only confirms what was done.
+7. **"Project" for "client"** on the Templates tab: I change every sentence of the tab and its editor, drawn or not, and nothing outside
+   it. Confirm.
+8. **The bundle.** The admin page has 5,874 B of room. My estimate for the whole prompt is 12 to 18 kB gzip on the admin page (the three
+   field components about 7, the Templates pages and the two dialogs about 8, less what they replace), so the budget would go to about
+   875,000 B; each phase measures, and the `PHASE_58` entry will hold the real figure and the reasons.
+
+## 11. Phases, and the tests written first
+
+| Phase | Tests first (each shown failing before the code) |
+|---|---|
+| 1 | Node: a month's grid (a leap February, a 31-day month, the weeks of a month that starts on a Saturday), a date's words, noon UTC under three time zones, `min` and `max`, the time list and an off-step time, type-ahead. Browser (the styleguide): each component's keys, ARIA, value round trip, a list inside a drawer and a modal (not clipped; Escape closes the list only), axe on each open state |
+| 2 | One helper for the specs (choose an option by label or value, pick a date, pick a time), then each spec that drives a native field moved to it with its assertions unchanged: about 35 `selectOption` calls and 20 date or time fills in 20 files. New: Today's button opens the calendar and the navigator still opens on today; Add session by keyboard alone; the People filters; axe |
+| 3 | Node: the first three, View all above three, the counts and the search, the industry address both ways. Browser: the overview, the industry page, the menu's five actions, New template's disabled button and its line, the editor's fields and bar states, Back with unsaved changes, keyboard, axe |
+| 4 | Node: the steps' rules. Browser: the three steps, the choice and "Current", six industries for a Producer, focus on open, on each step and on close, Escape, axe, no sideways scroll at 1280 and 768 |
+| 5 | Node: the plan (added, updated, counts), the live and ended refusals, the paced write on the mocked SharePoint with a stop and a second run, an update that fails half way leaves the activity as it was, the audit line, who may copy. Browser: the three steps, keyboard, axe, the request counts |
+| 6 | The side-by-side pictures in a compare folder under `docs/design/`, the full run of section 12, the documents |
+
+## 12. Baseline (before any code; this machine, Node 22.23)
+
+| Check | Result |
+|---|---|
+| `npm test` | 2,910 tests in 794 files: 2,909 pass, 1 skipped, 0 fail |
+| `npm run check:svelte` | 605 files, 0 errors, 0 warnings |
+| `npm run docs:check` | Passes; 37 unused exports, each listed with why |
+| `npm run test:bundle` | 74 pass. Participant 195,220 B; admin 854,126 B of 860,000 B (5,874 B of room); Setup 935,075 B (no budget) |
+| `npm run test:a11y` | Chromium: still running when this was committed; the result is added in the next commit |
+
+This machine has Chromium only (WebKit and Firefox are not installed), and the project's Playwright asks for a Chromium build this machine
+does not have; the installed one is used through a link made outside the repository. Browser checks here are Chromium; WebKit is for the
+owner's machine or CI.
