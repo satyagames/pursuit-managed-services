@@ -305,3 +305,65 @@ The Brand screen's button stays "Use industry template" (pages 34 to 37) and its
 This machine has Chromium only (WebKit and Firefox are not installed), and the project's Playwright asks for a Chromium build this machine
 does not have; the installed one is used through a link made outside the repository. Browser checks here are Chromium; WebKit is for the
 owner's machine or CI.
+
+## 13. The owner's answer (13 Dec 2026)
+
+The owner read the plan and said to go on, without changing any of the eight recommendations of section 10. They stand: the open lists and
+the calendar as section 3 describes them; "Client template" stays a place a copy can go; a source client with no session offers its template;
+"latest session" is the latest date and start time; an Ended session is refused; "Use this template" moves to Review and "Apply template"
+applies; "project" on the Templates tab and its editor only; the budget is raised by what each phase measures.
+
+## 14. Phase 1: the three fields (done, 13 Dec 2026)
+
+**What was built.** Nothing on the admin page or Setup uses them yet (that is Phase 2); they are in the dev styleguide.
+
+| File | What it is |
+|---|---|
+| `migration/src/admin/ui/FieldButton.svelte` | The closed field: white, a 1 px `--adm-line` edge, 8 px corners, 36, 40 or 44 px high, the words at the left (the secondary ink while a placeholder), a mark at the right, an optional icon first |
+| `migration/src/admin/ui/Select.svelte` | The dropdown: a combobox button that owns a listbox. The chosen row is semibold, in the primary green, with a check; a row may be off |
+| `migration/src/admin/ui/DatePicker.svelte` | The date field and its calendar: one month as a grid, Sunday first, today ringed, the chosen day filled, **Today** and (for an optional date) **Clear** |
+| `migration/src/admin/ui/TimeSelect.svelte` | The Select with times a quarter of an hour apart; `after` for an end after its start, `none` for a "No end time" row |
+| `migration/src/admin/ui/floating.ts` | Holds an open list or calendar to its field, fixed to the window, and follows it when anything scrolls |
+| `migration/src/lib/admin/field-dates.js`, `migration/src/lib/admin/field-times.js`, `migration/src/lib/admin/listbox.js`, `migration/src/lib/admin/popover-place.js` | The rules, as plain JS: a month's weeks, a day's words, the calendar's keys and limits; the list of times; a list's keys and type-ahead (moved out of `migration/src/lib/admin/today-sessions.js`, which passes them on under the same names); where a popover opens |
+| `migration/src/styles/admin/tokens.css` | One new token, `--adm-field-h` (40 px) |
+
+**Keys.** Select: Down, Up (a row that is off is stepped over), Home, End, PageUp, PageDown, typing the start of a row's words, Enter or
+Space to choose, Tab to choose and move on, Escape to close and change nothing. DatePicker: the arrows a day or a week, Home and End the
+week's ends, PageUp and PageDown a month (a year with Shift), Enter or Space to choose, Escape to close. Escape closes the list or the
+calendar alone: the drawer or dialog around it stays open, and a second Escape closes that.
+
+**Names.** A `<label for>` names a field, as it names a native one. The date field's button says its name and its date together ("Session
+date, 10 Dec 2026"), because a button named by a label would otherwise not say its value. A label that wraps its field is safe too: the
+field's own words are left out of the name, and a press inside the open list never reaches the label.
+
+**Tests, each seen failing first.**
+
+| Suite | Before the code | After |
+|---|---|---|
+| `scripts/test-field-rules.js` (in `npm test`) | Could not load the rule modules | 26 pass: the grids (a leap February, 31 days, a month that starts on a Saturday), the words, noon UTC under four time zones, the limits, the times, the list's keys, the placement |
+| `scripts/styleguide-tests/fields.spec.ts` (`npm run test:styleguide`) | 6 of 6 fail: no fields on the styleguide | 6 pass: roles and names, every key, the value in and out, `min` and `max`, inside a drawer and a dialog (never cut, Escape closes the list alone, the list follows its field when the body scrolls), the three heights, 44 px rows and days under a finger, and nothing for axe closed and on each open state |
+
+**The full run.**
+
+| Check | Result |
+|---|---|
+| `npm test` | 2,936 tests: 2,935 pass, 1 skipped, 0 fail (26 more than the baseline) |
+| `npm run check:svelte` | 614 files, 0 errors, 0 warnings |
+| `npm run docs:check` | Passes |
+| `npm run test:bundle` | Passes. Participant 195,220 B (unchanged); admin 854,182 B of 860,000 B (56 B more: the token and the moved list rules; the fields arrive with Phase 2); Setup 935,098 B |
+| `npm run test:styleguide` | 12 of 14 pass. The two that fail are in `scripts/styleguide-tests/styleguide.spec.ts` and fail the same way on the tree before this phase: sideways scroll at 390 px wide, and the count of Setup's sample headings. Neither is touched here |
+
+**Two tests changed, neither loosened.** `scripts/test-package-scripts.js` pins the list of files `npm test` runs: the new suite is named
+in it (`ADDED_58`), as each earlier prompt named its own. `scripts/tests.manifest.json` gained the same file.
+
+**Differences from the plan.**
+
+- The styleguide holds every control it can measure to the participant page's 44 px, and a closed disclosure is still measured. The 36 and
+  40 px samples are therefore drawn only while their disclosure is open.
+- Typing in a closed Select opens it and moves to the row (a native select changes its value without opening). Nothing is chosen until
+  Enter, Tab or a press, so a stray key never changes a saved value.
+- Type-ahead looks on from the row the list is on, so "2" from 9:30 AM finds 2:00 PM, not 2:00 AM.
+- The calendar is 298 px wide (seven 36 px days, 2 px between, 16 px at each side, the 1 px edge), not the 296 px of section 3.
+
+**For Phase 2 to watch.** The fields take the page's tokens and write no colour of their own (the palette lint holds that). The admin's
+global rules for a button (its minimum height, its ring) have not met them yet; Phase 2 checks each of the 56 places beside its design page.

@@ -171,6 +171,7 @@
   /* Prompt 52: the design's controls and surfaces. */
   --adm-control-h: 36px; /* a button, a select in a toolbar */
   --adm-input-h: 44px; /* a field in a drawer */
+  --adm-field-h: 40px; /* a field in People's filter card and the Give access dialog (Prompt 58; design pages 66, 75 and 76) */
   --adm-segment-h: 34px; /* a segmented control */
   --adm-chip-h: 24px;
   --adm-drawer-w: 490px;

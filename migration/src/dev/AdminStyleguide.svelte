@@ -13,6 +13,9 @@
   import Drawer from '../admin/ui/Drawer.svelte';
   import Modal from '../admin/ui/Modal.svelte';
   import Toast from '../admin/ui/Toast.svelte';
+  import Select from '../admin/ui/Select.svelte';
+  import DatePicker from '../admin/ui/DatePicker.svelte';
+  import TimeSelect from '../admin/ui/TimeSelect.svelte';
 
   const declared = new Map([...tokensCss.matchAll(/--([a-z0-9-]+):\s*([^;]+);/gi)].map((match) => [match[1], match[2].trim()]));
   /** A token's solid colour, following var() chains; null when it is not one. */
@@ -47,6 +50,23 @@
   let drawerOpen = $state(false);
   let modalOpen = $state(false);
   let toastShown = $state(false);
+  // (Prompt 58) The admin's own fields: a Select, a DatePicker and a TimeSelect, on the page, in a drawer and in a dialog.
+  const industries = [
+    { value: 'consumer', label: 'Consumer' }, { value: 'energy', label: 'Energy' }, { value: 'financial', label: 'Financial services' },
+    { value: 'government', label: 'Government', disabled: true }, { value: 'health', label: 'Health care' }, { value: 'technology', label: 'Technology' },
+  ];
+  const fieldSizes = [36, 40, 44] as const;
+  let industry = $state('');
+  let day = $state('2026-12-10');
+  let startTime = $state('');
+  let endTime = $state('');
+  let oddTime = $state('09:20');
+  let sizesShown = $state(false);
+  let fieldsIn = $state<'' | 'drawer' | 'modal'>('');
+  let inIndustry = $state('');
+  let inDay = $state('');
+  let inTime = $state('');
+  const filler = ['Session and team', 'Activities', 'Brand', 'Guests & QR', 'Results', 'Reports', 'History of changes', 'Access'];
   const icons = Object.entries(PATHS).map(([name, d]) => ({ name, d, meaning: (MEANING as Record<string, string>)[name] ?? '' }));
   const series = [
     { name: 'Before', share: 0.42, colour: 'var(--adm-grad-graph-1)' },
@@ -160,6 +180,54 @@
     </Modal>
   {/if}
   {#if toastShown}<Toast message="Participant link copied" detail="Ready to paste and share with guests." kind="success" />{/if}
+
+  <div id="sg-fields">
+    <h3>Fields: Select, DatePicker and TimeSelect (admin/ui, Prompt 58)</h3>
+    <p class="sg-adm__note">The closed field is the design's (pages 13 to 20, 39, 62, 66, 75, 76, 88); the open list, the calendar and the times are extended from it.</p>
+    <div class="sg-adm__fields">
+      <div><label class="sg-adm__label" for="sg-select">Industry</label><Select id="sg-select" bind:value={industry} options={industries} placeholder="Select an industry" /><output id="sg-select-out">{industry}</output></div>
+      <div><label class="sg-adm__label" for="sg-select-off">Session</label><Select id="sg-select-off" value="" options={[]} placeholder="Select a client first" disabled /></div>
+      <div><label class="sg-adm__label" for="sg-date">Session date</label><DatePicker id="sg-date" bind:value={day} min="2026-12-05" max="2027-01-20" clearable /><output id="sg-date-out">{day}</output></div>
+      <div><label class="sg-adm__label" for="sg-time-start">Start time</label><TimeSelect id="sg-time-start" bind:value={startTime} /><output id="sg-time-start-out">{startTime}</output></div>
+      <div><label class="sg-adm__label" for="sg-time-end">End time</label><TimeSelect id="sg-time-end" bind:value={endTime} after={startTime} none="No end time" /><output id="sg-time-end-out">{endTime}</output></div>
+      <div><label class="sg-adm__label" for="sg-time-odd">A stored time off the quarter hour</label><TimeSelect id="sg-time-odd" bind:value={oddTime} /></div>
+    </div>
+    <!-- Drawn only while open: the styleguide's own check holds every control it can measure to the participant page's 44 px. -->
+    <details id="sg-field-sizes" ontoggle={(event) => (sizesShown = event.currentTarget.open)}>
+      <summary>The three heights: 36 px in a toolbar, 40 px in People's filter card, 44 px in a panel</summary>
+      {#if sizesShown}
+        <div class="sg-adm__row">
+          {#each fieldSizes as px (px)}
+            <Select id={`sg-size-${px}`} label={`A ${px} px select`} value="energy" options={industries} size={px} wide={false} />
+            <DatePicker id={`sg-size-date-${px}`} label={`A ${px} px date`} value="2026-12-10" size={px} wide={false} />
+          {/each}
+        </div>
+      {/if}
+    </details>
+    <div class="sg-adm__row">
+      <button class="sg-adm__btn" type="button" onclick={() => (fieldsIn = 'drawer')}>Open a drawer with fields</button>
+      <button class="sg-adm__btn" type="button" onclick={() => (fieldsIn = 'modal')}>Open a dialog with fields</button>
+    </div>
+    {#snippet fieldsInside(where: string)}
+      {#each filler as line (line)}<p>{line}</p>{/each}
+      <div class="sg-adm__fields sg-adm__fields--one">
+        <div><label class="sg-adm__label" for={`sg-${where}-select`}>Industry</label><Select id={`sg-${where}-select`} bind:value={inIndustry} options={industries} placeholder="Select an industry" /></div>
+        <div><label class="sg-adm__label" for={`sg-${where}-date`}>Session date</label><DatePicker id={`sg-${where}-date`} bind:value={inDay} /></div>
+        <div><label class="sg-adm__label" for={`sg-${where}-time`}>Start time</label><TimeSelect id={`sg-${where}-time`} bind:value={inTime} /></div>
+      </div>
+    {/snippet}
+    {#if fieldsIn === 'drawer'}
+      <Drawer eyebrow="Styleguide" title="Fields in a drawer" lead="The list, the calendar and the times open over the drawer's edge." onClose={() => (fieldsIn = '')}>
+        {@render fieldsInside('drawer')}
+        {#snippet footer()}<button class="sg-adm__btn" type="button" onclick={() => (fieldsIn = '')}>Close</button>{/snippet}
+      </Drawer>
+    {:else if fieldsIn === 'modal'}
+      <Modal eyebrow="Styleguide" title="Fields in a dialog" lead="The list, the calendar and the times open over the dialog's edge." onClose={() => (fieldsIn = '')}>
+        {@render fieldsInside('modal')}
+        {#snippet actions()}<button class="sg-adm__btn" type="button" onclick={() => (fieldsIn = '')}>Close</button>{/snippet}
+      </Modal>
+    {/if}
+  </div>
 
   <h3>A screen's read: AsyncPanel's four faces (lib/admin/loader.svelte.ts)</h3>
   {#each faces as face (face.name)}
@@ -416,4 +484,29 @@
     margin: 0 0 0.5rem;
     font-family: 'Open Sans', sans-serif;
   }
+
+  .sg-adm__fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 1rem;
+    margin: 0.75rem 0;
+  }
+
+  .sg-adm__fields--one { grid-template-columns: 1fr; }
+
+  .sg-adm__label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .sg-adm__fields output {
+    display: block;
+    min-height: 1.25rem;
+    color: var(--adm-ink-2);
+    font-size: 0.8125rem;
+  }
+
+  #sg-field-sizes { margin: 0.75rem 0; }
 </style>

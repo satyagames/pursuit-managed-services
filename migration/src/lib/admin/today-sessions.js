@@ -179,27 +179,5 @@ export function linkPick(input) {
     : { pick: fallback, notice: nb(`${client.name} has no session on ${dayWords(params.date) || params.date}.`) };
 }
 
-/** The option a key moves to in an open list of `count` (arrows stop at the ends; Home, End); null for any other key or an empty list. */
-export function listboxMove(key, index, count) {
-  if (count < 1) return null;
-  if (key === 'ArrowDown') return Math.min(index + 1, count - 1);
-  if (key === 'ArrowUp') return Math.max(index - 1, 0);
-  if (key === 'Home') return 0;
-  if (key === 'End') return count - 1;
-  return null;
-}
-
-/**
- * Type-ahead: the next entry whose words start with `typed` (case ignored), wrapping; one letter looks from after `from` (so pressing it again
- * moves on), more letters from `from` itself. -1 when none does.
- * @param {string[]} labels @param {string} typed @param {number} from
- */
-export function typeAheadIndex(labels, typed, from) {
-  const query = typed.toLowerCase();
-  const start = query.length === 1 ? from + 1 : Math.max(from, 0);
-  for (let step = 0; step < labels.length; step += 1) {
-    const at = (start + step + labels.length) % labels.length;
-    if (labels[at].toLowerCase().startsWith(query)) return at;
-  }
-  return -1;
-}
+// (Prompt 58: the keys of a list are listbox.js's, which the Select of admin/ui/ shares; the names stay here for the Today picker.)
+export { listboxMove, typeAheadIndex } from './listbox.js';

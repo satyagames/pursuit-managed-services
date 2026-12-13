@@ -44,6 +44,7 @@
       "scripts/test-admin-defaults.js",
       "scripts/test-today-view.js",
       "scripts/test-today-day.js",
+      "scripts/test-field-rules.js",
       "scripts/test-clients-list.js",
       "scripts/test-session-end.js",
       "scripts/test-team-access.js",
