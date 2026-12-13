@@ -300,7 +300,7 @@ The Brand screen's button stays "Use industry template" (pages 34 to 37) and its
 | `npm run check:svelte` | 605 files, 0 errors, 0 warnings |
 | `npm run docs:check` | Passes; 37 unused exports, each listed with why |
 | `npm run test:bundle` | 74 pass. Participant 195,220 B; admin 854,126 B of 860,000 B (5,874 B of room); Setup 935,075 B (no budget) |
-| `npm run test:a11y` | Chromium: still running when this was committed; the result is added in the next commit |
+| `npm run test:a11y` | Chromium: 123 of 123 pass (its specs, run with `--project chromium`) |
 
 This machine has Chromium only (WebKit and Firefox are not installed), and the project's Playwright asks for a Chromium build this machine
 does not have; the installed one is used through a link made outside the repository. Browser checks here are Chromium; WebKit is for the
