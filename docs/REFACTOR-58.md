@@ -94,8 +94,8 @@ the list only (it prevents the dialog's own cancel, as the Today picker does).
 | 36 to 38 | People (`AdminPeople.svelte`) | Client, Session ("Select a client first" while no client is chosen), Status | By data; by data; 3 | 66 | Select (40) |
 | 39 to 43 | Give access (`GiveAccess.svelte`, M) | Client, Session, Start date, End date, the optional end date | By data; three dates | 75, 76, 82 | Select and DatePicker (40) |
 | 44 to 46 | History of changes (`AuditReview.svelte`, M) | What was done, From, To | 9; two dates | No | Select and DatePicker |
-| 47, 48 | The matrix chart (`charts/MatrixChart.svelte`) | Sort by, Show | 4; by data | No | Select (36) |
-| 49 to 54 | Setup's Sessions card (`setup/SessionsCard.svelte`) | Client, Stage, Order, Pick, Years, "or before" | By data; 5; 2; 3; 3 (numbers); a date | No frames for Setup | Select and DatePicker (36). A number value stays a number |
+| 47, 48 | The matrix chart (`MatrixChart.svelte`) | Sort by, Show | 4; by data | No | Select (36) |
+| 49 to 54 | Setup's Sessions card (`SessionsCard.svelte`) | Client, Stage, Order, Pick, Years, "or before" | By data; 5; 2; 3; 3 (numbers); a date | No frames for Setup | Select and DatePicker (36). A number value stays a number |
 
 Left as they are, restyled to the same closed field: the dashboard's month field (`type="month"`, shown only for the "Month" span: the
 browser's own month chooser, which the design does not draw) and its Minimum sample number field. No list is too long for the Select: the
