@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { SESSION_OWNED } from '../../migration/src/lib/admin/session-delete.js';
 import { axeCheck, describeFindings } from './a11y-support.js';
 import { isRead, newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, type Fake } from './sharepoint.js';
+import { chooseOption } from './fields.js';
 
 // Prompt 50, Phase B: Setup's Manage → Sessions, a site owner's. Nothing is read until Read sessions; the danger zone is folded; a row's Delete data...
 // shows what would go and asks for the exact phrase before its button is on; two sessions need a backup taken in this visit; a quick filter counts before
@@ -119,7 +120,7 @@ test('a quick filter counts what it would pick before anything is selected, then
   await openSetup(page, fake);
   await readSessions(page);
   const quick = card(page).getByTestId('sessions-quick');
-  await quick.getByLabel('Pick').selectOption({ label: 'Ended with no answers' });
+  await chooseOption(quick.getByLabel('Pick'), { label: 'Ended with no answers' });
   await quick.getByRole('button', { name: 'Count them' }).click();
   await expect(quick.getByTestId('sessions-quick-words')).toHaveText('2 sessions match: 1 iPad, 0 guest codes, 0 with answers. Nothing is selected yet.');
   await expect(card(page).getByTestId('sessions-selected')).toHaveText('0 selected');

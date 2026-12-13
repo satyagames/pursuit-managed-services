@@ -3,6 +3,7 @@
   // 47 to 57: Refresh in the head, Download in the row under it, the three figures in one strip, the chosen session's card, and Charts and
   // People as panels on the warm ground; Restart, Remove and the files are dialogs). Its state and actions are
   // lib/admin/results-state.svelte.ts (Prompt 51, Phase D), its rules lib/admin/admin-results.js; this file is its markup and its sheet.
+  import Select from './ui/Select.svelte';
   import * as dataService from '../lib/data/dataService.js';
   import Icon from './Icon.svelte';
   import PageHead from './ui/PageHead.svelte';
@@ -205,9 +206,8 @@
     </fieldset>
     {#if from === 'activity'}
       <label class="field"><span class="field__label">Activity</span>
-        <select class="input" value={activityId} onchange={(event) => { activityId = (event.currentTarget as HTMLSelectElement).value; t.restartSectionId = activityId; }} disabled={t.busy}>
-          {#each restartSections as section, at (section.id)}<option value={section.id}>{twoDigits(at)} · {section.title} ({t.answeredIn(target.track.id, section)} of {section.questions.length} answered{section.enabled ? '' : ', not live'})</option>{/each}
-        </select>
+        <Select value={activityId} options={restartSections.map((section, at) => ({ value: section.id, label: `${twoDigits(at)} · ${section.title} (${t.answeredIn(target.track.id, section)} of ${section.questions.length} answered${section.enabled ? '' : ', not live'})` }))}
+          onchange={(value) => { activityId = value; t.restartSectionId = activityId; }} disabled={t.busy} />
       </label>
     {/if}
     {#snippet actions()}

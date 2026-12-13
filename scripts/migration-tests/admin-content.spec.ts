@@ -3,6 +3,7 @@ import {
   activityRow, activityTitles, activityTools, addActivity, another, answerQuestions, chooseTab, ds, expectClient, expectFits, openAdmin, participantUrl, pickClient, shoot, startLocal, stopLocal,
   today, viewports, type Local,
 } from './admin-local.js';
+import { chooseOption, expectFieldValue, expectFieldWords } from './fields.js';
 
 // Phase 5b: the Content screen, scoped by client, end to end. The BUILT admin and participant pages
 // against the REAL local server on a scratch copy of server/data, one server per test. What is on
@@ -57,7 +58,7 @@ test("the client switcher shows only that client's activities, and an activity m
   await expect(activityTitles(page)).toHaveText(["Domino's History", 'Guess the Innovation']);
   await pickClient(page, 'Kroger');
   await expect(activityTitles(page)).toHaveText(["Kroger's History", 'Guess the Brand', 'Confidence Continuum', 'Open Feedback', 'Straight Talk']);
-  await expect(page.locator('#acts-session option:checked')).toHaveText('Client template'); // (Prompt 52: the client's whole list)
+  await expectFieldWords(page.locator('#acts-session'), 'Client template'); // (Prompt 52: the client's whole list)
 
   await pickClient(page, "Domino's");
   await page.getByRole('button', { name: 'Add activity' }).first().click();
@@ -255,7 +256,7 @@ test('Layout and option pictures round-trip through the editor, and the particip
   await expect(page.getByLabel('Option 4 text')).toHaveCount(0);
   await expect(page.getByLabel(/picture address/), 'a list has no picture fields').toHaveCount(0);
   await openLayout(page);
-  await page.getByLabel('Layout').selectOption('image-grid');
+  await chooseOption(page.getByLabel('Layout'), 'image-grid');
   await expect(page.getByLabel(/picture address/)).toHaveCount(3);
   await expect(page.getByTestId('tile-hint')).toContainText('A text tile will be used for any option with no picture (none has one yet, so every tile shows text)');
   // A link that is not a web address is refused, with the reason.
@@ -296,10 +297,10 @@ test('Layout and option pictures round-trip through the editor, and the particip
   // Back to a list: the picture fields go, the stored layout says so, and the participant draws rows of text.
   await activityRow(page, section.id).locator('.acts__select').click();
   await page.locator('.acts__detail .questions__row').filter({ hasText: 'pizza logo' }).getByRole('button', { name: /^Edit question/ }).click();
-  await expect(page.getByLabel('Layout')).toHaveValue('image-grid');
+  await expectFieldValue(page.getByLabel('Layout'), 'image-grid');
   await expect(page.getByLabel('Option 1 picture address')).toHaveValue('https://img.test/alpha.svg');
   await openLayout(page);
-  await page.getByLabel('Layout').selectOption('text-list');
+  await chooseOption(page.getByLabel('Layout'), 'text-list');
   await expect(page.getByLabel(/picture address/)).toHaveCount(0);
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
   await expect(page.locator('.toast')).toContainText('Saved');
@@ -312,7 +313,7 @@ test('Layout and option pictures round-trip through the editor, and the particip
   // Tiles again, and one picture is cleared: it is stored as none, and that tile is text.
   await page.locator('.acts__detail .questions__row').filter({ hasText: 'pizza logo' }).getByRole('button', { name: /^Edit question/ }).click();
   await openLayout(page);
-  await page.getByLabel('Layout').selectOption('image-grid');
+  await chooseOption(page.getByLabel('Layout'), 'image-grid');
   await page.getByLabel('Option 1 picture address').fill('');
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
   await expect(page.locator('.toast')).toContainText('Saved');
@@ -330,7 +331,7 @@ test('an older question with no stored layout opens as tiles when every answer h
   await activityRow(page, id).locator('.acts__select').click();
   await expect(page.locator('.acts__detail')).toContainText('picture tiles');
   await page.getByRole('button', { name: /^Edit question/ }).click();
-  await expect(page.getByLabel('Layout')).toHaveValue('image-grid');
+  await expectFieldValue(page.getByLabel('Layout'), 'image-grid');
   await page.getByLabel('Question', { exact: true }).fill('Pick one now');
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
   await expect(page.locator('.toast')).toContainText('Saved');

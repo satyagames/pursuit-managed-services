@@ -12,7 +12,7 @@
   import { floating, labelWords } from './floating.js';
 
   let { id = undefined, value = $bindable(''), min = '', max = '', today = undefined, placeholder = 'Select date', format = fieldDay, clearable = false, disabled = false,
-    invalid = false, required = false, label = '', describedby = undefined, size = 44, wide = true, icon = undefined, mark = 'calendar', testid = undefined, onchange = undefined,
+    invalid = false, required = false, label = '', describedby = undefined, size = 44, wide = true, icon = undefined, mark = 'calendar', bare = false, testid = undefined, onchange = undefined,
     class: extra = '', children = undefined }: {
     id?: string;
     /** yyyy-mm-dd, or '' for none. */
@@ -36,6 +36,8 @@
     wide?: boolean;
     icon?: IconName;
     mark?: IconName;
+    /** The screen draws the button itself (Today's date button): a plain button with `class` and the children, named by `label` as it is. */
+    bare?: boolean;
     testid?: string;
     onchange?: (value: string) => void;
     class?: string;
@@ -122,12 +124,19 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <span class="dp" bind:this={own} onfocusout={onFocusOut}>
-  <FieldButton bind:el={button} {id} {size} {wide} {invalid} {icon} {mark} {disabled} class={extra} empty={!shown} aria-haspopup="dialog" aria-expanded={open}
-    aria-controls={open ? popId : undefined} aria-label={label || named ? `${label || named}, ${shown || placeholder}` : undefined} aria-describedby={describedby}
-    aria-invalid={invalid || undefined} aria-required={required || undefined} data-value={validDay(value) ? value : ''} data-testid={testid}
-    onclick={() => (open ? hide() : show())} onkeydown={(event) => { if (open) onKey(event); }}>
-    {#if children}{@render children()}{:else}{shown || placeholder}{/if}
-  </FieldButton>
+  {#if bare}
+    <button bind:this={button} {id} type="button" class={extra} {disabled} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? popId : undefined} aria-label={label || undefined}
+      aria-describedby={describedby} data-value={validDay(value) ? value : ''} data-testid={testid} onclick={() => (open ? hide() : show())} onkeydown={(event) => { if (open) onKey(event); }}>
+      {@render children?.()}
+    </button>
+  {:else}
+    <FieldButton bind:el={button} {id} {size} {wide} {invalid} {icon} {mark} {disabled} class={extra} empty={!shown} aria-haspopup="dialog" aria-expanded={open}
+      aria-controls={open ? popId : undefined} aria-label={label || named ? `${label || named}, ${shown || placeholder}` : undefined} aria-describedby={describedby}
+      aria-invalid={invalid || undefined} aria-required={required || undefined} data-value={validDay(value) ? value : ''} data-testid={testid}
+      onclick={() => (open ? hide() : show())} onkeydown={(event) => { if (open) onKey(event); }}>
+      {#if children}{@render children()}{:else}{shown || placeholder}{/if}
+    </FieldButton>
+  {/if}
   {#if open}
     <!-- A press inside never reaches a label that wraps the field. -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->

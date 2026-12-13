@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Select from './ui/Select.svelte';
+  import DatePicker from './ui/DatePicker.svelte';
   import Icon from './Icon.svelte';
   import Modal from './ui/Modal.svelte';
   import AsyncPanel from './ui/AsyncPanel.svelte';
@@ -46,15 +48,13 @@
       <summary><Icon name="sliders" />Filters <span class="adm-fold__summary">{filtering ? 'Some changes are hidden' : 'Showing every change'}</span></summary>
     <div class="audit__bar">
       <div class="field"><label class="field__label" for="audit-action">What was done</label>
-        <select id="audit-action" class="select select--block" bind:value={action} onchange={() => { page = 1; }}>
-          {#each AUDIT_FILTERS as choice (choice.id)}<option value={choice.id}>{choice.label}</option>{/each}
-        </select></div>
+        <Select id="audit-action" bind:value={action} options={AUDIT_FILTERS.map((choice) => ({ value: choice.id, label: choice.label }))} onchange={() => { page = 1; }} /></div>
       <div class="field"><label class="field__label" for="audit-person">Person</label>
         <input id="audit-person" class="input" type="search" autocomplete="off" bind:value={person} oninput={() => { page = 1; }} placeholder="Who did it, or to whom" /></div>
       <div class="field"><label class="field__label" for="audit-from">From</label>
-        <input id="audit-from" class="input" type="date" bind:value={from} onchange={() => { page = 1; }} /></div>
+        <DatePicker id="audit-from" bind:value={from} max={to} clearable onchange={() => { page = 1; }} /></div>
       <div class="field"><label class="field__label" for="audit-to">To</label>
-        <input id="audit-to" class="input" type="date" bind:value={to} onchange={() => { page = 1; }} /></div>
+        <DatePicker id="audit-to" bind:value={to} min={from} clearable onchange={() => { page = 1; }} /></div>
     </div>
     </details>
 

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sha256Hex } from '../../migration/src/lib/admin/sha256.js';
 import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, type Fake } from './sharepoint.js';
+import { expectFieldValue, optionWords } from './fields.js';
 
 // Prompt 56, Phase 5: Results > Sessions as the Dec 11 design draws it (pages 47 to 54). The head with its eyebrow, Refresh and the time; the
 // row with the view switch, Hide names and Download; the three figures in one strip; the sessions' card; the chosen session's card with
@@ -147,8 +148,8 @@ test('Restart... opens a dialog: the very beginning, or the start of an activity
   await expect(dialog.getByRole('button', { name: 'Restart guest' }), 'nothing is chosen at first').toBeDisabled();
   await expect(dialog.getByRole('combobox', { name: 'Activity' })).toHaveCount(0);
   await dialog.getByRole('radio', { name: 'Start of an activity' }).check();
-  await expect(dialog.getByRole('combobox', { name: 'Activity' })).toHaveValue(session.sectionIds[0]);
-  await expect(dialog.getByRole('combobox', { name: 'Activity' }).locator('option').first()).toContainText(/^01 · .+ \(1 of \d+ answered/);
+  await expectFieldValue(dialog.getByRole('combobox', { name: 'Activity' }), session.sectionIds[0]);
+  expect((await optionWords(dialog.getByRole('combobox', { name: 'Activity' })))[0]).toMatch(/^01 · .+ \(1 of \d+ answered/);
   await expect(dialog.getByRole('button', { name: 'Restart guest' })).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);

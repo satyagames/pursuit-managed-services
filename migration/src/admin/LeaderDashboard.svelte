@@ -4,6 +4,8 @@
 </script>
 
 <script lang="ts">
+  import Select from './ui/Select.svelte';
+  import DatePicker from './ui/DatePicker.svelte';
   import { onMount, tick, type Snippet } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { errorText } from '../lib/admin/session-notice.js';
@@ -233,33 +235,24 @@
       <summary><span class="dash__fold-button"><Icon name="sliders" size={16} />Filters<Icon name="chevron-down" size={16} /></span><span class="dash__line" data-testid="dash-filter-line">{#each filterLine as part (part)}<span>{part}</span>{/each}</span>{#if hideNames}<span class="chip chip--ok dash__hidden">Names hidden</span>{/if}</summary>
     <form class="dash__filters" aria-label="Filters" onsubmit={(event) => { event.preventDefault(); apply(); }}>
       <label class="dash__field"><span>Period</span>
-        <select value={draft.span} onchange={(event) => setSpan((event.currentTarget as HTMLSelectElement).value)}>
-          {#each SPANS as span (span.id)}<option value={span.id}>{span.label}</option>{/each}
-        </select>
+        <Select size={36} value={draft.span} options={SPANS.map((span) => ({ value: span.id, label: span.label }))} onchange={(value) => setSpan(value)} />
         <small>FY, Q1 to Q4, month, or custom dates</small>
       </label>
       <label class="dash__field"><span>Fiscal year</span>
-        <select value={draft.year} onchange={(event) => { const year = (event.currentTarget as HTMLSelectElement).value; draft = { ...draft, year, period: draft.span.startsWith('q') ? `${year}-Q${draft.span.slice(1)}` : year }; }}>
-          {#each years as year (year)}<option value={year}>{year}</option>{/each}
-        </select>
+        <Select size={36} value={draft.year} options={years.map((year) => ({ value: year, label: String(year) }))} onchange={(year) => { draft = { ...draft, year, period: draft.span.startsWith('q') ? `${year}-Q${draft.span.slice(1)}` : year }; }} />
       </label>
       {#if draft.span === 'month'}
         <label class="dash__field"><span>Month</span><input type="month" value={draft.month} onchange={(event) => { draft = { ...draft, month: (event.currentTarget as HTMLInputElement).value }; }} /></label>
       {:else if draft.span === 'custom'}
-        <label class="dash__field"><span>From</span><input type="date" value={draft.from} onchange={(event) => { draft = { ...draft, from: (event.currentTarget as HTMLInputElement).value }; }} /></label>
-        <label class="dash__field"><span>To</span><input type="date" value={draft.to} onchange={(event) => { draft = { ...draft, to: (event.currentTarget as HTMLInputElement).value }; }} /></label>
+        <label class="dash__field"><span>From</span><DatePicker size={36} value={draft.from} max={draft.to} clearable onchange={(from) => { draft = { ...draft, from }; }} /></label>
+        <label class="dash__field"><span>To</span><DatePicker size={36} value={draft.to} min={draft.from} clearable onchange={(to) => { draft = { ...draft, to }; }} /></label>
       {/if}
       <label class="dash__field"><span>Compare with</span>
-        <select value={draft.compare} onchange={(event) => { draft = { ...draft, compare: (event.currentTarget as HTMLSelectElement).value }; }}>
-          {#each BASELINES as baseline (baseline.id)}<option value={baseline.id}>{baseline.label}</option>{/each}
-        </select>
+        <Select size={36} value={draft.compare} options={BASELINES.map((baseline) => ({ value: baseline.id, label: baseline.label }))} onchange={(compare) => { draft = { ...draft, compare }; }} />
       </label>
       {#if draft.compare === 'client'}
         <label class="dash__field"><span>Client to compare with</span>
-          <select value={draft.compareClient} onchange={(event) => { draft = { ...draft, compareClient: (event.currentTarget as HTMLSelectElement).value }; }}>
-            <option value="">Choose a client</option>
-            {#each shownClients as client (client.id)}<option value={client.id}>{client.name}</option>{/each}
-          </select>
+          <Select size={36} value={draft.compareClient} options={[{ value: '', label: 'Choose a client', hint: true }, ...shownClients.map((client) => ({ value: client.id, label: client.name }))]} onchange={(compareClient) => { draft = { ...draft, compareClient }; }} />
         </label>
       {/if}
       <details class="dash__more dash__field">
@@ -271,34 +264,19 @@
         </fieldset>
       </details>
       <label class="dash__field"><span>Industry</span>
-        <select value={draft.industry} onchange={(event) => { draft = { ...draft, industry: (event.currentTarget as HTMLSelectElement).value }; }}>
-          <option value="">All industries</option>
-          {#each options.industries as industry (industry)}<option value={industry}>{industry}</option>{/each}
-        </select>
+        <Select size={36} value={draft.industry} options={[{ value: '', label: 'All industries' }, ...options.industries.map((industry) => ({ value: industry, label: industry }))]} onchange={(industry) => { draft = { ...draft, industry }; }} />
       </label>
       <label class="dash__field"><span>Region</span>
-        <select value={draft.region} onchange={(event) => { draft = { ...draft, region: (event.currentTarget as HTMLSelectElement).value }; }}>
-          <option value="">All regions</option>
-          {#each options.regions as region (region)}<option value={region}>{region}</option>{/each}
-        </select>
+        <Select size={36} value={draft.region} options={[{ value: '', label: 'All regions' }, ...options.regions.map((region) => ({ value: region, label: region }))]} onchange={(region) => { draft = { ...draft, region }; }} />
       </label>
       <label class="dash__field"><span>Facilitator</span>
-        <select value={draft.facilitator} onchange={(event) => { draft = { ...draft, facilitator: (event.currentTarget as HTMLSelectElement).value }; }}>
-          <option value="">All facilitators</option>
-          {#each options.facilitators as name (name)}<option value={name}>{name}</option>{/each}
-        </select>
+        <Select size={36} value={draft.facilitator} options={[{ value: '', label: 'All facilitators' }, ...options.facilitators.map((name) => ({ value: name, label: name }))]} onchange={(facilitator) => { draft = { ...draft, facilitator }; }} />
       </label>
       <label class="dash__field"><span>Activity type</span>
-        <select value={draft.kind} onchange={(event) => { draft = { ...draft, kind: (event.currentTarget as HTMLSelectElement).value }; }}>
-          <option value="">All activity types</option>
-          {#each options.kinds as kind (kind.id)}<option value={kind.id}>{kind.label}</option>{/each}
-        </select>
+        <Select size={36} value={draft.kind} options={[{ value: '', label: 'All activity types' }, ...options.kinds.map((kind) => ({ value: kind.id, label: kind.label }))]} onchange={(kind) => { draft = { ...draft, kind }; }} />
       </label>
       <label class="dash__field"><span>Guest group</span>
-        <select value={draft.group} onchange={(event) => { draft = { ...draft, group: (event.currentTarget as HTMLSelectElement).value }; }}>
-          <option value="">All guest groups</option>
-          {#each options.groups as group (group)}<option value={group}>{group}</option>{/each}
-        </select>
+        <Select size={36} value={draft.group} options={[{ value: '', label: 'All guest groups' }, ...options.groups.map((group) => ({ value: group, label: group }))]} onchange={(group) => { draft = { ...draft, group }; }} />
       </label>
       <label class="dash__field"><span>Minimum sample</span>
         <input type="number" min="1" max="1000" inputmode="numeric" value={draft.minSample ?? board.minSample} onchange={(event) => { const value = Number((event.currentTarget as HTMLInputElement).value); draft = { ...draft, minSample: value > 0 ? value : null }; }} />
@@ -619,13 +597,12 @@
     clip-path: inset(50%);
   }
 
-  .dash__field select,
   .dash__field input:not([type='checkbox']) {
     box-sizing: border-box;
     width: 100%;
     min-height: var(--adm-control-h);
     padding: 0 var(--adm-s3);
-    border: 1px solid var(--adm-line-strong);
+    border: 1px solid var(--adm-line);
     border-radius: var(--adm-radius-sm);
     background: var(--adm-surface);
     color: var(--adm-ink);
@@ -638,7 +615,7 @@
     min-height: var(--adm-control-h);
     margin-top: calc(var(--adm-s1) + 20px);
     padding: 0 var(--adm-s3);
-    border: 1px solid var(--adm-line-strong);
+    border: 1px solid var(--adm-line);
     border-radius: var(--adm-radius-sm);
     cursor: pointer;
   }

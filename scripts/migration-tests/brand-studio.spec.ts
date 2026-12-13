@@ -11,6 +11,7 @@ import { SAMPLE_PICTURES, SAMPLE_PICTURE_NAMES } from '../../migration/src/lib/s
 import { contrastRatio, deriveTheme, relativeLuminance } from '../../migration/src/lib/brand/theme.js';
 import { PIN, adminUrl, another, chooseTemplate, ds, expectFits, openAdmin, participantUrl, shoot, startLocal, stopLocal, today, viewports, type Local } from './admin-local.js';
 import { brandPart, openBrand as openStudio } from './workspace-support.js';
+import { chooseOption } from './fields.js';
 
 // Phase 6: Brand Studio end to end. The BUILT admin and participant pages against the REAL local server on a scratch
 // copy of server/data (one server per test, uploads in the scratch folder too). Screenshots go to test-results/admin/
@@ -1124,7 +1125,7 @@ test('an answer tile\'s picture can be uploaded in Content: cropped to 480 x 320
   await page.getByLabel('Option 1 text').fill('Alpha');
   await page.getByLabel('Option 2 text').fill('Bravo');
   await page.locator('summary', { hasText: /^Layout/ }).click(); // (Prompt 38: the layout is folded)
-  await page.getByLabel('Layout').selectOption('image-grid');
+  await chooseOption(page.getByLabel('Layout'), 'image-grid');
   const option = (n: number) => page.locator(`.opt__upload[data-option="${n}"]`);
   await expect(option(1)).toContainText('480 × 320 px');
   await expect(option(1)).toContainText('3:2');

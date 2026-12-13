@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
+import { chooseOption } from './fields.js';
 
 // Prompt 21, Phase 5: the Leadership dashboard (board 9) in the BUILT admin page, signed in as a person of the new lists, against the mocked SharePoint
 // REST. Leadership opens Results on the dashboard; it reads the sessions' summaries and the clients, never an answer; a period's Leadership sees every
@@ -134,16 +135,16 @@ test('the keyboard: Period, Compare with and Apply filters, then Hide names, and
   await expect(apply).toBeDisabled();
   await expect(page.getByText('More filters')).toHaveCount(0);
   const before = await page.locator('.dash__headline').textContent();
-  await page.getByLabel(/^Period/).selectOption({ label: 'Q1' });
+  await chooseOption(page.getByLabel(/^Period/), { label: 'Q1' });
   await expect(page.locator('.dash__headline'), 'nothing changes before Apply').toHaveText(before!);
   await expect(apply).toBeEnabled();
   await apply.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.dash__headline')).toHaveText('No session in FY27 Q1 has a summary yet.');
   await expect(line).toContainText('FY27 Q1');
-  await page.getByLabel(/^Period/).selectOption({ label: 'Q2' });
-  await page.getByLabel('Compare with').selectOption('client');
-  await page.getByLabel('Client to compare with').selectOption({ label: "Domino's" });
+  await chooseOption(page.getByLabel(/^Period/), { label: 'Q2' });
+  await chooseOption(page.getByLabel('Compare with'), 'client');
+  await chooseOption(page.getByLabel('Client to compare with'), { label: "Domino's" });
   await apply.click();
   await expect(page.locator('.dash__headline')).toContainText("above Domino's");
   await expect(line).toContainText("Compare: Domino's");

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from './ui/Select.svelte';
   import { onMount, untrack } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { answersToQuestions, confirmSampleClient, orphanNote } from '../lib/admin/adminData.js';
@@ -371,9 +372,7 @@
   <div class="acts__tools">
     <div class="acts__pick">
       <label class="acts__label" for="acts-session">Session</label>
-      <select id="acts-session" class="select" value={sessionId} onchange={(event) => choose(event.currentTarget.value)} disabled={busy} data-testid="activities-session">
-        {#each choices as entry (entry.value)}<option value={entry.value}>{entry.label}</option>{/each}
-      </select>
+      <Select id="acts-session" size={36} wide={false} value={sessionId} options={choices} onchange={(value) => choose(value)} disabled={busy} testid="activities-session" />
     </div>
     {#if owned.length > 0}
       <button class="btn btn--primary btn--with-icon" type="button" onclick={() => { form = { mode: 'add' }; }} disabled={archived || busy} title={archived ? 'Restore this client on Clients to add activities' : undefined}><Icon name="plus" />Add activity</button>
@@ -563,8 +562,7 @@
     text-transform: uppercase;
   }
 
-  .acts__pick .select {
-    width: auto;
+  .acts__pick :global(.fld) {
     min-width: 12rem;
   }
 

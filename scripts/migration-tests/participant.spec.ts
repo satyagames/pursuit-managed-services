@@ -6,6 +6,7 @@ import { makeImage } from './brand-images.js';
 import { addFeedbackFixture, addQuestionTypeFixture, mockApi } from './fixtures.js';
 import { clientRow } from './workspace-support.js';
 import { expectToday } from './today-support.js';
+import { chooseOption } from './fields.js';
 
 const appPath = (page: string) => `${sharePointFolderPath}${page}`;
 
@@ -16,7 +17,7 @@ async function openContent(page: Page) {
   await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
   // (Prompt 52, Phase 3: the synthetic sessions list the client's activities, as before version 10, and own none; the activities are the
   // client template's.)
-  await page.locator('#acts-session').selectOption({ label: 'Client template' });
+  await chooseOption(page.locator('#acts-session'), { label: 'Client template' });
 }
 
 /** Prompt 52 (design page 22): an activity's tools are in the panel beside the list, for the activity selected. */
@@ -443,7 +444,7 @@ test('Admin Content converts question types, updates records, and unlinks delete
   const row = page.locator('.questions__row').filter({ hasText: 'Question B' });
   await row.getByRole('button', { name: /^Edit question/ }).click();
   await page.getByLabel('Question', { exact: true }).fill('Converted multi question');
-  await page.getByLabel('Type').selectOption('multi-select');
+  await chooseOption(page.getByLabel('Type'), 'multi-select');
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
   await expect(page.getByText('Converted multi question')).toBeVisible();
   expect(fixture.records.questions.find((question) => question.id === 'question-b')).toMatchObject({ prompt: 'Converted multi question', type: 'multi-select' });
@@ -526,7 +527,7 @@ test('Admin Results restarts only the selected track answers from the chosen act
   // reads "Restart guest". What it writes is as it was.)
   const restart = page.getByRole('dialog', { name: /^Restart / });
   await restart.getByRole('radio', { name: 'Start of an activity' }).check();
-  await restart.getByRole('combobox', { name: 'Activity' }).selectOption('section-a');
+  await chooseOption(restart.getByRole('combobox', { name: 'Activity' }), 'section-a');
   await restart.getByRole('button', { name: 'Restart guest' }).click();
   // track-a's answer to Module A is in its own item.
   await expect(page.locator('.toast')).toContainText('restarted · 1 answers removed');

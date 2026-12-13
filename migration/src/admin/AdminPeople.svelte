@@ -7,6 +7,7 @@
   // 1,100 px they replace it, as before. From 1,600 px a Super admin who has checked site access sees who is waiting in a third column.
   // Prompt 56 (design pages 64 to 66): the head with its eyebrow, the filters in a card over both columns, the list a card of drawn rows with its
   // heads (cards of three lines beside an open person, "Opened" on theirs), the numbered pager, and each state a card.
+  import Select from './ui/Select.svelte';
   import { tick } from 'svelte';
   import { showInColumn } from '../lib/admin/sticky-fit.js';
   import * as dataService from '../lib/data/dataService.js';
@@ -150,19 +151,11 @@
           <div class="field"><label class="field__label" for="users-search">Search</label>
             <div class="people__search"><Icon name="search" size={16} /><input id="users-search" class="input" type="search" autocomplete="off" bind:value={search} oninput={() => { page = 1; }} placeholder="Name or email" /></div></div>
           <div class="field"><label class="field__label" for="users-client">Client</label>
-            <select id="users-client" class="select select--block" bind:value={clientId} onchange={() => { sessionId = ''; page = 1; }}>
-              <option value="">All clients</option>
-              {#each clientChoices as client}<option value={client.id}>{client.name ?? client.id}</option>{/each}
-            </select></div>
+            <Select id="users-client" size={40} bind:value={clientId} options={[{ value: '', label: 'All clients' }, ...clientChoices.map((client) => ({ value: client.id, label: client.name ?? client.id }))]} onchange={() => { sessionId = ''; page = 1; }} /></div>
           <div class="field"><label class="field__label" for="users-session">Session</label>
-            <select id="users-session" class="select select--block" bind:value={sessionId} onchange={() => { page = 1; }} disabled={!clientId}>
-              <option value="">{clientId ? 'All sessions' : 'Select a client first'}</option>
-              {#each sessionChoices as session}<option value={session.id}>{session.label}</option>{/each}
-            </select></div>
+            <Select id="users-session" size={40} bind:value={sessionId} options={[{ value: '', label: clientId ? 'All sessions' : 'Select a client first' }, ...sessionChoices.map((session: { id: string; label: string }) => ({ value: session.id, label: session.label }))]} onchange={() => { page = 1; }} disabled={!clientId} /></div>
           <div class="field"><label class="field__label" for="users-status">Status</label>
-            <select id="users-status" class="select select--block" bind:value={status} onchange={() => { page = 1; }}>
-              <option value="all">All</option><option value="Active">Active</option><option value="Disabled">Turned off</option>
-            </select></div>
+            <Select id="users-status" size={40} bind:value={status} options={[{ value: 'all', label: 'All' }, { value: 'Active', label: 'Active' }, { value: 'Disabled', label: 'Turned off' }]} onchange={() => { page = 1; }} /></div>
         </div>
         <div class="users__chips" role="group" aria-label="Show people by role">
           {#each ROLE_CHIPS as each (each.id)}

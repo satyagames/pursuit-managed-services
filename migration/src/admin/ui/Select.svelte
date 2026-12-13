@@ -1,5 +1,6 @@
 <script lang="ts" module>
-  export type SelectOption<T> = { value: T; label: string; disabled?: boolean };
+  /** `hint`: the row is a prompt, not an answer ("Select an industry" with the value ''): the closed field writes it in the placeholder's ink. */
+  export type SelectOption<T> = { value: T; label: string; disabled?: boolean; hint?: boolean };
 </script>
 
 <script lang="ts" generics="T extends string | number | null">
@@ -19,7 +20,7 @@
     describedby = undefined, size = 44, wide = true, icon = undefined, startAt = undefined, testid = undefined, onchange = undefined, class: extra = '' }: {
     id?: string;
     value: T;
-    options: SelectOption<T>[];
+    options: readonly SelectOption<T>[];
     /** Shown while no option has the value. */
     placeholder?: string;
     disabled?: boolean;
@@ -139,7 +140,7 @@
 <svelte:document onpointerdown={onOutside} />
 
 <span class="sel" bind:this={own}>
-  <FieldButton bind:el={button} {id} {size} {wide} {invalid} {icon} {disabled} class={extra} empty={chosen < 0} role="combobox" aria-haspopup="listbox" aria-expanded={open}
+  <FieldButton bind:el={button} {id} {size} {wide} {invalid} {icon} {disabled} class={extra} empty={chosen < 0 || Boolean(options[chosen].hint)} role="combobox" aria-haspopup="listbox" aria-expanded={open}
     aria-controls={listId} aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined} aria-label={label || (labelledby ? undefined : named || undefined)}
     aria-labelledby={labelledby} aria-describedby={describedby} aria-invalid={invalid || undefined} aria-required={required || undefined}
     data-value={String(value ?? '')} data-testid={testid}

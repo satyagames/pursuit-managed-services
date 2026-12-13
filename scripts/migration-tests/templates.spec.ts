@@ -4,6 +4,7 @@ import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoi
 import { makeImage } from './brand-images.js';
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
+import { chooseOption } from './fields.js';
 
 // Prompt 54, Phase 3: the Templates tab in the BUILT admin page, signed in as a person of the lists (no PIN), against the mocked SharePoint
 // REST. (The local server has no sign-in: its PIN gives the legacy admin, who has no Templates tab, so this runs where roles exist.) A Super
@@ -92,7 +93,7 @@ test.describe('the Templates tab', () => {
 
     // Edit: the name and the industry; the card moves to its new section.
     await page.getByTestId('template-name').fill('Second look, renamed');
-    await page.getByTestId('template-industry').selectOption('Financial Services');
+    await chooseOption(page.getByTestId('template-industry'), 'Financial Services');
     await page.getByRole('button', { name: 'Save template' }).click();
     await expect(page.getByText('Template saved.')).toBeVisible();
     await page.getByTestId('breadcrumb').getByRole('button', { name: 'Templates' }).click();

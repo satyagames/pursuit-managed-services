@@ -6,6 +6,7 @@ import { localDate } from '../../migration/src/lib/admin/admin-today.js';
 import { encodeAnswer } from '../../migration/src/lib/participant/aop-answer.js';
 import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
 import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
+import { chooseOption } from './fields.js';
 
 // Prompt 23: Art of the Possible and a guest's picture in the BUILT pages, on an iPad's viewport, against the mocked SharePoint REST, in Chromium and WebKit (the engine of every iPad
 // browser; Firefox does not start on the development machine). A guest rates by keyboard and sends only at none left; a reload keeps the draft; 25 rows by 6 criteria scroll under a header
@@ -262,7 +263,7 @@ test.describe('the admin page', () => {
     await admin(page, fake, 'content');
     await page.getByRole('button', { name: /Art of the Possible/ }).first().click().catch(() => {});
     await page.getByRole('button', { name: 'Add question' }).click();
-    await page.getByRole('combobox', { name: 'Type' }).selectOption('art-of-the-possible');
+    await chooseOption(page.getByRole('combobox', { name: 'Type' }), 'art-of-the-possible');
     await expect(page.getByRole('textbox', { name: 'Question' })).toHaveValue('Rate each sub-process on five criteria');
     await page.getByRole('button', { name: 'Paste from a spreadsheet' }).click();
     await page.getByRole('textbox', { name: /Two columns copied from Excel/ }).fill('Corp accounting – GL\t29\nAP/AR\t"1,200"\n\nOther finance\t11\n');

@@ -6,6 +6,7 @@ import { seedPack } from '../../migration/src/lib/setup/seed.js';
 import { localDate } from '../../migration/src/lib/admin/admin-today.js';
 import { pickTodaySession } from './today-support.js';
 import { openWorkspace } from './workspace-support.js';
+import { chooseOption, expectFieldValue, pickDate, pickTime } from './fields.js';
 
 // Prompt 21, Phase 3: a client's page (boards 5 and 6) and Today's new flow in the BUILT admin page, signed in as a person of the new lists (no PIN),
 // against the mocked SharePoint REST. An Admin plans two sessions on one day (the second needs a title) and picks the team (whole client, or selected
@@ -59,15 +60,15 @@ test.describe('a client\'s page: sessions and team', () => {
     await expect(page.getByTestId('one-live-limit')).toContainText('Only one session can be live at a time.'); // (Prompt 52, design page 8)
     await axe(page, 'a client\'s page');
     await page.locator('.part__head').getByRole('button', { name: 'Add session' }).click();
-    await page.getByLabel(/^Visit date/).fill(DAY);
-    await page.getByLabel(/^Start time/).fill('09:00');
+    await pickDate(page.getByLabel(/^Visit date/), DAY);
+    await pickTime(page.getByLabel(/^Start time/), '09:00');
     await page.getByLabel('Session title').fill('Morning');
     await axe(page, 'Add a session');
     await page.getByTestId('create-session').click(); // (Prompt 52: the drawer's Add session)
     await expect(page.getByTestId('client-sessions').locator('tbody tr')).toHaveCount(1);
     await page.locator('.part__head').getByRole('button', { name: 'Add session' }).click();
-    await page.getByLabel(/^Visit date/).fill(DAY);
-    await page.getByLabel(/^Start time/).fill('14:00');
+    await pickDate(page.getByLabel(/^Visit date/), DAY);
+    await pickTime(page.getByLabel(/^Start time/), '14:00');
     // (Prompt 47: the title is optional and the field starts empty; Prompt 52, design page 9: its placeholder is an example.)
     await expect(page.getByLabel('Session title')).toHaveValue('');
     await expect(page.getByLabel('Session title')).toHaveAttribute('placeholder', 'e.g. Client workshop');
@@ -88,13 +89,13 @@ test.describe('a client\'s page: sessions and team', () => {
       .toEqual([`kroger-${DAY}-0900`, `kroger-${DAY}-1400`]);
     // A session with a team of its own: once planned, the team drawer opens on it, scoped to that session (Prompt 52: Assigned team's second choice).
     await page.locator('.part__head').getByRole('button', { name: 'Add session' }).click();
-    await page.getByLabel(/^Visit date/).fill('2026-11-05');
-    await page.getByLabel(/^Start time/).fill('10:30');
-    await page.getByLabel('Assigned team').selectOption('own');
+    await pickDate(page.getByLabel(/^Visit date/), '2026-11-05');
+    await pickTime(page.getByLabel(/^Start time/), '10:30');
+    await chooseOption(page.getByLabel('Assigned team'), 'own');
     await page.getByTestId('create-session').click();
     const team = page.getByTestId('team-drawer');
     await expect(team).toBeVisible();
-    await expect(team.getByLabel(/^Access scope/)).toHaveValue('sessions');
+    await expectFieldValue(team.getByLabel(/^Access scope/), 'sessions');
     await expect(team.getByLabel('5 Nov 2026, 10:30', { exact: true })).toBeChecked(); // (Prompt 49: the row's Edit button names the session too)
     expect(served.unexpected).toEqual([]);
   });
@@ -109,10 +110,10 @@ test.describe('a client\'s page: sessions and team', () => {
     await page.locator('.part__head').getByRole('button', { name: 'Add team member' }).click();
     // (Prompt 52, design page 10: the drawer's Team member search, Role, and Access scope.)
     const drawer = page.getByTestId('team-drawer');
-    await drawer.getByLabel(/^Role/).selectOption('Designer');
+    await chooseOption(drawer.getByLabel(/^Role/), 'Designer');
     await drawer.getByLabel(/^Team member/).fill('huss');
-    await drawer.getByLabel('Person').selectOption({ label: 'Hussain, Mohammad Afrid (mohammadahussain@deloitte.com)' });
-    await drawer.getByLabel(/^Access scope/).selectOption('sessions');
+    await chooseOption(drawer.getByLabel('Person'), { label: 'Hussain, Mohammad Afrid (mohammadahussain@deloitte.com)' });
+    await chooseOption(drawer.getByLabel(/^Access scope/), 'sessions');
     await drawer.getByLabel('4 Nov 2026, 14:00, Afternoon').check();
     await drawer.getByLabel('May also edit activities').check();
     await axe(page, 'Add a team member');
@@ -223,17 +224,17 @@ test.describe('a client\'s page: editing a session', () => {
     expect(colours.stars.length).toBeGreaterThanOrEqual(2);
     for (const star of colours.stars) expect(star).toBe(colours.danger);
     await expect(page.getByLabel('Session title')).toBeFocused();
-    await expect(page.getByLabel(/^Visit date/)).toHaveValue(day);
-    await expect(page.getByLabel(/^Start time/)).toHaveValue('09:00');
+    await expectFieldValue(page.getByLabel(/^Visit date/), day);
+    await expectFieldValue(page.getByLabel(/^Start time/), '09:00');
     await expect(page.getByLabel('Session title')).toHaveValue('Morning');
     await expect(row(page, 'kroger-a')).toContainText('Editing');
     await expect(page.getByTestId('save-session')).toBeDisabled();
     await axe(page, 'Edit a session');
     await expect(drawer.getByRole('button', { name: 'Change the team in Team access' })).toBeVisible();
-    await page.getByLabel(/^Start time/).fill('14:00');
+    await pickTime(page.getByLabel(/^Start time/), '14:00');
     await page.getByTestId('save-session').click();
     await expect(page.getByRole('alert')).toHaveText('The client already has a session at that date and time.');
-    await page.getByLabel(/^Start time/).fill('16:00');
+    await pickTime(page.getByLabel(/^Start time/), '16:00');
     await page.getByLabel('Session title').fill('Evening');
     await page.getByTestId('save-session').click();
     await expect(page.getByText(`Session updated: ${day} at 16:00`)).toBeVisible();
@@ -277,7 +278,7 @@ test.describe('a client\'s page: editing a session', () => {
     await open(page, fake);
     await openKroger(page);
     await row(page, 'kroger-a').getByRole('button', { name: /^Edit session / }).click();
-    await page.getByLabel(/^Start time/).fill('10:00');
+    await pickTime(page.getByLabel(/^Start time/), '10:00');
     fake.item('appsettings', 'default').ActiveSessionId = 'kroger-a';
     await page.getByTestId('save-session').click();
     await expect(page.getByRole('alert').filter({ hasText: 'started' }).first()).toContainText('The session started while you were editing. Its date and time are fixed now.');
@@ -298,7 +299,7 @@ test.describe('a client\'s page: editing a session', () => {
     await open(page, fake);
     await openKroger(page);
     await row(page, 'kroger-a').getByRole('button', { name: /^Edit session / }).click();
-    await page.getByLabel(/^Visit date/).fill('2027-01-15');
+    await pickDate(page.getByLabel(/^Visit date/), '2027-01-15');
     await page.getByTestId('save-session').click();
     await expect(page.locator('dialog.confirm')).toContainText('Results for this session will count in FY27-Q3 instead of FY27-Q2.');
     await axe(page, 'Change an ended session');

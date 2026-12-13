@@ -10,6 +10,7 @@ import * as ds from '../../migration/src/lib/data/dataService.js';
 import { localDate } from '../../migration/src/lib/admin/admin-today.js';
 import { SAMPLE_PICTURE_NAMES } from '../../migration/src/lib/setup/sample-pictures.js';
 import { sharePointFolderPath } from '../deployment-config.js';
+import { chooseOption, expectFieldWords } from './fields.js';
 
 // What the Phase 5b specs share: the BUILT admin and participant pages against the REAL local server
 // (server/index.js) on a scratch copy of server/data, one server per test, so no test inherits
@@ -163,8 +164,8 @@ export const activityRow = (page: Page, id: string) => page.locator(`[data-activ
 /** Prompt 52, Phase 5: Activities shows one session's activities or the client's template, the client's whole list (the old Content list). */
 export async function chooseTemplate(page: Page) {
   const picker = page.locator('#acts-session');
-  if ((await picker.locator('option:checked').textContent())?.trim() !== 'Client template') await picker.selectOption({ label: 'Client template' });
-  await expect(picker.locator('option:checked')).toHaveText('Client template');
+  if ((await picker.textContent())?.trim() !== 'Client template') await chooseOption(picker, { label: 'Client template' });
+  await expectFieldWords(picker, 'Client template');
 }
 /** Prompt 52, Phase 5 (design page 22): an activity's row only selects it; its Preview, Edit, Delete, more menu and live switch are in the
  * detail's head. Selects the activity and returns that detail. */

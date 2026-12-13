@@ -20,6 +20,7 @@
 </script>
 
 <script lang="ts">
+  import Select from './ui/Select.svelte';
   import { errorText } from '../lib/admin/session-notice.js';
   import { onMount, untrack } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
@@ -161,8 +162,8 @@
     } else if (!specs[type].correct) optionDrafts = optionDrafts.map((option) => ({ ...option, correct: false }));
   }
 
-  function changeType(event: Event) {
-    type = (event.currentTarget as HTMLSelectElement).value as QuestionType;
+  function changeType(next: QuestionType) {
+    type = next;
     applyTypeDefaults();
   }
 
@@ -376,7 +377,7 @@
   <form class="editor-form" onsubmit={saveQuestion}>
     <!-- (Prompt 38: the basics first, the question, its type and its answers; the layout is folded under them, with a line of what it is now.) -->
     <label class="field"><span class="field__label">Question</span><textarea bind:this={field} class="input" rows="2" bind:value={prompt} oninput={() => { promptIsDefault = false; }} disabled={busy}></textarea></label>
-    <label class="field"><span class="field__label">Type</span><select class="select" value={type} onchange={changeType} disabled={busy}>{#each types as questionType}<option value={questionType}>{specs[questionType].label}</option>{/each}</select></label>
+    <label class="field"><span class="field__label">Type</span><Select value={type} options={types.map((questionType) => ({ value: questionType, label: specs[questionType].label }))} onchange={changeType} disabled={busy} /></label>
     {#if currentSpec.options === 'matrix'}
       <MatrixEditor bind:criteria bind:rows={optionDrafts as unknown as RowDraft[]} usedIds={usedCriterionIds} {busy} {answered} copiedFrom={copiedFrom(editing)} mixed={siblings > 0} newRow={(label = '', people = '') => newOption(label, people)} {id} />
     {:else if currentSpec.options !== 'none'}
@@ -424,9 +425,7 @@
         <summary><Icon name="chevron-right" />Layout <span class="adm-fold__summary">{LAYOUTS.find((entry) => entry.value === layout)?.label ?? layout}</span></summary>
         <label class="field">
           <span class="field__label">Layout</span>
-          <select class="select" bind:value={layout} disabled={busy} aria-describedby={`${id}-layout-help`}>
-            {#each LAYOUTS as entry}<option value={entry.value}>{entry.label}</option>{/each}
-          </select>
+          <Select bind:value={layout} options={LAYOUTS} disabled={busy} describedby={`${id}-layout-help`} />
           <span id={`${id}-layout-help`} class="muted small">{tiles ? 'Each option is a tile with its picture. An option with no picture is shown as a text tile.' : 'Each option is a row of text.'}</span>
         </label>
       </details>

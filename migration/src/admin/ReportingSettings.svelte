@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from './ui/Select.svelte';
   import Modal from './ui/Modal.svelte';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import AsyncPanel from './ui/AsyncPanel.svelte';
@@ -133,9 +134,7 @@
     <form id="reporting-form" class="reporting__form" onsubmit={(event) => void save(event)} novalidate>
       <div class="field">
         <label class="field__label" for="reporting-month">Fiscal-year start month</label>
-        <select id="reporting-month" class="select select--block" bind:value={month} disabled={saving}>
-          {#each MONTH_NAMES as name, at (name)}<option value={String(at + 1)}>{name}</option>{/each}
-        </select>
+        <Select id="reporting-month" bind:value={month} options={MONTH_NAMES.map((name, at) => ({ value: String(at + 1), label: name }))} disabled={saving} />
       </div>
       <div class="field">
         <label class="field__label" for="reporting-min">Minimum sample</label>

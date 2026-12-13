@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { addActivity, ds, chooseTab, openAdmin, shots, startLocal, stopLocal, today, type Local } from './admin-local.js';
 import { localDate } from '../../migration/src/lib/admin/admin-today.js';
 import { expectToday, pickTodaySession, plannedSession } from './today-support.js';
+import { expectFieldValue, pickDate, pickTime } from './fields.js';
 
 // Prompt 47 (design pages 1 and 2) picked a client and a session in two listboxes. Prompt 52 (v2 design pages 3 to 10): a Day schedule of the
 // day's sessions (rows you click, arrow keys between them), an "All clients" filter (Prompt 47's client listbox, same keys), a date navigator and
@@ -96,8 +97,8 @@ test('an empty day: No sessions scheduled and the link to Clients; a session add
   await page.getByRole('button', { name: 'Add session' }).first().click();
   const drawer = page.getByTestId('session-drawer');
   await expect(drawer.getByLabel('Session title')).toHaveValue('');
-  await expect(drawer.getByLabel(/^Visit date/)).toHaveValue(today);
-  await drawer.getByLabel('Start time').fill('15:30');
+  await expectFieldValue(drawer.getByLabel(/^Visit date/), today);
+  await pickTime(drawer.getByLabel('Start time'), '15:30');
   await page.getByTestId('create-session').click();
   const rows = page.getByTestId('client-sessions').locator('tbody tr');
   await expect(rows).toHaveCount(1);
@@ -154,7 +155,7 @@ test('with only a past session, remembered from an earlier visit, Today opens on
   await expect(page.getByText(/Could not load Today/)).toHaveCount(0);
 
   // The navigator still reaches the old session's day.
-  await page.locator('input.datenav__field').evaluate((field: HTMLInputElement) => { field.value = '2026-09-18'; field.dispatchEvent(new Event('change', { bubbles: true })); });
+  await pickDate(page.getByTestId('today-date'), '2026-09-18');
   await expect(page.getByTestId('today-date')).toHaveAttribute('aria-label', /18 September 2026/);
   await expect(selectedRow(page)).toHaveAttribute('data-session', 's-kroger-kickoff');
 });

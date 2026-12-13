@@ -4,6 +4,7 @@ import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoi
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
 import { clientRow, openWorkspace } from './workspace-support.js';
+import { chooseOption, expectFieldValue } from './fields.js';
 
 // Prompt 22, Part 2: the settings the Leadership dashboard reads, set on screens, in the BUILT admin page against the mocked SharePoint REST. A Super admin
 // opens Reporting settings from the dashboard (keyboard only), is refused a minimum of 0 in plain words, saves 3 (the Low sample tag goes), changes the
@@ -72,7 +73,7 @@ test('a Super admin sets the minimum sample and the fiscal start month by keyboa
   await axe(page, 'Reporting settings');
   await page.keyboard.press('Tab');
   await expect(dialog.getByLabel('Fiscal-year start month')).toBeFocused();
-  await expect(dialog.getByLabel('Fiscal-year start month')).toHaveValue('6');
+  await expectFieldValue(dialog.getByLabel('Fiscal-year start month'), '6');
   await page.keyboard.press('Tab');
   await expect(dialog.getByLabel('Minimum sample')).toBeFocused();
   await page.keyboard.type('0');
@@ -98,7 +99,7 @@ test('a Super admin sets the minimum sample and the fiscal start month by keyboa
   // The start month: the question says what follows at once and what keeps the old quarters; the stored quarters move only on a second yes.
   const browserAsked: string[] = [];
   page.on('dialog', (asked) => { browserAsked.push(asked.message()); void asked.dismiss(); });
-  await dialog.getByLabel('Fiscal-year start month').selectOption({ label: 'July' });
+  await chooseOption(dialog.getByLabel('Fiscal-year start month'), { label: 'July' });
   await dialog.getByRole('button', { name: 'Save settings' }).click();
   const first = page.getByRole('dialog', { name: 'Change the fiscal-year start month?' });
   await expect(first).toContainText("Start the fiscal year in July instead of June? At once, the dashboard's year and quarter choices");
@@ -142,7 +143,7 @@ test('an Admin gives Kroger an Industry and a Region in its Edit drawer; they sh
   await page.getByRole('button', { name: 'Edit: Kroger', exact: true }).click();
   const drawer = page.getByTestId('client-drawer');
   await expect(drawer.getByLabel('Industry')).toBeVisible();
-  await drawer.getByLabel('Industry').selectOption('Consumer');
+  await chooseOption(drawer.getByLabel('Industry'), 'Consumer');
   await drawer.getByLabel('Region').fill('North America');
   await drawer.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Saved Kroger')).toBeVisible();
