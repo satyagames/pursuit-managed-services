@@ -14,25 +14,30 @@
 {#if may}
   <div class="email-box" data-testid="email-box">
     <label class="email-box__check"><input type="checkbox" bind:checked {disabled} aria-describedby={id} /> Email them about this</label>
-    <span id={id} class="muted small">{email ? `To: ${email}.${mine ? ' A copy comes to you.' : ''}` : 'To: the person you choose.'}</span>
+    <span id={id} class="muted small">Optional. Preview the message after saving a change. {email ? `To: ${email}.${mine ? ' A copy comes to you.' : ''}` : 'To: the person you choose.'}</span>
   </div>
 {/if}
 
 <style>
   .email-box {
-    display: grid;
-    gap: 0.1rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
   }
 
   .email-box__check {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    min-height: 44px;
+    gap: 8px;
+    min-height: 24px;
+    color: var(--adm-ink);
+    font-weight: var(--fw-semibold);
   }
 
   .email-box__check input {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 1.125rem;
+    height: 1.125rem;
+    accent-color: var(--adm-primary);
   }
 </style>

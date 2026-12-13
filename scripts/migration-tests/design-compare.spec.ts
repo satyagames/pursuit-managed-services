@@ -14,19 +14,24 @@ import { brandPart, openWorkspace } from './workspace-support.js';
 // The BUILT admin page on the mocked SharePoint (explain-support.ts), signed in as a Super admin; what differs, and why, is in docs/REFACTOR-52.md.
 // (Prompt 45's version compared the 21-page PMS-Admin-Updated-designs.pdf; its record is docs/REFACTOR-45.md.)
 
-const out = fileURLToPath(new URL('../../test-results/design-compare/', import.meta.url));
-const pdf = fileURLToPath(new URL('../../test-results/design-compare/pdf/', import.meta.url));
+// (Prompt 56, Phase 7: with PMS_DESIGN_SET=v3 the same screens are set beside the Dec 11 set, docs/design/PMS-Admin-v3-designs.pdf, whose pages
+// from 4 on are one later, the profile dropdown being its page 4; the pairs go to test-results/design-compare-56/ under the v3 page's number.
+// The screens that set draws anew are design-compare-56.spec.ts's.)
+const V3 = process.env.PMS_DESIGN_SET === 'v3';
+const folder = V3 ? 'design-compare-56' : 'design-compare';
+const out = fileURLToPath(new URL(`../../test-results/${folder}/`, import.meta.url));
+const pdf = fileURLToPath(new URL(`../../test-results/${folder}/pdf/`, import.meta.url));
 const SIZE = { width: 1360, height: 900 } as const;
 
-async function pair(page: Page, number: number, { full = true } = {}) {
-  const name = String(number).padStart(2, '0');
+async function pair(page: Page, v2Number: number, { full = true } = {}) {
+  const name = String(V3 && v2Number >= 4 ? v2Number + 1 : v2Number).padStart(2, '0');
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(250); // (a drawer's or dialog's entrance)
   // (A whole-page picture is taken from the top, with no toast left from an earlier step: the bar sticks where the page was scrolled to, and a
   // toast belongs to the step before. Neither is on the design's page.)
   if (full) await page.evaluate(() => { window.scrollTo(0, 0); for (const element of document.querySelectorAll('*')) if (element.scrollTop) element.scrollTop = 0; });
   await page.screenshot({ path: `${out}p${name}-page.png`, fullPage: full, style: full ? '.toast { visibility: hidden !important; }' : undefined });
-  await copyFile(`${pdf}PMS-Admin-v2-designs-p${name}.png`, `${out}p${name}-design.png`).catch(() => {});
+  await copyFile(`${pdf}PMS-Admin-${V3 ? 'v3' : 'v2'}-designs-p${name}.png`, `${out}p${name}-design.png`).catch(() => {});
 }
 
 const close = async (page: Page) => { await page.keyboard.press('Escape'); await expect(page.locator('dialog[open], [role="dialog"]')).toHaveCount(0); };

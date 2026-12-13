@@ -102,3 +102,47 @@ test('Create can be seen once the plan has something to make', async ({ page }, 
   expect(unseen(found)).toEqual([]);
   await page.screenshot({ path: `${shots}look-plan-${info.project.name}.png`, fullPage: true });
 });
+
+// Prompt 56, Phase 6: Setup in the admin's design language ("extended from design": the Dec 11 set has no frame of Setup). The admin's
+// buttons and fields (36 px), the workspace's sidebar look for the rail, notices on the design's washes with a mark, and the page's own
+// dialog where the browser's question was.
+test('Prompt 56: Setup\'s controls are the admin\'s 36 px, its rail marks the open area with the wash, a status is a notice with a mark', async ({ page }, info) => {
+  await openSetup(page, newFake());
+  await page.getByRole('button', { name: 'Check Lists', exact: true }).click();
+  await expect(page.getByTestId('lists-status')).toContainText('All list schemas ready.');
+  const sizes = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.setup-shell button, .setup-shell select, .setup-shell input:not([type=checkbox]):not([type=radio]):not([type=file])')]
+    .filter((each) => each.getClientRects().length > 0 && !each.closest('.fold__heading'))
+    .map((each) => ({ name: (each.textContent || each.getAttribute('aria-label') || each.id || each.tagName).replace(/\s+/g, ' ').trim().slice(0, 40), height: Math.round(each.getBoundingClientRect().height) })));
+  expect(sizes.length).toBeGreaterThanOrEqual(12);
+  expect(sizes.filter((each) => each.height > 36 || each.height < 32).map((each) => `${each.name}: ${each.height} px`), 'every control is the design\'s 32 to 36 px').toEqual([]);
+  const status = page.getByTestId('lists-status');
+  await expect(status).toHaveClass(/setup-status--success/);
+  await expect(status.locator('svg[data-icon]'), 'a notice has a mark, never colour alone').toHaveCount(1);
+  expect(await status.evaluate((element) => getComputedStyle(element).backgroundColor), 'on the success wash').not.toBe('rgba(0, 0, 0, 0)');
+  const rail = page.getByRole('navigation', { name: /areas/i });
+  const current = rail.locator('[aria-current]');
+  await expect(current).toHaveCount(1);
+  expect(await current.evaluate((element) => [getComputedStyle(element).backgroundColor, getComputedStyle(element).borderInlineStartWidth]), 'the open area: the wash, no bar at its side').toEqual(['rgb(228, 242, 233)', '0px']);
+  await page.screenshot({ path: `${shots}look-design-${info.project.name}.png`, fullPage: true });
+});
+
+test('Prompt 56: a question is the page\'s own dialog, saying what will happen; Cancel and Escape change nothing; the browser is never asked', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('dialog', (dialog) => { asked.push(dialog.message()); void dialog.dismiss(); });
+  await openSetup(page, newFake());
+  const run = page.getByRole('button', { name: 'Run self-test', exact: true });
+  await run.click();
+  const dialog = page.getByRole('dialog', { name: 'Run the self-test?' });
+  await expect(dialog).toContainText('Run it on the test site only.');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(run).toBeFocused();
+  await run.click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('region', { name: /self-test/i })).not.toContainText(/Running|Passed/);
+  await run.click();
+  await dialog.getByRole('button', { name: 'Run self-test' }).click();
+  await expect(page.getByRole('region', { name: /self-test/i })).toContainText(/Passed: \d+ of \d+ steps/);
+  expect(asked, 'no browser question').toEqual([]);
+});

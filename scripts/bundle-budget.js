@@ -24,8 +24,10 @@ export const BUDGET = Object.freeze({
    * PROPOSED at 840,000 B for Prompt 54 (10 Dec 2026: the Templates tab, its editor, the "Use an industry template" dialog and the eighteen
    * starter looks, which the prompt says the admin page may grow by), when the admin page stood at 823,411 B with 6,589 B left. Every earlier
    * raise was the site owner's: this one is for the owner to confirm (docs/REFACTOR-54.md, section 3); the way size is measured is unchanged.
+   * Raised to 860,000 B for Prompt 56 (12 Dec 2026: the Figma Dec 11 update; the owner's answer to Q13 of docs/REFACTOR-56.md was "You can raise
+   * the budget"), when the admin page stood at 845,879 B after Phase 5 (PHASE_56 says what the bytes are); the way size is measured is unchanged.
    */
-  admin: 840_000,
+  admin: 860_000,
 });
 
 /**
@@ -703,5 +705,29 @@ export const PHASE_52 = Object.freeze({
  */
 export const PHASE_54 = Object.freeze({
   participantBefore: 194_782, adminBefore: 823_411, participantAllowance: 600,
+  participantUtilities: PHASE_11A.participantUtilities,
+});
+
+/**
+ * Prompt 56 (the Figma Dec 11 update, docs/REFACTOR-56.md), measured from where Prompt 54 left the pages (participant 195,220 B, admin
+ * 834,915 B). The participant page may not grow at all: nothing of this prompt is on it. The admin page grew by markup, scoped styles and a
+ * few dialogs: Phases 1 to 4 (the profile menu, Sessions and team, the Brand head, People with its three dialogs) took it to about 838,900 B;
+ * Phase 5 (Results as drawn: the lead strip, the session list and cards, the Download, Remove, Restart and Delete dialogs, the dashboard's
+ * filter row, snapshot, strip, Comments and "How the key figures are calculated" cards, Reporting settings as a dialog, the wall's figures)
+ * took it to 845,879 B. No library was added. The owner allowed the raise (Q13); the budget is 860,000 B, which leaves room for Phase 7's sweep.
+ */
+export const PHASE_56 = Object.freeze({
+  participantBefore: 195_220, adminBefore: 834_915, adminBudgetBefore: 840_000,
+  participantUtilities: PHASE_11A.participantUtilities,
+});
+
+/**
+ * Prompt 57 (the 25 sector looks, docs/REFACTOR-57.md), measured from where Prompt 56 left the pages (participant 195,220 B, admin 845,878 B).
+ * The participant page may not grow at all: the looks and their drawings are the admin page's and Setup's. The admin page grew by the 25
+ * looks' names and colours (Phase 1, to 846,855 B) and by the code that draws their 25 scenes (Phase 2, lib/brand/template-scenes.js, to
+ * 854,112 B): about 290 B a scene. Setup installs the looks and does not draw them, so it carries no scene. No picture, font or library was added, and the budget (860,000 B) was not raised.
+ */
+export const PHASE_57 = Object.freeze({
+  participantBefore: 195_220, adminBefore: 845_878,
   participantUtilities: PHASE_11A.participantUtilities,
 });

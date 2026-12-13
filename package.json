@@ -55,6 +55,7 @@
     "test:perf": "npm run build:svelte:release && playwright test --config migration/playwright.config.ts --project=chromium performance latency",
     "test:report": "node scripts/run-tests.js --suite test:report",
     "look:exports": "node scripts/look-exports.js",
+    "look:templates": "node scripts/shoot-templates.js",
     "test:report:mutations": "node scripts/mutate-leader-report.js",
     "build:report-fonts": "python3 scripts/build-report-fonts.py",
     "test:storage": "node scripts/run-tests.js --suite test:storage",

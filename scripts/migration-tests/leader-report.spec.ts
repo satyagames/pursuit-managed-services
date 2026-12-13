@@ -21,10 +21,19 @@ test.afterEach(async () => { await stopLocal(local); });
 
 const harbour = (look = {}) => ({ content: harbourContent(look), people: HARBOUR_PEOPLE, extra: { questions: [HARBOUR_MOVED.question], options: HARBOUR_MOVED.options } });
 const card = (page: Page, sessionId: string) => page.locator(`[data-session="${sessionId}"]`);
-const line = (page: Page, sessionId: string) => card(page, sessionId).locator('.report-exports__status');
+// (Prompt 56, Phase 5, design page 54: the files are the dialog "Download session results", opened by Download in the row under the head,
+// for the session shown; they were a box in the session's card. Each check below is the one it was, on the dialog's rows.)
+const files = (page: Page) => page.getByTestId('downloads');
+const line = (page: Page, _sessionId: string) => files(page).locator('.report-exports__status');
+async function openFiles(page: Page, sessionId: string) {
+  await expect(card(page, sessionId)).toBeVisible();
+  if (!(await files(page).isVisible())) await page.locator('.results-actions').getByRole('button', { name: 'Download' }).click();
+  await expect(files(page)).toBeVisible();
+}
 
 async function download(page: Page, sessionId: string, button: string) {
-  const [file] = await Promise.all([page.waitForEvent('download'), card(page, sessionId).getByRole('button', { name: button }).click()]);
+  await openFiles(page, sessionId);
+  const [file] = await Promise.all([page.waitForEvent('download'), files(page).getByRole('button', { name: button }).click()]);
   return { name: file.suggestedFilename(), bytes: await readFile((await file.path())!) };
 }
 
@@ -86,7 +95,7 @@ test('both buttons download: the leader report as a PDF with embedded fonts and 
   }
   await expect(line(page, session.id)).toHaveText(`Saved ${csv.name} (7 participants)`);
   await writeFile(path.join(out, `download-${browserName}.csv`), csv.bytes);
-  await expect(card(page, session.id).locator('[role="alert"]')).toHaveCount(0);
+  await expect(files(page).locator('[role="alert"]')).toHaveCount(0);
 });
 
 test('sixty people and fifteen questions: the report is ready in under ten seconds, with every name and comment', async ({ page, browserName }) => {
@@ -126,13 +135,14 @@ test('the progress line counts the pages, and Cancel stops the report and saves 
   // line can be read page by page.
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 1000);
-  await card(page, session.id).getByRole('button', { name: 'Leader report (PDF)' }).click();
+  await openFiles(page, session.id);
+  await files(page).getByRole('button', { name: 'Leader report (PDF)' }).click();
   await expect(line(page, session.id)).toHaveText(/^Preparing page 1 of \d+$/);
   const total = Number((await line(page, session.id).textContent())!.match(/of (\d+)$/)![1]);
   expect(total).toBeGreaterThan(20);
   await expect(line(page, session.id)).toHaveAttribute('role', 'status');
-  await expect(card(page, session.id).getByRole('button', { name: 'Preparing...' })).toBeDisabled();
-  await expect(card(page, session.id).getByRole('button', { name: 'All answers (CSV)' })).toBeDisabled();
+  await expect(files(page).getByRole('button', { name: 'Preparing...' })).toBeDisabled();
+  await expect(files(page).getByRole('button', { name: 'All answers (CSV)' })).toBeDisabled();
   // Each tick of the clock lets it draw a little more; held still, it waits where it is.
   const drawing = async () => Number((await line(page, session.id).textContent())?.match(/^Preparing page (\d+) of/)?.[1] ?? 0);
   await page.clock.runFor(1);
@@ -145,11 +155,11 @@ test('the progress line counts the pages, and Cancel stops the report and saves 
   await expect.poll(drawing).toBeGreaterThan(reached);
   expect(await drawing()).toBeLessThan(total);
 
-  await card(page, session.id).getByRole('button', { name: 'Cancel' }).click();
+  await files(page).getByRole('button', { name: 'Cancel' }).click();
   await page.clock.runFor(1);
   await expect(line(page, session.id)).toHaveText('Cancelled. Nothing was saved.');
-  await expect(card(page, session.id).getByRole('button', { name: 'Cancel' })).toHaveCount(0);
-  await expect(card(page, session.id).getByRole('button', { name: 'Leader report (PDF)' })).toBeEnabled();
+  await expect(files(page).getByRole('button', { name: 'Cancel' })).toHaveCount(0);
+  await expect(files(page).getByRole('button', { name: 'Leader report (PDF)' })).toBeEnabled();
   await page.clock.runFor(2000);
   expect(downloads).toBe(0);
 
@@ -166,9 +176,10 @@ test('a session that has gone says so, and the buttons work again', async ({ pag
   await openAdmin(page, local, 'Results');
   await expect(card(page, session.id)).toBeVisible();
   await ds.deleteSession(session.id);
-  await card(page, session.id).getByRole('button', { name: 'Leader report (PDF)' }).click();
-  await expect(card(page, session.id).locator('[role="alert"]')).toHaveText('The report could not be made: That session no longer exists.');
-  await expect(card(page, session.id).getByRole('button', { name: 'Leader report (PDF)' })).toBeEnabled();
+  await openFiles(page, session.id);
+  await files(page).getByRole('button', { name: 'Leader report (PDF)' }).click();
+  await expect(files(page).locator('[role="alert"]')).toHaveText('The report could not be made: That session no longer exists.');
+  await expect(files(page).getByRole('button', { name: 'Leader report (PDF)' })).toBeEnabled();
 });
 
 test('Summary by activity (CSV): the Live display summary file, from the Results card, between the report and all answers in the keyboard order (Phase 13)', async ({ page, browserName }) => {
@@ -186,13 +197,14 @@ test('Summary by activity (CSV): the Live display summary file, from the Results
   // The keyboard reaches the Downloads in the order they are read (Prompt 34: For leaders, For the room, then Data). (WebKit is Safari on a Mac,
   // which skips buttons with Tab: Alt+Tab there, as keyboard.spec.ts does.)
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
-  await card(page, session.id).getByRole('button', { name: 'Leader report (PDF)' }).focus();
-  for (const name of ['Dark', 'Light', 'Download PDF pack', 'Download PowerPoint pack', 'Summary by activity (CSV)']) {
+  await openFiles(page, session.id);
+  await files(page).getByRole('button', { name: 'Leader report (PDF)' }).focus();
+  for (const name of ['Dark', 'Light', 'PDF pack', 'PowerPoint pack', 'Summary by activity (CSV)']) {
     await page.keyboard.press(tab);
-    await expect(card(page, session.id).getByRole('button', { name, exact: true })).toBeFocused();
+    await expect(files(page).getByRole('button', { name, exact: true })).toBeFocused();
   }
   await page.keyboard.press(tab);
-  await expect(card(page, session.id).getByRole('button', { name: 'All answers (CSV)' })).toBeFocused();
+  await expect(files(page).getByRole('button', { name: 'All answers (CSV)' })).toBeFocused();
 });
 
 test('the buttons fit a phone, an iPad and a laptop, with targets of 44px and no sideways scroll', async ({ page }) => {
@@ -200,10 +212,11 @@ test('the buttons fit a phone, an iPad and a laptop, with targets of 44px and no
   await openAdmin(page, local, 'Results');
   for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(viewport);
-    await expect(card(page, session.id).getByRole('button', { name: 'Leader report (PDF)' })).toBeVisible();
+    await openFiles(page, session.id);
+    await expect(files(page).getByRole('button', { name: 'Leader report (PDF)' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${viewport.width}: no sideways scroll`).toBe(true);
     for (const name of ['Leader report (PDF)', 'Summary by activity (CSV)', 'All answers (CSV)']) {
-      const box = (await card(page, session.id).getByRole('button', { name }).boundingBox())!;
+      const box = (await files(page).getByRole('button', { name }).boundingBox())!;
       expect(box.height, `${name} at ${viewport.width}`).toBeGreaterThanOrEqual(43.5);
       expect(box.width, `${name} at ${viewport.width}`).toBeGreaterThanOrEqual(43.5);
     }

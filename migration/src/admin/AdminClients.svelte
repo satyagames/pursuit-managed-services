@@ -477,10 +477,6 @@
     min-height: var(--adm-input-h);
   }
 
-  .field__star {
-    color: var(--adm-danger);
-  }
-
   /* (Prompt 52, Phase 4; design page 17) The workspace: a 240 px sidebar on white from the bar to the foot, flush with the window's left edge,
      and the page beside it. */
   .ws {

@@ -449,8 +449,4 @@
   .error {
     color: var(--adm-bad-ink);
   }
-
-  .field__star {
-    color: var(--adm-danger);
-  }
 </style>

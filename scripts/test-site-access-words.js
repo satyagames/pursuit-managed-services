@@ -37,7 +37,8 @@ describe('the three screens use the words', () => {
   it('Give access shows the line above its buttons and in the notice after a grant', () => {
     const source = read('migration/src/admin/GiveAccess.svelte');
     assert.match(source, /siteAccessNote\(/);
-    assert.ok(source.indexOf('data-testid="site-access-note"') < source.indexOf('dialog__actions'), 'the line is just above the buttons');
+    // (Prompt 56: the dialog is admin/ui/Modal.svelte's, whose buttons are its `actions` snippet; they were a div.dialog__actions.)
+    assert.ok(source.indexOf('{#snippet actions()}') > 0 && source.indexOf('data-testid="site-access-note"') < source.indexOf('{#snippet actions()}'), 'the line is just above the buttons');
     assert.match(source, /onDone\(`\$\{person\.name\} now has \$\{role\} access\.\$\{/);
   });
   it('Add user says adding gives no access to the site', () => {

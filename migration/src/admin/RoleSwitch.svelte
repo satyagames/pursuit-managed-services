@@ -1,9 +1,13 @@
 <script lang="ts">
   // An on/off switch for a role for all clients (Prompt 33, People): role="switch" with aria-checked, its name says the role and the state
   // ("Super admin for all clients: on"), and the state is a word beside the track too. A switch a guard holds is disabled with the guard's
-  // reason beside it, never hidden. Flipping it only asks the caller (`onflip`); the caller grants, or confirms and removes, as the buttons did.
-  let { role, on, disabled = false, reason = '', busy = false, onflip }: {
+  // reason beside it, never hidden. Prompt 56 (design page 65): the track alone is drawn, 44 by 24; On and Off are still in the button, for a
+  // reader and a test, and the thumb's place says it to the eye as well as the colour.
+  // (A held switch keeps its reason beside it, never out of sight.) Flipping it only asks the caller (`onflip`); the caller grants, or confirms and removes, as the buttons did.
+  let { role, label = '', on, disabled = false, reason = '', busy = false, onflip }: {
     role: string;
+    /** The switch's name when it is not a role for all clients ("Admin can add people"). */
+    label?: string;
     on: boolean;
     disabled?: boolean;
     /** Why it is disabled, in the guard's own words. */
@@ -16,11 +20,11 @@
 </script>
 
 <div class="role-switch">
-  <button class="role-switch__button" type="button" role="switch" aria-checked={on} aria-label="{role} for all clients: {on ? 'on' : 'off'}"
+  <button class="role-switch__button" type="button" role="switch" aria-checked={on} aria-label="{label || `${role} for all clients`}: {on ? 'on' : 'off'}"
     aria-describedby={disabled && reason ? `${uid}-why` : undefined} aria-busy={busy} disabled={disabled || busy} data-testid="role-switch" data-role={role}
     onclick={() => onflip(!on)}>
     <span class="role-switch__track" aria-hidden="true"><span class="role-switch__thumb"></span></span>
-    <span class="role-switch__word" aria-hidden="true">{on ? 'On' : 'Off'}</span>
+    <span class="role-switch__word sr-only" aria-hidden="true">{on ? 'On' : 'Off'}</span>
   </button>
   {#if disabled && reason}<span id="{uid}-why" class="muted role-switch__why" data-testid="role-switch-reason">{reason}</span>{/if}
 </div>
@@ -28,75 +32,65 @@
 <style>
   .role-switch {
     display: grid;
+    flex: none;
     justify-items: end;
-    gap: 0.25rem;
+    gap: 4px;
     text-align: end;
   }
 
   .role-switch__button {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    min-width: var(--target-min);
-    min-height: var(--target-min);
-    padding: 0 0.5rem;
+    min-height: 32px;
+    padding: 4px;
     border: 0;
-    border-radius: 0.65rem;
+    border-radius: 999px;
     background: transparent;
-    color: var(--adm-ink);
-    font: inherit;
-    font-weight: var(--fw-semibold);
     cursor: pointer;
   }
 
   .role-switch__button:disabled {
     cursor: not-allowed;
-    opacity: 0.6;
+    opacity: 0.55;
   }
 
   .role-switch__button:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
-    box-shadow: 0 0 0 8px var(--adm-accent-glow);
   }
 
   .role-switch__track {
     position: relative;
-    width: 3rem;
-    height: 1.6rem;
-    border: 2px solid var(--adm-muted);
+    width: 44px;
+    height: 24px;
+    border: 2px solid var(--adm-line-strong);
     border-radius: 999px;
-    background: var(--adm-card);
+    background: var(--adm-line-strong);
   }
 
   .role-switch__thumb {
     position: absolute;
     inset-block-start: 2px;
     inset-inline-start: 2px;
-    width: calc(1.6rem - 8px);
-    height: calc(1.6rem - 8px);
+    width: 16px;
+    height: 16px;
     border-radius: 50%;
-    background: var(--adm-muted);
+    background: var(--adm-surface);
     transition: transform var(--motion-duration-quick) var(--motion-ease-standard);
   }
 
   [aria-checked='true'] .role-switch__track {
-    border-color: var(--adm-green);
-    background: var(--adm-green);
+    border-color: var(--adm-primary);
+    background: var(--adm-primary);
   }
 
   [aria-checked='true'] .role-switch__thumb {
-    background: var(--adm-on-deep);
-    transform: translateX(1.4rem);
-  }
-
-  .role-switch__word {
-    min-width: 2rem;
-    text-align: start;
+    transform: translateX(20px);
   }
 
   .role-switch__why {
     max-width: 18rem;
+    font-size: 0.8125rem;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -108,6 +102,7 @@
   @media (forced-colors: active) {
     .role-switch__track {
       border-color: ButtonText;
+      background: Canvas;
     }
 
     .role-switch__thumb {

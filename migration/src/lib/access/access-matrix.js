@@ -14,7 +14,7 @@ export const ROLES = Object.freeze(['Super admin', 'Admin', 'Producer', 'Designe
  * MATRIX's cells below; scripts/test-admin-defaults.js holds each line to them.
  */
 export const ROLE_SUMMARY = Object.freeze({
-  'Super admin': 'Everything, including access, settings and deleting results',
+  'Super admin': 'Full access, including managing access and settings, and deleting results',
   Admin: 'Clients, sessions, their teams and their brand, and the brand templates; may also add people',
   Producer: 'Runs the day: sessions, guests, QR codes, content and results; applies a brand template',
   Designer: 'The brand; may also edit activities',

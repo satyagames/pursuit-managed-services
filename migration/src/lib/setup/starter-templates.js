@@ -1,6 +1,6 @@
 // Setup's Starter templates (Prompt 54, Phase 5), as plain rules over the data layer's own calls: Check reads the templates once and says what Install
 // would add (the dry run); Install adds each starter look whose StarterKey no template carries, and never writes to one that is there, however an
-// admin changed it; the Overview's line; and whether a Create is followed by the install. The 18 looks and what "missing" means are
+// admin changed it; the Overview's line; and whether a Create is followed by the install. The looks (43 since Prompt 57) and what "missing" means are
 // lib/brand/template-starters.js. `data` is the data service, or a test's (scripts/test-setup-starters.js). No DOM. Only the Setup page imports it.
 import { INDEX_TOP } from '../common/paging.js';
 import { STARTERS, startersToInstall } from '../brand/template-starters.js';

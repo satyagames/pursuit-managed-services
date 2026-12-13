@@ -4,6 +4,7 @@ import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, type Fake } f
 import { PHASE_20_COLUMNS, PHASE_21_COLUMNS, PHASE_21C_COLUMNS, PHASE_21D_COLUMNS, PHASE_21E_COLUMNS, PHASE_23_COLUMNS, PHASE_52_COLUMNS } from '../sharepoint-fake.js';
 import { VERSION } from '../../migration/src/lib/schema/pms-schema.js';
 import { showPlan, siteApi } from '../../migration/src/lib/setup/provision.js';
+import { answerSetup } from './setup-ask.js'; // (Prompt 56, Phase 6: Setup asks on the page's own dialog, not the browser's)
 
 // (Prompt 22: this build's version and the plan are read, not typed: the spec said version 4 and "4 columns" until Prompt 21 made it 8, and the
 // columns since version 2 are every column this build's data layer names that a site of version 2 lacks.)
@@ -87,8 +88,8 @@ test('Setup brings the PCOE site from version 2 to this build\'s version: the pl
   expect(fake.writes(), 'the plan writes nothing').toEqual([]);
 
   // Create adds what was planned, and a clean Create marks the site as ready by itself: that raises the version.
-  page.once('dialog', (dialog) => { expect(dialog.message()).toContain('It only adds'); void dialog.accept(); });
   await lists(page).getByRole('button', { name: 'Create', exact: true }).click();
+  expect(await answerSetup(page, true)).toContain('It only adds');
   await expect(page.getByTestId('create-progress')).toHaveText(new RegExp(`^Created ${expected.lists.length} lists?, ${expected.columns.length} columns and ${expected.settings.length} settings in [\\d.]+ s \\(${writes} writes\\)\\.$`), { timeout: 60_000 });
   await expect(page.getByTestId('ready-status')).toHaveText(`Raised the lists from version 2 to version ${VERSION}.`);
   await expect(page.getByTestId('lists-version')).toHaveText('The lists are the version this app needs.');

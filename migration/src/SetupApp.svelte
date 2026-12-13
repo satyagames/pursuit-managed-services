@@ -1,5 +1,6 @@
 <script lang="ts">
   import SetupCard from './setup/SetupCard.svelte';
+  import SetupAsk from './setup/SetupAsk.svelte';
   import { untrack } from 'svelte';
   import { isLocalAddress } from './lib/settings/address-check.js';
   import { APP_NAME } from './lib/common/app-name.js';
@@ -114,6 +115,7 @@
 
 <div class="setup-page">
   <SetupBar />
+  <SetupAsk />
   <div class="setup-layout">
     <SetupRail {statuses} openSetup={setupFirst} />
     <main class="setup-shell">

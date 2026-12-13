@@ -38,20 +38,23 @@ const titleRow = (page: Page) => page.locator('#admin-panel header.panel__head')
 test('every screen\'s title row is the markup it had: the words first, the heading then its line, the actions after them', async ({ page }) => {
   await open(page);
   // (Prompt 45, the design: no icon in a title; Today draws its own head (title, D1's line, the session group), so it is not here; Content and
-  // Guests & QR are a client's workspace, whose title is the client's name and focusable; Results' actions are a row under its title row.)
+  // Guests & QR are a client's workspace, whose title is the client's name and focusable; Results' actions are a row under its title row.
+  // Prompt 56, Dec 11 design page 47: Results' title row holds Refresh and the time it was read, after the words; the view switch, Hide names
+  // and Download stay in the row under it.)
   const expected: [string, string | null, string | null, string[]][] = [
     ['Clients', 'Clients', '-1', ['btn']],
     ['Content', null, '-1', []],
     ['Guests and QR', null, '-1', []],
-    ['Results', 'Results', '-1', []],
+    ['Results', 'Results', '-1', ['panel__actions']],
   ];
   for (const [name, title, tabindex, actions] of expected) {
     await tab(page, name);
     await expect(page.locator('#admin-panel [aria-busy="true"]')).toHaveCount(0);
     const row = await titleRow(page);
     expect(row.wordsFirst, `${name}: the words come first`).toBe(true);
-    // (Prompt 52, v2 design page 4: Clients carries its eyebrow, Client directory, above the heading.)
-    expect(row.order, `${name}: the heading, then its line`).toEqual(name === 'Clients' ? ['p', 'h2'] : ['h2', 'p.muted']);
+    // (Prompt 52, v2 design page 4: Clients carries its eyebrow, Client directory, above the heading. Prompt 56, Dec 11 design page 47: so does
+    // Results, whose line under the heading the design does not draw.)
+    expect(row.order, `${name}: the heading, then its line`).toEqual(name === 'Clients' || name === 'Results' ? ['p', 'h2'] : ['h2', 'p.muted']);
     if (title) expect(row.title, `${name}: the title`).toBe(title); else expect(row.title, `${name}: the client's name`).toMatch(/./);
     expect(row.icon, `${name}: no icon in the title`).toBeNull();
     expect(row.tabindex, `${name}: focus by script only where asked`).toBe(tabindex);

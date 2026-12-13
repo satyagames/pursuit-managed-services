@@ -58,7 +58,7 @@
 
 <SetupCard id="cleanup-heading" title="Cleanup" lead="Find items that point to a session, client, activity or question that is gone, and delete them.">
   {#if gateNow.words}
-    <p class="setup-status setup-status--error" data-testid="manage-refused">{gateNow.words}</p>
+    <SetupStatus text={gateNow.words} kind="error" role="none" testid="manage-refused" />
   {/if}
   <div class="setup-actions">
     <button class="btn btn--primary" type="button" onclick={() => void look()} disabled={!allowed || page.busy} data-testid="cleanup-scan">{scan ? 'Scan again' : 'Scan for orphans'}</button>

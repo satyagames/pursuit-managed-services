@@ -81,8 +81,8 @@ export function assetLines(spec) {
 
 /** The line under Reset and Copy. @param {{ custom: boolean }} state */
 export const footNote = ({ custom }) => (custom
-  ? `Standard blue is ${DEFAULT_PRIMARY}. Resetting changes the colours and the logo plate, not the pictures.`
-  : 'Copy another client’s colours and logo plate instead of choosing them here. Pictures are not copied.');
+  ? `Standard blue is ${DEFAULT_PRIMARY}. Resetting changes colors and the logo plate, not images.`
+  : 'Copy an existing brand instead of uploading assets one at a time.');
 
 /** A preset's name, else the colour itself. @param {string} hex */
 export const colourName = (hex) => PRESETS.find((preset) => preset.hex === hex.toUpperCase())?.name ?? hex;

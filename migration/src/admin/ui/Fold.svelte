@@ -4,10 +4,13 @@
   // skips it. It starts closed. Open or closed lives in this component only: nothing is stored, so a reload closes it again. `open` is
   // bindable, so a screen can open it when a deep link or a search reaches something inside. What is inside loads as it did before: folding
   // reads nothing.
+  // Prompt 56, Phase 5 (design pages 47 to 52): `drawn` is the Dec 11 design's panel, as Results' People: the title over its line on the
+  // left and a square chevron button's look at the right, on the warm ground; the whole head is still the one button.
   import type { Snippet } from 'svelte';
   import Icon, { type IconName } from '../Icon.svelte';
 
-  let { title, summary = '', icon, open = $bindable(false), testid, children }: {
+  let { title, summary = '', icon, open = $bindable(false), drawn = false, testid, children }: {
+    drawn?: boolean;
     title: string;
     /** The count or one line beside the title ("12 entries, latest 09:41"), read aloud with it. */
     summary?: string;
@@ -20,13 +23,18 @@
   const uid = $props.id();
 </script>
 
-<section class="fold" class:fold--open={open} aria-labelledby="{uid}-button" data-testid={testid}>
+<section class="fold" class:fold--open={open} class:fold--drawn={drawn} aria-labelledby="{uid}-button" data-testid={testid}>
   <h3 class="fold__heading">
     <button id="{uid}-button" class="fold__button" type="button" aria-expanded={open} aria-controls="{uid}-panel" onclick={() => { open = !open; }}>
-      <Icon name={open ? 'chevron-down' : 'chevron-right'} />
-      {#if icon}<Icon name={icon} />{/if}
-      <span class="fold__title">{title}</span>{#if summary}<span class="fold__summary"> · {summary}</span>{/if}
-      <span class="fold__word">{open ? 'Hide' : 'Show'}</span>
+      {#if drawn}
+        <span class="fold__words"><span class="line fold__title">{title}</span>{#if summary}<span class="sr-only"> · </span><span class="line fold__summary">{summary}</span>{/if}</span>
+        <span class="fold__mark"><Icon name={open ? 'chevron-down' : 'chevron-right'} size={16} /></span><span class="sr-only">{open ? 'Hide' : 'Show'}</span>
+      {:else}
+        <Icon name={open ? 'chevron-down' : 'chevron-right'} />
+        {#if icon}<Icon name={icon} />{/if}
+        <span class="fold__title">{title}</span>{#if summary}<span class="fold__summary"> · {summary}</span>{/if}
+        <span class="fold__word">{open ? 'Hide' : 'Show'}</span>
+      {/if}
     </button>
   </h3>
   <div id="{uid}-panel" class="fold__panel" hidden={!open}>
@@ -84,6 +92,54 @@
 
   .fold__panel {
     padding: 0 1rem 1rem;
+  }
+
+  /* The drawn panel: a warm ground, 12 px corners, the title 20 px over its line, the chevron in a white square at the right. */
+  .fold--drawn {
+    margin-top: 0;
+    border-color: var(--adm-line-soft);
+    border-radius: var(--adm-radius);
+    background: var(--adm-warm);
+  }
+
+  .fold--drawn .fold__button {
+    justify-content: space-between;
+    gap: var(--adm-s4);
+    padding: var(--adm-s4) var(--adm-s5);
+    border-radius: var(--adm-radius);
+  }
+
+  .fold__words {
+    display: grid;
+    gap: var(--adm-s1);
+    min-width: 0;
+  }
+
+  .fold--drawn .fold__title {
+    font-size: 20px;
+    font-weight: var(--fw-bold);
+    line-height: 28px;
+  }
+
+  .fold--drawn .fold__summary {
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .fold__mark {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--adm-control-h);
+    height: var(--adm-control-h);
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface);
+  }
+
+  .fold--drawn .fold__panel {
+    padding: 0 var(--adm-s5) var(--adm-s5);
   }
 
   @media (forced-colors: active) {

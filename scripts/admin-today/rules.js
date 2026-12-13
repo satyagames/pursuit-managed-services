@@ -369,6 +369,8 @@ describe('colours', () => {
     ['adm-text', 'adm-green-wash'], // the "Ends 12 Dec" word, and the strip's sentence
     ['adm-ink', 'adm-card'], // the strip's buttons
     ['adm-text', 'adm-card'], ['adm-text-muted', 'adm-card'], // the popover
+    // (Prompt 56, design page 4: the initials on their disc, the role line in the primary, the table's quieter words on its band.)
+    ['adm-bar-text-active', 'adm-avatar'], ['adm-primary', 'adm-surface'], ['adm-muted', 'adm-surface-2'],
   ];
   it('the chip, the "Ends" word and the strip\'s words and buttons are at least 4.5:1 on their surfaces', async () => {
     const css = await readFile(path.join(ROOT, 'migration/src/styles/admin/tokens.css'), 'utf8');

@@ -202,14 +202,16 @@ test('Results and People: soft endings', async ({ page, browserName }) => {
   await walk(page, 'people-none', browserName);
 });
 
-test('The People description breaks in two even lines at 1280 and up, "one session." never alone', async ({ page }) => {
-  // (At 1024 the title shares its row with four buttons, so the words have a narrower column: even lines there too, never one alone.)
+// (Prompt 56, Phase 4: the Dec 11 design, page 64, gives People one short line, "Manage who can use PMS Admin and what they can do." It was a
+// sentence of two lines, held to break evenly with "one session." never alone. The short one fits one line from 1280; where it wraps, beside
+// the four buttons at 1024, no word is left alone.)
+test('The People description is one line at 1280 and up, and never leaves a word alone', async ({ page }) => {
   await open(page, await site(), 'users');
   await settled(page);
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
     const lines = await linesOf(page.locator('.people__head .page-desc'));
-    if (width >= 1280) expect(lines.length, `${width}px`).toBe(2);
-    expect(lines.at(-1)!.words.length, `${width}px: the last line is more than "one session."`).toBeGreaterThan(2);
+    if (width >= 1280) expect(lines.length, `${width}px`).toBe(1);
+    if (lines.length > 1) expect(lines.at(-1)!.words.length, `${width}px: the last line is more than one word`).toBeGreaterThan(1);
   }
 });

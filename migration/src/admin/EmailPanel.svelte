@@ -46,7 +46,10 @@
 
 {#if may}
   <section class="email-panel" aria-labelledby="{id}-heading" data-testid="email-panel">
+    <p class="email-panel__saved" data-testid="email-saved">Change saved · Email preview ready</p>
     <h4 id="{id}-heading">Email to {mail.person.name || mail.person.email}</h4>
+    <p class="small"><strong>To:</strong> {mail.person.email}</p>
+    <p class="small"><strong>Subject:</strong> {made.subject}</p>
     <p class="muted small" role="status">The app does not send it: you press Send. The history records that you prepared it, not that it arrived.{made.shortened && edited === null ? ` ${made.shortened}` : ''}</p>
     <label class="field"><span class="field__label">Message to {mail.person.email}</span>
       <textarea bind:this={box} class="input email-panel__text" rows="12" value={text} oninput={(event) => { edited = event.currentTarget.value; }}></textarea>
@@ -62,18 +65,25 @@
 {/if}
 
 <style>
+  /* Prompt 56 (design page 76): the saved line and the preview on the green wash. */
   .email-panel {
     display: grid;
-    gap: 0.6rem;
-    padding: 1rem;
-    border: 1px solid var(--adm-line);
-    border-radius: 0.75rem;
-    margin: 0.5rem 0;
+    gap: var(--adm-s3);
+    padding: var(--adm-s5);
+    border: 1px solid var(--adm-primary);
+    border-radius: var(--adm-radius);
+    background: var(--adm-primary-wash);
   }
 
   .email-panel h4,
   .email-panel p {
     margin: 0;
+  }
+
+  .email-panel__saved {
+    color: var(--adm-primary-hover);
+    font-size: var(--adm-fs-small);
+    font-weight: var(--fw-semibold);
   }
 
   .email-panel__text {
@@ -85,11 +95,10 @@
   .email-panel__actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--adm-s2);
   }
 
   .email-panel__actions > * {
-    min-height: 44px;
     display: inline-flex;
     align-items: center;
   }

@@ -296,7 +296,7 @@ export const META = {
   brandtemplates: {
     purpose: 'One item for each brand template (Prompt 54): an industry look, colours and a background, that a Producer copies onto a client in Brand customization. A copy is a copy: changing or deleting a template never changes a client that used it.',
     reads: [ADMIN, SETUP], writes: [ADMIN, SETUP], since: 11,
-    growth: { perEvent: '0', perYear: 'tens in total (18 starter looks, and what Super admins and Admins add)' },
+    growth: { perEvent: '0', perYear: 'tens in total (43 starter looks, and what Super admins and Admins add)' },
     columns: {
       AppId: id('tpl-<starter key> for a starter look Setup installs, tpl-<10 random characters> for one made on the Templates tab'),
       Title: text('The look\'s name, as its card shows it ("Fresh Green"): the built-in Title.', { max: 60 }),

@@ -6,7 +6,7 @@
 
   /** `onRead` (Prompt 28): who the check found waiting, by key, so that an email to one of them can say so. Nothing more is read for it. */
   // Prompt 39: the page's title row draws Check site access (`button` false) and calls check(); `busy` is bound so it can say Checking...
-  let { users, assignments, onRead, button = true, busy = $bindable(false) }: { users: any[]; assignments: any[]; onRead?: (waiting: string[]) => void; button?: boolean; busy?: boolean } = $props();
+  let { users, assignments, onRead, button = true, busy = $bindable(false) }: { users: any[]; assignments: any[]; onRead?: (waiting: string[], missing?: Record<string, string>) => void; button?: boolean; busy?: boolean } = $props();
 
   type Drift = { waiting: any[]; more: any[]; strangers: any[] };
   let drift = $state<Drift | null>(null);
@@ -29,8 +29,8 @@
       const found = await readDrift(read, dataService.sharePointListTitles(), { users, assignments }) as { ready: boolean; words?: string; drift?: Drift; groups?: Record<string, { title?: string }> };
       if (found.ready) {
         drift = found.drift ?? null;
-        onRead?.((drift?.waiting ?? []).map((each) => each.key));
         titles = Object.fromEntries(Object.entries(MANAGED_GROUPS).map(([key, title]) => [key, found.groups?.[key]?.title ?? title]));
+        onRead?.((drift?.waiting ?? []).map((each) => each.key), Object.fromEntries((drift?.waiting ?? []).map((each) => [each.key, names(each.missing)])));
       }
       else said = found.words ?? '';
     } catch (cause) {
@@ -41,7 +41,7 @@
   }
 </script>
 
-<div class="drift" data-testid="site-drift">
+<div class="drift" class:drift--said={Boolean(said || drift)} class:adm-card={Boolean(said || drift)} data-testid="site-drift">
   {#if button}<button class="btn" type="button" onclick={() => void check()} disabled={busy}>{busy ? 'Checking...' : 'Check site access'}</button>{/if}
   {#if said}<p class="muted small" role="status">{said}</p>{/if}
   {#if drift}
@@ -55,7 +55,6 @@
 </div>
 
 <style>
-  .drift { margin-bottom: 0.75rem; }
   h3 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
   ul { margin: 0; padding-left: 1.25rem; }
 </style>

@@ -522,8 +522,12 @@ test('Admin Results restarts only the selected track answers from the chosen act
   await page.locator('[data-open-session="session-a"]').click(); // (Prompt 34: the sessions are a list; the one chosen is shown.)
   await card.getByRole('button', { name: /^People/ }).click(); // (Prompt 33: the participants are folded under the charts.)
   await trackRow.getByRole('button', { name: 'Restart...' }).click();
-  await page.getByRole('radio', { name: /Module A/ }).locator('..').click();
-  await page.getByRole('button', { name: 'Restart', exact: true }).click();
+  // (Prompt 56, Dec 11 design page 50: Restart is a dialog; an activity is chosen in a select under "Start of an activity", and the button
+  // reads "Restart guest". What it writes is as it was.)
+  const restart = page.getByRole('dialog', { name: /^Restart / });
+  await restart.getByRole('radio', { name: 'Start of an activity' }).check();
+  await restart.getByRole('combobox', { name: 'Activity' }).selectOption('section-a');
+  await restart.getByRole('button', { name: 'Restart guest' }).click();
   // track-a's answer to Module A is in its own item.
   await expect(page.locator('.toast')).toContainText('restarted · 1 answers removed');
   expect(fixture.saved('track-a'), "the answer is gone from the participant's own item").toEqual([]);

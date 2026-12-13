@@ -140,17 +140,17 @@ The product is three pages built from one codebase. Each is one HTML file; `inde
 
 ### Admin page: `admin.html`
 
-A black bar with the Deloitte mark and **PMS Admin**, a **Menu**, and the signed-in person's **role chip**. Pressing the chip opens **Your access**:
-what this role can do, where it holds, when it ends if that is soon, and whom to ask. There are five tabs, and each person sees only the tabs their role
+A black bar with the Deloitte mark and **PMS Admin**, a **Menu**, and the signed-in person's **role chip**. Pressing the chip opens the profile dropdown, **Your access**:
+the person's name and role, their role assignments (role, where it holds, when it expires), what the role can do, **Copy role details**, and whom to ask. There are five tabs, and each person sees only the tabs their role
 opens. On a laptop the page uses the whole screen.
 
 | Tab | For | What is on it | Roles |
 |---|---|---|---|
 | **Today** | Running the day | A **day schedule** (Live now, Upcoming, Ended; each session's time range, such as "9:30 – 10:00 AM CT"), an **All clients** filter and a date navigator, four counts for the day; choose a session to see what is not ready; **Go live** (checked: it says "Verified" only when SharePoint confirms what guests now see); End and Reopen; staff sign-in or guests with QR codes; sequential or open activities; the **Animations** switch; the participant link and its QR; the live session's state. | Producer, Super admin |
 | **Clients** | Setting a client up | The **client list** (name, Active or archived, Industry and Region tags, activity counts, last live date, **Live now**, paging, **Add client**). Add and Edit client are drawers (Industry is one of Deloitte's six). No sample-content notice (Activities shows it). Opening a client opens its **workspace**: a sidebar with **Sessions & team**, **Activities**, **Brand customization** and **Guests & QR** (below). Admins can archive and edit a client. | Admin, Producer, Designer, Super admin (each sees their own clients) |
-| **Results** | Reading the outcome | Every session, newest first, with its people and progress; the **Live results** page; the **Live display** and its full-screen **wall**; downloads; the **Leadership dashboard**; **Delete session** (permanent, after a warning, never the live one). | Producer, Leadership, Super admin |
+| **Results** | Reading the outcome | **Sessions**: three figures in a strip, the sessions' card, and the chosen session (At a glance, Charts, People a row each, **Restart...** and **Remove...** as dialogs, **Download** as one dialog of five files); every session, newest first, with its people and progress; the **Live results** page; the **Live display** and its full-screen **wall**; downloads; the **Leadership dashboard**; **Delete session** (permanent, after a warning, never the live one). | Producer, Leadership, Super admin |
 | **Templates** | The looks a client's brand can start from | **Brand templates** by industry (Deloitte's six): each a primary colour, an optional accent, the logo plate and a background, with no client's name, logo or colours. Add, edit (the Brand screen without its logo and words), reorder, hide, duplicate and delete. A look is copied into a client when it is used; changing one never changes a client. | Super admin, Admin |
-| **People** | Access | Add a person, give and remove roles, turn access on or off, see each person's history of changes, **Check site access**, **Reporting settings**. | Super admin (Admin may be allowed to add people) |
+| **People** | Access | Add a person, give and remove roles, turn access on or off, see each person's history of changes (a dialog), **Check site access**. The list and its filter card; a person opens beside the list on a wide screen and as a page of its own on a narrow one. (**Reporting settings** is a dialog on the Leadership dashboard.) | Super admin (Admin may be allowed to add people) |
 
 **Inside a client's workspace (Clients tab)**
 
@@ -170,18 +170,22 @@ are never touched. A look's background always becomes **a file of the client's o
 painted), so no two clients and no template share a picture. A look with no background keeps the client's, unless **Replace background** is
 ticked. The screen then says "Started from: Fresh Green (Consumer)", "customised since" after a hand edit, and **Change template...** picks
 another. A Producer can apply a look but not edit colours or pictures by hand; a Designer, an Admin and a Super admin can do both; Leadership
-sees none of it. The library starts with **18 starter looks**, three for each industry, which Setup installs (**Starter templates**); their
-backgrounds are drawn by the page, so nothing is downloaded. Super admins and Admins keep the library on the **Templates** tab.
+sees none of it. The library starts with **43 starter looks**, three generic ones for each industry and, since Prompt 57, one for each of its sectors (25: "Automotive: Open Road", "Mining: Deep Seam"...), which Setup installs (**Starter templates**); their
+backgrounds are drawn by the page, so nothing is downloaded: a pattern for a generic look, a scene of things from the sector for a sector look (`npm run look:templates` draws the contact sheets in `docs/design/REFACTOR-57-looks/`). Super admins and Admins keep the library on the **Templates** tab.
 
 Every screen opens the same way: its title, one sentence on what it is for, and at most one main action in green. Since Prompt 52 the admin page follows the
 design's v2 look (`docs/design/PMS-Admin-v2-designs.pdf`): Inter, 12 to 14 px text and 36 px buttons (decision D7); the participant page keeps its 16 px
-text and 44 px targets.
+text and 44 px targets. Prompt 56 brought the profile dropdown, Sessions & team, Brand customization's head, People and Results to the designer's
+Dec 11 set (`docs/design/PMS-Admin-v3-designs.pdf`; each page beside the build in `docs/design/REFACTOR-56-compare/`, the record in
+[docs/REFACTOR-56.md](docs/REFACTOR-56.md)), and gave Setup the same look.
 
 ### Setup page: `setup.html`
 
 For the site owner or developer. It opens even when the other two pages stop, and says what is wrong in full. A **rail** on the left names every area with
 its state in a word (**Ready**, **Needs attention**, **Optional**, **Not checked**). The page opens on **Overview** once the site is ready, and on
-**Set up** when it is not.
+**Set up** when it is not. Since Prompt 56 it wears the admin page's look (the design draws no Setup screen: it is extended from the design): the same
+buttons and fields, each result a notice with a mark, and each question ("Run the self-test?", "Create what the plan shows?") asked on the page's
+own dialog, where Cancel and Escape answer no.
 
 | Group | Area | What it does |
 |---|---|---|
@@ -190,7 +194,7 @@ its state in a word (**Ready**, **Needs attention**, **Optional**, **Not checked
 | | **Lists** | **Show the plan** (reads only: what is missing and what it will not touch), **Create** (only adds; never deletes, renames or retypes a column), **Check Lists** (strict), **Mark the site as ready**. |
 | | **Admins** | The PIN list for facilitators; a name and a 6 to 12 digit PIN, stored only as a hash. Also the SharePoint groups the app uses, and the access lists' permissions (**Apply**). |
 | | **Sample clients** | Optional: Kroger and Domino's with their activities and pictures. Run twice, it makes nothing. |
-| | **Starter templates** | Optional: the 18 starter brand templates. **Check** says what is missing and writes nothing; **Install** adds only what is missing and never changes a look that is there. Create installs them when it makes the templates list. |
+| | **Starter templates** | Optional: the 43 starter brand templates (a site that has the first 18 gets the 25 sector looks). **Check** says what is missing and writes nothing; **Install** adds only what is missing and never changes a look that is there. Create installs them when it makes the templates list. |
 | | **Self-test** | Optional, on a test site: a step-by-step check of how this SharePoint site answers, with each step's request count. |
 | | **Move content** | Import the seed file exported from another copy (never brings admins). |
 | Manage (site owners) | **Sessions** | Find sessions and see how much data each holds; delete the data of one or several; clear the live session; expire unused guest codes. |

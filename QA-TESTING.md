@@ -62,6 +62,11 @@
    on a real iPad and the projector, Change template, Backup and Moving content, the site groups' permissions on the new list). At the end of
    this file. Item 485 first: the upgrade.
 35. Items **497 and 498** (Prompt 55: Today opens on today's date; no sample notice on the Clients list). At the end of this file.
+36. Items **499 to 508** (Prompt 56: the Dec 11 design on the real site: the profile dropdown on a narrow laptop, Sessions & team's row,
+   Brand's head, People beside the list and alone, Results' dialogs, the dashboard's Filters and Reporting settings, the Live display on a
+   projector, Setup's new look and its seven questions). At the end of this file.
+37. Items **509 to 512** (Prompt 57: the 25 sector looks on a COPY of the live site: Install on a site that has the 18, the scenes on a real
+   iPad, phone and projector, the Templates tab and the dialog with the whole library). At the end of this file.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -1633,7 +1638,7 @@ adds. Use a test copy of the site first, after items 216 to 228.
     group): **expect** the figures to follow, and a figure under the minimum sample to say "Low sample".
 252. **The i buttons.** *(Still to see.)* With a mouse, hover each i; with the keyboard, Tab to it: **expect** the formula, the meaning and an example, Escape to
     hide them, and on an iPad a tap to keep them open. The words are those of `lib/results/metric-words.js`.
-253. **Names (decision B).** *(Still to see, and for the manager.)* As Leadership: **expect** the comments to show names, and **Hide names** (More filters) to
+253. **Names (decision B).** *(Still to see, and for the manager.)* As Leadership: **expect** the comments to show names, and **Hide names** (Filters, Privacy) to
     show Guest 1, Guest 2. Decide which is the default (`HIDE_NAMES_BY_DEFAULT`, one setting). **Save this view** keeps the filters while the page is open
     only (nothing is kept between page loads: ASSUMED until a place for saved views is decided).
 254. **A screen reader.** *(Still to see.)* With VoiceOver or NVDA on the dashboard: **expect** the heading announced when it opens, the headline read when a
@@ -1645,7 +1650,7 @@ adds. Use a test copy of the site first, after items 216 to 228.
 256. **Hide names in the files.** *(Still to see.)* With the switch on, save **Leader report (PDF)** and **All answers (CSV)**: **expect** Guest 1, Guest 2
     on every page and row, "Names are hidden: each person is shown as Guest 1, Guest 2 … in the order they joined." among the notes, and no recorded
     name in either file (the counting rules' fixed words still explain "Unnamed participant"). With it off, the names as before.
-257. **One switch.** *(Still to see.)* Tick Hide names on Sessions, press **Dashboard**, open More filters: **expect** it ticked there too; reload the
+257. **One switch.** *(Still to see.)* Tick Hide names on Sessions, press **Dashboard**, open Filters: **expect** it ticked there too; reload the
     page: **expect** it back at the default (`HIDE_NAMES_BY_DEFAULT`; nothing is kept between page loads). As a Designer or an Admin (no Results) there is
     nothing to see; a role without `results.names` is never offered it.
 258. **Turned off while the page is open.** *(Still to see.)* As a Producer, open the admin page and leave it on Today. In another browser, as a Super
@@ -1720,7 +1725,7 @@ WebKit, and on the local site (docs/history/RELEASE-22.md), not on the real site
     not to.
 275. **Industry and Region.** *(Still to see.)* As an Admin, on two clients' pages (**About this client**) give each an Industry and a Region (the box
     offers the values already used): **expect** the labels on the client's page and its Clients row, one line each in History of changes. As
-    Leadership, filter the dashboard by an Industry, then by a Region (More filters): **expect** only that client; clear both. As a Designer, Content
+    Leadership, filter the dashboard by an Industry, then by a Region (Filters, then **Apply filters**): **expect** only that client; clear both. As a Designer, Content
     shows the labels and no way to change them.
 276. **The minimum sample.** *(Still to see.)* As a Super admin, dashboard, **Reporting settings**: try 0 (**expect** "The minimum sample is a whole
     number, 1 or more." and nothing saved), then 3: **expect** a "Low sample" tag to go from a small client; set it back (empty means 10). As an Admin
@@ -2180,10 +2185,10 @@ Only a real site shows these. Do them on a copy of the live site first. The reco
 
 485. **The upgrade to version 11.** *(Still to see.)* On the copy, at version 10: open `setup.html` of the new package, Lists, Show the plan.
      **Expect** one list to create, `PMSBrandTemplates` with nine columns, and nothing else. Leave "Install the starter templates..." ticked,
-     Create. **Expect** "Raised the lists from version 10 to version 11." and "Starter templates: 18 looks, 18 new: 18 starter looks added."
+     Create. **Expect** "Raised the lists from version 10 to version 11." and "Starter templates: 43 looks, 43 new: 43 starter looks added."
      Until then `index.html` and `admin.html` of the new package stop with PMS-LST-011, and the old package's pages keep working.
-486. **Starter templates, again.** *(Still to see.)* In Setup, Starter templates: Check, then Install. **Expect** "18 looks, 0 new: every starter
-     look is here already. Nothing was changed.", and the Overview's Templates line "18 starter looks present, 0 custom". Edit one starter's
+486. **Starter templates, again.** *(Still to see.)* In Setup, Starter templates: Check, then Install. **Expect** "43 looks, 0 new: every starter
+     look is here already. Nothing was changed.", and the Overview's Templates line "43 starter looks present, 0 custom". Edit one starter's
      name on the Templates tab, delete another, Install again: **expect** one look added and the edited one as you left it.
 487. **The Templates tab.** *(Still to see.)* As a Super admin and as an Admin: six industries, three looks each, each card with its drawn
      background. Add an option with an uploaded picture (at least 1536 by 2048), set its focal point, Save template; Move, Hide, Duplicate,
@@ -2223,3 +2228,52 @@ Only a real site shows these. Do them on a copy of the live site first. The reco
      on its day.
 498. **The Clients list.** *(Still to see.)* **Expect** no "Sample content" notice, no Mark as confirmed and no "Confirmed by ..." line under
      Kroger and Domino's (confirmed or not). Open Kroger's Activities: **expect** the notice, or the confirmed line, there as before.
+
+### Prompt 56: the Dec 11 design (profile dropdown, Sessions & team, Brand, People, Results) and Setup's look
+
+No test on a computer shows these: they need the real site, a real laptop, iPad, projector or account.
+
+499. **The profile dropdown on a narrow laptop.** *(Still to see.)* At 1,280 and 1,024 px wide, and at 125% and 150% zoom, press the role chip.
+     **Expect** the card whole inside the window (384 px wide, under the chip), the roles' box readable with **Expires**, and **Copy role
+     details** to put the name, email and roles on the clipboard of the real browser (Edge and Chrome under the firm's policy). Escape and a
+     press outside close it; the focus returns to the chip.
+500. **Sessions & team.** *(Still to see.)* On a client with ten or more sessions. **Expect** the last column headed ACTIONS, with "View
+     activities" and an outlined **Edit** side by side on every row and neither wrapped at 1,280 px.
+501. **Brand customization's head.** *(Still to see.)* As a Designer and as a Producer. **Expect** the buttons in the section's head with one
+     line under them, and a Producer offered the template only.
+502. **People.** *(Still to see.)* With the real directory. **Expect** the list at full width, a person beside it from 1,100 px and as a page
+     of its own below that (an iPad upright), the waiting column from 1,600 px, **Add user** finding a colleague by name, and **Give access**
+     saying in the dialog why a role is refused.
+503. **History of changes.** *(Still to see.)* On a person with fifty or more changes. **Expect** the dialog to scroll inside itself and Done
+     to stay in reach.
+504. **Results' dialogs.** *(Still to see.)* On a live session with real guests: **Restart...** (the very beginning, and the start of one
+     activity) and **Remove...** on a guest. **Expect** the iPad to follow as before, and the dialog's words to match what happened.
+505. **Download session results.** *(Still to see.)* Press **Download all** in Edge and Chrome under the firm's policy. **Expect** five files
+     saved in turn (the browser may ask once to allow several downloads) and each to open in Excel, PowerPoint and a PDF reader.
+506. **The dashboard.** *(Still to see.)* As Leadership with a year of sessions. **Expect** Filters to change nothing until **Apply filters**,
+     the line beside Filters to say what is applied, and **Reporting settings** (Super admin) to save and close; a change of the fiscal year
+     asks before it rebuilds.
+507. **The Live display on a projector.** *(Still to see.)* At 1,920 x 1,080 and at the room's real resolution, in full screen. **Expect** the
+     three figures on the line with the place, "Deloitte. / Live display" and the no-names line in the corners, nothing cut by the
+     projector's overscan, and the corner lines gone on a small screen (below 1,100 px).
+508. **Setup on the real site.** *(Still to see.)* On a COPY of the site, as a site owner, at 1,280 and 1,440 px and on an iPad. **Expect** the
+     admin's buttons and fields, the open area of the rail on the green wash, each result as a notice with a mark, and each of the seven
+     questions (seed the samples, import starter records, the self-test, Create, Apply, Remove from lists, let Super admins manage the three
+     groups) on the page's own dialog: Cancel and Escape do nothing, the focus returns to the button. The typed-phrase deletes are as they
+     were. A screen reader says the dialog's title and its sentence.
+
+### Prompt 57: the 25 sector looks
+
+509. **Install on a site that has the 18.** *(Still to see.)* On a COPY of the site, in Setup, Starter templates: Check, then Install.
+     **Expect** "43 looks, 25 new" before, "25 starter looks added." after, a second Check saying nothing is missing, and a look that was
+     edited on the Templates tab left as it was. No list or column is added: the lists stay at version 11.
+510. **The scenes on real screens.** *(Still to see.)* Apply one sector look of each industry to a test client and look on an iPad upright
+     and on its side, a phone and the projector. **Expect** the scene to show quietly behind the words, the words as readable as on the
+     plain page, nothing busy behind the welcome words or the button, and no banding. Note any scene that does not read as its sector, or
+     that should be stronger or fainter (one number, `STRENGTH`, in the scenes' module).
+511. **The Templates tab and the dialog with 43.** *(Still to see.)* As a Super admin on a laptop and an iPad. **Expect** six to eight cards an
+     industry, the three generic looks first, long names on two or three lines and never cut, nothing scrolling sideways, and "Use this
+     look" in reach in the dialog for every industry.
+512. **The advice a look draws.** *(Still to see.)* In the dialog, choose Retail: High Street, Transport: Route Map and Healthcare services:
+     Steady Pulse. **Expect** the page's own advice under the preview (a primary or an accent near the red used for wrong answers; no accent
+     ring on a light plate). Tell the owner if a colour should move because of it.

@@ -5,6 +5,7 @@
   // writes ('changed' shows the new numbers and asks for the phrase again), it is paced, Stop ends it part way, and Run again previews what is left. The
   // report says what was done and what is left, and goes to the Activity record. One action runs at a time on the page (page.busy).
   import { untrack } from 'svelte';
+  import SetupStatus from './SetupStatus.svelte';
   import { DANGER, gate, initial, next, type Preview } from '../lib/setup/destructive.js';
   import { message, page, record } from '../lib/setup/setup-state.svelte.js';
   import SetupProgress from './SetupProgress.svelte';
@@ -112,13 +113,13 @@
       </button>
     </div>
   {/if}
-  {#if flow.step === 'previewing'}<p class="setup-status" role="status">Reading what would go...</p>{/if}
+  {#if flow.step === 'previewing'}<SetupStatus text="Reading what would go..." />{/if}
   {#if found && (flow.step === 'ready' || flow.step === 'running')}
     <p id="{uid}-preview" class="setup-preview" data-testid="{testid}-preview">{found.words}</p>
   {/if}
   {#if found && flow.step === 'ready'}
     {#if found.refused}
-      <p class="setup-status setup-status--error" role="status">{found.refused}</p>
+      <SetupStatus text={found.refused} kind="error" />
     {:else if found.count > 0}
       {#if needs !== 'none'}
         <p class="setup-backup" class:setup-backup--required={needs === 'required'} data-testid="{testid}-backup"><a href="#backup-heading" onclick={toBackup}>{DANGER.nudge}</a>{needs === 'required' ? DANGER.required.slice(DANGER.nudge.length) : ''}</p>
@@ -141,7 +142,7 @@
     {/if}
   {/if}
   {#if flow.words}
-    <p class="setup-status" class:setup-status--success={flow.step === 'done'} class:setup-status--error={flow.step === 'failed' || flow.step === 'refused'} role="status" data-testid="{testid}-report">{flow.words}</p>
+    <SetupStatus text={flow.words} kind={flow.step === 'done' ? 'success' : flow.step === 'failed' || flow.step === 'refused' ? 'error' : 'info'} testid="{testid}-report" />
   {/if}
   {#if flow.step === 'running'}
     <SetupProgress {what} done={flow.progress?.done ?? 0} total={flow.progress?.total ?? found?.count ?? 0} {stopping} onStop={stop} />

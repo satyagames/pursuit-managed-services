@@ -75,7 +75,11 @@ test('Leadership on one client: that client only, and another client\'s data is 
   const sessions = page.getByRole('list', { name: 'Sessions of Kroger' });
   await expect(sessions.getByRole('listitem')).toHaveCount(1);
   await expect(sessions).toContainText('14 Oct 09:30 Morning workshop');
-  await expect(sessions.getByRole('button').filter({ hasText: /PDF|report/i }).first()).toBeVisible();
+  // (Prompt 56, Phase 5, design page 50: a session's files are one Download button, which opens the Download session results dialog.)
+  await sessions.getByRole('button', { name: 'Download' }).click();
+  const files = page.getByRole('dialog', { name: 'Download session results' });
+  await expect(files.getByRole('button', { name: 'Leader report (PDF)' })).toBeVisible();
+  await files.getByRole('button', { name: 'Close' }).click();
   expect(requests(fake).some((line) => line.includes('c-dominos') || line.includes('dominos-2026')), 'nothing of Domino\'s is asked for').toBe(false);
   await axe(page, 'a client\'s sessions open');
 });
@@ -118,26 +122,60 @@ test('the i button: focus shows the formula, Escape hides it, and every figure h
   expect(await page.getByRole('button', { name: /^About / }).count()).toBeGreaterThanOrEqual(10);
 });
 
-test('the keyboard: the period chips, Compare with and Hide names, and the headline follows', async ({ page }) => {
+// (Prompt 56, Phase 5, design pages 59 and 60: the period is a choice in the Filters panel, not a row of chips; every filter is in the one panel, no
+// "More filters"; the panel's choices wait for Apply filters, which is off until something differs. Hide names is Results' one switch and acts at once.)
+test('the keyboard: Period, Compare with and Apply filters, then Hide names, and the headline follows', async ({ page }) => {
   await open(page, await site(me('bmilder', 'Milder, Brian'), 'Leadership', 'period', { PeriodFrom: '2026-09-01T00:00:00Z', PeriodTo: '2026-11-30T00:00:00Z' }));
-  // (Prompt 38: the filters are folded behind one Filters line; the keyboard opens it.)
+  const line = page.getByTestId('dash-filter-line');
+  await expect(line).toContainText('FY27 Q2');
   await page.locator('[data-testid="dash-filters"] > summary').focus();
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Q1', exact: true }).focus();
+  const apply = page.getByRole('button', { name: 'Apply filters' });
+  await expect(apply).toBeDisabled();
+  await expect(page.getByText('More filters')).toHaveCount(0);
+  const before = await page.locator('.dash__headline').textContent();
+  await page.getByLabel(/^Period/).selectOption({ label: 'Q1' });
+  await expect(page.locator('.dash__headline'), 'nothing changes before Apply').toHaveText(before!);
+  await expect(apply).toBeEnabled();
+  await apply.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.dash__headline')).toHaveText('No session in FY27 Q1 has a summary yet.');
-  await page.getByRole('button', { name: 'Q2', exact: true }).press('Enter');
+  await expect(line).toContainText('FY27 Q1');
+  await page.getByLabel(/^Period/).selectOption({ label: 'Q2' });
   await page.getByLabel('Compare with').selectOption('client');
   await page.getByLabel('Client to compare with').selectOption({ label: "Domino's" });
+  await apply.click();
   await expect(page.locator('.dash__headline')).toContainText("above Domino's");
-  await page.getByText('More filters').click();
-  await expect(page.locator('.dash__quotes')).toContainText('Asha Rao');
+  await expect(line).toContainText("Compare: Domino's");
+  await expect(page.getByTestId('dash-comments')).toContainText('Asha Rao');
   await page.getByLabel('Hide names').check();
-  await expect(page.locator('.dash__quotes')).not.toContainText('Asha Rao');
-  await expect(page.locator('.dash__quotes')).toContainText('Guest 1');
+  await expect(page.getByTestId('dash-comments')).not.toContainText('Asha Rao');
+  await expect(page.getByTestId('dash-comments')).toContainText('Guest 1');
+  await expect(page.locator('[data-testid="dash-filters"] > summary')).toContainText('Names hidden');
   // (Phase 6: Hide names is Results' one switch: the Sessions view shows it on.)
   await page.getByRole('button', { name: 'Sessions', exact: true }).click();
   await expect(page.getByLabel('Hide names')).toBeChecked();
+});
+
+test('Prompt 56 (design page 59): the head, the period\'s snapshot, the key figures as one strip, how they are calculated, 36 px controls', async ({ page }) => {
+  await open(page, await site(me('bmilder', 'Milder, Brian'), 'Leadership', 'period', { PeriodFrom: '2026-09-01T00:00:00Z', PeriodTo: '2026-11-30T00:00:00Z' }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const head = page.locator('.dash .panel__head');
+  await expect(head).toContainText('Session reporting');
+  await expect(head).toContainText('Based on summaries from ended sessions. Saved views last only while this page is open.');
+  const actions = await head.getByRole('button').allTextContents();
+  expect(actions.map((each) => each.trim())).toEqual(['Save this view', 'Reset', 'Export report (CSV)']);
+  await expect(head.getByRole('button', { name: 'Export report (CSV)' })).toHaveClass(/btn--primary/);
+  await expect(page.locator('.dash__snapshot .page-eyebrow')).toHaveText('FY27 Q2 snapshot');
+  await expect(page.locator('.dash__snapshot .dash__headline')).toContainText('2 sessions with 24 guests at 2 clients in FY27 Q2.');
+  const strip = page.getByRole('list', { name: 'Key figures' });
+  await expect(strip).toHaveClass(/adm-card/);
+  expect(await page.locator('.dash__tile').evaluateAll((tiles) => tiles.map((tile) => getComputedStyle(tile).borderTopWidth)), 'the tiles are one strip, not six cards').toEqual(Array(6).fill('0px'));
+  const how = page.getByTestId('dash-how');
+  await expect(how.getByRole('heading', { name: 'How the key figures are calculated', level: 3 })).toBeVisible();
+  for (const button of await head.getByRole('button').all()) expect((await button.boundingBox())!.height, 'the design\'s control height').toBeLessThanOrEqual(36);
+  expect((await page.getByRole('button', { name: 'About Confidence index', exact: true }).boundingBox())!.height, 'the i is a 36 px target').toBe(36);
+  await axe(page, 'the dashboard as drawn');
 });
 
 test('a Producer opens Results on Sessions, as before, and the dashboard shows their client only', async ({ page }) => {

@@ -157,37 +157,43 @@ describe('Results: the session page (Prompt 34)', () => {
   it('glanceOf gives the four figures: joined, answered, answers, finished every activity', () => {
     assert.equal(typeof adminResults.glanceOf, 'function', 'glanceOf is a rule of lib/admin/admin-results.js');
     assert.deepEqual(adminResults.glanceOf(rows, { answers: 24, visits: 3 }), [
-      { key: 'joined', figure: '4', label: 'joined' },
-      { key: 'answered', figure: '3', label: 'answered' },
-      { key: 'answers', figure: '24', label: 'answers' },
-      { key: 'finished', figure: '2 of 4', label: 'finished every activity' },
+      { key: 'joined', figure: '4', label: 'Joined' },
+      { key: 'answered', figure: '3', label: 'Answered' },
+      { key: 'answers', figure: '24', label: 'Total answers' },
+      { key: 'finished', figure: '2 of 4', label: 'Finished every activity' },
     ]);
   });
 
-  it('glanceOf says one answer in the singular, and nobody yet as 0', () => {
-    assert.deepEqual(adminResults.glanceOf([], { answers: 0, visits: 0 }).map((each) => `${each.figure} ${each.label}`), ['0 joined', '0 answered', '0 answers', '0 of 0 finished every activity']);
-    assert.equal(adminResults.glanceOf([rows[2]], { answers: 1, visits: 1 })[2].label, 'answer');
+  // (Prompt 56, Phase 5: the Dec 11 design's labels, each over its figure: "Joined", "Answered", "Total answers", "Finished every activity".
+  // "Total answers" does not change with the count, so the singular "answer" this test pinned is gone with the label it belonged to.)
+  it('glanceOf says nobody yet as 0, under the same four labels', () => {
+    assert.deepEqual(adminResults.glanceOf([], { answers: 0, visits: 0 }).map((each) => `${each.label} ${each.figure}`), ['Joined 0', 'Answered 0', 'Total answers 0', 'Finished every activity 0 of 0']);
+    assert.equal(adminResults.glanceOf([rows[2]], { answers: 1, visits: 1 })[2].label, 'Total answers');
   });
 
-  it('the screen lists the sessions on the left and shows the one chosen, its figures first, then Downloads, the charts open, the people, and Delete last', async () => {
+  // (Prompt 56, Phase 5: the Dec 11 design, pages 47 to 54. The files are a dialog opened by Download in the head's row, so the session's
+  // card no longer holds a Downloads box; the order pinned here is the card's as drawn: figures, the charts, the people, Danger last.)
+  it('the screen lists the sessions on the left and shows the one chosen, its figures first, then the charts open, the people, and Delete last', async () => {
     const screen = await readFile(path.join(ROOT, 'migration/src/admin/AdminResults.svelte'), 'utf8');
-    assert.match(screen, /<nav class="session-list"/, 'one list of the sessions');
+    assert.match(screen, /<nav class="session-list/, 'one list of the sessions');
     assert.match(screen, /aria-current=\{row\.id === t\.shownId/, 'the chosen session is marked in the list');
     assert.doesNotMatch(screen, /data-shut/, 'no shut cards with their own buttons');
     const opened = screen.indexOf('<article class="card" data-session={session.id}');
     const card = screen.slice(opened, screen.indexOf('</article>', opened));
     const at = (needle) => { const found = card.indexOf(needle); assert.ok(found > 0, `the session has ${needle}`); return found; };
-    const order = [at('class="glance"'), at('<ReportExports'), at('<details class="tally"'), at('<Fold title="People"'), at('class="card__foot"')];
-    assert.deepEqual([...order].sort((a, b) => a - b), order, 'figures, Downloads, charts, people, then the foot');
-    assert.ok(card.indexOf('data-delete-session') > at('class="card__foot"'), 'Delete is in the foot of the session, not beside Live display');
-    // (Prompt 39: a chevron, the word Charts and the answers in the summary.)
-    assert.match(card, /<summary class="tally__summary"><Icon name="chevron-right" size=\{18\} \/><span>Charts<\/span>/, 'the charts are called Charts, not Live results');
+    const order = [at('class="glance"'), at('<details class="tally"'), at('<Fold title="People"'), at('card__foot')];
+    assert.deepEqual([...order].sort((a, b) => a - b), order, 'figures, charts, people, then the foot');
+    assert.ok(card.indexOf('data-delete-session') > at('card__foot'), 'Delete is in the foot of the session, not beside Live display');
+    assert.match(card, /<summary class="tally__summary">/, 'the charts fold by a summary');
+    assert.match(card, />Charts</, 'the charts are called Charts, not Live results');
+    assert.match(screen, /<ReportExports /, 'the files are the one Downloads component');
+    assert.doesNotMatch(screen, /window\.confirm/, 'no browser confirm');
   });
 
   it('Downloads holds every file in three groups, and the packs are made by the one maker the Live display uses', async () => {
     // (Prompt 51, Phase D: the Live display's exports are in its state, lib/admin/live-state.svelte.ts.)
     const [exportsBox, live] = await Promise.all(['admin/ReportExports.svelte', 'lib/admin/live-state.svelte.ts'].map((file) => readFile(path.join(ROOT, 'migration/src', file), 'utf8')));
-    for (const words of ['For leaders', 'For the room', 'Data', 'Leader report (PDF)', 'Download PDF pack', 'Download PowerPoint pack', 'Summary by activity (CSV)', 'All answers (CSV)']) assert.ok(exportsBox.includes(words), words);
+    for (const words of ['For leaders', 'For the room', 'Data', 'Leader report (PDF)', 'PDF pack', 'PowerPoint pack', 'Summary by activity (CSV)', 'All answers (CSV)', 'Download all']) assert.ok(exportsBox.includes(words), words);
     assert.match(exportsBox, /<LookChoice /, 'the packs\' Light or Dark');
     for (const source of [exportsBox, live]) assert.match(source, /from '\.\.\/(?:lib\/)?exports\/pack-download\.js'/, 'one maker of the packs');
   });
@@ -196,15 +202,22 @@ describe('Results: the session page (Prompt 34)', () => {
 describe('Prompt 38: Results leads with three figures', () => {
   it('guests, completion and the confidence shift of the session shown', () => {
     const rows = [{ status: 'completed' }, { status: 'completed' }, { status: 'in-progress' }];
+    // (Prompt 56, Phase 5: the design's label over each figure and a line under it; the figures themselves are as they were.)
     assert.deepEqual(adminResults.leadFigures(rows, null), [
-      { key: 'guests', figure: '3', label: 'guests' },
-      { key: 'completion', figure: '67%', label: 'finished every activity' },
-      { key: 'shift', figure: '–', label: 'confidence shift · not measured' },
+      { key: 'guests', figure: '3', label: 'Guests', note: '' },
+      { key: 'completion', figure: '67%', label: 'Finished every activity', note: '2 of 3 guests' },
+      { key: 'shift', figure: '–', label: 'Confidence shift', note: 'Not measured' },
     ]);
     assert.equal(adminResults.leadFigures([], null)[1].figure, '0%', 'no guests: nothing finished, never NaN');
+    assert.equal(adminResults.leadFigures([], null)[1].note, 'No guests joined');
+    assert.equal(adminResults.leadFigures([rows[0]], null)[1].note, '1 of 1 guest');
     const check = { measured: true, answeredBoth: 4, guests: 5, shift: { percent: 12.4, beforeMean: 2.1, afterMean: 2.6 }, moved: null, lowSample: false };
-    assert.deepEqual(adminResults.leadFigures(rows, check)[2], { key: 'shift', figure: '+12%', label: 'confidence shift' });
-    assert.deepEqual(adminResults.leadFigures(rows, { ...check, shift: null })[2], { key: 'shift', figure: '–', label: 'confidence shift · no guest answered both' });
+    assert.deepEqual(adminResults.leadFigures(rows, check)[2], { key: 'shift', figure: '+12%', label: 'Confidence shift', note: '4 guests answered both' });
+    assert.deepEqual(adminResults.leadFigures(rows, { ...check, shift: null })[2], { key: 'shift', figure: '–', label: 'Confidence shift', note: 'No guest answered both' });
+    assert.equal(adminResults.longDay('2026-12-08'), 'Tue, 8 December 2026');
+    assert.equal(adminResults.longDay(''), '');
+    assert.equal(adminResults.visitHistory({ resumeCount: 2 }), 'Resumed 2×');
+    assert.equal(adminResults.visitHistory({}), '');
   });
 });
 

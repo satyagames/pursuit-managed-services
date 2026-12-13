@@ -1,20 +1,20 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import PageHead from './ui/PageHead.svelte';
+  import Modal from './ui/Modal.svelte';
   import AsyncPanel from './ui/AsyncPanel.svelte';
   import { nb } from '../lib/admin/text-wrap.js';
   // History of changes (Prompt 21, Phase 7): a Super admin's read-only review of the audit list (decision J), opened from People. It reads PMSAuditLog once
   // (as a person's history does) and filters it here (lib/access/audit-review.js: what was done, a person, from and to, 50 lines a page). Nothing on it
   // writes: a line is never changed or removed from the page, and the list's own permissions hold the same (lib/setup/list-permissions.js).
+  // Prompt 56 (design page 75): a dialog over People (admin/ui/Modal.svelte, its title focused), each change a row of four cells: the date and
+  // time, who changed it, the person, the change. The filters fold and the pages are kept inside it; Done closes it.
   import * as dataService from '../lib/data/dataService.js';
-  import { focusHeading } from '../lib/common/focus.js';
   import { AUDIT_FILTERS, AUDIT_PAGE, auditView } from '../lib/access/audit-review.js';
   import { createLoader } from '../lib/admin/loader.svelte.js';
 
   let { users, onBack }: { users: any[]; onBack: () => void } = $props();
 
   let lines = $state<any[]>([]);
-  let heading = $state<HTMLElement>();
   let action = $state('');
   let person = $state('');
   let from = $state('');
@@ -33,19 +33,15 @@
     adopt: (read) => { lines = read; },
     isEmpty: (read) => read.length === 0,
     words: 'Could not read the history of changes.',
-    done: () => focusHeading(heading),
   });
 </script>
 
-<section class="panel" aria-labelledby="audit-heading" aria-busy={loader.loading}>
-  <button class="btn btn--back" type="button" onclick={onBack}><Icon name="arrow-left" /> Back to people</button>
-  <PageHead id="audit-heading" title="History of changes" focusable bind:heading
-    description="Every time access was given, removed, turned off or on, and every person added, newest first. Nothing here can be changed." />
-
+<Modal title="History of changes" lead="Review changes to people, roles and access across all clients. This history is read-only." width={920} focusTitle testid="audit-review" onClose={onBack}>
+  <div class="audit" aria-busy={loader.loading}>
   <AsyncPanel {loader}>
     {#snippet skeleton()}<p class="muted" role="status">Reading the history of changes...</p>{/snippet}
     {#snippet content()}
-    <!-- (Prompt 38: newest first, grouped by day; the filters folded, with a line of what they are now.) -->
+    <!-- (Prompt 38: newest first; the filters folded, with a line of what they are now.) -->
     <details class="adm-fold" bind:open={filtersOpen}>
       <summary><Icon name="sliders" />Filters <span class="adm-fold__summary">{filtering ? 'Some changes are hidden' : 'Showing every change'}</span></summary>
     <div class="audit__bar">
@@ -68,17 +64,17 @@
     </p>
 
     {#if view.rows.length}
-      <ul class="rows rows--flat" aria-label="Changes" data-testid="audit-lines">
-        {#each view.rows as row, index (row.id)}
-          {#if index === 0 || view.rows[index - 1].day !== row.day}<li class="audit__day adm-label" aria-hidden="true">{row.day}</li>{/if}
-          <li class="row">
-            <div class="row__main">
-              <span class="row__title">{row.did}{row.target ? `: ${row.target}` : ''}</span>
-              <span class="muted small">{row.day}, by {row.who}{row.place ? `. Where: ${row.place}` : ''}</span>
-            </div>
-          </li>
-        {/each}
-      </ul>
+      <div class="audit__frame">
+        <table class="audit__rows">
+          <caption class="sr-only">Changes, newest first</caption>
+          <thead><tr><th scope="col">Date and time</th><th scope="col">Changed by</th><th scope="col">Person</th><th scope="col">Change</th></tr></thead>
+          <tbody data-testid="audit-lines">
+            {#each view.rows as row (row.id)}
+              <tr><td>{row.day}</td><td>{row.who}</td><td>{row.target}</td><td>{row.did}{row.place ? ` · ${row.place}` : ''}</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
       {#if view.pages > 1}
         <nav class="audit__pages" aria-label="Pages of changes">
           <button class="btn" type="button" onclick={() => { page = view.page - 1; }} disabled={view.page <= 1}>Previous</button>
@@ -89,21 +85,59 @@
     {/if}
     {/snippet}
   </AsyncPanel>
-</section>
+  </div>
+  {#snippet actions()}<button class="btn" type="button" onclick={onBack}>Done</button>{/snippet}
+</Modal>
 
 <style>
+  .audit {
+    display: grid;
+    gap: var(--adm-s3);
+    min-width: 0;
+  }
+
+  .audit p {
+    margin: 0;
+  }
+
   .audit__bar {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
+    gap: var(--adm-s3);
+    margin-block: var(--adm-s3);
+  }
+
+  .audit__frame {
+    overflow-x: auto;
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius-sm);
+  }
+
+  .audit__rows {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--adm-fs-small);
+  }
+
+  .audit__rows th {
+    padding: var(--adm-s3) var(--adm-s4);
+    background: var(--adm-surface-2);
+    color: var(--adm-ink-2);
+    font-size: var(--adm-fs-label);
+    font-weight: var(--fw-semibold);
+    text-align: start;
+  }
+
+  .audit__rows td {
+    padding: var(--adm-s3) var(--adm-s4);
+    border-top: 1px solid var(--adm-line-soft);
+    vertical-align: top;
   }
 
   .audit__pages {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 1rem;
-    margin-top: 1rem;
+    gap: var(--adm-s4);
   }
 </style>

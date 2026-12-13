@@ -1,4 +1,7 @@
-/* Setup's look (Prompt 50): the admin page's shell (its bar, its page, white cards edged with its line, and since Prompt 52 its face, Inter), a rail of the areas beside
+/* Prompt 56, Phase 6: Setup is in the admin's design language ("extended from design": the Dec 11 set draws no frame of Setup). It loads the
+ * admin's look (styles/admin/look.css) before this sheet: the admin's buttons and type, its 36 px controls, the workspace sidebar's look for the
+ * rail, notices on the design's washes, and the sessions table's head band. What follows is what only Setup has.
+ * Setup's look (Prompt 50): the admin page's shell (its bar, its page, white cards edged with its line, and since Prompt 52 its face, Inter), a rail of the areas beside
  * the cards on a laptop and above them on a narrow window, and the cards themselves. Tokens only (styles/admin/tokens.css): no colour is written here. */
 
 .setup-page {
@@ -30,10 +33,13 @@
 .setup-bar__links a {
   display: flex;
   align-items: center;
-  min-height: var(--target-min, 44px);
+  min-height: var(--adm-control-h);
+  font-size: var(--adm-fs-small);
   color: var(--adm-bar-text);
   text-underline-offset: 0.2em;
 }
+/* (The look colours every link of the page as a link on white: on the bar a link is the bar's own words.) */
+body.admin .setup-bar__links a:not(.btn) { color: var(--adm-bar-text); }
 /* (The primary green ring is under 3:1 on the black bar: the bar's ring is its white, as the admin page's tabs' is.) */
 .setup-bar__links a:focus-visible { outline-color: var(--adm-bar-text); }
 
@@ -52,11 +58,24 @@
   padding: 0 0 env(safe-area-inset-bottom);
 }
 
-.setup-shell h1 { margin: 0 0 12px; font-size: 1.8rem; }
-.setup-shell h2 { margin: 0 0 12px; font-size: 1.25rem; scroll-margin-top: calc(var(--adm-bar-h) + var(--adm-s4)); }
-.setup-shell h3 { margin: 28px 0 8px; font-size: 1.05rem; }
-.setup-shell h4 { margin: 20px 0 8px; font-size: 1rem; }
-.setup-shell select { min-height: 44px; max-width: 100%; padding: 0 8px; font: inherit; }
+.setup-shell { font-size: var(--adm-fs-body); line-height: var(--adm-lh-body); }
+.setup-shell h1 { margin: 0 0 var(--adm-s3); font-size: var(--adm-fs-heading); line-height: var(--adm-lh-heading); }
+.setup-shell h2 { margin: 0 0 var(--adm-s3); font-size: var(--adm-fs-h2); line-height: var(--adm-lh-h2); scroll-margin-top: calc(var(--adm-bar-h) + var(--adm-s4)); }
+.setup-shell h3 { margin: var(--adm-s6) 0 var(--adm-s2); font-size: var(--adm-fs-h3); line-height: var(--adm-lh-h3); }
+.setup-shell h4 { margin: var(--adm-s5) 0 var(--adm-s2); font-size: var(--adm-fs-row); line-height: var(--adm-lh-row); }
+/* A field of Setup: the admin's field (36 px, the line's edge, the small radius), whatever card it is in. */
+.setup-shell :is(select, input:not([type='checkbox'], [type='radio'], [type='file'])) {
+  box-sizing: border-box;
+  height: var(--adm-control-h);
+  max-width: 100%;
+  padding: 0 var(--adm-s3);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-radius-sm);
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  font: inherit;
+}
+.setup-shell :is(select, input):disabled { background: var(--adm-disabled-bg); color: var(--adm-disabled-text); }
 .setup-shell p { overflow-wrap: anywhere; }
 .setup-lead { max-width: 72ch; color: var(--adm-text-2); text-wrap: pretty; }
 /* (Phase E) Soft line endings, as the admin page's since Prompt 46 (styles/admin/text.css): reading text never ends on one short word, and headings and
@@ -70,12 +89,12 @@
   margin-top: var(--adm-s5);
   padding: var(--adm-s5);
   border: 1px solid var(--adm-line);
-  border-radius: 12px;
-  background: var(--adm-card);
+  border-radius: var(--adm-radius);
+  background: var(--adm-surface);
 }
 .setup-card section { margin-top: var(--adm-s5); }
 .setup-group { margin-top: var(--adm-s6); }
-.setup-group__label { margin: 0; color: var(--adm-text-2); font-weight: 600; letter-spacing: 0.02em; }
+.setup-group__label { margin: 0; color: var(--adm-primary); font-size: var(--adm-fs-label); line-height: var(--adm-lh-label); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .setup-actions { display: flex; flex-wrap: wrap; gap: var(--adm-s3); margin-top: var(--adm-s4); }
 
 /* The rail: sticky beside the cards on a laptop, a plain list above them below 1,024 px. */
@@ -85,10 +104,11 @@
   align-self: start;
   max-height: calc(100vh - var(--adm-bar-h) - var(--adm-s6));
   overflow-y: auto;
-  padding: var(--adm-s2);
+  padding: var(--adm-s3);
   border: 1px solid var(--adm-line);
-  border-radius: 12px;
-  background: var(--adm-card);
+  border-radius: var(--adm-radius);
+  background: var(--adm-surface);
+  font-size: var(--adm-fs-body);
 }
 .setup-rail__list { margin: 0; padding: 0; list-style: none; }
 .setup-rail__list[hidden] { display: none; }
@@ -101,23 +121,24 @@
   gap: 2px var(--adm-s2);
   box-sizing: border-box;
   width: 100%;
-  min-height: var(--target-min, 44px);
+  min-height: var(--adm-control-h);
   padding: var(--adm-s2) var(--adm-s3);
   border: 0;
-  border-inline-start: 3px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--adm-radius-sm);
   background: transparent;
   color: var(--adm-ink);
   font: inherit;
   text-align: start;
   text-decoration: none;
 }
-.setup-rail__group { margin-top: var(--adm-s2); border: 1px solid var(--adm-line); font-weight: 600; cursor: pointer; }
+/* (A group's header is a button: it keeps an edge a person can see, scripts/migration-tests/setup-look.spec.ts.) */
+.setup-rail__group { margin-top: var(--adm-s3); border: 1px solid var(--adm-line); font-weight: 600; cursor: pointer; }
 .setup-rail__list .setup-rail__link { padding-inline-start: var(--adm-s5); }
 .setup-rail__link:hover,
-.setup-rail__group:hover { background: var(--adm-primary-wash); }
-.setup-rail__link[aria-current] { border-inline-start-color: var(--adm-primary); background: var(--adm-primary-wash); font-weight: 600; }
-.setup-rail__state { display: flex; align-items: center; color: var(--adm-text-2); font-size: 0.875rem; font-weight: 400; }
+.setup-rail__group:hover { background: var(--adm-surface-2); }
+/* (The workspace sidebar's look: the open area is the wash, its words the deeper green and heavier; aria-current says it too.) */
+.setup-rail__link[aria-current] { background: var(--adm-primary-wash); color: var(--adm-primary-hover); font-weight: 600; }
+.setup-rail__state { display: flex; align-items: center; color: var(--adm-text-2); font-size: var(--adm-fs-label); font-weight: 400; }
 
 /* A state's dot: beside its word, never instead of it. */
 .setup-dot {
@@ -142,7 +163,7 @@
   margin: var(--adm-s4) 0;
   padding: var(--adm-s4);
   border: 1px solid var(--adm-warn-line);
-  border-radius: 8px;
+  border-radius: var(--adm-radius-sm);
   background: var(--adm-warn-wash);
 }
 .setup-lock h3 { margin-top: 0; }
@@ -150,7 +171,7 @@
 .setup-lock code { overflow-wrap: anywhere; }
 .setup-steps { margin: 0; padding-inline-start: 1.5rem; }
 .setup-steps li { margin: 4px 0; }
-.setup-steps a { display: inline-flex; align-items: center; min-height: var(--target-min, 44px); }
+.setup-steps a { display: inline-flex; align-items: center; min-height: 32px; }
 .setup-facts { margin: var(--adm-s4) 0 0; }
 .setup-facts > div {
   display: flex;
@@ -166,29 +187,26 @@
 .setup-size--danger { color: var(--adm-danger-ink); }
 .setup-size__note { display: block; color: var(--adm-text-2); font-weight: 400; }
 
-/* Manage (Phase B). A delete button is danger style (the admin page's, in look-surfaces.css, which Setup does not load). */
-.setup-shell .btn--danger { color: var(--adm-danger-ink); border-color: var(--adm-danger); }
-.setup-shell .btn--danger:hover:not(:disabled) { background: var(--adm-danger-wash); border-color: var(--adm-danger); }
+/* Manage (Phase B). A delete button is the look's outlined danger (styles/admin/look-surfaces.css, which Setup loads since Prompt 56). */
 .setup-subcard { margin-top: var(--adm-s6); padding-top: var(--adm-s4); border-top: 1px solid var(--adm-line-soft); }
 .setup-subcard h3 { margin-top: 0; }
 .setup-filters,
 .setup-quick { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--adm-s3) var(--adm-s4); margin: var(--adm-s4) 0 0; }
-.setup-quick { padding: var(--adm-s3) var(--adm-s4) var(--adm-s4); border: 1px solid var(--adm-line); border-radius: 8px; }
+.setup-quick { padding: var(--adm-s3) var(--adm-s4) var(--adm-s4); border: 1px solid var(--adm-line); border-radius: var(--adm-radius-sm); }
 .setup-quick legend { padding: 0 var(--adm-s2); font-weight: 600; }
 .setup-quick .setup-actions { margin-top: 0; }
 .setup-quick .setup-status { flex-basis: 100%; margin: 0; }
 .setup-filters label,
 .setup-quick label { display: grid; gap: 4px; font-weight: 600; }
 .setup-filters input,
-.setup-quick input { min-height: 44px; padding: 0 10px; font: inherit; max-width: 100%; }
 .setup-filters__search { width: 16rem; }
 .setup-sessions__heading { margin-top: var(--adm-s5); }
 .setup-shell .setup-sessions { table-layout: auto; }
-.setup-shell .setup-sessions th:first-child { width: 44px; }
+.setup-shell .setup-sessions th:first-child { width: 40px; }
 .setup-shell .setup-sessions th,
 .setup-shell .setup-sessions td { vertical-align: top; overflow-wrap: normal; }
 .setup-sessions__name { min-width: 9rem; }
-.setup-sessions__tick input { width: 22px; height: 22px; margin: 11px; }
+.setup-sessions__tick input { width: 18px; height: 18px; margin: var(--adm-s1); accent-color: var(--adm-primary); }
 .setup-sessions__name { font-weight: 400; }
 .setup-sessions__name span { display: block; }
 .setup-sessions__client { font-weight: 600; }
@@ -209,7 +227,7 @@
 .setup-backup--required { border-inline-start-color: var(--adm-danger); background: var(--adm-danger-wash); }
 .setup-phrase { display: block; margin-top: var(--adm-s3); }
 .setup-phrase__words { font-family: inherit; letter-spacing: 0.02em; }
-.setup-phrase__input { display: block; width: min(24rem, 100%); min-height: 44px; margin-top: 6px; padding: 0 10px; font: inherit; }
+.setup-phrase__input { display: block; width: min(24rem, 100%); margin-top: var(--adm-s2); }
 .setup-why { margin-top: 6px; color: var(--adm-text-2); }
 
 /* Work that is running: one bar at the foot of the window, with its number and Stop. */
@@ -241,32 +259,58 @@
 
 .setup-shell table {
   width: 100%;
-  margin-top: 16px;
+  margin-top: var(--adm-s4);
   border-collapse: collapse;
   table-layout: fixed;
 }
 
+/* A table of Setup: the sessions table's look (a head band, 11 px upper-case heads, soft rules). */
 .setup-shell th,
 .setup-shell td {
-  padding: 12px 8px;
-  border-bottom: 1px solid var(--line);
+  padding: var(--adm-s3) var(--adm-s2);
+  border-bottom: 1px solid var(--adm-line-soft);
   overflow-wrap: anywhere;
-  text-align: left;
+  text-align: start;
+}
+/* (The look keeps a list table's heads on one line, styles/admin/text.css; Setup's tables are read on a phone, where a head breaks instead.) */
+body.admin .setup-shell table > thead th { white-space: normal; }
+.setup-shell thead th {
+  background: var(--adm-surface-2);
+  color: var(--adm-text-2);
+  font-size: var(--adm-fs-head);
+  line-height: var(--adm-lh-head);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .setup-shell th:first-child { width: 30%; }
 .setup-file-label { display: block; margin: 16px 0 8px; font-weight: 600; }
-.setup-shell input[type="file"] { max-width: 100%; min-height: 44px; }
+.setup-shell input[type="file"] { max-width: 100%; }
 .setup-activity { overflow-wrap: anywhere; padding-left: 20px; }
-.setup-status { min-height: 24px; }
-.setup-status--error { color: var(--danger); }
-/* Phase 9b: the older --ok green is 3.3:1 on white (axe, WCAG 2.1 AA wants 4.5:1) once Check Lists has run and the line turns green; this one is 7:1. migration/src/styles/legacy/admin.css is the legacy admin's and is not touched. */
-.setup-status--success { color: var(--adm-ok-ink); }
-.setup-check { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; min-height: 44px; }
-.setup-check input { width: 22px; height: 22px; margin-top: 2px; flex: none; }
+/* A status (setup/SetupStatus.svelte): empty, it takes no room; with words, a notice on the wash of its kind, a mark before the words. */
+.setup-status { margin: 0; }
+.setup-status--shown {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--adm-s2);
+  margin: var(--adm-s3) 0 0;
+  padding: var(--adm-s2) var(--adm-s3);
+  border-radius: var(--adm-radius-sm);
+  background: var(--adm-info-wash);
+  color: var(--adm-info-ink);
+  overflow-wrap: anywhere;
+}
+.setup-status--shown .icon { flex: none; margin-top: 2px; color: var(--adm-info); }
+.setup-status--shown > span { min-width: 0; }
+.setup-status--success.setup-status--shown { background: var(--adm-ok-wash); color: var(--adm-ok-ink); }
+.setup-status--success.setup-status--shown .icon { color: var(--adm-ok); }
+.setup-status--error.setup-status--shown { background: var(--adm-danger-wash); color: var(--adm-danger-ink); }
+.setup-status--error.setup-status--shown .icon { color: var(--adm-danger); }
+.setup-check { display: flex; gap: var(--adm-s2); align-items: flex-start; margin: var(--adm-s3) 0; }
+.setup-check input { width: 18px; height: 18px; margin-top: 1px; flex: none; accent-color: var(--adm-primary); }
 .setup-form { display: grid; gap: 6px; max-width: 420px; margin: 12px 0; }
 .setup-form label { font-weight: 600; margin-top: 8px; }
-.setup-form input { min-height: 44px; padding: 0 10px; font: inherit; max-width: 100%; }
 .setup-form button { justify-self: start; margin-top: 12px; }
 /* (Phase C) Clients and Cleanup share the Sessions table's look; their first column is a name, not a tick box. */
 .setup-shell .setup-clients th:first-child { width: auto; }

@@ -21,6 +21,7 @@ import { assignmentId, grantProblem, grantRole, revokeProblem, superAdmins } fro
 import { AUDIT_ACTIONS, AUDIT_DETAIL_MAX, writeAudit } from '../migration/src/lib/access/audit.js';
 import { makeMeSuperAdmin, migrateAdmins } from '../migration/src/lib/access/migrate-admins.js';
 import { OWNER_BANNER, myDetails, noAccessWords } from '../migration/src/lib/access/access-words.js';
+import { identityOf, roleDetails } from '../migration/src/lib/access/identity-words.js';
 /** The product's name as the pages pass it (lib/common/app-name.ts is TypeScript: the words take the name, so any name will do here). */
 const APP_NAME = 'PMS';
 import { createSharePointFake } from './sharepoint-fake.js';
@@ -535,5 +536,24 @@ describe('the words (board 2 and board 10\'s edge states)', () => {
 describe('the participant page carries none of it', () => {
   it('the settings item\'s read names the two new settings, and no page reads them from anywhere else', () => {
     assert.match(selectOf('appsettings'), /FiscalYearStartMonth,MinSample/);
+  });
+});
+
+// Prompt 56, Phase 1 (design page 4): the profile card's button is "Copy role details", and what it copies is what the card shows: the person, then
+// each role. (Here, in a suite npm test runs: scripts/test-identity-words.js is kept out of it, see scripts/tests.manifest.json.)
+describe('Prompt 56: the role details the profile card copies', () => {
+  const who = { key: 'raedla@deloitte.com', email: 'raedla@deloitte.com', name: 'Aedla, Ravi', loginName: '', id: 7 };
+  const role = (name, extra = {}) => ({ id: `r-${name}`, userKey: who.key, role: name, scopeType: 'global', clientId: '', sessionId: '', periodFrom: '', periodTo: '', validUntil: '', extras: '', ...extra });
+  const identity = (assignments, extra = {}) => identityOf({ person: who, owner: false, legacy: false, user: { key: who.key, status: 'Active' }, assignments, ...extra }, { now: new Date('2026-11-04T12:00:00Z') });
+
+  it('the name and email, then one line a role: the role, where it reaches, when it ends', () => {
+    const me = identity([role('Super admin'), role('Producer', { scopeType: 'client', clientId: 'kroger', validUntil: '2026-11-13' })]);
+    assert.equal(roleDetails(me, who), ['Aedla, Ravi, raedla@deloitte.com', 'Super admin: All clients, No end date', 'Producer: 1 client, until 13 Nov 2026'].join('\n'));
+  });
+  it('the site owner with no role row: the person and "Site owner"', () => {
+    assert.equal(roleDetails(identity([], { owner: true }), who), 'Aedla, Ravi, raedla@deloitte.com\nSite owner: All clients');
+  });
+  it('a Super admin\'s one line is the design\'s', () => {
+    assert.equal(identity([role('Super admin')]).does, 'Full access, including managing access and settings, and deleting results');
   });
 });

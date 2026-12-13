@@ -10,15 +10,18 @@
 </script>
 
 <section class="shift" aria-labelledby={`shift-${check.sectionId}`} data-testid="confidence-shift">
-  <h3 class="shift__title" id={`shift-${check.sectionId}`}>Confidence check</h3>
+  <!-- (Prompt 56, design page 47: the title over "N of M guests answered both", the Low sample chip at the right; a label over each figure.) -->
+  <header class="shift__head">
+    <div><h3 class="shift__title" id={`shift-${check.sectionId}`}>Confidence check</h3>{#if summary.measured}<p class="muted shift__answered">{summary.answered}</p>{/if}</div>
+    {#if summary.measured && summary.lowSample}<span class="chip chip--warn">Low sample (n = {check.answeredBoth})</span>{/if}
+  </header>
   {#if !summary.measured}
     <p class="shift__line"><strong>Confidence shift:</strong> not measured <span class="muted small">(the check is switched off for this session)</span></p>
   {:else}
     <dl class="shift__figures">
-      <div><dt>Confidence shift</dt><dd><strong>{summary.shift}</strong>{#if summary.from} <span class="muted small">({summary.from})</span>{/if}</dd></div>
+      <div><dt>Confidence shift</dt><dd><strong class="shift__number">{summary.shift}</strong>{#if summary.from} <span class="muted small">({summary.from})</span>{/if}</dd></div>
       <div><dt>Moved to confident</dt><dd>{summary.moved || '-'}</dd></div>
     </dl>
-    <p class="muted small shift__answered">{summary.answered}{#if summary.lowSample} · <span class="tag">Low sample</span>{/if}</p>
     {#if check.distribution.length}
       <table class="shift__bars">
         <caption class="muted small">Before and After: the share of guests on each step ({check.answeredBefore} Before, {check.answeredAfter} After)</caption>
@@ -40,13 +43,20 @@
 <style>
   .shift {
     display: grid;
-    gap: 0.5rem;
-    margin: 0.75rem 0;
-    padding: 0.75rem 1rem;
+    gap: var(--adm-s3);
+    padding: var(--adm-s4) var(--adm-s5);
     color: var(--viz-text);
     background: var(--viz-surface);
-    border: 1px solid var(--viz-grid);
-    border-radius: 0.5rem;
+    border: 1px solid var(--adm-line-soft);
+    border-radius: var(--adm-radius);
+  }
+
+  .shift__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--adm-s2);
   }
 
   .shift__title,
@@ -56,24 +66,36 @@
   }
 
   .shift__title {
-    font-size: 1rem;
+    font-size: var(--adm-fs-h3);
+    line-height: var(--adm-lh-h3);
+  }
+
+  .shift__answered {
+    font-size: var(--adm-fs-small);
   }
 
   .shift__figures {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 2rem;
+    gap: var(--adm-s2) var(--adm-s6);
     margin: 0;
   }
 
   .shift__figures dt {
     color: var(--viz-text-secondary);
-    font-size: 0.875rem;
+    font-size: var(--adm-fs-small);
+    font-weight: var(--fw-semibold);
   }
 
   .shift__figures dd {
     margin: 0;
-    font-size: 1.125rem;
+    font-size: var(--adm-fs-h3);
+  }
+
+  .shift__number {
+    color: var(--adm-primary);
+    font-size: var(--adm-fs-title);
+    line-height: var(--adm-lh-title);
   }
 
   .shift__bars {

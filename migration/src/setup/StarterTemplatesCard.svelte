@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Setup's Starter templates (Prompt 54, Phase 5; Set up): the 18 industry looks the Templates tab of the admin page starts with. Check reads the
+  // Setup's Starter templates (Prompt 54, Phase 5; Set up): the starter looks (43 since Prompt 57) the Templates tab of the admin page starts with. Check reads the
   // templates and says what Install would add (the dry run, nothing written); Install adds the looks that are missing, each under its key, and
   // never writes to one that is there, however an admin changed it. Running it again adds nothing. The Overview's Templates line is this card's
   // check. The rules are lib/setup/starter-templates.js; the looks lib/brand/template-starters.js.
@@ -62,7 +62,7 @@
 
 <SetupCard id="templates-heading" title="{STARTER_TEMPLATES.title} (optional)">
   <p class="setup-lead">
-    Adds the {STARTERS.length} starter looks, three for each industry, that the admin page's Templates screen starts with: colours and a background
+    Adds the {STARTERS.length} starter looks, three for each industry and one for each of its sectors, that the admin page's Templates screen starts with: colours and a background
     drawn by the page, with no client's name, logo or colours. It only adds what is missing: a look that is here is never changed, however it was
     edited, and a look an admin made is never touched. Safe to run again.
   </p>

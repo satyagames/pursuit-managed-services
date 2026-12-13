@@ -73,7 +73,7 @@
 
 <SetupCard id="own-activities-heading" title={OWN_ACTIVITIES.title} lead="Since version 10 each session has its own activities, copied from its client's template. This gives the sessions of an older site theirs.">
   {#if gateNow.words}
-    <p class="setup-status setup-status--error" data-testid="manage-refused">{gateNow.words}</p>
+    <SetupStatus text={gateNow.words} kind="error" role="none" testid="manage-refused" />
   {/if}
   <p>
     Check only reads. A session that has not ended and has no answers gets its own copy. A session that has ended, or has answers, keeps the

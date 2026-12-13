@@ -138,7 +138,7 @@
 
 <SetupCard id="sessions-heading" title="Sessions" lead="Every session of every client: find the ones to clean up, and delete their data.">
   {#if gateNow.words}
-    <p class="setup-status setup-status--error" data-testid="manage-refused">{gateNow.words}</p>
+    <SetupStatus text={gateNow.words} kind="error" role="none" testid="manage-refused" />
   {/if}
   <div class="setup-actions">
     <button class="btn btn--primary" type="button" onclick={() => void load()} disabled={!allowed || page.busy} data-testid="sessions-read">{rows ? 'Read again' : 'Read sessions'}</button>
@@ -179,7 +179,7 @@
         <button class="btn" type="button" onclick={() => void countQuick()} disabled={!allowed || page.busy}>Count them</button>
         {#if quick.picked?.length}<button class="btn" type="button" onclick={selectQuick} disabled={!allowed}>Select these {quick.picked.length}</button>{/if}
       </div>
-      {#if quick.words}<p class="setup-status" role="status" data-testid="sessions-quick-words">{quick.words}</p>{/if}
+      {#if quick.words}<SetupStatus text={quick.words} testid="sessions-quick-words" />{/if}
     </fieldset>
 
     <h3 bind:this={heading} class="setup-sessions__heading">{shown.length} of {rows.length} sessions</h3>

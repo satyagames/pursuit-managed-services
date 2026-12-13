@@ -401,7 +401,19 @@ for (const size of [{ width: 1366, height: 768 }, { width: 1180, height: 820 }])
     // the preview, so the preview is the column that sets the height there and scrolls with the page.)
     await viewTab(page, 'brand').click();
     await brandPart(page, 'Appearance');
-    await page.evaluate(() => window.scrollTo({ top: 900 }));
+    // (Prompt 56, Phase 3: the three buttons and their line moved from the editor's foot to the section's head, so the editor is some 130 px
+    // shorter and a fixed 900 px now scrolls past its end on a short screen, where the preview rightly leaves with its row. The scroll is to the
+    // last place the preview has room to stay beside the editor, 900 px at most: the same claim, measured from the layout. It is still a real
+    // scroll, well past the head.)
+    const top = await page.evaluate(() => {
+      const editor = document.querySelector('.brand__editor')!.getBoundingClientRect();
+      const preview = document.querySelector('.brand__preview')!;
+      const room = editor.bottom + window.scrollY - preview.getBoundingClientRect().height - parseFloat(getComputedStyle(preview).top);
+      const to = Math.min(900, Math.floor(room));
+      window.scrollTo({ top: to });
+      return to;
+    });
+    expect(top, 'the page is scrolled past the head').toBeGreaterThan(300);
     await page.waitForTimeout(100);
     const preview = await page.locator('.brand__preview').evaluate((element) => element.getBoundingClientRect().top);
     expect(preview, "Brand's preview is not under the bar").toBeGreaterThanOrEqual(await barBottom() - 0.5);

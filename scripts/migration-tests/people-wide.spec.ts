@@ -32,7 +32,7 @@ async function openPeople(page: Page) {
   await expect(page.getByTestId('user-row')).toHaveCount(5);
 }
 
-test('on a laptop the person opens beside the list, in place, and the list keeps its page and its compact rows', async ({ page }) => {
+test('on a laptop the person opens beside the list, in place, and the list keeps its page and its cards of three lines', async ({ page }) => {
   await mkdir(pictures, { recursive: true });
   for (const size of LAPTOPS) {
     await page.setViewportSize(size);
@@ -50,9 +50,10 @@ test('on a laptop the person opens beside the list, in place, and the list keeps
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${at}: no sideways scroll`).toBe(true);
     await page.screenshot({ path: `${pictures}people-${size.width}x${size.height}.png`, fullPage: true });
     // (Not "nothing to scroll": the list's filters and the person's roles and history are each taller than a laptop window. The owner chose side by
-    // side, scrolling, on 5 Nov 2026; Prompt 32's report says so. Each row is one compact line here.)
+    // side, scrolling, on 5 Nov 2026; Prompt 32's report says so. Prompt 56 amends the row: the Dec 11 design, page 65, draws each person beside
+    // an open one as a card of three lines, the name and pill, the email, the roles, about 120 px high; it was two lines, 80 px at most. Five still fit.)
     const rowHeights = await page.getByTestId('user-row').evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
-    for (const height of rowHeights) expect(height, `${at}: a compact row`).toBeLessThanOrEqual(80);
+    for (const height of rowHeights) expect(height, `${at}: the drawn card of three lines`).toBeLessThanOrEqual(124);
     // Another person opens in the same place.
     await page.getByRole('button', { name: 'Open Lepe, Annabell' }).click();
     await expect(page.locator('[data-testid="user-row"][aria-current="true"]')).toContainText('Lepe, Annabell');

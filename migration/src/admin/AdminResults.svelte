@@ -1,12 +1,16 @@
 <script lang="ts">
-  // Admin → Results (Phase 7; Prompt 34: the sessions on the left, the one chosen on the right). Its state and actions are
+  // Admin → Results (Phase 7; Prompt 34: the sessions on the left, the one chosen on the right; Prompt 56, Phase 5: the Dec 11 design, pages
+  // 47 to 57: Refresh in the head, Download in the row under it, the three figures in one strip, the chosen session's card, and Charts and
+  // People as panels on the warm ground; Restart, Remove and the files are dialogs). Its state and actions are
   // lib/admin/results-state.svelte.ts (Prompt 51, Phase D), its rules lib/admin/admin-results.js; this file is its markup and its sheet.
   import * as dataService from '../lib/data/dataService.js';
   import Icon from './Icon.svelte';
   import PageHead from './ui/PageHead.svelte';
   import Fold from './ui/Fold.svelte';
-  import { answersWords, canRemoveVisit, codeCounts, glanceOf, leadFigures, rowStatusClass, rowStatusText, sessionWord } from '../lib/admin/admin-results.js';
-  import { answerCounts, answersFrom, downloadsFirst } from '../lib/results/results-chart-model.js';
+  import { REMOVE_VISIT, answersWords, canRemoveVisit, codeCounts, glanceOf, leadFigures, longDay, rowStatusClass, rowStatusText, sessionWord, visitHistory } from '../lib/admin/admin-results.js';
+  import { dayWords, sessionTitle } from '../lib/access/people.js';
+  import Modal from './ui/Modal.svelte';
+  import { answerCounts, answersFrom } from '../lib/results/results-chart-model.js';
   import { GuestAvatar } from '../preview/index.js';
   import { DELETE_SESSION, deleteSessionWarning } from '../lib/admin/session-delete.js';
   import Pager from './ui/Pager.svelte';
@@ -21,40 +25,66 @@
   // (The props object itself: the state reads each prop from it when it needs it.)
   // svelte-ignore state_referenced_locally
   const t = createResults(props);
+  /** The Download dialog of the session shown. */
+  let downloading = $state(false);
+  /** Restart's choice: the very beginning, or the start of the activity chosen in the select. */
+  let from = $state<'' | 'beginning' | 'activity'>('');
+  let activityId = $state('');
+  const restartSections = $derived(t.restartTrack ? t.cards.find((card) => card.results.session.id === t.restartIn)?.results.sections ?? [] : []);
+  function chooseFrom(next: 'beginning' | 'activity') {
+    from = next;
+    if (next === 'activity' && !activityId) activityId = restartSections[0]?.id ?? '';
+    t.restartSectionId = next === 'beginning' ? null : activityId || undefined;
+  }
+  function openRestart(row: TrackRow, sessionId: string) {
+    from = '';
+    activityId = '';
+    t.openRestart(row, sessionId);
+  }
+  const time = (value?: string | null) => (value ? new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
+  const twoDigits = (index: number) => String(index + 1).padStart(2, '0');
 </script>
 
 <section class="panel sessions-panel" aria-busy={t.face.loading || t.busy}>
-  <!-- (Prompt 39: one title row: the title and its line on the left; the view switch, Hide names, Refresh and the time on the right.) -->
-  <PageHead headClass="results-head" title="Results" focusable bind:heading={t.pageHeading}
-    description={`How each session went: open one for its charts, the people who took part and the reports for leaders; the live session refreshes every ${t.local ? 'few seconds' : '15 seconds'}.`}>
+  <!-- (Design page 47: the eyebrow, the title and its line; Refresh at the top right with the time under it.) -->
+  <PageHead headClass="results-head" eyebrow="Session reporting" title="Results" focusable bind:heading={t.pageHeading}
+    description="How each session went: open one for its charts, the people who took part and the reports for leaders.">
+    {#snippet actions()}
+      <div class="panel__actions results-refresh"><button class="btn btn--small btn--with-icon" type="button" onclick={() => t.refreshAll()} disabled={t.busy}><Icon name="refresh" size={16} />Refresh</button><span class="muted results-updated" data-testid="results-updated">{t.updated}</span></div>
+    {/snippet}
   </PageHead>
-  <!-- (Prompt 45, design page 20: the view switch, Hide names, Refresh and the time on one row under the title.) -->
-  <div class="results-actions">{@render t.viewSwitch?.()}{#if t.mayName}<label class="choice"><input type="checkbox" checked={t.hideNames} onchange={(event) => t.onHideNames((event.currentTarget as HTMLInputElement).checked)} /><span>Hide names</span></label>{/if}<button class="btn btn--small" type="button" onclick={() => t.refreshAll()} disabled={t.busy}>Refresh</button><span class="muted results-updated" data-testid="results-updated">{t.updated}</span></div>
+  <!-- (The view switch on the left; Hide names and Download, the chosen session's files, on the right.) -->
+  <div class="results-actions">{@render t.viewSwitch?.()}<span class="results-actions__gap"></span>{#if t.mayName}<label class="choice"><input type="checkbox" checked={t.hideNames} onchange={(event) => t.onHideNames((event.currentTarget as HTMLInputElement).checked)} /><span>Hide names</span></label>{/if}{#if !t.shownCard || t.may('results.export', t.shownCard.results.session)}<button class="btn btn--primary btn--small btn--with-icon" type="button" data-testid="results-download" aria-haspopup="dialog" disabled={!t.shownCard} onclick={() => { downloading = true; }}>Download<Icon name="chevron-down" size={16} /></button>{/if}</div>
+  {#if t.shownCard && t.may('results.export', t.shownCard.results.session)}
+    {#key t.shownCard.results.session.id}<ReportExports bind:open={downloading} banner sessionId={t.shownCard.results.session.id} clientName={t.shownCard.clientName} hideNames={t.hideNames} onToast={t.onToast} />{/key}
+  {/if}
   <AsyncPanel loader={t.face} label="Loading results..." none={t.sessionRows.length === 0}>
   {#snippet empty()}<div class="adm-empty"><Icon name="bar-chart" /><p>No sessions yet. Results appear here once a session has gone live on Today.</p></div>{/snippet}
   {#snippet content()}
-    <!-- (Prompt 38: three figures first, for the session shown, the newest unless another is chosen; then the sessions.) -->
+    <!-- (Prompt 38: three figures first, for the session shown, the newest unless another is chosen; then the sessions. Design: one strip.) -->
     {#if t.shownCard}
-      <section class="lead" aria-labelledby="lead-heading" data-testid="results-lead">
-        <h3 id="lead-heading" class="adm-label">{t.shownCard.owner}{t.shownCard.results.session.date ? ` · ${t.shownCard.results.session.date}` : ''}</h3>
+      <section class="adm-card lead" aria-labelledby="lead-heading" data-testid="results-lead">
+        <h3 id="lead-heading" class="sr-only">{t.shownCard.owner}{t.shownCard.results.session.date ? ` · ${t.shownCard.results.session.date}` : ''}</h3>
         <ul class="lead__figures">
           {#each leadFigures(t.shownCard.tracks, t.shownCard.results.confidenceCheck ?? null) as each (each.key)}
-            <li class="adm-card lead__figure" data-lead={each.key}><span class="adm-figure">{each.figure}</span><span class="muted">{each.label}</span></li>
+            <li class="lead__figure" data-lead={each.key}><span class="lead__label">{each.label}</span><span class="adm-figure lead__number">{each.figure}</span>{#if each.note}<span class="lead__note">{each.note}</span>{/if}</li>
           {/each}
         </ul>
       </section>
     {/if}
     <div class="results-layout">
-      <nav class="session-list" aria-label="Sessions">
+      <nav class="session-list adm-card" aria-labelledby="sessions-heading">
+        <div class="session-list__head"><h3 id="sessions-heading">Sessions</h3><p class="muted">Open a session to see its results.</p></div>
         <ul class="session-list__items">
           {#each t.visible as row (row.id)}
             {@const held = t.cards.find((card) => card.results.session.id === row.id)}
             <li>
               <button class="session-list__item" type="button" data-open-session={row.id} aria-current={row.id === t.shownId ? 'true' : undefined} onclick={() => void t.choose(row.id)}>
-                <!-- (Prompt 39: two lines in every row: the client and its answers; then the date and the status's chip.) -->
+                <!-- (The client and the status's chip; the session's title; then its day and, once read, its answers.) -->
                 <span class="session-list__name">{t.namesHeld.get(row.clientId) ?? row.clientId}</span>
-                <span class="session-list__answers">{held ? answersWords(held) : ''}</span>
-                <span class="session-list__meta"><span>{row.date ?? ''}</span><span class="chip session-list__status">{sessionWord(row.status)}</span></span>
+                <span class="chip session-list__status" class:chip--ok={row.status === 'in-progress'} class:chip--idle={row.status !== 'in-progress'}>{sessionWord(row.status)}</span>
+                {#if sessionTitle(row)}<span class="session-list__title">{sessionTitle(row)}</span>{/if}
+                <span class="session-list__meta"><span>{dayWords(row.date)}</span>{#if held}<span class="session-list__answers">· {answersWords(held)}</span>{/if}</span>
               </button>
             </li>
           {/each}
@@ -70,42 +100,58 @@
   </AsyncPanel>
 
   {#if t.deleting}
-    {@const warning = deleteSessionWarning({ clientName: t.deleting.card.clientName || t.deleting.card.owner, date: t.deleting.card.results.session.date, status: t.deleting.card.results.session.status }, t.deleting.counts)}
-    <ConfirmDialog title={DELETE_SESSION.title} lead={warning.lead} points={warning.points} confirmLabel={t.deleting.failed ? DELETE_SESSION.retry : DELETE_SESSION.confirm} cancelLabel={DELETE_SESSION.cancel}
+    {@const warning = deleteSessionWarning({ clientName: t.deleting.card.clientName || t.deleting.card.owner, title: sessionTitle(t.deleting.card.results.session), date: t.deleting.card.results.session.date, status: t.deleting.card.results.session.status }, t.deleting.counts)}
+    <ConfirmDialog eyebrow="Danger" title={warning.title} lead={warning.lead} confirmLabel={t.deleting.failed ? DELETE_SESSION.retry : DELETE_SESSION.confirm} cancelLabel={DELETE_SESSION.cancel}
       tone="danger" busy={t.deleting.working} status={t.deleting.status} error={t.deleting.error} onConfirm={() => void t.confirmDelete()} onCancel={t.closeDelete}>
-      <div class="delete-keep">
-        <p class="muted">{DELETE_SESSION.keepFirst}</p>
-        <ReportExports sessionId={t.deleting.card.results.session.id} clientName={t.deleting.card.clientName} hideNames={t.hideNames} onToast={t.onToast} />
-      </div>
+      <div class="delete-goes" data-testid="delete-goes"><strong>{warning.heading}</strong><ul>{#each warning.items as item (item)}<li>{item}</li>{/each}</ul></div>
+      <ul class="delete-notes">{#each warning.points as point (point)}<li>{point}</li>{/each}</ul>
+      {#if t.may('results.export', t.deleting.card.results.session)}
+        <div class="delete-keep">
+          <strong>{DELETE_SESSION.keepFirst}</strong>
+          <ReportExports trigger sessionId={t.deleting.card.results.session.id} clientName={t.deleting.card.clientName} hideNames={t.hideNames} onToast={t.onToast} />
+        </div>
+      {/if}
     </ConfirmDialog>
   {/if}
 
+  {#if t.removing}
+    <ConfirmDialog eyebrow="People" title={REMOVE_VISIT.title(t.removing.name)} lead={REMOVE_VISIT.lead} points={[REMOVE_VISIT.code]} confirmLabel={REMOVE_VISIT.confirm} tone="danger" busy={t.busy}
+      onConfirm={() => void t.confirmRemove()} onCancel={t.closeRemove} />
+  {/if}
+
+  {#if t.restartTrack}{@render restartDialog(t.restartTrack)}{/if}
 </section>
 
-<!-- The session chosen (Prompt 34): its head and Live display; four figures; Downloads; the charts, open; the people, folded; Delete at the foot. -->
+<!-- The session chosen (design pages 47 to 52): its card (the head, Live display, At a glance); the charts, open unless folded; the people, folded; Danger last. -->
 {#snippet sessionCard(card: SessionCard)}
       {@const session = card.results.session}
       {@const answered = answerCounts(card.results.sections.flatMap((section) => section.questions))}
       <article class="card" data-session={session.id} aria-busy={t.deleting?.working && t.deleting.card.results.session.id === session.id}>
-        <header class="card__head">
-          <strong class="session__title" data-card-title tabindex="-1">{card.owner}</strong><span class="muted">{session.date ?? ''}</span><span class="tag">{sessionWord(session.status)}</span><span class="card__spacer"></span>
-          {#if t.may('results.live', session)}<button class="btn btn--small session__live" type="button" onclick={() => t.onLiveDisplay(session.id)}><Icon name="screen" size={18} />Live display</button>{/if}
-        </header>
-        <ul class="glance" aria-label="At a glance">
-          {#each glanceOf(card.tracks, answered) as each (each.key)}<li class="glance__item" data-glance={each.key}><span class="glance__figure">{each.figure}</span><span class="glance__label">{each.label}</span></li>{/each}
-        </ul>
-        {#if card.unreadable}<p class="notice card__unreadable" role="status" data-testid="unreadable-notice"><strong>{card.unreadable}</strong></p>{/if}
-        {#snippet downloads()}{#if t.may('results.export', session)}<ReportExports sessionId={session.id} clientName={card.clientName} hideNames={t.hideNames} onToast={t.onToast} />{/if}{/snippet}
-        <!-- (Prompt 45, decision D6: Downloads first while the session has no answer, after the charts once it has.) -->
-        {#if downloadsFirst(answered)}{@render downloads()}{/if}
+        <section class="adm-card chosen">
+          <header class="card__head chosen__head">
+            <div class="chosen__words">
+              <p class="page-eyebrow">Selected session</p>
+              <strong class="session__title" data-card-title tabindex="-1">{card.owner}</strong>
+              <span class="muted chosen__day">{[sessionTitle(session), longDay(session.date) || (session.date ?? '')].filter(Boolean).join(' · ')}</span>
+            </div>
+            <span class="chip chosen__status" class:chip--ok={session.status === 'in-progress'} class:chip--idle={session.status !== 'in-progress'}>{#if session.status === 'in-progress'}<span class="chosen__dot" aria-hidden="true"></span>{/if}{sessionWord(session.status)}</span>
+            {#if t.may('results.live', session)}<button class="btn btn--small session__live" type="button" onclick={() => t.onLiveDisplay(session.id)}>Live display<Icon name="external" size={16} /></button>{/if}
+          </header>
+          <h3 class="chosen__glance" id={`glance-${session.id}`}>At a glance</h3>
+          <ul class="glance" aria-labelledby={`glance-${session.id}`}>
+            {#each glanceOf(card.tracks, answered) as each (each.key)}<li class="glance__item" data-glance={each.key}><span class="glance__label">{each.label}</span><span class="glance__figure">{each.figure}</span></li>{/each}
+          </ul>
+          {#if session.status === 'in-progress'}<p class="chosen__live" data-testid="live-refresh-note"><span class="chosen__dot" aria-hidden="true"></span>Live results refresh every 15 seconds on SharePoint, and every few seconds locally.</p>{/if}
+          {#if card.unreadable}<p class="chosen__unreadable" role="status" data-testid="unreadable-notice"><Icon name="alert-triangle" size={18} /><strong>{card.unreadable}</strong></p>{/if}
+        </section>
         <!-- (Phase 12, F-08: the charts before the people. Prompt 34: open unless folded, the confidence check first.) -->
         <details class="tally" open={!t.shutResults.includes(session.id)} ontoggle={(event) => { const isOpen = (event.currentTarget as HTMLDetailsElement).open; if (isOpen) void t.readRosterForFaces(session.id); t.shutResults = isOpen ? t.shutResults.filter((id) => id !== session.id) : [...new Set([...t.shutResults, session.id])]; }}>
-          <summary class="tally__summary"><Icon name="chevron-right" size={18} /><span>Charts</span><span class="muted">{answersFrom(answered)}</span></summary>
+          <summary class="tally__summary"><span class="tally__words"><span class="tally__title">Charts</span><span class="muted">{answered.answers ? 'One card per question, grouped by activity.' : 'No answers yet. Charts appear as guests respond.'} {answersFrom(answered)}</span></span><span class="tally__mark"><Icon name="chevron-right" size={16} /></span></summary>
           {#if !t.shutResults.includes(session.id)}
             <div class="tally__charts">
               {#if card.results.confidenceCheck}<ConfidenceShift check={card.results.confidenceCheck} />{/if}
-              {#each card.charts as section (section.id)}
-                <h3 class="tally__section">{section.title}</h3>
+              {#each card.charts as section, at (section.id)}
+                <h3 class="tally__section"><span class="tally__number">{twoDigits(at)} ·&nbsp;</span>{section.title}</h3>
                 <!-- (Prompt 39: cards of one width and one height in a row; Art of the Possibility the whole row.) -->
                 <div class="tally__grid">
                   {#each section.charts as chart (chart.id)}
@@ -118,62 +164,91 @@
             </div>
           {/if}
         </details>
-        {#if !downloadsFirst(answered)}{@render downloads()}{/if}
         <!-- (Prompt 33: the people who took part are folded under the charts, closed on every visit; Prompt 34: the QR codes' count beside them.) -->
-        <Fold title="People" icon="users" summary={[card.tracks.length === 1 ? '1 person' : `${card.tracks.length} people`, card.codes.length ? `QR codes: ${codeCounts(card.codes)}` : ''].filter(Boolean).join(' · ')} testid="participant-details">
+        <Fold title="People" drawn summary={[card.tracks.length === 1 ? '1 person' : `${card.tracks.length} people`, card.codes.length ? `QR codes: ${codeCounts(card.codes)}` : ''].filter(Boolean).join(' · ')} testid="participant-details">
           {#if card.tracks.length === 0}<p class="card__note muted">No one has joined yet: people appear here as their iPads open the session.</p>
           {:else}
-            <ul class="rows rows--flat">
-              {#each card.tracks as row (row.track.id)}
-                {@const notes = `${row.answered} of ${row.total} questions answered · joined ${row.track.createdAt ? new Date(row.track.createdAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}) : ''} via ${row.track.joinedVia === 'qr' ? 'QR code' : 'the participant link'}${row.track.resumeCount ? ` · resumed ${row.track.resumeCount}×` : ''}${row.track.restartedAt ? ` · restarted ${new Date(row.track.restartedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}` : ''}`}
-                {@const restarting = t.restartTrack?.track.id === row.track.id && t.restartIn === session.id}
-                <li class="row" class:row--open={restarting}>
-                  {#if t.sourcesHeld.has(session.id)}<GuestAvatar src={row.pictureUrl ?? null} size={40} />{/if}<div class="row__main"><span class="row__title">{row.name}</span><span class="muted">{notes}</span></div>
-                  <span class={rowStatusClass(row.status)}>{rowStatusText(row.status)}</span>
-                  {#if canRemoveVisit(row, session)}{#if t.may('events.run', session)}<button class="btn btn--small" type="button" onclick={() => void t.removeVisit(row)} disabled={t.busy}>Remove...</button>{/if}{/if}
-                  {#if t.may('events.run', session)}<button class="btn btn--small" type="button" data-restart={row.track.id} aria-expanded={restarting} aria-controls={restarting ? t.RESTART_FORM : undefined} onclick={() => t.openRestart(row, session.id)} disabled={t.busy || row.status === 'unreadable'} title={row.status === 'unreadable' ? `Its saved answers cannot be read, so they cannot be restarted. Correct or delete the damaged item in the ${dataService.sharePointListTitles().responses} list.` : undefined}>Restart...</button>{/if}
-                  {#if restarting && t.restartTrack}{@render restartForm(t.restartTrack)}{/if}
-                </li>
-              {/each}
-            </ul>
+            <!-- (Design page 49: one row a guest under six heads. The heads are for the eye; each row says its own facts in words.) -->
+            <div class="guests">
+              <div class="guests__heads" aria-hidden="true" data-testid="guest-heads"><span>Guest</span><span>Answers</span><span>Joined / method</span><span>Visit history</span><span>Status</span><span>Actions</span></div>
+              <ul class="rows rows--flat guests__rows">
+                {#each card.tracks as row (row.track.id)}
+                  {@const history = [visitHistory(row.track), row.track.restartedAt ? `Restarted ${time(row.track.restartedAt)}` : ''].filter(Boolean).join(' · ')}
+                  <li class="row guest">
+                    <span class="guest__who">{#if t.sourcesHeld.has(session.id)}<GuestAvatar src={row.pictureUrl ?? null} size={32} />{/if}<span class="row__title">{row.name}</span></span>
+                    <span class="guest__answers" data-cell="answers">{row.answered} of {row.total}<span class="sr-only"> questions answered</span></span>
+                    <span class="guest__joined" data-cell="joined"><span class="sr-only">joined </span>{time(row.track.createdAt)} · {row.track.joinedVia === 'qr' ? 'QR code' : 'Participant link'}</span>
+                    <span class="guest__history" data-cell="history">{history || '—'}</span>
+                    <span class="guest__state"><span class={rowStatusClass(row.status)}>{rowStatusText(row.status)}</span></span>
+                    <span class="guest__actions">
+                      {#if canRemoveVisit(row, session)}{#if t.may('events.run', session)}<button class="btn btn--small" type="button" onclick={() => t.openRemove(row)} disabled={t.busy}>Remove...</button>{/if}{/if}
+                      {#if t.may('events.run', session)}<button class="btn btn--small" type="button" data-restart={row.track.id} aria-haspopup="dialog" onclick={() => openRestart(row, session.id)} disabled={t.busy || row.status === 'unreadable'} title={row.status === 'unreadable' ? `Its saved answers cannot be read, so they cannot be restarted. Correct or delete the damaged item in the ${dataService.sharePointListTitles().responses} list.` : undefined}>Restart...</button>{/if}
+                    </span>
+                  </li>
+                {/each}
+              </ul>
+            </div>
           {/if}
         </Fold>
-        <!-- (Phase 16: Delete opens a warning; only its "Delete permanently" deletes. Prompt 34: at the foot of the session, away from Live display and the files.) -->
-        <!-- (Prompt 38: the Danger area, last in the card and set apart; Delete opens its two-step warning.) -->
-        {#if t.may('results.delete', session)}<section class="card__foot" data-danger aria-labelledby={`danger-${session.id}`}><h4 id={`danger-${session.id}`}><Icon name="alert-octagon" />Danger</h4><p>Deleting removes this session's answers, iPads and codes for good. Download what you need first.</p><div><button class="btn btn--small btn--danger btn--with-icon" type="button" data-delete-session onclick={() => t.openDelete(card)} disabled={t.busy}><Icon name="trash" />{DELETE_SESSION.button}</button></div></section>{/if}
+        <!-- (Phase 16: Delete opens a warning; only its confirming button deletes. Prompt 38: the Danger area, last and set apart.) -->
+        {#if t.may('results.delete', session)}<section class="adm-card card__foot danger" data-danger aria-labelledby={`danger-${session.id}`}><div><h4 id={`danger-${session.id}`}>Danger</h4><p>Deleting removes this session's answers, iPads and codes for good. Download what you need first.</p></div><button class="btn btn--small btn--danger-solid" type="button" data-delete-session onclick={() => t.openDelete(card)} disabled={t.busy}>{DELETE_SESSION.button}</button></section>{/if}
       </article>
 {/snippet}
 
-<!-- The Restart form, under the row of the iPad it restarts (Phase 16). Escape closes it, as Cancel does. -->
-{#snippet restartForm(target: TrackRow)}
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape is a shortcut for Cancel; the button stays the way to do it) -->
-  <section class="content-editor restart-inline" id={t.RESTART_FORM} aria-labelledby="restart-title" onkeydown={(event) => { if (event.key === 'Escape' && !t.busy) { event.preventDefault(); t.closeRestart(); } }}>
-    <h3 id="restart-title">Restart {target.name}</h3>
-    <p class="muted">Choose the restart point. Only this track's answers from that point are removed.</p>
-    <fieldset class="field">
-      <legend class="field__label">Restart from</legend>
-      <label class="choice"><input type="radio" name="restart-from" checked={t.restartSectionId === null} onchange={() => { t.restartSectionId = null; }} /><span>The very beginning</span><span class="muted small">removes all of its answers</span></label>
-      {#each target.track.sessionId ? t.cards.find((card) => card.results.session.id === target.track.sessionId)?.results.sections ?? [] : [] as section (section.id)}
-        <label class="choice"><input type="radio" name="restart-from" checked={t.restartSectionId === section.id} onchange={() => { t.restartSectionId = section.id; }} /><span>{section.title}</span><span class="muted small">{t.answeredIn(target.track.id, section)} of {section.questions.length} answered{section.enabled ? '' : ' · not live'}</span></label>
-      {/each}
+<!-- Restart (design page 50): a dialog; the very beginning, or the start of an activity chosen in the select. Nothing is chosen at first. -->
+{#snippet restartDialog(target: TrackRow)}
+  <Modal eyebrow="People" title={`Restart ${target.name}`} lead="Choose where this guest should start again. Only their answers from that point onward will be removed." busy={t.busy} width={440} testid="restart-dialog" onClose={t.closeRestart}>
+    <fieldset class="restart" role="radiogroup" aria-labelledby="restart-point">
+      <legend class="field__label" id="restart-point">Restart point</legend>
+      <label class="choice"><input type="radio" name="restart-from" data-autofocus checked={from === 'beginning'} onchange={() => chooseFrom('beginning')} disabled={t.busy} /><span>Very beginning</span><span class="muted small">removes all of their answers</span></label>
+      <label class="choice"><input type="radio" name="restart-from" checked={from === 'activity'} onchange={() => chooseFrom('activity')} disabled={t.busy || restartSections.length === 0} /><span>Start of an activity</span></label>
     </fieldset>
-    <div class="dialog__actions"><button class="btn" type="button" onclick={t.closeRestart} disabled={t.busy}>Cancel</button><button class="btn btn--danger" type="button" onclick={() => void t.confirmRestart()} disabled={t.busy || t.restartSectionId === undefined}>{t.busy ? 'Restarting...' : 'Restart'}</button></div>
-  </section>
+    {#if from === 'activity'}
+      <label class="field"><span class="field__label">Activity</span>
+        <select class="input" value={activityId} onchange={(event) => { activityId = (event.currentTarget as HTMLSelectElement).value; t.restartSectionId = activityId; }} disabled={t.busy}>
+          {#each restartSections as section, at (section.id)}<option value={section.id}>{twoDigits(at)} · {section.title} ({t.answeredIn(target.track.id, section)} of {section.questions.length} answered{section.enabled ? '' : ', not live'})</option>{/each}
+        </select>
+      </label>
+    {/if}
+    {#snippet actions()}
+      <button class="btn" type="button" onclick={t.closeRestart} disabled={t.busy}>Cancel</button>
+      <button class="btn btn--primary" type="button" onclick={() => void t.confirmRestart()} disabled={t.busy || t.restartSectionId === undefined}>{t.busy ? 'Restarting...' : 'Restart guest'}</button>
+    {/snippet}
+  </Modal>
 {/snippet}
 
 <style>
-  /* (Prompt 38) The three figures Results leads with: one row of cards. */
-  .lead {
+  /* (Design page 47) Refresh at the head's right, the time under it. */
+  .results-refresh {
     display: grid;
-    gap: var(--adm-s2);
-    margin-bottom: var(--adm-s5);
+    justify-items: end;
+    gap: var(--adm-s1);
   }
 
-  /* (Prompt 45 recheck: an eyebrow in the label's size, as Today's "Session"; the page's h3 size had made it a 20 px heading in capitals.) */
-  .lead h3 {
-    margin: 0;
+  /* (The time's width changes as it refreshes: it is alone on its line, so nothing moves.) */
+  .results-updated {
+    min-height: 16px;
+    white-space: nowrap;
     font-size: var(--adm-fs-label);
-    line-height: var(--adm-lh-label);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The view switch on the left; Hide names and Download on the right. */
+  .results-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: var(--adm-s4);
+    gap: var(--adm-s3);
+  }
+
+  .results-actions__gap {
+    flex: 1 1 0;
+  }
+
+  /* (Prompt 38; design page 47) The three figures Results leads with: one strip, a label over each figure and a line under it. */
+  .lead {
+    margin-bottom: var(--adm-s5);
   }
 
   .lead__figures {
@@ -187,7 +262,39 @@
 
   .lead__figure {
     display: grid;
+    align-content: start;
     gap: var(--adm-s1);
+    min-width: 0;
+  }
+
+  .lead__label {
+    color: var(--adm-ink-2);
+    font-size: var(--adm-fs-small);
+    font-weight: var(--fw-semibold);
+  }
+
+  .lead__number {
+    color: var(--adm-ink);
+    font-size: 1.75rem;
+    line-height: 1.15;
+  }
+
+  /* (Hide names is a plain checkbox and its words in this row, as drawn.) */
+  .results-actions :global(.choice) {
+    min-height: var(--adm-control-h);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: var(--adm-fs-body);
+  }
+
+  .lead__note {
+    color: var(--adm-ink-2);
+    font-size: var(--adm-fs-label);
+  }
+
+  .lead__figure[data-lead='shift'] .lead__number {
+    color: var(--adm-primary);
   }
 
   @media (max-width: 640px) {
@@ -196,52 +303,56 @@
     }
   }
 
-  /* (Phase 6) Hide names and Refresh as one group, so the time beside them, which changes as the live session refreshes, never moves them. */
-  .results-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-start;
-    margin-bottom: var(--adm-s4);
-    gap: var(--adm-s3);
+  /* The Delete warning (design page 52): what goes, in the danger wash; what is kept, under it; then the files. */
+  .delete-goes {
+    display: grid;
+    gap: var(--adm-s1);
+    padding: var(--adm-s3) var(--adm-s4);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-danger-wash);
+    color: var(--adm-danger);
+    font-size: var(--adm-fs-body);
   }
 
-  /* (The time last: its width changes as it refreshes, and nothing after it moves.) */
-  .results-updated {
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
+  .delete-goes ul,
+  .delete-notes {
+    margin: 0;
+    padding-left: var(--adm-s5);
   }
 
-  /* Each session card's "Live results" (Phase 11a): the charts of admin/charts/ResultCard.svelte, a grid of cards under each activity. Here and not in
-     src/admin.css, which the Setup page loads too. */
-  /* (Phase 16) The row of the iPad being restarted holds its form under it: the row wraps, and the form takes the whole width. */
-  .row--open {
-    flex-wrap: wrap;
-  }
-
-  .restart-inline {
-    flex: 1 0 100%;
-    margin-top: 0.75rem;
+  .delete-notes {
+    color: var(--adm-ink-2);
+    font-size: var(--adm-fs-small);
   }
 
   .delete-keep {
     display: grid;
-    gap: 0.4rem;
+    gap: var(--adm-s2);
+    font-size: var(--adm-fs-body);
   }
 
-  .delete-keep p {
+  .restart {
+    display: grid;
+    gap: var(--adm-s2);
     margin: 0;
+    padding: 0;
+    border: 0;
   }
 
-  /* "Charts · 11 answers from 1 iPad": a section header with a chevron, on the session's edges. */
+  /* Charts (design pages 47 and 48): a panel on the warm ground; its head is the summary: the title over a line, the chevron in a square. */
+  .tally {
+    border: 1px solid var(--adm-line-soft);
+    border-radius: var(--adm-radius);
+    background: var(--adm-warm);
+  }
+
   .tally > .tally__summary {
     display: flex;
     align-items: center;
-    gap: var(--adm-s2);
-    min-height: var(--target-min);
-    padding: 0;
-    font-size: var(--adm-fs-h2);
-    font-weight: var(--fw-bold);
+    justify-content: space-between;
+    gap: var(--adm-s4);
+    padding: var(--adm-s4) var(--adm-s5);
+    border-radius: var(--adm-radius);
     list-style: none;
     cursor: pointer;
   }
@@ -250,33 +361,51 @@
     display: none;
   }
 
-  .tally > .tally__summary :global(.icon) {
+  .tally__words {
+    display: grid;
+    gap: var(--adm-s1);
+    min-width: 0;
+    font-size: var(--adm-fs-body);
+  }
+
+  .tally__title {
+    font-size: var(--adm-fs-h2);
+    font-weight: var(--fw-bold);
+    line-height: var(--adm-lh-h2);
+  }
+
+  .tally__mark {
+    display: inline-flex;
     flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--adm-control-h);
+    height: var(--adm-control-h);
+    border: 1px solid var(--adm-line);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface);
+  }
+
+  .tally__mark :global(.icon) {
     color: var(--adm-ink-2);
     transition: transform var(--motion-duration-cell) var(--motion-ease-standard);
   }
 
-  .tally[open] > .tally__summary :global(.icon) {
+  .tally[open] .tally__mark :global(.icon) {
     transform: rotate(90deg);
-  }
-
-  .tally > .tally__summary .muted {
-    font-size: var(--adm-fs-body);
-    font-weight: var(--fw-regular);
   }
 
   .tally__charts {
     display: flex;
     flex-direction: column;
     gap: var(--adm-s4);
-    padding: var(--adm-s2) 0 var(--adm-s5);
+    padding: 0 var(--adm-s5) var(--adm-s5);
   }
 
-  /* Each activity's title: a full-width heading over a thin line, on the first card's left edge. */
+  /* Each activity's title: "01 · Knowledge check", in the primary, over its cards. */
   .tally__section {
     margin: var(--adm-s2) 0 0;
-    padding-bottom: var(--adm-s2);
-    border-bottom: 1px solid var(--adm-line);
+    color: var(--adm-primary);
     font-size: var(--adm-fs-h3);
     line-height: var(--adm-lh-h3);
   }
@@ -306,41 +435,62 @@
   /* Prompt 34: the sessions of the page one list, and the session chosen beside it on a laptop (above it, narrower than 1,100 px). */
   .results-layout {
     display: grid;
-    gap: 1rem;
+    gap: var(--adm-s4);
     align-items: start;
   }
 
   .session-list {
     display: grid;
-    gap: 0.75rem;
+    gap: var(--adm-s3);
     min-width: 0;
+  }
+
+  .session-list__head {
+    display: grid;
+    gap: var(--adm-s2);
+    padding-bottom: var(--adm-s3);
+    border-bottom: 1px solid var(--adm-line-soft);
+  }
+
+  .session-list__head h3,
+  .session-list__head p {
+    margin: 0;
+  }
+
+  .session-list__head h3 {
+    font-size: var(--adm-fs-h2);
+    line-height: var(--adm-lh-h2);
+  }
+
+  .session-list__head p {
+    font-size: var(--adm-fs-body);
   }
 
   .session-list__items {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--adm-s2);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  /* Every row two lines, one height: the client; the date, the status's chip and the answers. The chosen one a 3 px primary edge on a wash. */
-  /* Prompt 45 (design page 20): each session a card, its state's chip on the right; the chosen one a thick primary edge. */
+  /* (Design page 47) Each session a card: the client and its state's chip; its title; its day and answers. The chosen one on the wash,
+     with the primary's edge (and aria-current). */
   .session-list__item {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto;
     column-gap: var(--adm-s2);
     align-content: center;
     gap: var(--adm-s1);
     width: 100%;
     min-height: 72px;
-    padding: var(--adm-s3) var(--adm-s4);
+    padding: var(--adm-s3);
     border: 1px solid var(--adm-line);
     border-radius: var(--adm-radius-sm);
     background: var(--adm-surface);
     color: var(--adm-ink);
     font: inherit;
+    font-size: var(--adm-fs-body);
     text-align: left;
     cursor: pointer;
   }
@@ -351,32 +501,35 @@
 
   .session-list__item[aria-current='true'] {
     border-color: var(--adm-primary);
+    background: var(--adm-primary-wash);
     box-shadow: inset 0 0 0 1px var(--adm-primary);
   }
 
   .session-list__name {
     overflow: hidden;
-    font-weight: var(--fw-semibold);
+    font-weight: var(--fw-bold);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .session-list__answers {
-    color: var(--adm-ink-2);
+  .session-list__title {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
-    font-variant-numeric: tabular-nums;
   }
 
   .session-list__meta {
     grid-column: 1 / -1;
     display: flex;
     align-items: center;
-    gap: var(--adm-s2);
+    gap: var(--adm-s1);
     min-width: 0;
     overflow: hidden;
     color: var(--adm-ink-2);
-    font-size: var(--adm-fs-body);
+    font-size: var(--adm-fs-label);
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
   .session-list__status {
@@ -389,40 +542,83 @@
     min-width: 0;
   }
 
-  .results-layout__session :global(.card) {
+  /* The chosen session is a stack: its card, Charts, People, Danger. The article that holds them has no frame of its own. */
+  .results-layout__session > :global(article.card) {
+    display: grid;
+    gap: var(--adm-s4);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .chosen {
+    display: grid;
+    gap: var(--adm-s3);
+  }
+
+  .chosen__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--adm-s3);
+    padding: 0 0 var(--adm-s4);
+    border-bottom: 1px solid var(--adm-line-soft);
+  }
+
+  .chosen__words {
+    display: grid;
+    flex: 1 1 12rem;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .chosen__words :global(.page-eyebrow) {
     margin: 0;
   }
 
-  .results-layout__session > :global(article) {
-    display: grid;
-    gap: 1rem;
-    padding-bottom: 1rem;
-  }
-
-  /* (One inner padding, 24, for the session's head, its figures, Downloads, the charts and the people.) */
-  .results-layout__session > :global(article) {
-    padding-inline: var(--adm-s5);
-  }
-
-  .results-layout__session > :global(article > .card__head) {
-    padding: var(--adm-s5) 0 0;
-  }
-
   .session__title {
-    font-size: 1.25rem;
+    font-size: var(--adm-fs-title);
+    line-height: var(--adm-lh-title);
+  }
+
+  .chosen__day {
+    font-size: var(--adm-fs-body);
+  }
+
+  .chosen__status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--adm-s2);
+  }
+
+  .chosen__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--adm-primary);
   }
 
   .session__live {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--adm-s2);
   }
 
-  /* The four figures: joined, answered, answers, finished every activity. */
+  .chosen__glance {
+    margin: 0;
+    font-size: var(--adm-fs-body);
+    font-weight: var(--fw-bold);
+  }
+
+  /* The four figures: a label over each. */
   .glance {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-    gap: 0.75rem;
+    gap: var(--adm-s3);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -430,33 +626,177 @@
 
   .glance__item {
     display: grid;
-    gap: 0.1rem;
-    padding: var(--adm-s3) var(--adm-s4);
-    border: 1px solid var(--adm-line);
-    border-radius: var(--adm-radius-sm);
-    background: var(--adm-surface);
+    gap: var(--adm-s1);
   }
 
   .glance__figure {
     color: var(--adm-ink);
     font-size: 1.75rem;
-    font-weight: 700;
-    line-height: 1.1;
+    font-weight: var(--fw-bold);
+    line-height: 1.15;
     font-variant-numeric: tabular-nums;
   }
 
   .glance__label {
-    color: var(--adm-muted);
-    font-size: 1rem;
+    color: var(--adm-ink-2);
+    font-size: var(--adm-fs-small);
+    font-weight: var(--fw-semibold);
   }
 
-  /* (Prompt 38: the Danger area, set apart at the foot of the card, inside its edges.) */
-  .card__foot {
-    margin: var(--adm-s5) 0 var(--adm-s4);
-  }
-
-  .card__foot p {
+  .chosen__live,
+  .chosen__unreadable {
+    display: flex;
+    align-items: center;
+    gap: var(--adm-s2);
     margin: 0;
+    padding: var(--adm-s2) var(--adm-s3);
+    border-radius: var(--adm-radius-bar);
+    font-size: var(--adm-fs-label);
+  }
+
+  .chosen__live {
+    background: var(--adm-primary-wash);
+    color: var(--adm-primary-hover);
+    font-weight: var(--fw-semibold);
+  }
+
+  .chosen__unreadable {
+    align-items: flex-start;
+    background: var(--adm-warn-wash);
+    color: var(--adm-warn-ink);
+    font-size: var(--adm-fs-body);
+  }
+
+  /* People (design page 49): six columns under small heads; a guest a row. Narrower than 900 px each row stacks, its facts in words. */
+  .guests {
+    --guest-cols: minmax(8rem, 2.4fr) minmax(4rem, 0.7fr) minmax(8rem, 1.3fr) minmax(7rem, 1.3fr) minmax(7rem, 1.1fr) 13.5rem;
+
+    display: grid;
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-surface);
+  }
+
+  .guests__heads {
+    display: grid;
+    grid-template-columns: var(--guest-cols);
+    gap: var(--adm-s3);
+    padding: var(--adm-s2) var(--adm-s3);
+    border-radius: var(--adm-radius-sm) var(--adm-radius-sm) 0 0;
+    background: var(--adm-surface-2);
+    color: var(--adm-ink-2);
+    font-size: var(--adm-fs-head);
+    font-weight: var(--fw-semibold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .guests__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .guests .guests__rows > .guest {
+    display: grid;
+    padding-inline: var(--adm-s3);
+    grid-template-columns: var(--guest-cols);
+    align-items: center;
+    gap: var(--adm-s3);
+    min-height: 56px;
+    padding: var(--adm-s2) var(--adm-s3);
+    border: 0;
+    border-top: 1px solid var(--adm-line-soft);
+    border-radius: 0;
+    background: transparent;
+    font-size: var(--adm-fs-body);
+  }
+
+  .guest__who {
+    display: flex;
+    align-items: center;
+    gap: var(--adm-s2);
+    min-width: 0;
+  }
+
+  .guest__who :global(.row__title) {
+    overflow-wrap: anywhere;
+    font-weight: var(--fw-semibold);
+  }
+
+  .guest__answers,
+  .guest__joined,
+  .guest__history {
+    color: var(--adm-ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .guest__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--adm-s2);
+  }
+
+  /* (The design's status colours: finished on the green wash, unreadable answers in amber, the rest quiet. Each also says its word.) */
+  .guest__state :global(.pill--in-progress),
+  .guest__state :global(.pill--not-started) {
+    background: var(--adm-surface-2);
+    color: var(--adm-ink-2);
+  }
+
+  .guest__state :global(.pill--unreadable) {
+    background: var(--adm-warn-wash);
+    color: var(--adm-warn-ink);
+  }
+
+  @media (max-width: 900px) {
+    .guests__heads {
+      display: none;
+    }
+
+    .guests__rows > .guest {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .guest__who,
+    .guest__actions {
+      grid-column: 1 / -1;
+    }
+
+  }
+
+  /* (Design page 52) Danger: its own card, last; the words on the left, Delete session... on the right. */
+  .danger[data-danger] {
+    display: flex;
+    padding: var(--adm-s4) var(--adm-s5);
+    border-radius: var(--adm-radius);
+    background: var(--adm-surface);
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--adm-s3);
+    margin: 0;
+  }
+
+  .danger[data-danger] h4 {
+    margin: 0 0 var(--adm-s1);
+    color: var(--adm-danger);
+    font-size: var(--adm-fs-h3);
+  }
+
+  .danger :global(.btn--danger-solid) {
+    border-color: var(--adm-danger);
+    background: var(--adm-danger);
+    color: var(--adm-on-primary);
+  }
+
+  .danger :global(.btn--danger-solid:hover:not(:disabled)) {
+    filter: brightness(0.93);
+  }
+
+  .danger p {
+    margin: 0;
+    color: var(--adm-ink-2);
+    font-size: var(--adm-fs-body);
   }
 
   /* Prompt 39: the sessions 3 of the page's 12 columns (at least 280 px), the session chosen 9, on one top line. */

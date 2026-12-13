@@ -1631,7 +1631,7 @@ Results is a leader's view as well (boards 9 and 12): `admin/LeaderDashboard.sve
 6. **Results has two views.** `admin/ResultsTab.svelte`: Dashboard and Sessions; a role that runs no session (Leadership) opens on the dashboard, every
    other on Sessions as before (this changed Phase 4's `role-scoping.spec.ts` test of Leadership's cards, which now opens Sessions first). Only the view
    shown is mounted.
-7. **The board.** Filters (period chips FY, Q1 to Q4, Month, Custom; Compare with; Clients; Industry; More filters: Facilitator, the summary's writer,
+7. **The board.** Filters (Prompt 56: one panel behind a Filters button, its choices waiting for **Apply filters**: Period, a choice of FY, Q1 to Q4, Month, Custom; Compare with; Clients; Industry; Region; Facilitator, the summary's writer,
    ASSUMED; Activity type; Guest group; Minimum sample; Hide names), Save this view (kept while the page is open: nothing is kept in the browser between
    loads, ASSUMED), Reset, Export report (one CSV row a session, through `csvCell`); the headline sentence built from the numbers; six tiles; the index by
    client against a line at 100; the trend of the four quarters up to the one in view, each against their mean (ASSUMED); By client with an arrow that opens
@@ -1650,7 +1650,7 @@ Results is a leader's view as well (boards 9 and 12): `admin/LeaderDashboard.sve
 ## Rules from Prompt 21, Phase 6 (polish; keep them holding)
 
 1. **Hide names is one switch for every Results surface.** `admin/ResultsTab.svelte` holds it, kept while the page is open and starting from
-   `HIDE_NAMES_BY_DEFAULT` (decision B's one setting), and gives it to the dashboard (More filters) and to Sessions (the head, beside Refresh). With it on,
+   `HIDE_NAMES_BY_DEFAULT` (decision B's one setting), and gives it to the dashboard (the Filters panel's Privacy, which acts at once) and to Sessions (the head, beside Refresh). With it on,
    everyone in a session is "Guest 1", "Guest 2" ..., numbered in the order they joined (`withNamesHidden` in `lib/results/participant-names.js`, the one
    rule that names a participant): the Sessions rows and each chart's names (`resultRows` and `namesFor` with `{ hide }`), and the leader report's pages,
    comments and answers to removed questions and All answers (CSV) (`buildLeaderReport(records, { hideNames })`, which adds `NAMES_HIDDEN_NOTE` to its notes
@@ -1709,10 +1709,9 @@ Results is a leader's view as well (boards 9 and 12): `admin/LeaderDashboard.sve
    shift is measured; X and Y are the paired guests' means (`pairedMeansByScale`); when the sessions in view use scales of different lengths, each
    scale gives its own, "2.0 to 3.0 on the 5-point scale and 4.0 to 5.0 on the 7-point scale" (the manager's choice, QA item 278); "low sample" joins them when the shift tile is low. **Export report** adds `Shift %`, `Moved to confident %`,
    `Guests answered both` for the client and `Session shift %`, `Session moved to confident %`, `Session guests answered both`, whole numbers.
-4. **Region** filters like Industry (`filters.region`, `filterOptions().regions`), under More filters: Period, Compare with, Clients and Industry stay
-   the four in view.
+4. **Region** filters like Industry (`filters.region`, `filterOptions().regions`), in the same Filters panel (Prompt 56: every filter is in the one panel; there is no "More filters").
 5. **The reporting settings are a Super admin's alone** (`settings.manage`: Super admin Yes, every other role no). Reporting settings
-   (`admin/ReportingSettings.svelte`, opened from the dashboard) sets `FiscalYearStartMonth` (January to December) and `MinSample` (a whole number, 1 or
+   (`admin/ReportingSettings.svelte`, a dialog opened from the dashboard since Prompt 56, its two questions the page's own dialogs) sets `FiscalYearStartMonth` (January to December) and `MinSample` (a whole number, 1 or
    more; empty means 10) with `updateAppSettings`, and writes one audit line (`settings`: who, the old value and the new).
 6. **A client's Industry and Region** are set in Clients' drawer (**Add client**, **Edit client details**; Prompt 52: Industry is one of Deloitte's six,
    `INDUSTRIES`) by whoever has `clients.manage`; plain text, trimmed, spaces single, at most 60 characters, empty allowed (`lib/admin/client-tags.js`);
@@ -2269,8 +2268,11 @@ Setup.
   every page and finds nothing; every pair of words is 4.5:1 (`scripts/test-admin-palette.js` prints each).
 - **Every admin button is 36 px** (Phase 8): the one `.btn` rule of `styles/admin/look-surfaces.css` sets `--adm-control-h`, the light edge
   (`--adm-line`, ink on hover) and the body size; the pager, the breadcrumb, a menu's rows, the icon buttons and the Animations switch take the
-  same height. A screen does not set a button's height of its own. Results' and People's own controls, the charts' marks (44 px targets) and
-  Setup, which does not load `look.css`, keep theirs until the owner decides whether they take the new look.
+  same height. A screen does not set a button's height of its own. The charts' marks keep 44 px targets, and so does the Live display.
+  Since Prompt 56 People's and Results' own controls are the design's 36 px, and Setup loads `look.css` too (`setup-main.ts`, before
+  `setup.css`): its buttons and fields are the admin's, its status lines are notices on the design's washes with a mark
+  (`setup/SetupStatus.svelte`), and it asks on the page's own dialog (`lib/setup/ask.svelte.ts`, `setup/SetupAsk.svelte`), never the
+  browser's (`scripts/test-setup-look.js`).
 - **Inter on the admin page and Setup, never on the participant page** (`styles/fonts-admin.css`, `--font-admin`). The faces are built by
   `scripts/build-fonts-inter.py` and committed; builds never need Python.
 - **Every colour is a token of `styles/admin/tokens.css`**, as before: the file moved there from `styles/`, and it is the one file of
@@ -2363,6 +2365,10 @@ The decisions are in [DECISIONS.md](DECISIONS.md#brand-templates-prompt-54); the
   `scripts/test-seeds.js` pins.
 - **A starter's background is drawn, not stored:** `paintArt` draws only from the look's own tones, in white and the accent, faintly. No file,
   no font, no network. A new kind of drawing is a name in `ART_KINDS` with its test.
+- **A sector look's background is a scene** (Prompt 57; `lib/brand/template-scenes.js`, called by `paintArt`): things from the sector, in
+  white and the look's accent only, each mark between 12% and 48% (the six generic kinds stay at 16% or less), the same picture every time,
+  with no filled shape in the middle where the welcome words are. No picture, font, word or request; no brand, logo, model, insignia, flag,
+  national symbol or person. `scripts/test-template-starters.js` holds each of these; `npm run look:templates` draws the contact sheets.
 - **Setup installs starters by `StarterKey`, only where missing,** and never writes to a template that is there (`startersToInstall`,
   `lib/setup/starter-templates.js`). Create installs them only when its own plan makes the templates list (`installsWithCreate`).
 - **The templates are read only when needed:** by the Templates tab, by the dialog as it opens, and by a client's Brand screen once when its

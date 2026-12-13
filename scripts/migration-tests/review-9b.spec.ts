@@ -12,6 +12,7 @@ import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
 import { pickTodaySession, plannedSession } from './today-support.js';
 import { localDate } from '../../migration/src/lib/admin/admin-today.js';
 import { clientRow } from './workspace-support.js';
+import { REMOVE_VISIT } from '../../migration/src/lib/admin/admin-results.js';
 
 // Phase 9b, in the BUILT pages, in a browser, against the mocked SharePoint REST (scripts/sharepoint-fake.js; nothing here ran on the real
 // tenant or a real iPad). The rules are unit-tested (scripts/test-review-9b.js, test-participant-storage.js, test-live-display.js and the
@@ -58,7 +59,13 @@ async function openAdmin(page: Page, fake: Fake, hash = '') {
 
 const card = (page: Page, sessionId: string) => page.locator(`article[data-session="${sessionId}"]`);
 
+// (Prompt 56, Phase 5: a session's files are the dialog "Download session results", opened by Download in the row under Results' head; a
+// download asked "in a session's card" opens it first. The Live display's own buttons are where they were.)
 async function download(page: Page, button: string, scope = page.locator('body')) {
+  if (await scope.evaluate((element) => element.matches('article[data-session]'))) {
+    scope = page.getByTestId('downloads');
+    if (!(await scope.isVisible())) await page.locator('.results-actions').getByRole('button', { name: 'Download' }).click();
+  }
   const [file] = await Promise.all([page.waitForEvent('download'), scope.getByRole('button', { name: button }).click()]);
   return { name: file.suggestedFilename(), bytes: await readFile((await file.path())!) };
 }
@@ -113,7 +120,7 @@ test('Results, the Live display, the exports and the leader report show the rest
   const sentence = cover.items.find((item) => squash(item.text).startsWith(squash("1 participant's answers")))!;
   expect(sentence.font).toBe('OpenSans-Bold');
   expect(squash(read.pages.map((sheet) => sheet.text).join(' '))).toContain(squash('Saved answers could not be read, so none are counted here.'));
-  await expect(here.locator('.report-exports__status')).toContainText('Saved leader-report-');
+  await expect(page.getByTestId('downloads').locator('.report-exports__status')).toContainText('Saved leader-report-');
   // The CSV needs no extra row: it holds the readable people, and nothing about the damage.
   const csv = await download(page, 'All answers (CSV)', here);
   expect(csv.bytes.toString('utf8')).not.toContain('could not be read');
@@ -167,7 +174,7 @@ async function visitsSite() {
   });
   return { fake, session, tracks };
 }
-const REMOVE_ASKS = "Remove this visit? It has no answers. If it was made by a guest's code, that code stays used: issue a replacement code if the guest needs to start again.";
+// (Prompt 56, Phase 5: the words are lib/admin/admin-results.js's REMOVE_VISIT; scripts/test-review-9b.js pins them.)
 
 test('Results: only a visit with no answers has Remove; it asks first, removes that visit alone, and the others stay (DI-9)', async ({ page }) => {
   const { fake, session, tracks } = await visitsSite();
@@ -178,15 +185,16 @@ test('Results: only a visit with no answers has Remove; it asks first, removes t
   await here.getByRole('button', { name: /^People/ }).click(); // (Prompt 33: the participants are folded under the charts.)
   await expect(here.getByRole('button', { name: 'Remove...' })).toHaveCount(2);
   await expect(here.locator('.row').filter({ hasText: 'In progress' }).getByRole('button', { name: 'Remove...' })).toHaveCount(0);
-  // Cancel leaves everything as it was.
-  let asked = '';
-  page.once('dialog', (dialog) => { asked = dialog.message(); void dialog.dismiss(); });
+  // Cancel leaves everything as it was. (Prompt 56, Phase 5, design page 51: the question is a dialog of the page, not the browser's own.)
+  const asks = page.getByRole('dialog', { name: /^Remove .+'s visit\?$/ });
   await here.getByRole('button', { name: 'Remove...' }).first().click();
-  await expect.poll(() => asked).toBe(REMOVE_ASKS);
+  await expect(asks).toContainText(REMOVE_VISIT.lead);
+  await expect(asks).toContainText(REMOVE_VISIT.code);
+  await asks.getByRole('button', { name: 'Cancel' }).click();
   await expect(here.locator('.row')).toHaveCount(3);
-  // Yes removes it, and only it.
-  page.once('dialog', (dialog) => void dialog.accept());
+  // "Remove visit" removes it, and only it.
   await here.getByRole('button', { name: 'Remove...' }).first().click();
+  await asks.getByRole('button', { name: REMOVE_VISIT.confirm }).click();
   await expect(here.locator('.row')).toHaveCount(2);
   await expect(page.locator('.toast')).toContainText('removed');
   await expect(here.getByRole('button', { name: 'Remove...' })).toHaveCount(1);
@@ -208,8 +216,8 @@ test('Results: an answer that arrived after the screen was drawn stops the remov
   await expect(one.getByRole('button', { name: 'Remove...' })).toBeVisible();
   // The iPad answers a moment after Results showed it as "not started", before Remove is pressed.
   await onSite(fake, (ds) => ds.saveParticipantResponses({ trackId: tracks[0].id, sessionId: session.id, clientId: 'c-kroger', responses: [{ questionId: ownId('q-trivia-1'), answer: ownId('o-trivia-1-a'), firstAnswer: ownId('o-trivia-1-a'), attempts: 1, correct: null, answeredAt: '2026-10-11T12:01:00.000Z' }] }));
-  page.once('dialog', (dialog) => void dialog.accept());
   await one.getByRole('button', { name: 'Remove...' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: REMOVE_VISIT.confirm }).click();
   await expect(page.locator('.toast').filter({ hasText: 'This visit now has answers, so it was not removed.' })).toBeVisible();
   expect(fake.lists.get('tracks')!.map((row) => row.AppId), 'the visit that gained an answer is still there').toContain(tracks[0].id);
   // The screen shows what is there now: that visit is in progress and has no Remove; the other empty one still has it.

@@ -241,12 +241,26 @@ test('Revert returns to the saved look, Reset goes to the standard blue and keep
   await expect(status(page)).toHaveText('All changes saved');
   await expect(page.getByRole('button', { name: 'Revert to saved' })).toBeDisabled();
 
-  await page.getByRole('button', { name: 'Reset to standard blue' }).click();
+  // (Prompt 56, Phase 3; design page 35: outlined buttons in the section's head, in the design's order, and one line under them.)
+  const head = page.getByTestId('brand-head-actions');
+  // (This sign-in is the PIN's admin, who has no templates: the third button, Use industry template, is held by template-use.spec.ts.)
+  await expect(head.getByRole('button')).toHaveText(['Reset to standard blue', 'Copy brand from another client']);
+  for (const button of await head.getByRole('button').all()) await expect(button).not.toHaveClass(/btn--primary/);
+  expect(await head.evaluate((element) => Boolean(element.closest('header.brand__head')))).toBe(true);
+  await expect(page.getByTestId('brand-head-line')).toHaveText('Standard blue is #045BCC. Resetting changes colors and the logo plate, not images.');
+  const reset = page.getByRole('button', { name: 'Reset to standard blue' });
+  await expect(reset).toBeEnabled();
+  await reset.click();
   await expect(primary).toHaveValue('#045BCC');
+  // (Design page 34: on a standard look Reset is drawn, and is off; the line says what copying is for. The focus goes on to Copy brand.)
+  await expect(reset).toBeDisabled();
+  await expect(reset).toHaveAttribute('aria-describedby', 'brand-head-line');
+  await expect(page.getByTestId('brand-head-line')).toHaveText('Copy an existing brand instead of uploading assets one at a time.');
+  await expect(page.getByRole('button', { name: 'Copy brand from another client' })).toBeFocused();
   await expect(page.getByLabel('Accent (optional)')).toHaveValue('');
 
   await page.getByRole('button', { name: 'Revert to saved' }).click();
-  await page.getByRole('button', { name: 'Copy brand from another client...' }).click();
+  await page.getByRole('button', { name: 'Copy brand from another client' }).click();
   const dialog = page.getByRole('dialog', { name: 'Copy brand from another client' });
   await expect(dialog.getByRole('radio')).toHaveCount(1);
   await expect(dialog.getByText('Kroger')).toBeVisible();

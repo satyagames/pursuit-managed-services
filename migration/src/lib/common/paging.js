@@ -23,6 +23,26 @@ export function pagerState({ total, pageSize, page = 1 }) {
   };
 }
 
+/**
+ * The numbers a numbered pager draws (Prompt 56, People): every page up to seven; beyond that the first, the last and the three around where the
+ * person is, with 0 where pages are left out (a gap of one page is that page).
+ * @param {number} page @param {number} pages @returns {number[]}
+ */
+export function pageNumbers(page, pages) {
+  if (pages <= 7) return Array.from({ length: pages }, (_, at) => at + 1);
+  const start = Math.min(Math.max(page - 1, 1), pages - 2);
+  const kept = [...new Set([1, start, start + 1, start + 2, pages])];
+  /** @type {number[]} */
+  const out = [];
+  for (const each of kept) {
+    const last = out[out.length - 1] ?? 0;
+    if (each - last === 2) out.push(each - 1);
+    else if (each - last > 2) out.push(0);
+    out.push(each);
+  }
+  return out;
+}
+
 /** The rows of the page `state` is on. @template T @param {T[]} rows @param {{ page: number, pageSize: number }} state @returns {T[]} */
 export const pageRows = (rows, { page, pageSize }) => rows.slice((page - 1) * pageSize, page * pageSize);
 

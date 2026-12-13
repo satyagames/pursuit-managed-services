@@ -2,6 +2,8 @@
   // The PMS groups and the lists' permissions (Prompt 27, Part 1): prints the matrix, reads what is set as a checklist, and has the two buttons a site owner
   // presses: Apply, which only adds, and later Remove the site's groups. The rules are lib/setup/list-permissions.js. The self-test never presses either.
   import { matrixTable } from '../lib/setup/list-permissions.js';
+  import SetupStatus from './SetupStatus.svelte';
+  import { ask } from '../lib/setup/ask.svelte.js';
   import { groupsOfRow } from '../lib/access/site-access.js';
   import { record } from '../lib/setup/setup-state.svelte.js';
   import { applySitePermissions, listTitles, readSitePermissions, removeSiteGroupsNow, setSiteGroupsSyncNow, siteGroupsRemoval, type PermissionPlan } from '../lib/setup/setupData.js';
@@ -34,7 +36,7 @@
   async function apply() {
     if (!plan || busy) return;
     const lists = toDo.filter((step) => step.id.startsWith('list:')).map((step) => step.words.split(':')[0]);
-    if (!window.confirm(`Apply makes the PMS groups and gives these their own permissions, keeping what people have: ${lists.join(', ') || 'no list'}. It runs a rehearsal on a scratch list first and removes nothing. Continue?`)) return;
+    if (!await ask({ title: 'Apply the groups and permissions?', lead: `Apply makes the PMS groups and gives these their own permissions, keeping what people have: ${lists.join(', ') || 'no list'}. It runs a rehearsal on a scratch list first and removes nothing.`, confirm: 'Apply' })) return;
     busy = true;
     undo = [];
     try {
@@ -48,7 +50,7 @@
   async function remove() {
     if (!plan || busy) return;
     const who = [...new Set(removal.flatMap((each) => each.who))];
-    if (!window.confirm(`Remove ${who.join(', ')} from ${removal.length} ${removal.length === 1 ? 'list' : 'lists'}? Anyone who reaches the app only through them stops being able to open it, until they are in a PMS group. The site's other content is not changed.`)) return;
+    if (!await ask({ title: `Remove ${who.join(', ')} from ${removal.length} ${removal.length === 1 ? 'list' : 'lists'}?`, lead: "Anyone who reaches the app only through them stops being able to open it, until they are in a PMS group. The site's other content is not changed.", confirm: 'Remove' })) return;
     busy = true;
     try {
       const result = await removeSiteGroupsNow(plan, (line) => { status = line; });
@@ -60,7 +62,7 @@
   async function switchSync(event: Event) {
     const box = event.currentTarget as HTMLInputElement;
     const on = box.checked;
-    if (on && !window.confirm('Let Super admins add people to and take them out of PMS access managers, PMS staff and PMS leadership from the admin page? Only those three groups; an Admin never does, and the site\'s owners keep PMS super admins and PMS participants.')) { box.checked = false; return; }
+    if (on && !await ask({ title: 'Let Super admins manage three site groups?', lead: "Super admins will add people to and take them out of PMS access managers, PMS staff and PMS leadership from the admin page. Only those three groups; an Admin never does, and the site's owners keep PMS super admins and PMS participants.", confirm: 'Allow' })) { box.checked = false; return; }
     busy = true;
     try {
       const result = await setSiteGroupsSyncNow(on);
@@ -87,7 +89,7 @@
   <button class="btn" type="button" onclick={() => void showIt()} disabled={busy || blocked}>Read what is set</button>
   <button class="btn btn--primary" type="button" onclick={() => void apply()} disabled={busy || blocked || toDo.length === 0}>Apply</button>
   <button class="btn" type="button" onclick={() => void remove()} disabled={busy || blocked || removal.length === 0}>Remove the site's groups</button>
-  {#if status}<p class="setup-status setup-status--{failed ? 'error' : 'info'}" role="status" aria-live="polite" data-testid="permissions-status">{status}</p>{/if}
+  {#if status}<SetupStatus text={status} kind={failed ? 'error' : 'info'} testid="permissions-status" />{/if}
   {#if saved}
     <label class="setup-check">
       <input type="checkbox" checked={saved.sync} onchange={(event) => void switchSync(event)} disabled={busy || blocked} />
@@ -110,5 +112,5 @@
 <style>
   .permissions-table { overflow-x: auto; }
   .permissions-plan { margin: 8px 0; padding-left: 20px; overflow-wrap: anywhere; }
-  summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+  summary { min-height: var(--adm-control-h); display: flex; align-items: center; cursor: pointer; }
 </style>

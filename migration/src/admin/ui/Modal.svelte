@@ -4,9 +4,12 @@
   // at the bottom right, the main one last. The page behind is inert and dimmed (the bar at 52%); Escape calls onClose unless busy. Focus
   // starts on the element marked data-autofocus, else on the first button of the actions (never the main one by accident: a screen puts
   // Cancel first), and goes back where it was when the dialog closes. ConfirmDialog keeps its own markup and takes the same look.
+  // Prompt 56: `focusTitle` puts the focus on the title instead (History of changes, which opens to be read, not to choose).
   import { onMount, type Snippet } from 'svelte';
+  import { focusHeading } from '../../lib/common/focus.js';
 
-  let { eyebrow = '', title, lead = '', busy = false, width = 0, testid = '', children, actions, onClose }: {
+  let { eyebrow = '', title, lead = '', busy = false, width = 0, testid = '', focusTitle = false, children, actions, onClose }: {
+    focusTitle?: boolean;
     eyebrow?: string;
     title: string;
     lead?: string;
@@ -21,12 +24,13 @@
 
   const titleId = `modal-${Math.random().toString(36).slice(2, 9)}`;
   let dialog = $state<HTMLDialogElement>();
+  let heading = $state<HTMLElement>();
 
   onMount(() => {
     const before = document.activeElement as HTMLElement | null;
     dialog?.showModal();
     const start = dialog?.querySelector<HTMLElement>('[data-autofocus]') ?? dialog?.querySelector<HTMLElement>('.modal__actions button');
-    start?.focus();
+    if (focusTitle) focusHeading(heading); else start?.focus();
     return () => {
       if (dialog?.open) dialog.close();
       before?.focus?.();
@@ -37,7 +41,8 @@
 <dialog bind:this={dialog} class="modal" aria-labelledby={titleId} data-testid={testid || undefined} style:--modal-w={width ? `${width}px` : undefined}
   oncancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
   {#if eyebrow}<p class="modal__eyebrow">{eyebrow}</p>{/if}
-  <h2 id={titleId} class="modal__title">{title}</h2>
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <h2 id={titleId} class="modal__title" bind:this={heading} tabindex={focusTitle ? -1 : undefined}>{title}</h2>
   {#if lead}<p class="modal__lead">{lead}</p>{/if}
   {#if children}<div class="modal__body">{@render children()}</div>{/if}
   {#if actions}<div class="modal__actions">{@render actions()}</div>{/if}

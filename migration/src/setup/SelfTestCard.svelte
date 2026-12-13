@@ -2,6 +2,7 @@
   // Setup's SharePoint self-test card (moved out of SetupApp.svelte by Prompt 50, its words as they were): on a test site, one throwaway answers item
   // made, changed, read back and deleted, and four read-only questions of the site; then the sign-in refusals this page saw (Prompt 19).
   import SetupCard from './SetupCard.svelte';
+  import { ask } from '../lib/setup/ask.svelte.js';
   import { runParticipantSelfTest, sessionRefusals, type SelfTestStep } from '../lib/setup/setupData.js';
   import { message, page, record } from '../lib/setup/setup-state.svelte.js';
   import SetupStatus from './SetupStatus.svelte';
@@ -16,7 +17,7 @@
 
   async function selfTest() {
     if (page.busy) return;
-    if (!window.confirm(`The self-test creates, changes and then deletes one test item in the ${named.responses} list of THIS site. Run it on the test site only. Continue?`)) return;
+    if (!await ask({ title: 'Run the self-test?', lead: `The self-test creates, changes and then deletes one test item in the ${named.responses} list of THIS site. Run it on the test site only.`, confirm: 'Run self-test' })) return;
     page.busy = true;
     steps = [];
     selfTestStatus = 'Running...';

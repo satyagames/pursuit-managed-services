@@ -77,9 +77,10 @@
     vertical-align: middle;
   }
 
+  /* (Prompt 56, D7: the design's 36 px control; the ring is the i's own mark inside it.) */
   .metric-info__button {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: 36px;
+    min-height: 36px;
     border: 0;
     background: transparent;
     color: var(--ink);
@@ -92,7 +93,7 @@
   .metric-info__button::before {
     content: '';
     position: absolute;
-    inset: 10px;
+    inset: 8px;
     border: 2px solid currentColor;
     border-radius: 50%;
     pointer-events: none;

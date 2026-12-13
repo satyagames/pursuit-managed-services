@@ -3,6 +3,7 @@ import { PHASE_4_COLUMNS, TITLE } from '../sharepoint-fake.js';
 import { newFake, onSite, pageUrl, serveSharePoint, type Fake, isRead } from './sharepoint.js';
 import { LISTS } from '../../migration/src/lib/schema/pms-schema.js';
 import { SAMPLE_PICTURES } from '../../migration/src/lib/setup/sample-pictures.js';
+import { answerSetup } from './setup-ask.js'; // (Prompt 56, Phase 6: Setup asks on the page's own dialog, not the browser's)
 
 // The built Setup page at the approved host's address, against the mocked SharePoint REST. Every
 // request is answered by the fake; nothing reaches the real tenant.
@@ -80,12 +81,12 @@ test('Setup cancellation and malformed JSON never write starter records', async 
   await check(page);
   await expect(status(page)).toContainText('All list schemas ready');
   await chooseSeed(page);
-  page.once('dialog', (dialog) => dialog.dismiss());
   await page.getByRole('button', { name: 'Import Missing Records' }).click();
+  await answerSetup(page, false);
   expect(creates()).toEqual([]);
   await chooseSeed(page, '{ broken');
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Import Missing Records' }).click();
+  await answerSetup(page, true);
   await expect(importStatus(page)).toContainText('Import stopped');
   expect(creates()).toEqual([]);
   expect(served.unexpected).toEqual([]);
@@ -97,13 +98,13 @@ test('Setup partial failure preserves prior imports and retry skips existing IDs
   await expect(status(page)).toContainText('All list schemas ready');
   await chooseSeed(page);
   fake.failNext({ status: 403, message: 'Synthetic denied write', when: (entry) => entry.method === 'POST' && entry.appId === 'seed-second' });
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Import Missing Records' }).click();
+  await answerSetup(page, true);
   await expect(importStatus(page)).toContainText('Import stopped');
   await expect(page.getByRole('list', { name: 'Import progress' })).toContainText('seed-first: Imported');
   expect(fake.lists.get('clients')).toHaveLength(1);
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Import Missing Records' }).click();
+  await answerSetup(page, true);
   // (The seed still holds `theme`, as a file made before Phase 10c-2a does: it is accepted, and nothing is imported for it.)
   await expect(importStatus(page)).toContainText('Complete: 1 imported, 1 already present');
   await expect(page.getByRole('list', { name: 'Import progress' })).toContainText('seed-first: Skipped existing');
@@ -117,8 +118,8 @@ test('Setup rejects oversized files before attempting an import', async ({ page 
   await check(page);
   await expect(status(page)).toContainText('All list schemas ready');
   await chooseSeed(page, ' '.repeat(5 * 1024 * 1024 + 1));
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Import Missing Records' }).click();
+  await answerSetup(page, true);
   await expect(importStatus(page)).toContainText('smaller than 5 MB');
   expect(creates()).toEqual([]);
   expect(served.unexpected).toEqual([]);
@@ -132,12 +133,12 @@ test('Seed sample clients creates Kroger and Domino\'s once; a second run create
   await expect(section.getByRole('button', { name: 'Seed sample clients' })).toBeDisabled();
   await check(page);
 
-  page.once('dialog', (dialog) => dialog.dismiss());
   await section.getByRole('button', { name: 'Seed sample clients' }).click();
+  await answerSetup(page, false);
   expect(fake.count((entry) => !isRead(entry)), 'cancelling writes nothing').toBe(0);
 
-  page.once('dialog', (dialog) => dialog.accept());
   await section.getByRole('button', { name: 'Seed sample clients' }).click();
+  await answerSetup(page, true);
   await expect(section.getByRole('status')).toContainText('Complete: 76 created, 0 completed, 0 already present.', { timeout: 20_000 });
   expect(Object.fromEntries(['clients', 'sections', 'questions', 'options'].map((list) => [list, fake.lists.get(list)!.length]))).toEqual({ clients: 2, sections: 4, questions: 14, options: 56 });
   const dominos = fake.item('clients', 'c-dominos')!;
@@ -154,8 +155,8 @@ test('Seed sample clients creates Kroger and Domino\'s once; a second run create
   // An admin edits a question; seeding again must leave it alone.
   await onSite(fake, (ds) => ds.updateQuestion('q-dominos-history-1', { prompt: 'Edited by an admin' }));
   fake.reset();
-  page.once('dialog', (dialog) => dialog.accept());
   await section.getByRole('button', { name: 'Seed sample clients' }).click();
+  await answerSetup(page, true);
   await expect(section.getByRole('status')).toContainText('Complete: 0 created, 0 completed, 76 already present.');
   expect(fake.count((entry) => !isRead(entry)), 'the second run writes nothing').toBe(0);
   expect(fake.item('questions', 'q-dominos-history-1')!.Prompt).toBe('Edited by an admin');
@@ -172,12 +173,12 @@ test('the self-test creates, updates, reads back, is refused a duplicate, lists,
   // (Prompt 22: and People and access has read who has access, which it does as Setup opens since Prompt 21: those reads are not the self-test's either.)
   await expect(page.getByTestId('super-admins')).toBeVisible();
   fake.reset();
-  page.once('dialog', (dialog) => { expect(dialog.message()).toContain('Run it on the test site only.'); void dialog.dismiss(); });
   await section.getByRole('button', { name: 'Run self-test' }).click();
+  expect(await answerSetup(page, false)).toContain('Run it on the test site only.');
   expect(fake.count(), 'cancelling sends nothing').toBe(0);
 
-  page.once('dialog', (dialog) => dialog.accept());
   await section.getByRole('button', { name: 'Run self-test' }).click();
+  await answerSetup(page, true);
   // (Phase 9b: two read-only probes of the tenant, 3 and 6 requests, joined the seven steps. Phase 10h: a third, one read of each of the twelve lists and a
   // second of each that holds an item: here the AppSettings item and the self-test's own answers. Phase 10i: a fourth, one look at each list, and for each that
   // holds an item its fields and one item naming every column. Prompt 21, Phase 7: a fifth, who may change the access lists, two reads of each of the three.
@@ -227,8 +228,8 @@ test('the self-test names the lists as this copy spells them, prefix and all: th
     await expect(section).toContainText('asks the site four read-only questions');
     await expect(section).not.toContainText(/Responses list|QRTokens/);
     let asked = '';
-    page.once('dialog', (dialog) => { asked = dialog.message(); void dialog.dismiss(); });
     await section.getByRole('button', { name: 'Run self-test' }).click();
+    asked = await answerSetup(page, false);
     await expect.poll(() => asked).toContain(`one test item in the ${prefix}${TITLE.responses} list of THIS site`);
   }
 });
@@ -237,8 +238,8 @@ test('the self-test fails loudly, and still cleans up, when Responses.AppId does
   const { fake } = await openSetup(page);
   fake.fields.get('responses')!.find((field) => field.InternalName === 'AppId')!.EnforceUniqueValues = false;
   const section = page.getByRole('region', { name: 'SharePoint self-test' });
-  page.once('dialog', (dialog) => dialog.accept());
   await section.getByRole('button', { name: 'Run self-test' }).click();
+  await answerSetup(page, true);
   // Two items now exist for one participant, so the listing step, which expects one, reports it too.
   await expect(section.getByRole('status')).toContainText('Self-test failed: A second create with the same AppId is refused; List the session with one query.');
   await expect(section.getByRole('row', { name: /A second create/ })).toContainText('FAIL');

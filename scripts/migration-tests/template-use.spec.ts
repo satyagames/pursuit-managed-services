@@ -1,20 +1,20 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
 import { makeImage } from './brand-images.js';
 import { brandPart, openBrand } from './workspace-support.js';
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
 import { STARTERS, starterTemplate } from '../../migration/src/lib/brand/template-starters.js';
-import { INDUSTRIES } from '../../migration/src/lib/schema/industries.js';
 import { slotSpec } from '../../migration/src/lib/brand/asset-specs.js';
+import { artLookOf, draftFromTemplate } from '../../migration/src/lib/brand/brand-studio.js';
+import { SCRIM_ALPHA, worstTextContrast } from '../../migration/src/lib/brand/scrim.js';
+import { painterSource } from '../shoot-templates.js';
 
 // Prompt 54, Phase 4: using an industry template on a client's brand, in the BUILT admin and participant pages, signed in as a person of the
 // lists, against the mocked SharePoint REST. A Producer uses a starter look and saves: the client's colours and background change, the
 // background is a new file named for the client, the template and a second client are as they were, and the participant page shows it. The
-// dialog's states; the line that says where the look started; who has the button. And the eighteen drawn backgrounds, painted in a real browser.
+// dialog's states; the line that says where the look started; who has the button. And the drawn backgrounds (43 since Prompt 57), painted in a real browser.
 
 const mail = (name: string) => `${name}@deloitte.com`;
 const me = (name: string, title: string) => ({ Id: 7, Title: title, Email: mail(name), LoginName: `i:0#.f|membership|${mail(name)}`, IsSiteAdmin: false });
@@ -65,14 +65,17 @@ test.describe('using an industry template', () => {
     await expect(page.locator('.asset-row input[type="file"]').first()).toBeDisabled();
     await brandPart(page, 'Appearance');
     await expect(page.getByLabel('Primary', { exact: true })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Copy brand from another client...' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Copy brand from another client' })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Save brand' })).toBeDisabled();
     await expect(page.getByTestId('started-from')).toHaveCount(0);
+    // (Prompt 56, Phase 3; design page 35: the buttons are in the section's head. A Producer has the two that copy, in the design's order, and no Reset.)
+    await expect(page.getByTestId('brand-head-actions').getByRole('button')).toHaveText(['Copy brand from another client', 'Use industry template']);
+    await expect(page.getByTestId('brand-head-actions').getByRole('button', { name: 'Use industry template' })).toBeEnabled();
 
-    await page.getByRole('button', { name: 'Use an industry template...' }).click();
+    await page.getByRole('button', { name: 'Use industry template' }).click();
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page).getByRole('button', { name: 'Consumer', exact: true })).toHaveAttribute('aria-pressed', 'true'); // (Kroger has no industry: the first)
-    await expect(dialog(page).locator('.use__card')).toHaveCount(3);
+    await expect(dialog(page).locator('.use__card')).toHaveCount(8); // (Consumer: three generic looks and, since Prompt 57, its five sector looks)
     await expect(dialog(page).getByRole('button', { name: 'Use this look' })).toBeDisabled();
     await dialog(page).getByTestId('use-fresh-green').click();
     await expect(dialog(page).getByTestId('use-preview')).toBeVisible();
@@ -84,7 +87,8 @@ test.describe('using an industry template', () => {
     await expect(page.getByText('Template applied. Save to keep it.')).toBeVisible();
     expect(fake.item('clients', 'c-kroger').ThemeVersion ?? 0, 'nothing is saved until Save').toBe(before.version);
     await expect(page.getByTestId('started-from')).toHaveText('Started from: Fresh Green (Consumer)');
-    await expect(page.getByRole('button', { name: 'Change template...' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Change template' })).toBeVisible();
+    await expect(page.getByTestId('brand-head-actions').getByTestId('started-from'), 'kept beyond the design, under the head\'s line').toBeVisible();
 
     await page.getByRole('button', { name: 'Save brand' }).click();
     await expect(page.getByTestId('brand-status')).toHaveText('All changes saved');
@@ -115,11 +119,11 @@ test.describe('using an industry template', () => {
     await page.reload(); // (the address keeps the client and its Brand view)
     await expect(page.locator('#brand-title')).toHaveText('Brand customization');
     await expect(page.getByTestId('started-from')).toHaveText('Started from: Fresh Green (Consumer)');
-    await page.getByRole('button', { name: 'Change template...' }).click();
+    await page.getByRole('button', { name: 'Change template' }).click();
     await expect(dialog(page).getByTestId('use-started')).toHaveText('Started from: Fresh Green (Consumer)');
     await expect(dialog(page).getByTestId('use-fresh-green')).toContainText('Current');
     await dialog(page).getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.getByRole('button', { name: 'Change template...' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Change template' })).toBeFocused();
   });
 
   test('a look with a picture: the client gets a copy of it as a new file, and the template\'s file stays', async ({ page }) => {
@@ -139,7 +143,7 @@ test.describe('using an industry template', () => {
     await page.goto(`${pageUrl('admin.html')}#clients`);
     await page.reload();
     await openBrand(page, 'Kroger');
-    await page.getByRole('button', { name: 'Use an industry template...' }).click();
+    await page.getByRole('button', { name: 'Use industry template' }).click();
     await expect(dialog(page).getByRole('button', { name: 'Financial Services', exact: true })).toHaveAttribute('aria-pressed', 'true'); // (the client's own industry)
     await dialog(page).getByRole('button', { name: 'Consumer', exact: true }).click();
     await expect(dialog(page).getByTestId('use-empty')).toHaveText('No options yet for Consumer. Choose another industry.');
@@ -174,12 +178,16 @@ test.describe('using an industry template', () => {
     const fake = await site(me('mohammadahussain', 'Hussain, Mohammad Afrid'), 'Designer', { ClientId: 'c-kroger' }, { starters: false });
     await openKrogerBrand(page, fake);
     await expect(page.getByTestId('apply-only')).toHaveCount(0); // (a Designer edits by hand as well)
-    await page.getByRole('button', { name: 'Use an industry template...' }).click();
+    // (Prompt 56, Phase 3; design pages 34 and 35: a Designer has all three in the head, in the design's order; Reset is off on a standard look.)
+    await expect(page.getByTestId('brand-head-actions').getByRole('button')).toHaveText(['Reset to standard blue', 'Copy brand from another client', 'Use industry template']);
+    await expect(page.getByRole('button', { name: 'Reset to standard blue' })).toBeDisabled();
+    await expect(page.getByTestId('brand-head-line')).toHaveText('Copy an existing brand instead of uploading assets one at a time.');
+    await page.getByRole('button', { name: 'Use industry template' }).click();
     await expect(dialog(page).getByTestId('use-none')).toHaveText('There are no templates yet. A Super admin or an Admin adds them on the Templates tab.');
     await expect(dialog(page).getByRole('button', { name: 'Use this look' })).toBeDisabled();
     await dialog(page).getByRole('button', { name: 'Cancel' }).click();
     fake.failNext({ status: 500, times: Infinity, when: (entry: { path: string }) => /BrandTemplates/.test(decodeURIComponent(entry.path)) });
-    await page.getByRole('button', { name: 'Use an industry template...' }).click();
+    await page.getByRole('button', { name: 'Use industry template' }).click();
     await expect(dialog(page).getByRole('alert')).toBeVisible();
     await expect(dialog(page).locator('.use__card')).toHaveCount(0);
   });
@@ -192,14 +200,14 @@ test.describe('using an industry template', () => {
       await ds.createBrandTemplate(starterTemplate(FRESH, 2));
     });
     await openKrogerBrand(page, fake);
-    await page.getByRole('button', { name: 'Use an industry template...' }).click();
+    await page.getByRole('button', { name: 'Use industry template' }).click();
     await dialog(page).getByTestId('use-fresh-green').click();
     await dialog(page).getByRole('button', { name: 'Use this look' }).click();
     await page.getByRole('button', { name: 'Save brand' }).click();
     await expect(page.getByTestId('brand-status')).toHaveText('All changes saved');
     const own = themeOf(fake, 'c-kroger').assets.background as string;
 
-    await page.getByRole('button', { name: 'Change template...' }).click();
+    await page.getByRole('button', { name: 'Change template' }).click();
     await dialog(page).getByTestId('use-plain').click();
     await expect(dialog(page).getByTestId('use-keeps')).toHaveText('This look has no background picture, so Kroger\'s own background stays.');
     await dialog(page).getByRole('button', { name: 'Use this look' }).click();
@@ -208,12 +216,12 @@ test.describe('using an industry template', () => {
     expect([themeOf(fake, 'c-kroger').primary, themeOf(fake, 'c-kroger').assets.background]).toEqual(['#14634A', own]);
     await expect(page.getByTestId('started-from')).toHaveText('Started from: Plain (Consumer)');
 
-    await page.getByRole('button', { name: 'Change template...' }).click();
+    await page.getByRole('button', { name: 'Change template' }).click();
     await dialog(page).getByTestId('use-fresh-green').click();
     await dialog(page).getByRole('button', { name: 'Use this look' }).click();
     await page.getByRole('button', { name: 'Save brand' }).click();
     await expect(page.getByTestId('brand-status')).toHaveText('All changes saved');
-    await page.getByRole('button', { name: 'Change template...' }).click();
+    await page.getByRole('button', { name: 'Change template' }).click();
     await dialog(page).getByTestId('use-plain').click();
     await dialog(page).getByRole('checkbox', { name: /Replace background/ }).check();
     await dialog(page).getByRole('button', { name: 'Use this look' }).click();
@@ -223,32 +231,40 @@ test.describe('using an industry template', () => {
   });
 });
 
-test('the eighteen starter backgrounds, painted in a browser at the background\'s size: each a real picture under the size limit', async ({ page }) => {
-  const source = (await readFile(fileURLToPath(new URL('../../migration/src/lib/brand/template-starters.js', import.meta.url)), 'utf8'))
-    .replace(/^import \{ INDUSTRIES \}.*$/m, `const INDUSTRIES = ${JSON.stringify(INDUSTRIES)};`);
+test('the starter backgrounds, painted in a browser at the background\'s size: each a real picture under the size limit, and the words over it readable', async ({ page }) => {
+  // The painter is two files since Prompt 57 (the sector looks' scenes): scripts/shoot-templates.js makes one source of them for a browser.
+  const source = await painterSource();
   const spec = slotSpec('background');
+  const looks = STARTERS.map((starter) => ({ name: starter.name, ...artLookOf(draftFromTemplate(starterTemplate(starter, 1))) }));
   await page.goto('about:blank');
-  const sizes = await page.evaluate(async ({ source, width, height }) => {
-    const { STARTERS, paintArt } = await import(`data:text/javascript;charset=utf-8,${encodeURIComponent(source)}`);
-    const out: [string, number, number][] = [];
-    for (const starter of STARTERS) {
+  const sizes = await page.evaluate(async ({ source, looks, width, height }) => {
+    const { paintArt } = await import(`data:text/javascript;charset=utf-8,${encodeURIComponent(source)}`);
+    const out: [string, number, number, string][] = [];
+    for (const look of looks) {
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext('2d')!;
-      paintArt(ctx, width, height, { art: starter.art, tones: [starter.primary, starter.primary, '#000000'], accent: starter.accent });
+      paintArt(ctx, width, height, look);
       const blob = await new Promise<Blob | null>((done) => { canvas.toBlob(done, 'image/jpeg', 0.86); });
       const pixels = ctx.getImageData(0, 0, width, height).data;
       const colours = new Set<number>();
-      for (let at = 0; at < pixels.length; at += 4 * 997) colours.add((pixels[at] << 16) | (pixels[at + 1] << 8) | pixels[at + 2]);
-      out.push([starter.name, blob?.size ?? 0, colours.size]);
+      let brightest = 0;
+      for (let at = 0; at < pixels.length; at += 4) {
+        const colour = (pixels[at] << 16) | (pixels[at + 1] << 8) | pixels[at + 2];
+        if (at % (4 * 997) === 0) colours.add(colour);
+        if (pixels[at] + pixels[at + 1] + pixels[at + 2] > ((brightest >> 16) & 255) + ((brightest >> 8) & 255) + (brightest & 255)) brightest = colour;
+      }
+      out.push([look.name, blob?.size ?? 0, colours.size, `#${brightest.toString(16).padStart(6, '0')}`]);
     }
     return out;
-  }, { source, width: spec.width, height: spec.height });
-  expect(sizes).toHaveLength(18);
-  for (const [name, bytes, colours] of sizes) {
+  }, { source, looks, width: spec.width, height: spec.height });
+  expect(sizes).toHaveLength(43); // (18 until Prompt 57: the owner added the 25 sector looks)
+  for (const [name, bytes, colours, brightest] of sizes) {
     expect(bytes, `${name}: under the limit`).toBeLessThanOrEqual(spec.maxBytes);
     expect(bytes, `${name}: a picture`).toBeGreaterThan(5_000);
     expect(colours, `${name}: not one flat colour`).toBeGreaterThan(20);
+    // The page lays its dark layer over the picture: the words over the picture's brightest point still pass.
+    expect(worstTextContrast(SCRIM_ALPHA, { photo: brightest }), `${name}: words over ${brightest}`).toBeGreaterThanOrEqual(4.5);
   }
 });

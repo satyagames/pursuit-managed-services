@@ -72,7 +72,7 @@
 
 <SetupCard id="manage-clients-heading" title="Clients" lead="Every client with what it holds: delete a client and everything of it for good.">
   {#if gateNow.words}
-    <p class="setup-status setup-status--error" data-testid="manage-refused">{gateNow.words}</p>
+    <SetupStatus text={gateNow.words} kind="error" role="none" testid="manage-refused" />
   {/if}
   <div class="setup-actions">
     <button class="btn btn--primary" type="button" onclick={() => void load()} disabled={!allowed || page.busy} data-testid="clients-read">{rows ? 'Read again' : 'Read clients'}</button>

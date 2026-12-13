@@ -1,0 +1,119 @@
+import AxeBuilder from '@axe-core/playwright';
+import { test, expect, type Locator, type Page } from '@playwright/test';
+import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
+import { openBrand } from './workspace-support.js';
+import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
+import { seedPack } from '../../migration/src/lib/setup/seed.js';
+import { STARTERS, startersToInstall } from '../../migration/src/lib/brand/template-starters.js';
+import { INDUSTRIES } from '../../migration/src/lib/schema/industries.js';
+
+// Prompt 57, Phase 3: the Templates tab and the "Use an industry template" dialog with the whole library of 43 (six to eight looks an
+// industry, and names as long as "Investment management: Rising Line"), in the BUILT admin page against the mocked SharePoint REST. Every
+// name is shown whole, nothing scrolls sideways, the keyboard goes through the looks in the order they are shown, and axe finds nothing.
+
+const mail = (name: string) => `${name}@deloitte.com`;
+const me = (name: string, title: string) => ({ Id: 7, Title: title, Email: mail(name), LoginName: `i:0#.f|membership|${mail(name)}`, IsSiteAdmin: false });
+const LONGEST = STARTERS.reduce((a, b) => (b.name.length > a.name.length ? b : a)).name;
+const byIndustry = (industry: string) => STARTERS.filter((starter) => starter.industry === industry).map((starter) => starter.name);
+
+async function site() {
+  const who = me('vsatyadev', 'Satyadev, Vedala Venkata');
+  const fake = newFake({ user: who });
+  await onSite(fake, async (ds) => {
+    await seedPack(ds, samplePack());
+    for (const template of startersToInstall([]).add) await ds.createBrandTemplate(template);
+  });
+  fake.add('users', { Title: who.Email, AppId: who.Email, FullName: who.Title, Email: who.Email, Status: 'Active', Source: 'Typed' });
+  fake.add('roleassignments', { Title: 'vsatyadev|Super admin', AppId: `${who.Email}|Super admin|global|`, UserKey: who.Email, Role: 'Super admin', ScopeType: 'global', ClientId: '', SessionId: '', Extras: '' });
+  return fake;
+}
+
+const axe = async (page: Page, label: string) => {
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(result.violations.map((each) => `${each.id}: ${each.nodes.map((node) => node.target.join(' ')).join(', ')}`), label).toEqual([]);
+};
+
+/** The names that are cut short (an ellipsis, or a line that does not fit its box). */
+const cut = (names: Locator) => names.evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth + 1 || each.scrollHeight > each.clientHeight + 1).map((each) => each.textContent));
+/** Whether the element scrolls sideways. */
+const sideways = (target: Locator) => target.evaluate((each) => each.scrollWidth > each.clientWidth + 1);
+/** The cards that reach outside their list's box, or lie over another card. */
+const astray = (cards: Locator) => cards.evaluateAll((all) => {
+  const boxes = all.map((each) => each.getBoundingClientRect());
+  const outer = all[0].parentElement!.closest('ul, section, div')!.getBoundingClientRect();
+  const out: string[] = [];
+  boxes.forEach((box, at) => {
+    if (box.left < outer.left - 1 || box.right > outer.right + 1) out.push(`${all[at].textContent} outside`);
+    boxes.forEach((other, next) => { if (next > at && box.left < other.right - 1 && other.left < box.right - 1 && box.top < other.bottom - 1 && other.top < box.bottom - 1) out.push(`${at} over ${next}`); });
+  });
+  return out;
+});
+/** Presses Tab `times` times and says, each time, which of `cards` holds the focus (-1 for none). */
+async function tabThrough(page: Page, cards: Locator, times: number) {
+  const seen: number[] = [];
+  for (let at = 0; at < times; at += 1) {
+    await page.keyboard.press('Tab');
+    seen.push(await cards.evaluateAll((all) => all.findIndex((each) => each.contains(document.activeElement))));
+  }
+  return seen.filter((at, index) => at >= 0 && at !== seen[index - 1]);
+}
+
+test.describe('the 43 looks on the Templates tab and in the dialog (Prompt 57)', () => {
+  for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024]]) {
+    test(`the Templates tab at ${width} px: six to eight looks an industry, every name whole, nothing sideways, the keyboard in order, axe`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const fake = await site();
+      await serveSharePoint(page, fake);
+      await page.goto(`${pageUrl('admin.html')}#templates`);
+      await expect(page.getByTestId('template-section')).toHaveCount(6);
+      for (const industry of INDUSTRIES) {
+        const section = page.getByTestId('template-section').filter({ has: page.getByRole('heading', { name: industry, exact: true }) });
+        await expect(section.getByTestId('template-card').locator('.tpl__name')).toHaveText(byIndustry(industry));
+        expect(await cut(section.locator('.tpl__name')), `${industry}: a name cut short`).toEqual([]);
+        expect(await astray(section.getByTestId('template-card')), industry).toEqual([]);
+      }
+      await expect(page.getByText(LONGEST, { exact: true })).toBeVisible();
+      expect(await sideways(page.locator('html')), 'the page scrolls sideways').toBe(false);
+      const consumer = page.getByTestId('template-section').first().getByTestId('template-card');
+      await consumer.first().locator('a, button').first().focus();
+      await page.keyboard.press('Shift+Tab');
+      expect(await tabThrough(page, consumer, 30)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+      await axe(page, `the Templates tab at ${width}`);
+      if (process.env.PMS_SHOOT) await page.screenshot({ path: `${process.env.PMS_SHOOT}/templates-${width}.png`, fullPage: true });
+    });
+  }
+
+  for (const [width, height] of [[1280, 800], [768, 1024]]) {
+    test(`the dialog at ${width} px: eight Consumer looks, every name whole, nothing sideways, the keyboard in order, the buttons in reach, axe`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const fake: Fake = await site();
+      await serveSharePoint(page, fake);
+      await page.goto(`${pageUrl('admin.html')}#clients`);
+      await openBrand(page, 'Kroger');
+      await page.getByRole('button', { name: 'Use industry template' }).click();
+      const dialog = page.getByTestId('use-template');
+      for (const industry of INDUSTRIES) {
+        await dialog.getByRole('button', { name: industry, exact: true }).click();
+        const cards = dialog.locator('.use__card');
+        await expect(cards).toHaveCount(byIndustry(industry).length);
+        await expect(dialog.locator('.use__name')).toHaveText(byIndustry(industry).map((name) => new RegExp(`^${name}`)));
+        expect(await cut(dialog.locator('.use__name')), `${industry}: a name cut short`).toEqual([]);
+        expect(await astray(cards), industry).toEqual([]);
+      }
+      await dialog.getByRole('button', { name: 'Consumer', exact: true }).click();
+      const cards = dialog.locator('.use__card');
+      await dialog.getByRole('button', { name: INDUSTRIES.at(-1)!, exact: true }).focus();
+      expect(await tabThrough(page, cards, 8)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+      await cards.nth(7).click();
+      await expect(dialog.getByTestId('use-preview')).toContainText('Consumer products: Shelf Line');
+      for (const part of await dialog.locator('*').evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth + 1 && getComputedStyle(each).overflowX !== 'visible' && getComputedStyle(each).overflowX !== 'hidden').map((each) => each.className))) expect(part, 'a part of the dialog scrolls sideways').toBe('');
+      expect(await sideways(page.locator('html')), 'the page scrolls sideways').toBe(false);
+      const use = dialog.getByRole('button', { name: 'Use this look' });
+      await use.scrollIntoViewIfNeeded();
+      await expect(use).toBeInViewport({ ratio: 1 });
+      await expect(use).toBeEnabled();
+      await axe(page, `the dialog at ${width}`);
+      if (process.env.PMS_SHOOT) await page.screenshot({ path: `${process.env.PMS_SHOOT}/dialog-${width}.png` });
+    });
+  }
+});

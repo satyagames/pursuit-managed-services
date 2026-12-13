@@ -44,7 +44,7 @@
 <div class="picker">
   <label class="field__label" for="user-picker-input">Name or email</label>
   <input
-    id="user-picker-input" class="input" type="text" role="combobox" autocomplete="off" autocapitalize="off" spellcheck="false" {disabled}
+    id="user-picker-input" class="input" type="text" role="combobox" data-autofocus autocomplete="off" autocapitalize="off" spellcheck="false" {disabled}
     aria-expanded={view.open} aria-controls={LIST_ID} aria-autocomplete="list" aria-describedby="user-picker-words"
     aria-activedescendant={view.active >= 0 ? optionId(view.active) : undefined}
     value={view.text} oninput={(event) => picker.type(event.currentTarget.value)} onkeydown={onKeydown}

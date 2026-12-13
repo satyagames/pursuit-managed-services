@@ -39,7 +39,7 @@
   {#if !t.presenting}<Breadcrumb parts={[{ label: 'Results', onclick: t.onBack }, { label: t.crumbLabel }, { label: 'Live' }]} />{/if}
   <header class="live__head">
     <LiveHead
-      wallLook={t.wallLook} onWallLook={(look) => { t.wallLook = look; }} brand={t.brand} failedLogo={t.failedLogo} clientName={t.structure ? t.brand.name : APP_NAME} wallPage={t.wallPage} meta={t.metaLine} phase={t.phase} presenting={t.presenting}
+      wallLook={t.wallLook} onWallLook={(look) => { t.wallLook = look; }} brand={t.brand} failedLogo={t.failedLogo} clientName={t.structure ? t.brand.name : APP_NAME} wallPage={t.wallPage} meta={t.metaLine} phase={t.phase} presenting={t.presenting} live={t.results?.session.status === 'in-progress'}
       onLogoFailed={() => { t.failedLogo = t.brand.logoUrl ?? ''; }} onEnter={() => void t.enter()} onLeave={() => t.leave()}
     />
   </header>
@@ -54,7 +54,7 @@
     <LiveNotices message={t.message} unreadableText={t.unreadableText} wall={t.wall} exportMessage={t.exportMessage} presenting={t.presenting} namesShown={t.namesShown} onToggleNames={() => { t.namesShown = !t.namesShown; }} />
     {#if t.presenting}
       <LiveStage
-        bind:stage={t.stage} bind:footHeight={t.footHeight} current={t.current} currentChart={t.currentChart} currentTitle={t.currentTitle} at={t.at} count={t.count} revealed={t.revealed} selected={t.selected} scale={t.scale} spill={t.spill} atEnd={t.atEnd} autoAdvance={t.autoAdvance}
+        figures={t.figures} bind:stage={t.stage} bind:footHeight={t.footHeight} current={t.current} currentChart={t.currentChart} currentTitle={t.currentTitle} at={t.at} count={t.count} revealed={t.revealed} selected={t.selected} scale={t.scale} spill={t.spill} atEnd={t.atEnd} autoAdvance={t.autoAdvance}
         onToggleAnswer={t.toggleAnswer} onSelect={t.select} onGo={t.go} onToggleAuto={() => { t.autoAdvance = !t.autoAdvance; }}
       />
     {:else}

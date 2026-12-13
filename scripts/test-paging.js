@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import * as ds from '../migration/src/lib/data/dataService.js';
 import { selectOf } from '../migration/src/lib/schema/pms-schema.js';
-import { INDEX_TOP, PER_PAGE, hashWithPage, pageOfHash, pagerState, pageRows } from '../migration/src/lib/common/paging.js';
+import { INDEX_TOP, PER_PAGE, hashWithPage, pageNumbers, pageOfHash, pagerState, pageRows } from '../migration/src/lib/common/paging.js';
 import { PEOPLE_INDEX } from '../migration/src/lib/admin/list-index.js';
 import { auditView } from '../migration/src/lib/access/audit-review.js';
 import { createSharePointFake } from './sharepoint-fake.js';
@@ -27,6 +27,15 @@ describe('the page sums', () => {
     const none = pagerState({ total: 0, pageSize: 5, page: 3 });
     assert.deepEqual([none.page, none.pages, none.from, none.to], [1, 1, 0, 0]);
     assert.equal(pagerState({ total: 7, pageSize: 5, page: 'x' }).page, 1);
+  });
+  it('the numbered pager (Prompt 56, People): every page up to seven; beyond that the first, the last and the ones around where the person is, 0 for a gap', () => {
+    assert.deepEqual(pageNumbers(1, 3), [1, 2, 3]);
+    assert.deepEqual(pageNumbers(4, 7), [1, 2, 3, 4, 5, 6, 7]);
+    assert.deepEqual(pageNumbers(1, 30), [1, 2, 3, 0, 30]);
+    assert.deepEqual(pageNumbers(15, 30), [1, 0, 14, 15, 16, 0, 30]);
+    assert.deepEqual(pageNumbers(30, 30), [1, 0, 28, 29, 30]);
+    assert.deepEqual(pageNumbers(3, 30), [1, 2, 3, 4, 0, 30]);
+    assert.deepEqual(pageNumbers(1, 1), [1]);
   });
   it('the rows of a page', () => {
     const rows = Array.from({ length: 12 }, (_, at) => at);

@@ -48,7 +48,7 @@ const PERSONAS = [
 
 test.describe('the chip says the role and its reach, without a click', () => {
   for (const persona of PERSONAS) {
-    test(`${persona.role}: "${persona.line}"`, async ({ page }) => {
+    test(`${persona.role}: "${persona.line}"`, async ({ page, browserName }) => {
       await page.setViewportSize({ width: 1440, height: 780 });
       await open(page, await site(persona.who, persona.role, persona.scope, persona.place));
       await expect(page.getByTestId('identity-role')).toHaveText(persona.line);
@@ -68,7 +68,30 @@ test.describe('the chip says the role and its reach, without a click', () => {
       await expect(popover(page).getByRole('row')).toHaveCount(2);
       await expect(popover(page).getByRole('row').nth(1)).toContainText(persona.role);
       await expect(popover(page).getByRole('row').nth(1)).toContainText('No end date');
-      await expect(popover(page).getByRole('button', { name: 'Copy my details' })).toBeVisible();
+      // (Prompt 56, design page 4: the card's parts. The heading is drawn as the eyebrow; the avatar repeats the chip's initials; the table's
+      // third head is Expires; the button is primary, as wide as the card, and copies the role details.)
+      await expect(popover(page).getByTestId('access-avatar')).toHaveText(persona.initials);
+      await expect(popover(page).getByTestId('access-line')).toHaveText(persona.line);
+      await expect(popover(page).getByRole('heading', { name: 'Role assignments' })).toBeVisible();
+      await expect(popover(page).getByRole('columnheader')).toHaveText(['Role', 'Covers', 'Expires']);
+      await expect(popover(page).getByRole('heading', { name: 'What you can do' })).toBeVisible();
+      if (persona.role === 'Super admin') await expect(page.getByTestId('identity-does')).toHaveText('Full access, including managing access and settings, and deleting results.');
+      const copy = popover(page).getByRole('button', { name: 'Copy role details' });
+      await expect(copy).toBeVisible();
+      await expect(copy).toHaveClass(/btn--primary/);
+      await expect(popover(page).getByRole('button', { name: 'Copy my details' })).toHaveCount(0);
+      const widths = await popover(page).evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { inner: element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), button: element.querySelector('button')!.getBoundingClientRect().width };
+      });
+      expect(Math.abs(widths.inner - widths.button), 'the button is as wide as the card inside its padding').toBeLessThanOrEqual(1);
+      if (browserName === 'chromium') {
+        await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+        await copy.click();
+        await expect(popover(page).getByRole('status')).toHaveText('Copied your role details.');
+        const copied = await page.evaluate(() => navigator.clipboard.readText());
+        expect(copied.split('\n')).toEqual([`${persona.who.Title}, ${persona.who.Email}`, `${persona.role}: ${persona.role === 'Leadership' || persona.scope === 'client' ? '1 client' : 'All clients'}, No end date`]);
+      }
       await mkdir(pictures, { recursive: true });
       await page.screenshot({ path: `${pictures}chip-${persona.role.replace(' ', '-').toLowerCase()}.png`, clip: { x: 0, y: 0, width: 1440, height: 640 } });
       const words = { line: persona.line, canDo: await page.getByTestId('access-can-do').locator('li').allTextContents() };
@@ -76,7 +99,7 @@ test.describe('the chip says the role and its reach, without a click', () => {
     });
   }
 
-  test('Prompt 39: the popover says what a role can do and nothing of what it cannot, for a Producer as for a Super admin; 360 wide, 20 inside', async ({ page }) => {
+  test('Prompt 39: the popover says what a role can do and nothing of what it cannot, for a Producer as for a Super admin; 384 wide (Prompt 56, design page 4), 20 inside', async ({ page }) => {
     for (const persona of [PERSONAS[2], PERSONAS[0]]) {
       const shown = persona === PERSONAS[2] ? page : await page.context().browser()!.newPage();
       await shown.setViewportSize({ width: 1440, height: 780 });
@@ -92,7 +115,7 @@ test.describe('the chip says the role and its reach, without a click', () => {
         const list = element.querySelector('[data-testid="access-can-do"] li')!.getBoundingClientRect();
         return { width: rect.width, padding: style.paddingLeft, left: rect.left, right: rect.right, heading: heading.left, list: list.left, inner: window.innerWidth };
       });
-      expect(box.width).toBe(360);
+      expect(box.width).toBe(384);
       expect(box.padding).toBe('20px');
       expect(Math.abs(box.heading - box.list), 'the heading and the list on one left edge').toBeLessThanOrEqual(1);
       expect(box.left).toBeGreaterThanOrEqual(0);
@@ -133,7 +156,7 @@ test.describe('the popover from the keyboard', () => {
     await expect(popover(page)).toBeVisible();
     // Not a trap: Tab goes through the popover's button and on, out of it.
     await page.keyboard.press(tab);
-    await expect(popover(page).getByRole('button', { name: 'Copy my details' })).toBeFocused();
+    await expect(popover(page).getByRole('button', { name: 'Copy role details' })).toBeFocused();
     await page.keyboard.press(tab);
     expect(await popover(page).evaluate((element) => element.contains(document.activeElement))).toBe(false);
     // A second press closes it; so does a click outside.

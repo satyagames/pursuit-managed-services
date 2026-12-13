@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { tick } from 'svelte';
-  import PageHead from './ui/PageHead.svelte';
+  import Modal from './ui/Modal.svelte';
+  import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import AsyncPanel from './ui/AsyncPanel.svelte';
   import { createLoader } from '../lib/admin/loader.svelte.js';
   import * as dataService from '../lib/data/dataService.js';
-  import { focusHeading } from '../lib/common/focus.js';
   import { fieldProblem } from '../lib/access/field-values.js';
   import { errorText } from '../lib/admin/session-notice.js';
   import { DEFAULT_FISCAL_START } from '../lib/admin/session-plan.js';
@@ -16,6 +15,7 @@
   // Reporting settings (Prompt 22, Part 2): a Super admin's (the matrix's settings.manage) screen for the two settings the Leadership dashboard reads, the
   // month the fiscal year starts in and the minimum sample. Opened from the dashboard. A new start month first says what follows it at once and what keeps
   // the quarters it was given (lib/admin/reporting-settings.js fiscalChangeWords); once saved, the stored quarters are moved only if the person asks.
+  // Prompt 56, Phase 5 (design page 61): a dialog over the dashboard (ui/Modal), and its two questions are ui/ConfirmDialog, not the browser's own.
   type Settings = { fiscalYearStartMonth: number | null; minSample: number | null };
   type Moves = ReturnType<typeof periodsToMove>;
   let { access, onBack, onSaved, onToast }: {
@@ -32,7 +32,8 @@
   let saving = $state(false);
   let pending = $state<{ moves: Moves; month: number } | null>(null);
   let moving = $state('');
-  let heading = $state<HTMLElement>();
+  /** A question asked before something is written: its words, and what Yes does. */
+  let asking = $state<{ title: string; words: string; label: string; yes: () => void } | null>(null);
 
   const loader = createLoader({
     read: () => readReportingSettings(dataService) as Promise<Settings>,
@@ -42,7 +43,6 @@
       min = before.minSample === null ? '' : String(before.minSample);
     },
     words: 'Could not read the reporting settings.',
-    done: () => void tick().then(() => focusHeading(heading)),
   });
 
   /** What the form changes, against what is stored (an empty setting is its default: June, and 10). */
@@ -69,17 +69,13 @@
     if (!Object.keys(changes).length) { onToast('Nothing changed', 'info'); return; }
     saving = true;
     try {
-      let moves: Moves | null = null;
       if ('fiscalYearStartMonth' in changes) {
-        moves = await storedQuarters(Number(changes.fiscalYearStartMonth));
+        const moves = await storedQuarters(Number(changes.fiscalYearStartMonth));
         const words = fiscalChangeWords({ from: before.fiscalYearStartMonth, to: Number(changes.fiscalYearStartMonth), sessions: moves.sessions.length, summaries: moves.summaries.length });
-        if (!window.confirm(words)) return;
+        asking = { title: 'Change the fiscal-year start month?', words, label: 'Save settings', yes: () => void write(changes, moves) };
+        return;
       }
-      await saveReportingSettings(dataService, access, before, changes);
-      await loader.refresh();
-      onToast('Reporting settings saved', 'success');
-      onSaved();
-      if (moves && moves.sessions.length + moves.summaries.length) pending = { moves, month: Number(changes.fiscalYearStartMonth) };
+      await write(changes, null);
     } catch (cause) {
       problem = errorText(cause, 'Could not save the reporting settings.');
     } finally {
@@ -87,16 +83,41 @@
     }
   }
 
-  async function move() {
+  async function write(changes: Record<string, number | null>, moves: Moves | null) {
+    asking = null;
+    saving = true;
+    try {
+      await saveReportingSettings(dataService, access, before, changes);
+      await loader.refresh();
+      onToast('Reporting settings saved', 'success');
+      onSaved();
+      // (The dialog closes on a save, unless stored quarters wait to be moved: then it stays, with that notice.)
+      if (moves && moves.sessions.length + moves.summaries.length) pending = { moves, month: Number(changes.fiscalYearStartMonth) };
+      else onBack();
+    } catch (cause) {
+      problem = errorText(cause, 'Could not save the reporting settings.');
+    } finally {
+      saving = false;
+    }
+  }
+
+  function askMove() {
     if (!pending || moving) return;
     const { moves, month: to } = pending;
-    if (!window.confirm(moveQuestion({ sessions: moves.sessions.length, summaries: moves.summaries.length, month: to }))) return;
+    asking = { title: 'Move the stored quarters?', words: moveQuestion({ sessions: moves.sessions.length, summaries: moves.summaries.length, month: to }), label: 'Move stored quarters', yes: () => void move() };
+  }
+
+  async function move() {
+    asking = null;
+    if (!pending || moving) return;
+    const { moves, month: to } = pending;
     moving = 'Starting...';
     try {
       const done = await moveStoredPeriods(dataService, access, moves, { month: to, onProgress: (count, of) => { moving = `Moved ${count} of ${of}...`; } });
       onToast(done.failed.length ? `${done.moved} moved; ${done.failed.length} could not be` : `${done.moved} stored quarters moved`, done.failed.length ? 'error' : 'success');
       pending = null;
       onSaved();
+      onBack();
     } catch (cause) {
       onToast(errorText(cause, 'Could not move the stored quarters.'), 'error');
     } finally {
@@ -105,17 +126,13 @@
   }
 </script>
 
-<section class="panel reporting" aria-labelledby="reporting-heading" aria-busy={loader.loading || saving || Boolean(moving)}>
-  <PageHead id="reporting-heading" title="Reporting settings" focusable bind:heading
-    description="What the Leadership dashboard counts quarters from, and how few answers it marks as a low sample. Only a Super admin changes them; each change is kept in the history of changes.">
-    {#snippet actions()}<button class="btn" type="button" onclick={onBack}>Back to the dashboard</button>{/snippet}
-  </PageHead>
+<Modal eyebrow="Super admin" title="Reporting settings" lead="Choose the reporting defaults for this dashboard. Only a Super admin changes them; each change is kept in the history of changes." focusTitle busy={saving || Boolean(moving)} testid="reporting-settings" onClose={onBack}>
   <AsyncPanel {loader}>
     {#snippet skeleton()}<p role="status">Loading the settings...</p>{/snippet}
     {#snippet content()}
-    <form class="reporting__form" onsubmit={(event) => void save(event)} novalidate>
+    <form id="reporting-form" class="reporting__form" onsubmit={(event) => void save(event)} novalidate>
       <div class="field">
-        <label class="field__label" for="reporting-month">Fiscal year starts in</label>
+        <label class="field__label" for="reporting-month">Fiscal-year start month</label>
         <select id="reporting-month" class="select select--block" bind:value={month} disabled={saving}>
           {#each MONTH_NAMES as name, at (name)}<option value={String(at + 1)}>{name}</option>{/each}
         </select>
@@ -124,53 +141,51 @@
         <label class="field__label" for="reporting-min">Minimum sample</label>
         <input id="reporting-min" class="input" type="text" inputmode="numeric" autocomplete="off" bind:value={min} disabled={saving}
           aria-describedby="reporting-min-hint" aria-invalid={Boolean(problem)} />
-        <p id="reporting-min-hint" class="muted">A whole number, 1 or more. Empty means {MIN_SAMPLE}.</p>
+        <p id="reporting-min-hint" class="muted">A whole number, 1 or more. Empty means {MIN_SAMPLE}. Figures below this threshold still appear with a Low sample tag.</p>
       </div>
       {#if problem}<p class="error reporting__problem" role="alert">{problem}</p>{/if}
-      <button class="btn btn--primary" type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save settings'}</button>
     </form>
     {#if pending}
-      <div class="notice reporting__move" role="status">
+      <div class="reporting__move" role="status">
         <p>{pending.moves.sessions.length + pending.moves.summaries.length} stored {pending.moves.sessions.length + pending.moves.summaries.length === 1 ? 'quarter keeps' : 'quarters keep'} the old start month. The trend and the quarter-before comparisons use them until they are moved.</p>
-        <button class="btn" type="button" onclick={() => void move()} disabled={Boolean(moving)}>{moving || 'Move stored quarters'}</button>
+        <button class="btn btn--small" type="button" onclick={askMove} disabled={Boolean(moving)}>{moving || 'Move stored quarters'}</button>
       </div>
     {/if}
     {/snippet}
   </AsyncPanel>
-</section>
+  {#snippet actions()}
+    <button class="btn" type="button" onclick={onBack} disabled={saving || Boolean(moving)}>{pending ? 'Close' : 'Cancel'}</button>
+    <button class="btn btn--primary" type="submit" form="reporting-form" disabled={saving || loader.loading}>{saving ? 'Saving...' : 'Save settings'}</button>
+  {/snippet}
+</Modal>
+{#if asking}
+  <ConfirmDialog title={asking.title} lead={asking.words} confirmLabel={asking.label} onConfirm={asking.yes} onCancel={() => { asking = null; }} />
+{/if}
 
 <style>
   .reporting__form {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 0.75rem 1.5rem;
-    max-width: 48rem;
+    display: grid;
+    gap: var(--adm-s4);
   }
 
-  .reporting__form .field {
-    flex: 1 1 14rem;
-  }
-
-  .reporting__form .input {
-    min-height: 44px;
-  }
-
-  .reporting__form > .btn {
-    align-self: flex-end;
-    margin-bottom: 1.6rem;
+  .reporting__form :global(.field) {
+    margin: 0;
   }
 
   .reporting__problem {
-    flex-basis: 100%;
+    margin: 0;
   }
 
   .reporting__move {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-    margin-top: 1rem;
+    display: grid;
+    justify-items: start;
+    gap: var(--adm-s2);
+    margin-top: var(--adm-s4);
+    padding: var(--adm-s3) var(--adm-s4);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-warn-wash);
+    color: var(--adm-warn-ink);
+    font-size: var(--adm-fs-body);
   }
 
   .reporting__move p {

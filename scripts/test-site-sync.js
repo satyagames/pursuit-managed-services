@@ -253,7 +253,8 @@ describe('the screens', () => {
   it('Turn off asks first, naming the groups, when the switch is on', () => {
     const source = read('migration/src/admin/UserDetail.svelte');
     assert.match(source, /This also removes them from \$\{keys\.map\(\(key\) => ids\[key\]\?\.title/);
-    assert.match(source, /lead=\{`They will not be able to use the admin page\.\$\{offGroups\}`\}/);
+    // (Prompt 56: the Dec 11 design, page 77, draws that sentence in an amber box under the lead; it was the lead's second sentence.)
+    assert.match(source, /\{#if offGroups\}<p class="confirm-note" data-testid="confirm-sync">\{offGroups\}<\/p>\{\/if\}/);
   });
   it('a person\'s page and the team check again after each change, and say Not checked until then', () => {
     assert.match(read('migration/src/admin/SiteAccessHandoff.svelte'), /Site access: Not checked/);

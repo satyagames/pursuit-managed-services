@@ -4,12 +4,14 @@
   // (not yet full screen) its one main action, Show the wall full screen, beside them. In full screen: the client's logo and name, "Live results",
   // how many answered, and the way out. The steps and the downloads are LiveSteps.svelte's. Every press is LiveDisplay's. The rules for full
   // screen name the display (`.live--present`) as the ancestor it is.
+  // Prompt 56, Phase 5 (design page 55): in full screen, the small capitals "Deloitte. / Live display" over the heading, and a Live chip
+  // (a dot and the word) while the session is in progress.
   import Icon from './Icon.svelte';
   import { focusHeading } from '../lib/common/focus.js';
   import LookChoice, { type Look } from './LookChoice.svelte';
 
   let {
-    wallLook, onWallLook, brand, failedLogo, clientName, wallPage, meta, phase, presenting,
+    wallLook, onWallLook, brand, failedLogo, clientName, wallPage, meta, phase, presenting, live = false,
     onLogoFailed, onEnter, onLeave,
   }: {
     /** The wall's look, chosen on the wall page before it goes full screen. */
@@ -26,6 +28,8 @@
     meta: string;
     phase: string;
     presenting: boolean;
+    /** The session is in progress: the wall says Live. */
+    live?: boolean;
     onLogoFailed: () => void;
     onEnter: () => void;
     onLeave: () => void;
@@ -46,7 +50,7 @@
   <strong class="live__client">{clientName}</strong>
 </div>
 {#if presenting}
-  <div class="live__actions"><button class="btn live__exit" type="button" onclick={onLeave}>Exit full screen</button></div>
+  <div class="live__actions">{#if live}<span class="live__on" data-testid="wall-live"><span class="live__on-dot" aria-hidden="true"></span>Live</span>{/if}<button class="btn live__exit" type="button" onclick={onLeave}>Exit full screen</button></div>
 {:else if wallPage && phase === 'display'}
   <div class="live__actions"><LookChoice label="Wall" value={wallLook} onChange={onWallLook} /><button class="btn btn--primary live__go" type="button" onclick={onEnter}><Icon name="screen" />Show the wall full screen</button></div>
 {/if}
@@ -146,6 +150,26 @@
   :global(.live--present) .live__meta {
     color: var(--wall-ink);
     font-size: calc(1rem * var(--chart-scale, 1));
+  }
+
+  /* (Design page 55) The Live chip, beside the way out. */
+  .live__on {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    padding: 0.25em 0.75em;
+    border-radius: 999px;
+    background: var(--adm-primary-wash);
+    color: var(--adm-primary);
+    font-size: calc(0.875rem * var(--chart-scale, 1));
+    font-weight: 700;
+  }
+
+  .live__on-dot {
+    width: 0.55em;
+    height: 0.55em;
+    border-radius: 50%;
+    background: var(--adm-primary);
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -44,9 +44,10 @@ describe('the dialog', () => {
     assert.equal(isCurrent(FRESH, null), false);
   });
 
-  it('the button reads Use an industry template..., and Change template... once the client has started from one', () => {
-    assert.equal(useButtonLabel(null), 'Use an industry template...');
-    assert.equal(useButtonLabel({ templateId: 'tpl-fresh', name: 'Fresh Green', industry: 'Consumer', appliedAt: '' }), 'Change template...');
+  // (Prompt 56, Phase 3: the 11 Dec design writes the head's buttons without the three dots, page 35.)
+  it('the button reads Use industry template, and Change template once the client has started from one', () => {
+    assert.equal(useButtonLabel(null), 'Use industry template');
+    assert.equal(useButtonLabel({ templateId: 'tpl-fresh', name: 'Fresh Green', industry: 'Consumer', appliedAt: '' }), 'Change template');
   });
 });
 
