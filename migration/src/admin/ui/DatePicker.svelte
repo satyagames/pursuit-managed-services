@@ -63,7 +63,9 @@
   const mayBack = $derived(!min || shiftMonth(month, -1) >= monthOf(min));
   const mayOn = $derived(!max || shiftMonth(month, 1) <= monthOf(max));
 
-  $effect(() => { if (!label) named = labelWords(button, own); });
+  /** Something other than its own words names the button, so its date is read as its description. */
+  let labelled = $state(false);
+  $effect(() => { if (!label) named = labelWords(button, own); labelled = Boolean(label) || (button?.labels?.length ?? 0) > 0; });
 
   const focusCursor = () => tick().then(() => pop?.querySelector<HTMLElement>(`[data-day="${cursor}"]`)?.focus());
 
@@ -131,7 +133,7 @@
     </button>
   {:else}
     <FieldButton bind:el={button} {id} {size} {wide} {invalid} {icon} {mark} {disabled} class={extra} empty={!shown} aria-haspopup="dialog" aria-expanded={open}
-      aria-controls={open ? popId : undefined} aria-label={label || named || undefined} aria-describedby={[label || named ? `${popId}-words` : '', describedby ?? ''].join(' ').trim() || undefined}
+      aria-controls={open ? popId : undefined} aria-label={label || named || undefined} aria-describedby={[labelled ? `${popId}-words` : '', describedby ?? ''].join(' ').trim() || undefined}
       wordsId={`${popId}-words`} aria-invalid={invalid || undefined} data-value={validDay(value) ? value : ''} data-testid={testid}
       onclick={() => (open ? hide() : show())} onkeydown={(event) => { if (open) onKey(event); }}>
       {#if children}{@render children()}{:else}{shown || placeholder}{/if}

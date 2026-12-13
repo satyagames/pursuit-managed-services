@@ -332,9 +332,11 @@ Space to choose, Tab to choose and move on, Escape to close and change nothing. 
 week's ends, PageUp and PageDown a month (a year with Shift), Enter or Space to choose, Escape to close. Escape closes the list or the
 calendar alone: the drawer or dialog around it stays open, and a second Escape closes that.
 
-**Names.** A `<label for>` names a field, as it names a native one. The date field's button says its name and its date together ("Session
-date, 10 Dec 2026"), because a button named by a label would otherwise not say its value. A label that wraps its field is safe too: the
-field's own words are left out of the name, and a press inside the open list never reaches the label.
+**Names.** A `<label for>` beside a field names it, as it names a native one. A date field's button is named by its label and described
+by its date ("Session date", then "10 Dec 2026"), because a button named by a label would otherwise never say its value. A label that
+wraps its field is safe too: the field takes the label's words without its own as its name, and a press inside the open list never
+reaches the label. (Phase 2 changed this from "Session date, 10 Dec 2026" as one name: a spec that looks a label up exactly could not
+find it.)
 
 **Tests, each seen failing first.**
 

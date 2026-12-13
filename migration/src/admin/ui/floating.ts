@@ -38,13 +38,14 @@ export function floating(node: HTMLElement, options: Options) {
 }
 
 /**
- * The words of the labels that name a field's button, without the field's own words (a label may wrap its field, and the open list is
- * inside it then). '' when no label points at it.
+ * The words of a label that wraps a field's button, without the field's own words (the open list is inside the label then, and would
+ * otherwise be read as part of the name). '' when no label wraps it: a <label for> beside the field names it as it names a native one.
  */
 export function labelWords(button: HTMLButtonElement | undefined, own: HTMLElement | undefined) {
   if (!button) return '';
   const words: string[] = [];
   for (const label of button.labels ?? []) {
+    if (!label.contains(button)) continue;
     const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) if (!own?.contains(node)) words.push(node.textContent ?? '');
   }

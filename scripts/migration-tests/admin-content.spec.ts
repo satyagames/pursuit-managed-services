@@ -613,7 +613,7 @@ test('keyboard: the controls come in reading order and show the green ring, dial
     const focused = await page.evaluate(() => {
       const element = document.activeElement as HTMLElement;
       const style = getComputedStyle(element);
-      return { name: (element.getAttribute('aria-label') || (element.tagName === 'SELECT' ? element.id : element.textContent?.trim()) || element.id || element.tagName).replace(/\s+/g, ' ').slice(0, 40), outline: `${style.outlineStyle} ${style.outlineWidth}`, halo: style.boxShadow !== 'none' };
+      return { name: (element.getAttribute('aria-label') || ((element.tagName === 'SELECT' || element.getAttribute('role') === 'combobox') ? element.id : element.textContent?.trim()) || element.id || element.tagName).replace(/\s+/g, ' ').slice(0, 40), outline: `${style.outlineStyle} ${style.outlineWidth}`, halo: style.boxShadow !== 'none' };
     });
     order.push(focused.name);
     if (focused.outline !== 'solid 2px' || !focused.halo) rings.push(`${focused.name} ${focused.outline}`);
