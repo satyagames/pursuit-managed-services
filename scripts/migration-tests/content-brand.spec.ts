@@ -5,6 +5,7 @@ import { CONTENT_VIEWS } from '../../migration/src/lib/admin/admin-content-views
 import { WORKSPACE_TABS } from '../../migration/src/lib/admin/workspace.js';
 import { chooseTab, PIN, activityRow, activityTools, addActivity, adminUrl, ds, expectClient, expectFits, openAdmin, pickClient, startLocal, stopLocal, today, type Local } from './admin-local.js';
 import { brandPart } from './workspace-support.js';
+import { fieldValue } from './fields.js';
 
 // Phase 18: Brand Studio beside a client's activities. Since Prompt 45 they are two of the four tab cards of a client's workspace
 // (lib/admin/workspace.js), at #clients/<key>/activities and #clients/<key>/brand; the old #content addresses land there. A view is made the
@@ -288,7 +289,7 @@ test('the bridge: Open Brand switches view; "Preview an activity in this look...
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
   await expect(status(page)).toHaveText('All changes saved');
   await expect(preview).toBeEnabled();
-  const chosen = await bridge.getByLabel('Activity').inputValue();
+  const chosen = await fieldValue(bridge.getByLabel('Activity'));
   expect(requests.slice(before).some((entry) => entry.startsWith('GET sections')), 'the picker reads what Content holds').toBe(false);
   await preview.click();
   const frame = page.locator('.preview__frame');

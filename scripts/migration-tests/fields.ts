@@ -85,3 +85,9 @@ export async function optionWords(target: Locator) {
   if (!wasOpen) await field.press('Escape');
   return words;
 }
+
+/** The field's value now (a select's value, a date as yyyy-mm-dd, a time as HH:MM). */
+export async function fieldValue(target: Locator) {
+  const field = await only(target);
+  return (await isNative(field)) ? field.inputValue() : (await field.getAttribute('data-value')) ?? '';
+}
