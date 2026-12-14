@@ -87,6 +87,23 @@
   background: var(--adm-scrim);
 }
 
+/* (Prompt 61) An Art of Possibility grid: the width a guest's laptop gives it, 13 rows by 5 criteria with no sideways scroll. */
+.preview-dialog--grid {
+  width: min(1200px, calc(100vw - 2rem));
+}
+
+/* The frame takes all the height the dialog has, so more of a tall grid shows; the banner and the foot with Close and Go live stay. */
+.preview-dialog--grid[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.preview-dialog--grid .preview__frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
 .preview__banner {
   display: flex;
   flex-wrap: wrap;

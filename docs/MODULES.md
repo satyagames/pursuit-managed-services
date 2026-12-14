@@ -82,7 +82,7 @@ flowchart LR
 | `migration/src/lib/schema/` | The lists and columns: `pms-schema.js`, the names every page carries, and `pms-schema-meta.js`, everything else about them (Setup, the tests and the generators only). | 4 |
 | `migration/src/lib/settings/` | How a page starts: the browser check, where its settings come from (`pms-config.txt`, the build, its address), which site and lists are its own, and the stop screen. | 8 |
 | `migration/src/lib/setup/` | The Setup page's own modules: the plan and Create, Mark the site as ready, the admins, the seed-file import, the sample clients and their pictures, the self-test's probes. | 29 |
-| `migration/src/pager/` | The pager: one question per screen, its answers, and an activity's completion screen. | 5 |
+| `migration/src/pager/` | The pager: one question per screen, its answers, and an activity's completion screen. | 4 |
 | `migration/src/preview/` | The one door through which the admin page shows the participant's own screens and pieces (Brand Studio's preview, the activity preview, a guest's avatar): `index.ts`, re-exports only (Prompt 44). | 1 |
 | `migration/src/routes/` | The participant page's screens: Welcome, the Activities hub, the quiz route, the finale, "not live", the preview, and the old addresses that redirect. | 10 |
 | `migration/src/setup/` | Setup's pieces (Svelte): the copy panel, where the lists are, the plan view, and the sample pictures as data. | 30 |
@@ -90,7 +90,7 @@ flowchart LR
 | `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 219 |
 | `scripts/admin-today/` | The parts of `scripts/test-admin-today.js`, by theme (Prompt 51, Phase F): its harness (`fixtures.js`), the rules, the requests on the mocked SharePoint and on the local server. That file runs them in one process, in this order. | 4 |
 | `scripts/local-site/` | The local PCOE stand-in (`npm run local:site`), its scenarios and VJR's dummy dataset, the screenshot harness and the measurements. | 12 |
-| `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 126 |
+| `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 127 |
 | `scripts/participant-storage/` | The parts of `scripts/test-participant-storage.js`, by theme (Prompt 51, Phase F): its harness (`fixtures.js`), the request budgets, races and resume, the adapters, the site checks, Phase 9a and later fixes. That file runs them in one process, in this order. | 7 |
 | `scripts/rehearsal-tests/` | The rehearsal of RUNBOOK.md on the mock with a package's own pages (`npm run test:rehearsal`). | 1 |
 | `scripts/schema-baseline/` | The schema as it was before Phase 10c-2b, and the scripts that translated the request baselines (each baseline names the one that touched it). | 14 |

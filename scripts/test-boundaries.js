@@ -188,6 +188,17 @@ describe('the boundaries of migration/src', () => {
     assert.deepEqual(missing, [], 'each needs a header comment saying what it owns (scripts/module-header.js)');
   });
 
+  it('the admin page\'s preview carries the participant\'s own rating grid (Prompt 61): no stand-in, and no admin build alias puts anything in place of the participant\'s pieces', () => {
+    // Prompt 35 swapped the grid for an empty MatrixRating.admin.svelte in the admin build, and the activity preview later showed real Art of the
+    // Possible activities with nothing between the heading and Back / Next (the owner's photos, 14 Dec 2026). The preview shows what a guest sees.
+    const naming = readdirSync(path.join(ROOT, SRC), { recursive: true }).map(String).filter((file) => statSync(path.join(ROOT, SRC, file)).isFile())
+      .filter((file) => file.includes('MatrixRating.admin') || readFileSync(path.join(ROOT, SRC, file), 'utf8').includes('MatrixRating.admin'));
+    assert.deepEqual(naming, [], 'no file under migration/src is, or names, the old stand-in');
+    const config = readFileSync(path.join(ROOT, 'migration/vite.admin.config.ts'), 'utf8');
+    assert.doesNotMatch(config, /MatrixRating/, "the admin build takes the participant's MatrixRating.svelte as it is");
+    assert.doesNotMatch(config, /find:\s*\/[^/]*\\\.svelte/, 'no alias in the admin build stands in for a component');
+  });
+
   it('the checks can fail', () => {
     const fake = new Map([
       ['lib/data/core.js', [{ to: 'lib/admin/admin-today.js', dynamic: false }]],
