@@ -18,6 +18,7 @@ import { seedPack } from '../../migration/src/lib/setup/seed.js';
 import { random } from '../oracle-results.js';
 import { packRecords, pictureFiles, storedName } from './dataset.js';
 import { ADMIN, makeFake, NOW, SITE_URL } from './site-shape.js';
+import { resultsDesignDays } from './results-design.js';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 export const SCENARIOS = Object.freeze({
@@ -31,6 +32,8 @@ export const SCENARIOS = Object.freeze({
   stress: '60 clients, one session of 400 visits and 30 questions, eight answers of 90 characters.',
   chaos: '"ready", with a fault answered in turn every few requests (429, 503, 500, a dropped connection, an expired write token).',
   'art-of-the-possible': '"ready" with Art of the Possible (Prompt 23): Kroger\'s 13 sub-processes and Domino\'s 7, ended sessions with summaries, Kroger live again, a High, a Medium, a Low and a split row, six guests with a drawn picture and the rest the silhouette.',
+  'results-design': 'Results as the 11 Dec 2026 design draws it (Prompt 59): Domino\'s, Kroger and Target with one question of every kind; Domino\'s live with nine guests, eight ended sessions in four quarters with their summaries, one planned.',
+  'results-long': 'One ended session of 60 guests and 36 questions, six of every kind (Prompt 59): what a long session costs Results to draw.',
   'confidence-check': '"ready" with the confidence check (Prompt 22): Kroger and Domino\'s ask it; Kroger\'s session of 14 Oct and Domino\'s of 15 Oct ended with Before and After answered (some guests Before only) and their summaries written; Kroger live today with the check, Before answered by most so far.',
 });
 export const EVENT_DATE = '2026-10-16';
@@ -535,6 +538,12 @@ export async function buildScenario(name, { pictures = pictureFiles() } = {}) {
         extras.notes.push(...(await pcoe16Oct(fake, ds)).notes);
       } else if (name === 'stress') {
         await stress(fake, ds, r);
+      } else if (name === 'results-long') {
+        await resultsDesignDays(fake, ds, r, { day: EVENT_DATE, adminName: ADMIN.name, visitRows, long: true });
+        extras.notes.push('A long session: 60 guests, 36 questions.');
+      } else if (name === 'results-design') {
+        const live = await resultsDesignDays(fake, ds, r, { day: EVENT_DATE, adminName: ADMIN.name, visitRows });
+        extras.notes.push(`Results as the design draws it: ${live.id} live with nine guests; eight ended sessions with summaries; one planned.`);
       } else if (!empty) {
         const loaded = await loadDataset(fake, ds, { withTiles: name === 'tiles', pictures });
         extras.notes.push(...loaded.notes);
