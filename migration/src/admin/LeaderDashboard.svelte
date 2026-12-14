@@ -778,6 +778,12 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* (The low-sample note stands clear of the client's name.) */
+  .dash__rows tbody th .muted {
+    margin-inline-start: var(--adm-s2);
+    font-weight: var(--fw-regular, 400);
+  }
+
   .dash__tiles {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
