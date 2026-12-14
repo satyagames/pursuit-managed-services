@@ -130,6 +130,7 @@ const ADDED_54 = ['scripts/test-schema-11.js', 'scripts/test-templates-data.js',
 const ADDED_56 = ['scripts/test-setup-look.js'];
 /** Prompt 58 (the second Figma Dec 11 set): Phase 1's rules of the admin's own fields (a month's weeks, the times, the keys of a list, where a list opens). */
 const ADDED_58 = ['scripts/test-field-rules.js', 'scripts/test-copy-into.js'];
+const ADDED_59 = ['scripts/test-chart-geometry.js'];
 
 describe('the test manifest (scripts/tests.manifest.json)', async () => {
   const { allFiles, filesFor, readManifest } = await import('./run-tests.js');
@@ -156,8 +157,8 @@ describe('the test manifest (scripts/tests.manifest.json)', async () => {
     assert.deepEqual(named.filter((file) => !existsSync(path.join(ROOT, file))), []);
   });
 
-  it('runs, as npm test, exactly what the hand-written list ran, and the tests Prompt 44 (and 46, 47, 48, 49, 50, 51, 52, 54, 56, 58) added', () => {
-    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44, ...ADDED_46, ...ADDED_47, ...ADDED_48, ...ADDED_49, ...ADDED_50, ...ADDED_51, ...ADDED_52, ...ADDED_52_3, ...ADDED_54, ...ADDED_56, ...ADDED_58].sort());
+  it('runs, as npm test, exactly what the hand-written list ran, and the tests Prompt 44 (and 46, 47, 48, 49, 50, 51, 52, 54, 56, 58, 59) added', () => {
+    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44, ...ADDED_46, ...ADDED_47, ...ADDED_48, ...ADDED_49, ...ADDED_50, ...ADDED_51, ...ADDED_52, ...ADDED_52_3, ...ADDED_54, ...ADDED_56, ...ADDED_58, ...ADDED_59].sort());
   });
 
   it('gives every per-area npm script its suite, made of files the manifest knows, and package.json runs them all through scripts/run-tests.js', () => {

@@ -139,13 +139,15 @@ test('a heading is focused by script only through lib/common/focus.ts, and only 
   let focused = 0;
   for (const file of await files('migration/src', ['.svelte', '.ts'])) {
     const name = file.split(path.sep).join('/');
-    if (name.startsWith('migration/src/dev/') || name.endsWith('lib/common/focus.ts')) continue;
+    // (Prompt 60: admin/ResultsHead.svelte is the head of Results' two views; it hands focusable on to PageHead, as PageHead hands it to its h2.)
+    if (name.startsWith('migration/src/dev/') || name.endsWith('lib/common/focus.ts') || name.endsWith('admin/ResultsHead.svelte')) continue;
     let text = (await read(file)).replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
     // (Prompt 51, Phase D: an admin screen whose state is lib/admin/<screen>-state.svelte.ts focuses its heading from there: both are read as one.)
     const state = /from '\.\.\/lib\/admin\/([\w-]+-state)\.svelte\.js'/.exec(text);
     if (state) text += (await read('migration/src/lib/admin', `${state[1]}.svelte.ts`)).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-    // (Prompt 44: a screen's title row drawn by admin/ui/PageHead.svelte with `focusable` is a focusable heading of that screen.)
-    const headings = [...text.matchAll(/<h[1-6]\b[^>]*\btabindex="-1"[^>]*>|<PageHead\b[^>]*\bfocusable\b/g)];
+    // (Prompt 44: a screen's title row drawn by admin/ui/PageHead.svelte with `focusable` is a focusable heading of that screen; Prompt 60: or by
+    // admin/ResultsHead.svelte, which draws it with PageHead.)
+    const headings = [...text.matchAll(/<h[1-6]\b[^>]*\btabindex="-1"[^>]*>|<(?:PageHead|ResultsHead)\b[^>]*\bfocusable\b/g)];
     if (headings.length > 0) {
       focused += 1;
       // (From inside lib/ itself the import is './focus.js': the stop screen of lib/settings/start.ts, Phase 10b.)

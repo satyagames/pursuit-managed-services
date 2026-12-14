@@ -162,7 +162,10 @@ test('Prompt 56 (design page 59): the head, the period\'s snapshot, the key figu
   await open(page, await site(me('bmilder', 'Milder, Brian'), 'Leadership', 'period', { PeriodFrom: '2026-09-01T00:00:00Z', PeriodTo: '2026-11-30T00:00:00Z' }));
   await page.setViewportSize({ width: 1440, height: 900 });
   const head = page.locator('.dash .panel__head');
-  await expect(head).toContainText('Session reporting');
+  // (Prompt 60, design pages 61 and 62: "Session reporting" is the eyebrow of the Results head over the dashboard, as over Sessions; the
+  // dashboard's own title has none.)
+  await expect(page.locator('.results-head .page-eyebrow')).toHaveText('Session reporting');
+  await expect(head.locator('.page-eyebrow')).toHaveCount(0);
   await expect(head).toContainText('Based on summaries from ended sessions. Saved views last only while this page is open.');
   const actions = await head.getByRole('button').allTextContents();
   expect(actions.map((each) => each.trim())).toEqual(['Save this view', 'Reset', 'Export report (CSV)']);
@@ -256,8 +259,8 @@ test('Prompt 22: each client shows its shift and moved to confident beside its b
 });
 
 // Prompt 32, step 3: on a laptop the six tiles are one strip the whole width, and under them the shift charts (by client, by quarter) and the By
-// client table stand in two columns. Below 1,100 px, one under the other as before.
-test('Prompt 32: on a laptop the tiles are one full-width strip, then the shift charts and the By client table in two columns', async ({ page }) => {
+// client table stood in two columns. Since Prompt 59 the design's order: the charts, then the By client rows the whole width, at every width.
+test('Prompt 32 and 59: on a laptop the tiles are one full-width strip, then the shift charts, then the By client rows the whole width', async ({ page }) => {
   const fake = await site(me('bmilder', 'Milder, Brian'), 'Leadership', 'period', { PeriodFrom: '2026-09-01T00:00:00Z', PeriodTo: '2026-11-30T00:00:00Z' });
   for (const size of [{ width: 1366, height: 650 }, { width: 1440, height: 780 }, { width: 1536, height: 740 }, { width: 1920, height: 950 }]) {
     await page.setViewportSize(size);
@@ -270,8 +273,9 @@ test('Prompt 32: on a laptop the tiles are one full-width strip, then the shift 
     expect(strip!.width, `${at}: the strip the whole width`).toBeGreaterThanOrEqual(panel!.width - 64);
     const charts = await page.getByRole('region', { name: /Confidence index and shift by client/ }).boundingBox();
     const table = await page.getByRole('region', { name: 'By client', exact: true }).boundingBox();
-    expect(table!.x, `${at}: the table beside the charts`).toBeGreaterThanOrEqual(charts!.x + charts!.width);
-    expect(table!.y, `${at}: side by side, not under`).toBeLessThan(charts!.y + charts!.height);
+    // (Prompt 59, the 11 Dec 2026 design, page 61) The By client rows take the whole width under the charts: Prompt 32's two columns are gone.
+    expect(table!.y, `${at}: the By client rows under the charts`).toBeGreaterThanOrEqual(charts!.y + charts!.height);
+    expect(table!.width, `${at}: the By client rows the whole width`).toBeGreaterThanOrEqual(panel!.width - 64);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${at}: no sideways scroll`).toBe(true);
     if (size.width === 1366 || size.width === 1920) await page.screenshot({ path: `test-results/admin/wide/dashboard-${size.width}x${size.height}.png` });
   }
@@ -280,4 +284,38 @@ test('Prompt 32: on a laptop the tiles are one full-width strip, then the shift 
   const charts = await page.getByRole('region', { name: /Confidence index and shift by client/ }).boundingBox();
   const table = await page.getByRole('region', { name: 'By client', exact: true }).boundingBox();
   expect(table!.y, 'at 683 px the table under the charts, as before').toBeGreaterThanOrEqual(charts!.y + charts!.height);
+});
+
+// Prompt 59, after its report: the Art of the Possible list by client drew its heads bunched at the left and its rows adrift in the middle (the
+// list's element carried the name of the cards' own two-column layout, so it was laid out as one). Each head now stands over its own column, the
+// client's name at the card's left edge, as the design draws its lists (page 61): a washed band of heads, then one line a client.
+test('Prompt 59: the Art of the Possible list by client has each head over its own column, the whole width, at a laptop and at a phone', async ({ page }) => {
+  const fake = await site(me('bmilder', 'Milder, Brian'), 'Leadership', 'period', { PeriodFrom: '2026-09-01T00:00:00Z', PeriodTo: '2026-11-30T00:00:00Z' });
+  const aop = (fteInScope: number, fteHigh: number, name: string) => ({ questionId: 'q', fteInScope, fteHigh, shareHigh: fteHigh / fteInScope, respondents: 12, rowsRated: 3, opportunityIndex: 0.5,
+    criteria: [{ id: 'x', label: 'Impact', direction: 'favours', mean: 2, agreement: 0.8 }], top: [{ name, people: 5, opportunity: 80, band: 'High' }] });
+  for (const item of fake.lists.get('sessionsummary')!) {
+    const json = JSON.parse(String(item.SummaryJson));
+    item.SummaryJson = JSON.stringify({ ...json, aop: item.ClientId === 'c-kroger' ? aop(110, 55, 'General ledger close') : aop(40, 10, 'Shift planning') });
+  }
+  for (const size of [{ width: 1366, height: 800 }, { width: 390, height: 800 }]) {
+    await page.setViewportSize(size);
+    await open(page, fake);
+    const card = page.getByTestId('dash-aop');
+    const at = `at ${size.width} px`;
+    await expect(card.getByRole('columnheader')).toHaveText(['Client', /^Top sub-process/, /^People in High band/, /^Share/, /^Index/]);
+    await expect(card.getByRole('row')).toHaveCount(3);
+    await expect(card.getByRole('row').nth(1)).toHaveText(/Kroger\s*General ledger close\s*55 of 110\s*50%\s*0\.50/);
+    const lefts = await card.locator('tr').evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => Math.round(cell.getBoundingClientRect().left))));
+    expect(lefts[1], `${at}: the first client's cells start where their heads do`).toEqual(lefts[0]);
+    expect(lefts[2], `${at}: the second client's cells too`).toEqual(lefts[0]);
+    expect(new Set(lefts[0]).size, `${at}: five columns side by side`).toBe(5);
+    const tops = await card.locator('tr').evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top)));
+    expect(tops[1], `${at}: the rows under the heads`).toBeGreaterThan(tops[0]);
+    expect(tops[2], `${at}: one line a client`).toBeGreaterThan(tops[1]);
+    const [list, inside] = [await card.locator('table').boundingBox(), await card.locator('.dash__tiles').boundingBox()];
+    expect(list!.x, `${at}: the list starts at the card's left edge`).toBeCloseTo(inside!.x, 0);
+    if (size.width >= 1100) expect(list!.width, `${at}: the list is the card's width`).toBeGreaterThanOrEqual(inside!.width - 2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${at}: the page does not scroll sideways`).toBe(true);
+    await axe(page, `the dashboard with the list ${at}`);
+  }
 });

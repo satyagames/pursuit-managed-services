@@ -8,7 +8,7 @@ import { onMount, tick, untrack, type Snippet } from 'svelte';
 import * as dataService from '../data/dataService.js';
 import { restartClientTrack, getSessionResults, removeEmptyVisit } from './adminData.js';
 import type { SessionResults, SessionTrack, SessionSection } from './adminData.js';
-import { loadLiveStructure, readLive, type LiveStructure } from './live-session.js';
+import { openLive, readLive, type LiveStructure } from './live-session.js';
 import { namesByVisit, unreadableNotice } from '../results/unreadable.js';
 import { createPageWatcher, type PageWatcher } from '../common/page-watch.js';
 import { adminDelay } from '../common/poll-schedule.js';
@@ -47,6 +47,18 @@ export type ResultsProps = {
   viewSwitch?: Snippet;
 };
 
+// Prompt 59, Phase 3: what Results read is kept for the life of the page (in memory only, never stored), under the person's reach
+// (lib/access/scope.js), so a person never sees what another reach read. Coming back to Results (from the Dashboard or another tab) draws
+// from it at once and reads behind it: the list of sessions again, and in full every session kept that has not ended (the live one is never
+// shown stale; its own timer carries on). An ended session's answers do not change by themselves, so a card read after its session
+// ended is not read again on a return (unless this page has sent a write since); Refresh reads everything, and so does anything this screen changes (Restart, Remove a visit, Delete).
+type Kept = { sessionRows: Session[]; results: SessionResults[]; names: Map<string, string>; tokens: Token[]; sources: Map<string, NameSources>; settings: { activeSessionId?: string | null } | null; chosenId: string | null; updated: string; writes: number };
+const kept = new Map<string, Kept>();
+/** The name a person's reach is kept under. */
+export const reachKey = (access: unknown) => { const reach = access ? reachOf(access as never) : null; return !reach || reach.all ? 'all' : JSON.stringify(reach); };
+/** Forgets what is kept (a test's, and a sign-out's). */
+export const forgetResults = () => kept.clear();
+
 export function createResults(props: ResultsProps) {
   const access = $derived(props.access ?? null);
   const onToast = $derived(props.onToast);
@@ -70,7 +82,9 @@ export function createResults(props: ResultsProps) {
   const opened = $derived(visible.filter((row) => cards.some((card) => card.results.session.id === row.id)));
   /** The session the person chose in the list (null: the first one read on this page). */
   let chosenId = $state<string | null>(null);
-  const shownId = $derived(chosenId && visible.some((row) => row.id === chosenId) ? chosenId : (opened[0]?.id ?? null));
+  // (Prompt 59: while the first session of the page is still being read, nothing else takes its place: a session that was read sooner does
+  // not show first and then give way.)
+  const shownId = $derived(chosenId && visible.some((row) => row.id === chosenId) ? chosenId : (visible[0] && opening.includes(visible[0].id) ? null : (opened[0]?.id ?? null)));
   const shownCard = $derived(shownId ? cards.find((card) => card.results.session.id === shownId) ?? null : null);
   let updated = $state('');
   /** The sessions whose charts the person folded (Prompt 34: the charts are open, unless folded). */
@@ -122,10 +136,28 @@ export function createResults(props: ResultsProps) {
     writes: () => requestVersion,
   });
   /** The skeleton waits for the first read only: a later one, after an error too, keeps what is shown until it comes back. */
-  const face = { get loading() { return !loader.settled; }, get error() { return loader.error; } };
+  // (Prompt 59: and not once the list of sessions is in hand, from this read or from an earlier visit: the list is drawn while a session is read.)
+  const face = { get loading() { return !loader.settled && sessionRows.length === 0; }, get error() { return loader.error; } };
+  /** A return visit: the first read behind what was kept leaves the ended sessions as they were read. */
+  let seeded = false;
+  /** The writes this page had sent when Results was left: a write since then (on any tab) means everything is read again. */
+  let keptWrites = -1;
 
   onMount(() => {
     active = true;
+    const before = kept.get(reachKey(access));
+    if (before) {
+      seeded = true;
+      keptWrites = before.writes;
+      sessionRows = before.sessionRows;
+      namesHeld = before.names;
+      tokensHeld = before.tokens;
+      sourcesHeld = before.sources;
+      settingsHeld = before.settings;
+      chosenId = before.chosenId;
+      updated = before.updated;
+      cards = before.results.map(cardOf);
+    }
 
     async function refresh(manual = false) {
       if (refreshing || busy) return;
@@ -153,7 +185,11 @@ export function createResults(props: ResultsProps) {
     });
     refreshing = true;
     void loader.load().finally(() => { refreshing = false; watcher?.start(); });
-    return () => { active = false; requestVersion += 1; watcher?.stop(); watcher = undefined; };
+    return () => {
+      active = false; requestVersion += 1; watcher?.stop(); watcher = undefined;
+      if (sessionRows.length) kept.set(reachKey(access), { sessionRows, results: cards.map((card) => card.results), names: namesHeld, tokens: tokensHeld, sources: sourcesHeld, settings: settingsHeld, chosenId: shownId, updated, writes: dataService.writesSent() });
+      else kept.delete(reachKey(access));
+    };
   });
 
   /** A change of page: kept in the address; the first card of a page opens by itself. Nothing already opened is read again. */
@@ -402,40 +438,68 @@ export function createResults(props: ResultsProps) {
     const shown = pageRows(sessionRows, pagerState({ total: sessionRows.length, pageSize: PER_PAGE.sessions, page }));
     const wanted = new Set([...cards.map((card) => card.results.session.id), ...shown.slice(0, 1).map((session) => session.id), ...shown.filter((session) => session.id === settings?.activeSessionId).map((session) => session.id)]);
     cards = cards.filter((card) => sessions.some((session) => session.id === card.results.session.id));
-    await readCards(sessionRows.filter((session) => wanted.has(session.id)), settings, version);
+    // (Prompt 59: behind a return visit, a session kept that has ended is not read again; see `kept`.)
+    const fromKept = seeded;
+    seeded = false;
+    // Only a card that was itself read after its session ended: one kept while live and ended since is read again, and so is everything
+    // when this page has sent a write since.
+    const ended = (id: string) => sessions.find((session) => session.id === id)?.status === 'completed' && cards.some((card) => card.results.session.id === id && card.results.session.status === 'completed');
+    const toRead = sessionRows.filter((session) => wanted.has(session.id) && !(fromKept && keptWrites === dataService.writesSent() && ended(session.id)));
+    const waiting = toRead.map((session) => session.id).filter((id) => !cards.some((card) => card.results.session.id === id));
+    opening = [...new Set([...opening, ...waiting])];
+    try {
+      await readCards(toRead, settings, version);
+    } finally {
+      opening = opening.filter((id) => !waiting.includes(id));
+    }
+    if (!active || version !== requestVersion) return;
     updated = `Updated ${new Date().toLocaleTimeString()}`;
   }
 
-  /** `sessions` in full, as cards, over what is held. The live one is read the lean way, so the timer can carry on from it. */
+  /**
+   * `sessions` in full, as cards, over what is held. The live one is read the lean way, so the timer can carry on from it.
+   * Prompt 59, Phase 3: the QR codes are asked for beside the sessions' results, not before them, and a session's card is drawn as soon as
+   * its own results (and the codes) are in, without waiting for a slower session. A session with somebody whose name is not on their visit
+   * waits for the one read of names, as before, so nobody is shown unnamed and then named.
+   */
   async function readCards(sessions: Session[], settings: { activeSessionId?: string | null } | null, version: number) {
     if (!sessions.length) return;
     let held: LiveStructure | null = null;
     const ids = sessions.map((session) => session.id);
     const tokenReads: Promise<unknown>[] = [];
     for (let at = 0; at < ids.length; at += 15) tokenReads.push(dataService.readLists([{ list: 'qrtokens', where: { sessionId: ids.slice(at, at + 15) } }]));
-    const tokens = (await Promise.all(tokenReads) as Token[][][]).flatMap(([rows]) => rows);
+    const tokensRead = (Promise.all(tokenReads) as Promise<Token[][][]>).then((found) => found.flatMap(([rows]) => rows));
+    tokensRead.catch(() => {});
+    let tokensIn = false;
+    const adopt = (tokens: Token[], made: SessionResults[]) => {
+      if (!tokensIn) { tokensIn = true; tokensHeld = [...tokensHeld.filter((token) => !ids.includes(token.sessionId)), ...tokens]; }
+      const drawn = made.map(cardOf);
+      cards = [...cards.filter((card) => !drawn.some((each) => each.results.session.id === card.results.session.id)), ...drawn];
+    };
     const results = (await Promise.all(sessions.map(async (session) => {
+      let result: SessionResults | null = null;
       if (!local && settings?.activeSessionId === session.id) {
-        const opened = await loadLiveStructure(session.id);
-        if (opened) {
-          const read = await readLive(opened);
-          if (!read.gone) { held = read.structure; return read.results; }
-        }
+        const read = await openLive(session.id);
+        if (read && !read.gone) { held = read.structure; result = read.results; }
       }
-      return getSessionResults(session.id);
+      result ??= await getSessionResults(session.id);
+      if (result && sessionsNeedingNames([result]).length === 0) {
+        const tokens = await tokensRead;
+        if (active && version === requestVersion) adopt(tokens, [result]);
+      }
+      return result;
     }))).filter(Boolean) as SessionResults[];
+    const tokens = await tokensRead;
     if (!active || version !== requestVersion) return;
     // The names that are not on a track: one more request (two lists side by side) for every session that needs them, none otherwise.
     const needing = sessionsNeedingNames(results);
     const sources = await readNameSources(needing);
     if (!active || version !== requestVersion) return;
-    tokensHeld = [...tokensHeld.filter((token) => !ids.includes(token.sessionId)), ...tokens];
     sourcesHeld = new Map([...sourcesHeld, ...sources]);
     holdNameSources(sources);
     for (const result of results) if (needing.includes(result.session.id)) for (const track of result.tracks) if (!track.participantName?.trim()) lookedFor.set(track.id, Math.max(lookedFor.get(track.id) ?? 0, 1));
     if (held || ids.includes(settings?.activeSessionId ?? '')) liveHeld = held;
-    const made = results.map(cardOf);
-    cards = [...cards.filter((card) => !made.some((each) => each.results.session.id === card.results.session.id)), ...made];
+    adopt(tokens, results.filter((result) => needing.includes(result.session.id)));
   }
 
   /** The timer's refresh on SharePoint: the live session alone, one request. Everything is read again when it has gone. */

@@ -29,7 +29,9 @@
   --adm-bg: #f4f6f4; /* the page */
   --adm-surface: #ffffff; /* cards, inputs */
   --adm-surface-2: #f4f6f4; /* a table's head band, inset areas */
-  --adm-wall-accent: #a9e36a; /* Prompt 56: the Live display's small capitals on the dark wall (Dec 11 design, page 55): 11.1:1 on #222222 */
+  --adm-wall-accent: #a9e36a; /* the Live display's small capitals on the wall (Dec 11 design, page 57): 10.6:1 on its ground */
+  --adm-wall-ground: #12251e; /* Prompt 59: the wall in full screen (design page 57): white words 15.9:1 */
+  --adm-wall-band: #2b4739; /* the band of the place and the three figures on the wall: white words 10.2:1 */
   --adm-warm: #f6f2ec; /* Prompt 56: the warm ground of Results' Charts and People panels (Dec 11 design, pages 47 to 53) */
   --adm-chip: #eef1ef; /* a neutral chip ("Unused", "Ended"), the grey notice */
   --adm-primary: #12613f; /* primary buttons, a selected segment, the selected tab card, a switch that is on, links, correct bars */
@@ -236,37 +238,41 @@
   --warn: var(--adm-warn-ink);
   --focus: var(--adm-primary); /* the ring: 2 px of the primary with the accent's glow outside it (admin.css) */
 
-  /* ---- 4. The charts on the admin page: the three graph colours and their tints only --------------- */
-  --viz-primary: var(--adm-graph-1);
-  --viz-primary-tint: var(--adm-graph-1-60);
-  --viz-secondary: var(--adm-graph-2);
+  /* ---- 4. The charts on the admin page (Prompt 59): the design's greens, the same values as styles/results-tokens.css
+     (scripts/test-admin-palette.js holds the two together). Flat: no gradient on a bar. ---- */
+  --adm-graph-muted: #8eae9c; /* Before, an earlier quarter: always with its value written */
+  --adm-heat-3: #c2dfcd; /* the third matrix cell */
+  --viz-primary: var(--adm-primary);
+  --viz-primary-tint: var(--adm-graph-muted);
+  --viz-secondary: var(--adm-graph-muted);
   --viz-tertiary: var(--adm-graph-3);
-  --viz-bar: var(--adm-grad-graph-1); /* every bar: the top choice and the correct answer are marked in words, never by the bar's colour */
-  --viz-correct: var(--adm-primary); /* the tick of "Correct" (check-circle), never a bar */
-  --viz-marker: var(--adm-ink); /* the average and the baseline: 2 px of ink with their label */
-  --viz-brand: var(--adm-accent); /* a card's top rule */
+  --viz-correct: var(--adm-primary); /* the tick and the words of "Correct" */
+  --viz-marker: var(--adm-ink); /* the average and the baseline: ink, with their label */
+  --viz-track: var(--adm-surface-2);
+  --viz-off: var(--adm-disabled-bg);
+  --viz-wash: var(--adm-primary-wash);
+  --viz-note: var(--adm-warn-wash);
+  --viz-note-ink: var(--adm-warn-ink);
   --viz-band-high: var(--adm-primary);
   --viz-band-medium: var(--adm-warn-ink);
   --viz-band-low: var(--adm-danger);
-  --viz-ramp-3-1: var(--adm-graph-1-35);
-  --viz-ramp-3-2: var(--adm-graph-1-65);
-  --viz-ramp-3-3: var(--adm-graph-1);
-  --viz-ramp-4-1: var(--adm-graph-1-10);
-  --viz-ramp-4-2: var(--adm-graph-1-45);
-  --viz-ramp-4-3: var(--adm-graph-1-65);
-  --viz-ramp-4-4: var(--adm-graph-1);
-  --viz-ramp-5-1: var(--adm-graph-1-25);
-  --viz-ramp-5-2: var(--adm-graph-1-45);
-  --viz-ramp-5-3: var(--adm-graph-1-65);
-  --viz-ramp-5-4: var(--adm-graph-1-85);
-  --viz-ramp-5-5: var(--adm-graph-1);
-  /* Art of Possibility's tiles: white to #0097A9. Every figure is ink: white words are under 4.5:1 on every step (3.5:1 at full); ink is
-     4.55:1 or better on each. */
-  --viz-heat-1: var(--adm-graph-1-10);
-  --viz-heat-2: var(--adm-graph-1-45);
-  --viz-heat-3: var(--adm-graph-1-65);
-  --viz-heat-4: var(--adm-graph-1);
-  --viz-heat-ink: var(--adm-ink);
+  --viz-ramp-3-1: var(--adm-primary);
+  --viz-ramp-3-2: var(--adm-primary);
+  --viz-ramp-3-3: var(--adm-primary);
+  --viz-ramp-4-1: var(--adm-primary);
+  --viz-ramp-4-2: var(--adm-primary);
+  --viz-ramp-4-3: var(--adm-primary);
+  --viz-ramp-4-4: var(--adm-primary);
+  --viz-ramp-5-1: var(--adm-primary);
+  --viz-ramp-5-2: var(--adm-primary);
+  --viz-ramp-5-3: var(--adm-primary);
+  --viz-ramp-5-4: var(--adm-primary);
+  --viz-ramp-5-5: var(--adm-primary);
+  --viz-heat-1: var(--adm-surface-2);
+  --viz-heat-2: var(--adm-primary-wash);
+  --viz-heat-3: var(--adm-heat-3);
+  --viz-heat-4: var(--adm-primary);
+  --viz-heat-ink: var(--adm-on-primary); /* white on the deepest cell (7.5:1) */
   --viz-text: var(--adm-ink);
   --viz-text-secondary: var(--adm-neutral-strong);
   --viz-text-muted: var(--adm-neutral-strong);

@@ -29,7 +29,11 @@ const readLiveFeed = /** @type {any} */ (dataService).readLiveFeed;
  */
 export async function loadLiveStructure(sessionId, now = Date.now()) {
   const session = /** @type {Row | null} */ (await dataService.getSession(sessionId));
-  if (!session) return null;
+  return session ? structureOf(session, now) : null;
+}
+
+/** The structure of a session already in hand: its activities and client (one request), then their questions and options (one more). @param {Row} session @param {number} now @returns {Promise<LiveStructure>} */
+async function structureOf(session, now) {
   const ids = /** @type {string[]} */ (session.sectionIds ?? []);
   // The activities and the client side by side (one request), then every question and option of those activities (one more).
   // (The activities in groups of 20 ids to an address, Phase 9b: still one request on SharePoint, and no address grows with the session.)
@@ -61,6 +65,28 @@ export async function readLive(held, now = Date.now()) {
   } else {
     structure = { ...held, session: feed.session };
   }
+  return tallied(structure, feed);
+}
+
+/** The read's answer: the tally of `feed` over `structure`. @param {LiveStructure} structure @param {any} feed @returns {LiveRead} */
+function tallied(structure, feed) {
   const results = { ...buildResults({ session: structure.session, tracks: feed.tracks, sections: structure.sections, questions: structure.questions, options: structure.options, answers: feed.answers }), unreadable: feed.unreadable ?? [] };
   return { gone: false, structure, results: /** @type {any} */ (results), requests: feed.requests };
+}
+
+/**
+ * (Prompt 59, Phase 3) A live session opened by Results: the session, then its structure and its first feed asked for side by side, where the
+ * feed used to wait for the whole structure (one answer sooner). The session is read here in full: the row of Results' list does not carry its
+ * activities. The tally is the same arithmetic over the same rows. If the feed shows the activities changed in between, it is read the old
+ * way. Null when there is no such session.
+ * @param {string} sessionId @param {number} [now]
+ * @returns {Promise<LiveRead | null>}
+ */
+export async function openLive(sessionId, now = Date.now()) {
+  const session = /** @type {Row | null} */ (await dataService.getSession(sessionId));
+  if (!session) return null;
+  const [structure, feed] = await Promise.all([structureOf(session, now), readLiveFeed(session.id, { sectionIds: /** @type {string[]} */ (session.sectionIds ?? []), tolerant: true })]);
+  if (!feed.session) return { gone: true, requests: feed.requests };
+  if (structureChanged(structure, feed)) return readLive(structure, now);
+  return tallied({ ...structure, session: feed.session }, feed);
 }

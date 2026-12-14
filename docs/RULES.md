@@ -2104,8 +2104,8 @@ And for the parts:
   graph 3. Single-value meters, the dashboard's "Moved to confident" and its shift are graph 1, the baseline a 2 px ink line; "Not measured" is a
   grey track (graph 3 at 30%) with the word. A confidence scale is graph 1's tints. Art of Possibility's tiles run white to #0097A9 (10, 45, 65
   and 100% for its four steps) with every figure in ink (4.55:1 or better; white is under 4.5:1 on every step). Gridlines are the line. The
-  dark wall is #222222 with white words and figures, the accent for lines and dots only and the bars in the graph colours (each 3:1 or better
-  on #222222, so none needed lightening). "View as table" stays. The PDF, PowerPoint and leader report keep their own palettes
+  dark wall was #222222 with white words and figures, the accent for lines and dots only and the bars in the graph colours (since Prompt 59
+  it is the design's deep green with the question on a white card: see the rules from Prompt 59). "View as table" stays. The PDF, PowerPoint and leader report keep their own palettes
   (`results-tokens.css`, read by `lib/results/results-palette.js`, and `look-tokens.css`).
 - **The styleguide** (`dev/AdminStyleguide.svelte`) shows every palette and status token with its name, value and contrast on white with a
   pass or fail badge (a mark and a word), a chart in the three graph colours, the heat scale, and the states of a button, a chip, a tab and a card.
@@ -2407,6 +2407,36 @@ The record is [REFACTOR-58.md](REFACTOR-58.md); the decisions are in
 - **A copy writes one audit line** (action `content`). The line holds counts and a client's name, never a question or an answer.
 - **`copyActivities` stays as it is:** Setup, Go live and a new session's copy use it, and it still skips by title. Change the admin's copy
   in `copy-into.js`, not there.
+
+## Rules from Prompt 59 (Results charts and speed; keep them holding)
+
+The record is [REFACTOR-59.md](REFACTOR-59.md); the decisions are in
+[DECISIONS.md](DECISIONS.md#results-as-the-design-draws-them-and-sooner-prompt-59).
+
+- **A chart's colour is a token of `results-tokens.css`**, and the admin page's `--viz-*` (section 4 of `styles/admin/tokens.css`) must
+  resolve to the same values (`scripts/test-admin-palette.js`). In full screen the wall (`LiveDisplay.svelte`) names none of them: the
+  question is on a white card that draws in the admin page's colours. The `--wall-*` names are for what stands AROUND the card (the ground
+  `--adm-wall-ground`, the band `--adm-wall-band`, white words, lime small capitals and outlines, each 7:1 or better): never draw a chart
+  mark straight on the ground, where the dark green is under 3:1.
+- **Never tell two things apart by colour alone.** On the admin page every bar is one green: the correct answer, the top choice, a side of
+  a true-or-false, Before and After, the latest quarter each say so in words. A new chart adds its words first
+  (`results-charts-greyscale.spec.ts` looks for them).
+- **The design's chart forms belong to the admin page's card** (`.result-card--plain`, a card that is neither the wall's nor full
+  screen's). Scope a new rule of that look under it; a rule on the chart's own class reaches the wall. A bar in full screen
+  (`.bars--fit`) is the design's page 57: round, on a pale track, its value at the track's end, no gridlines and no scale.
+- **The dashboard's list (`.dash__rows`) is not `.dash__grid`**, the name of the cards' two-column layout: a list given that name is laid
+  out as one, its heads apart from its rows (`leader-dashboard.spec.ts` holds each head over its column).
+- **The Live display's admin view keeps 44 px targets and 12 px type.**
+- **A length a chart draws comes from `lib/results/chart-geometry.js`** (`barShare`, `columnShares`, `latestIndex`), from numbers the
+  models already made. It works out no figure.
+- **What Results keeps is keyed by the person's reach** (`reachKey`) and lives in the page's memory only. Do not key it by anything
+  narrower than the reach, do not store it, and keep `forgetResults()` in Lock. A session that has not ended is read again behind every
+  return; only an ended one may be shown from what is kept, and Refresh always reads everything.
+- **The dashboard's missing-summaries check never holds the figures back.**
+- **A request budget of Results only goes down.** `npm run perf:results` writes the table; `results-speed.spec.ts` pins the order of the
+  reads. The tool looks for a mark every 15 ms: do not time a journey with Playwright's own `waitFor`, which looks every half second.
+- **The role word "ta" + "ble" in `ConfidenceShift.svelte` is spelt in two parts** on purpose: whole, Tailwind adds a rule to the
+  participant page.
 
 ## Architecture (Prompt 44; keep it holding)
 

@@ -95,10 +95,59 @@
     white-space: nowrap;
   }
 
+  /* ---- Prompt 59: on the admin page (design page 50): the heads in small capitals on a pale band, a head never broken inside a word. ---- */
+  :global(.result-card--plain) .numbers {
+    font-size: var(--adm-fs-small);
+  }
+
+  :global(.result-card--plain) .numbers__grid :is(th, td) {
+    padding: 9px 8px;
+    border-bottom: 0;
+    overflow-wrap: normal;
+  }
+
+  :global(.result-card--plain) .numbers__grid thead th {
+    font-size: var(--adm-fs-head);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: var(--viz-band-shade);
+  }
+
+  /* The Live display's smallest type is 12 px. */
+  :global(.live .result-card--plain) .numbers__grid thead th {
+    font-size: var(--adm-fs-label);
+  }
+
+  :global(.result-card--plain) .numbers__grid thead th:first-child {
+    border-radius: 6px 0 0 6px;
+  }
+
+  :global(.result-card--plain) .numbers__grid thead th:last-child {
+    border-radius: 0 6px 6px 0;
+  }
+
+  :global(.result-card--plain) .numbers__grid tbody th {
+    font-weight: 500;
+  }
+
+  :global(.result-card--plain) .numbers__grid tfoot :is(th, td) {
+    border-top: 1px solid var(--viz-grid);
+  }
+
   @media (max-width: 560px) {
     .numbers__grid th,
     .numbers__grid td {
       padding: 0.4rem 0.35rem;
+    }
+
+    /* A phone has no room for whole words in five columns: they break as they did. */
+    :global(.result-card--plain) .numbers__grid :is(th, td) {
+      padding: 0.4rem 0.35rem;
+      overflow-wrap: anywhere;
+    }
+
+    :global(.result-card--plain) .numbers__grid thead th {
+      letter-spacing: 0;
     }
   }
 </style>

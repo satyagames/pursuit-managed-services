@@ -1,4 +1,4 @@
-// Phase 11a: the Deloitte palette of the Results charts. Run: node --test scripts/test-results-palette.js (also part of npm test)
+// Phase 11a, and Prompt 59 (the 11 Dec 2026 design's greens): the palette of the Results charts. Run: node --test scripts/test-results-palette.js (also part of npm test)
 //
 // Reads migration/src/styles/results-tokens.css itself (not a copy of its values) and holds every pair of the palette to the contrast it is
 // stated to have (WCAG 2.1: 4.5:1 for words, 3:1 for a mark that carries meaning, and the 2:1 light end the validator asked of a ramp), the
@@ -24,29 +24,36 @@ const colour = (name) => (name.startsWith('#') ? name : token(name));
 
 // [foreground, background, at least, what it is]. A "foreground" of white or black is words on that fill.
 const PAIRS = [
-  ['--viz-primary', '--viz-surface', 4.5, 'the blue bars on the card (5.05:1)'],
-  [WHITE, '--viz-primary', 4.5, 'white words on the blue (5.05:1)'],
-  ['--viz-primary-tint', '--viz-surface', 2, 'the tint bars on the card (about 2.4:1; each bar has its value written beside it)'],
-  ['--viz-primary-tint', '--viz-primary', 2, 'the tint against the blue (2.1:1)'],
-  [BLACK, '--viz-primary-tint', 4.5, 'black words on the tint (8.85:1)'],
-  ['--viz-correct', '--viz-surface', 4.5, 'the correct answer on the card (6.72:1)'],
-  [WHITE, '--viz-correct', 4.5, 'white words on the correct answer (6.72:1)'],
-  ['--viz-marker', '--viz-surface', 3, 'the average marker and thin lines (6.72:1)'],
-  [BLACK, '--viz-brand', 4.5, 'black words on Deloitte Green (9.23:1)'],
-  [BLACK, '--viz-secondary', 4.5, 'black words on the teal (6.0:1)'],
-  ['--viz-text', '--viz-surface', 4.5, 'the main words (21:1)'],
-  ['--viz-text-secondary', '--viz-surface', 4.5, 'the secondary words (7.38:1)'],
-  ['--viz-text-secondary', '--viz-band-shade', 4.5, 'the secondary words on a scale\'s shaded band'],
-  ['--viz-text', '--viz-band-shade', 4.5, 'the main words on a scale\'s shaded band'],
-  ['--viz-text-muted', '--viz-surface', 3, 'the muted words, at 18px or bold 14px and more only (4.44:1)'],
-  // Phase 11b: on paper (the leader report, the one-page PDF and PowerPoint) the same pairs, and these that only paper draws.
+  ['--viz-primary', '--viz-surface', 4.5, 'the dark green bars on the card'],
+  [WHITE, '--viz-primary', 4.5, 'white words on the dark green (the True side of a split bar, the deepest cell)'],
+  ['--viz-primary', '--viz-track', 3, 'a bar on its track'],
+  ['--viz-primary-tint', '--viz-surface', 2, 'the muted green (Before, an earlier quarter) on the card; each column has its value written above it'],
+  ['--viz-primary-tint', '--viz-primary', 2, 'the muted green against the dark green: told apart without hue'],
+  [BLACK, '--viz-primary-tint', 4.5, 'black words on the muted green'],
+  ['--viz-text', '--viz-off', 4.5, 'the words inside the pale side of a split bar'],
+  ['--viz-primary', '--viz-off', 3, 'the two sides of a split bar, one against the other'],
+  ['--viz-text', '--viz-wash', 4.5, 'words on the wash (a word chip, Who picked, the middle cell)'],
+  ['--viz-text-secondary', '--viz-wash', 4.5, 'the secondary words on the wash'],
+  ['--viz-note-ink', '--viz-note', 4.5, 'the amber note and the low-sample chip'],
+  ['--viz-correct', '--viz-surface', 4.5, 'the correct answer\'s words and tick on the card'],
+  [WHITE, '--viz-correct', 4.5, 'white words on the correct answer'],
+  ['--viz-marker', '--viz-surface', 3, 'the baseline tick and thin lines'],
+  ['--viz-marker', '--viz-track', 3, 'the baseline tick across a track'],
+  [BLACK, '--viz-brand', 4.5, 'black words on Deloitte Green (paper\'s accent rule)'],
+  [BLACK, '--viz-secondary', 4.5, 'black words on the second series'],
+  ['--viz-text', '--viz-surface', 4.5, 'the main words'],
+  ['--viz-text-secondary', '--viz-surface', 4.5, 'the secondary words'],
+  ['--viz-text-secondary', '--viz-band-shade', 4.5, 'the secondary words on a head band'],
+  ['--viz-text', '--viz-band-shade', 4.5, 'the main words on a head band'],
+  ['--viz-text-muted', '--viz-surface', 4.5, 'the muted words'],
+  // On paper (the leader report, the one-page PDF and PowerPoint) the same pairs, and these that only paper draws.
   ['--viz-marker', '--viz-band-shade', 3, 'the scale\'s average line across a shaded band, on paper'],
-  ['--viz-correct', '--viz-band-shade', 3, 'a tick in Dark Green beside "Correct", should it sit on a shaded band'],
-  // Prompt 39: an Art of the Possible tile on the admin page, light to deep teal, its average printed on it in the words stated beside each step.
-  ['--viz-text', '--viz-heat-1', 4.5, 'black words on the lightest teal tile'],
-  ['--viz-text', '--viz-heat-2', 4.5, 'black words on the second teal tile'],
-  ['--viz-text', '--viz-heat-3', 4.5, 'black words on the third teal tile'],
-  [WHITE, '--viz-heat-4', 4.5, 'white words on the deepest teal tile'],
+  ['--viz-correct', '--viz-band-shade', 3, 'a tick beside "Correct", should it sit on a shaded band'],
+  // A matrix cell, light to deep, its average always printed on it in the words stated beside each step.
+  ['--viz-text', '--viz-heat-1', 4.5, 'ink on the lightest cell'],
+  ['--viz-text', '--viz-heat-2', 4.5, 'ink on the second cell'],
+  ['--viz-text', '--viz-heat-3', 4.5, 'ink on the third cell'],
+  [WHITE, '--viz-heat-4', 4.5, 'white words on the deepest cell'],
 ];
 
 const RAMPS = { 3: [1, 2, 3], 4: [1, 2, 3, 4], 5: [1, 2, 3, 4, 5] };
@@ -63,10 +70,10 @@ function oklab(hex) {
 const hueOf = (hex) => { const [, a, b] = oklab(hex); return ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360; };
 
 describe('the Results palette', () => {
-  it('is the palette VJR chose, in results-tokens.css', () => {
+  it('is the palette of the 11 Dec 2026 design (Prompt 59), in results-tokens.css', () => {
     assert.deepEqual(
-      ['--viz-primary', '--viz-primary-tint', '--viz-correct', '--viz-marker', '--viz-brand', '--viz-secondary', '--viz-text', '--viz-text-secondary', '--viz-text-muted', '--viz-grid', '--viz-surface'].map(token),
-      ['#0076A8', '#6CB1D1', '#046A38', '#046A38', '#86BC25', '#0097A9', '#000000', '#53565A', '#75787B', '#D0D0CE', '#FFFFFF'],
+      ['--viz-primary', '--viz-primary-tint', '--viz-correct', '--viz-marker', '--viz-brand', '--viz-secondary', '--viz-text', '--viz-text-secondary', '--viz-text-muted', '--viz-grid', '--viz-surface', '--viz-track', '--viz-off', '--viz-wash', '--viz-note', '--viz-note-ink'].map(token),
+      ['#12613F', '#8EAE9C', '#12613F', '#192521', '#86BC25', '#8EAE9C', '#192521', '#52635C', '#52635C', '#DEE6E0', '#FFFFFF', '#F4F6F4', '#E7EEEA', '#E4F2E9', '#FFF5DC', '#754B12'],
     );
   });
 
@@ -82,41 +89,31 @@ describe('the Results palette', () => {
     assert.deepEqual(broken, []);
   });
 
-  it('never puts white words on the teal, which would fail', () => {
-    assert.ok(contrastRatio(WHITE, token('--viz-secondary')) < 4.5, 'white on the teal is 3.5:1: the table says it fails, and the charts must not use it');
+  it('never puts white words on the muted green, which would fail', () => {
+    assert.ok(contrastRatio(WHITE, token('--viz-primary-tint')) < 4.5, 'white on the muted green fails: the charts write its values outside the mark');
   });
 
-  it('has blue ramps that are one hue, darker at every step, with a light end of at least 2:1 on white', () => {
-    const lines = [];
+  it('draws a scale in one colour: every step of every ramp is the dark green, and the count is written above each column', () => {
     for (const [steps, numbers] of Object.entries(RAMPS)) {
-      const ramp = numbers.map((step) => token(`--viz-ramp-${steps}-${step}`));
-      assert.ok(contrastRatio(ramp[0], WHITE) >= 2, `the light end of the ${steps}-step ramp is ${contrastRatio(ramp[0], WHITE).toFixed(2)}:1 on white`);
-      for (let at = 1; at < ramp.length; at += 1) {
-        const gap = contrastRatio(ramp[at], ramp[at - 1]);
-        assert.ok(relativeLuminance(ramp[at]) < relativeLuminance(ramp[at - 1]), `${steps} steps: step ${at + 1} is darker than step ${at}`);
-        assert.ok(gap >= 1.3, `${steps} steps: steps ${at} and ${at + 1} are ${gap.toFixed(2)}:1 apart, under 1.3:1`);
-      }
-      const hues = ramp.map(hueOf);
-      const spread = Math.max(...hues) - Math.min(...hues);
-      assert.ok(spread <= 12, `${steps} steps: one hue (the hues spread ${spread.toFixed(1)} degrees)`);
-      lines.push(`  ${steps} steps: ${ramp.join(' ')}  light end ${contrastRatio(ramp[0], WHITE).toFixed(2)}:1, hue spread ${spread.toFixed(1)} degrees`);
-    }
-    console.log(`Results palette, the ramps:\n${lines.join('\n')}`);
-  });
-
-  it('keeps the four categorical colours apart from their neighbours: Blue, Green, Teal, Dark Green', () => {
-    const order = ['--viz-primary', '--viz-brand', '--viz-secondary', '--viz-correct'].map(token);
-    for (let at = 1; at < order.length; at += 1) {
-      const [a, b] = [oklab(order[at - 1]), oklab(order[at])];
-      const distance = 100 * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-      assert.ok(distance >= 15, `${order[at - 1]} and ${order[at]} are ${distance.toFixed(1)} apart in OKLab (x100), under 15`);
+      for (const step of numbers) assert.equal(token(`--viz-ramp-${steps}-${step}`), token('--viz-primary'), `--viz-ramp-${steps}-${step}`);
     }
   });
 
-  it('says why Deloitte Green is an accent only: it and the tint are nearly the same lightness', () => {
-    // So nothing may depend on telling them apart in greyscale: green is never a bar (the charts' own test holds that).
-    const ratio = contrastRatio(token('--viz-brand'), token('--viz-primary-tint'));
-    assert.ok(ratio < 1.1, `Deloitte Green against the tint is ${ratio.toFixed(2)}:1`);
-    assert.ok(contrastRatio(token('--viz-brand'), WHITE) < 3, 'and Deloitte Green on white is under 3:1');
+  it('has matrix cells that get darker step by step, in one hue', () => {
+    const cells = [1, 2, 3, 4].map((step) => token(`--viz-heat-${step}`));
+    for (let at = 1; at < cells.length; at += 1) assert.ok(relativeLuminance(cells[at]) < relativeLuminance(cells[at - 1]), `cell ${at + 1} is darker than cell ${at}`);
+    const hues = cells.slice(1).map(hueOf);
+    assert.ok(Math.max(...hues) - Math.min(...hues) <= 25, `one hue (${hues.map((hue) => hue.toFixed(0)).join(', ')})`);
+  });
+
+  it('tells its two series apart without hue: the muted and the dark green are 2.5:1 apart in lightness, and the pale side of a split bar 5:1 from the dark', () => {
+    // Colour is never the only cue (rule 9): Before and After also carry a legend in words and each column its value; the split bar's sides their words inside.
+    assert.ok(contrastRatio(token('--viz-primary-tint'), token('--viz-primary')) >= 2.5);
+    assert.ok(contrastRatio(token('--viz-off'), token('--viz-primary')) >= 5);
+    assert.equal(token('--viz-secondary'), token('--viz-primary-tint'), 'the second series is the muted green');
+  });
+
+  it('keeps Deloitte Green an accent only: under 3:1 on white, so never a bar and never words', () => {
+    assert.ok(contrastRatio(token('--viz-brand'), WHITE) < 3);
   });
 });

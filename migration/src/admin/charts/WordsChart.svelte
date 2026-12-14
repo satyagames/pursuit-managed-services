@@ -211,6 +211,77 @@
     font-weight: 600;
   }
 
+  /* ---- Prompt 59: on the admin page (design page 49): the words as wash chips, "Training 4", over the comments, each comment in quotation
+     marks with a line between. The wall keeps its own. ---- */
+  :global(.result-card--plain) .words {
+    flex-direction: column;
+    gap: 10px;
+    font-size: var(--adm-fs-small);
+  }
+
+  :global(.result-card--plain) .words :is(.words__side, .words__main) {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  :global(.result-card--plain) .words .words__heading {
+    margin-bottom: 6px;
+    color: var(--viz-text-secondary);
+    font-size: var(--adm-fs-label);
+    font-weight: 600;
+  }
+
+  :global(.result-card--plain) .words .words__word {
+    gap: 0.35rem;
+    min-height: 26px;
+    padding: 0 10px;
+    font-size: var(--adm-fs-label);
+    background: var(--viz-wash);
+    border-color: transparent;
+  }
+
+  :global(.result-card--plain) .words .words__word[aria-pressed='true'] {
+    color: var(--viz-surface);
+    background: var(--viz-primary);
+  }
+
+  :global(.result-card--plain) .words .words__count {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  :global(.result-card--plain) .words .words__count::before {
+    content: '· ';
+  }
+
+  :global(.result-card--plain) .words .words__all {
+    min-height: 36px;
+    font-size: var(--adm-fs-small);
+    border-color: var(--viz-grid);
+    border-radius: var(--adm-radius-sm);
+  }
+
+  :global(.result-card--plain) .words .words__comments {
+    gap: 0;
+  }
+
+  :global(.result-card--plain) .words .words__comment {
+    padding: 10px 0;
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--viz-grid);
+    border-radius: 0;
+  }
+
+  :global(.result-card--plain) .words .words__text::before {
+    content: '“';
+  }
+
+  :global(.result-card--plain) .words .words__text::after {
+    content: '”';
+  }
+
   /* Full screen: the comments take the room that is left, in columns, and what does not fit is counted, not cut. The words sit beside them on a
      screen on its side, and above them on one held upright; either way the comments' room is what the card has left, never what they would need. */
   .words--fit {
@@ -249,5 +320,14 @@
     align-content: start;
     min-height: calc(5.5rem * var(--chart-scale, 1));
     overflow: hidden;
+  }
+
+  :global(.live .result-card--plain) .words .words__word {
+    min-height: 44px;
+  }
+
+  /* 0.875em of 13 px is under the page's smallest type: these lines are the label size. */
+  :global(.result-card--plain) .words :is(.words__showing, .words__none, .words__more, .words__who) {
+    font-size: var(--adm-fs-label);
   }
 </style>

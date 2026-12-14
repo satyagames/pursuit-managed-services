@@ -41,6 +41,11 @@
 
   let card = $state<HTMLElement>();
   let numbers = $state(false);
+  /** Prompt 59 (design pages 49 and 50): on the admin page a graded card has Hide answer / Show answer; the answer starts shown, as it always was. */
+  let answerHidden = $state(false);
+  const shown = $derived(marked && !answerHidden);
+  const plain = $derived(!wall && !fit);
+  const answers = $derived(chart.graded ? ((chart.kind === 'truefalse' ? chart.sides : chart.options) ?? []).filter((each: any) => each.isCorrect).map((each: any) => each.label) : []);
   const promptId = uid('result-prompt');
   const panelId = uid('names');
 
@@ -60,7 +65,7 @@
     }
     if (chart.kind === 'matrix') return [];
     return chart.options.map((option: any) => {
-      const correct = marked && option.isCorrect;
+      const correct = shown && option.isCorrect;
       const tags = [...(correct ? [{ text: 'Correct', tick: true }] : []), ...(option.isTop ? [{ text: 'Top choice' }] : [])];
       return {
         id: option.id,
@@ -79,7 +84,7 @@
   const sides = $derived.by((): [Side, Side] | null => {
     if (chart.kind !== 'truefalse') return null;
     const [left, right] = chart.sides.map((side: any): Side => {
-      const correct = marked && side.isCorrect;
+      const correct = shown && side.isCorrect;
       return {
         id: side.id, label: side.label, percent: side.percent, fraction: Math.max(0, Math.min(1, side.share)), count: side.count, correct,
         name: `${side.label}: ${people(side.count)}, ${side.percent}%${correct ? ', the correct answer' : ''}`,
@@ -119,6 +124,7 @@
 
 <article
   class="result-card"
+  class:result-card--plain={plain}
   class:result-card--fit={fit}
   class:result-card--spill={fit && spill}
   data-kind={chart.kind}
@@ -143,23 +149,24 @@
   {/if}
   <!-- (The two buttons say what they will do, so they carry no aria-pressed: a toggle changes its words or its pressed state, never both.) -->
   <!-- (Prompt 39: an Art of the Possibility card on the admin page draws this row above its grid, Sort by beside it.) -->
-  {#snippet metaLine()}<p class="result-card__meta" data-tip-avoid>{#if chart.kind === 'matrix'}{wall ? chart.wallLine : chart.metaLine}{:else}{chart.answered} answered{marked && chart.gradedLine ? ` · ${chart.gradedLine}` : ''}{/if}</p>{/snippet}
-  {#snippet numbersTool()}<button type="button" class="result-card__tool" data-tip-avoid onclick={() => { numbers = !numbers; }}>{numbers ? 'View as chart' : VIEW_NUMBERS}</button>{/snippet}
+  {#snippet metaLine()}<p class="result-card__meta" data-tip-avoid>{#if chart.kind === 'matrix'}{wall ? chart.wallLine : chart.metaLine}{:else}{chart.answered} answered{shown && chart.gradedLine ? ` · ${chart.gradedLine}` : ''}{/if}</p>{/snippet}
+  {#snippet numbersTool()}{#if plain}<span class="result-card__switch" role="group" aria-label="Show as" data-tip-avoid><button type="button" class="result-card__seg" aria-pressed={!numbers} onclick={() => { numbers = false; }}>Chart</button><button type="button" class="result-card__seg" aria-pressed={numbers} onclick={() => { numbers = true; }}>Numbers</button></span>{:else}<button type="button" class="result-card__tool" data-tip-avoid onclick={() => { numbers = !numbers; }}>{numbers ? 'View as chart' : VIEW_NUMBERS}</button>{/if}{/snippet}
   {#if !(chart.kind === 'matrix' && !fit && !numbers)}
   <div class="result-card__bar">
-    <p class="result-card__meta" data-tip-avoid>{#if chart.kind === 'matrix'}{wall ? chart.wallLine : chart.metaLine}{:else}{chart.answered} answered{marked && chart.gradedLine ? ` · ${chart.gradedLine}` : ''}{/if}</p>
+    <p class="result-card__meta" data-tip-avoid>{#if chart.kind === 'matrix'}{wall ? chart.wallLine : chart.metaLine}{:else}{chart.answered} answered{shown && chart.gradedLine ? ` · ${chart.gradedLine}` : ''}{/if}</p>
     <div class="result-card__tools">
       {#if wall && chart.graded}
         <button type="button" class="result-card__tool" data-tip-avoid onclick={() => onToggleAnswer?.()}>{marked ? 'Hide answer' : 'Show answer'}</button>
       {/if}
       {@render numbersTool()}
+      {#if plain && chart.graded && marked}<button type="button" class="result-card__tool" data-tip-avoid onclick={() => { answerHidden = !answerHidden; }}>{shown ? 'Hide answer' : 'Show answer'}</button>{/if}
     </div>
   </div>
   {/if}
 
   <div class="result-card__body">
     {#if numbers}
-      <ChartTable {chart} {marked} />
+      <ChartTable {chart} marked={shown} />
     {:else if chart.kind === 'matrix'}
       <MatrixChart {chart} withNames={withNames && !wall} fit={wall} level={level + 1} head={fit ? undefined : metaLine} tools={fit ? undefined : numbersTool} />
     {:else if chart.kind === 'text'}
@@ -173,6 +180,7 @@
     {/if}
   </div>
 
+  {#if plain && shown && answers.length}<p class="result-card__answer" data-tip-avoid data-testid="correct-answer">Correct answer: {answers.join(', ')}</p>{/if}
   {#if chart.caption}<p class="result-card__caption" data-tip-avoid>{chart.caption}</p>{/if}
   {#if chart.removedLine}<p class="result-card__caption" data-tip-avoid>{chart.removedLine}</p>{/if}
   {#if open}
@@ -312,12 +320,12 @@
     min-height: auto;
   }
 
-  /* ---- The wall's dark data look (Prompt 34): an outlined panel on black, a 1.5 px lime hairline and a 12 px radius; the headline and the hero
-     figure side by side; small labels upper case and tracked, never under 28 px at 1080p (0.95rem at the wall's 1.9). Its colours are the wall's
-     (LiveDisplay.svelte points the --viz-* names at the admin tokens while it is full screen). */
+  /* ---- The wall's card (Prompt 34; since Prompt 59 the design's page 57): a white card with a hairline and a 16 px radius on the wall's deep
+     green; the headline and the hero figure side by side; small labels upper case and tracked, never under 28 px at 1080p (0.95rem at the
+     wall's 1.9). Its chart colours are the admin page's own (LiveDisplay.svelte names only the card's hairline and its figure). */
   .result-card--fit {
     border: 1.5px solid var(--wall-line, var(--adm-lime));
-    border-radius: 12px;
+    border-radius: 16px;
   }
 
   .result-card__top {
@@ -389,7 +397,123 @@
     font-size: max(0.875em, calc(0.95rem * var(--chart-scale, 1)));
   }
 
+  /* ---- Prompt 59: a card on the admin page as the 11 Dec 2026 design draws it (pages 49 to 56). No rule on the top edge; the headline, the
+     question and how many answered on the left, and at the right "Chart, Numbers" as one two-part switch with Hide answer beside it. ---- */
+  .result-card--plain {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px var(--adm-s4);
+    padding: 14px var(--adm-s4) var(--adm-s4);
+    border: 1px solid var(--viz-grid);
+    border-radius: var(--adm-radius);
+  }
+
+  .result-card--plain > :global(*) {
+    grid-column: 1 / -1;
+  }
+
+  .result-card--plain > :is(.result-card__headline, .result-card__prompt) {
+    grid-column: 1;
+  }
+
+  .result-card--plain .result-card__bar {
+    display: contents;
+  }
+
+  .result-card--plain .result-card__bar .result-card__meta {
+    grid-column: 1;
+  }
+
+  .result-card--plain .result-card__bar .result-card__tools {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: start;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+
+  .result-card--plain .result-card__headline {
+    font-size: var(--adm-fs-row);
+    line-height: var(--adm-lh-row);
+  }
+
+  .result-card--plain .result-card__prompt {
+    color: var(--viz-text-secondary);
+    font-size: var(--adm-fs-small);
+    font-weight: 400;
+    line-height: var(--adm-lh-small);
+  }
+
+  .result-card--plain :is(.result-card__meta, .result-card__caption) {
+    font-size: var(--adm-fs-label);
+    font-weight: 400;
+  }
+
+  .result-card--plain .result-card__body {
+    margin-top: 6px;
+  }
+
+  .result-card__answer {
+    margin: 0;
+    color: var(--viz-correct);
+    font-size: var(--adm-fs-small);
+    font-weight: 600;
+  }
+
+  .result-card__switch {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    background: var(--viz-surface);
+    border: 1px solid var(--viz-grid);
+    border-radius: 10px;
+  }
+
+  .result-card__seg,
+  .result-card--plain .result-card__tool {
+    min-height: 32px;
+    padding: 0 12px;
+    color: var(--viz-text);
+    font: inherit;
+    font-size: var(--adm-fs-small);
+    font-weight: 600;
+    background: var(--viz-surface);
+    border: 1px solid transparent;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+
+  .result-card__seg[aria-pressed='true'] {
+    background: var(--viz-wash);
+    border-color: var(--viz-primary);
+  }
+
+  .result-card--plain .result-card__tool {
+    min-height: 36px;
+    border-color: var(--viz-grid);
+    border-radius: var(--adm-radius-sm);
+    white-space: nowrap;
+  }
+
+  /* The Live display keeps its 44 px targets (D7: it is used at arm's length, beside the projector). */
+  :global(.live) .result-card--plain :is(.result-card__seg, .result-card__tool) {
+    min-height: 44px;
+  }
+
+  @media (max-width: 640px) {
+    .result-card--plain {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .result-card--plain .result-card__bar .result-card__tools {
+      grid-column: 1;
+      grid-row: auto;
+      justify-content: flex-start;
+    }
+  }
+
   @media (forced-colors: active) {
+    .result-card__seg[aria-pressed='true'] { border-color: Highlight; }
     .result-card__measure { border-bottom-color: CanvasText; }
     .result-card__hero-figure { color: CanvasText; }
   }

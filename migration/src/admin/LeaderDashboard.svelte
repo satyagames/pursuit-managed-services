@@ -19,6 +19,9 @@
   import { BASELINES } from '../lib/results/index-math.js';
   import Icon from './Icon.svelte';
   import PageHead from './ui/PageHead.svelte';
+  import ResultsHead from './ResultsHead.svelte';
+  import { barShare, columnShares, latestIndex } from '../lib/results/chart-geometry.js';
+  import { reachKey } from '../lib/admin/results-state.svelte.js';
   import { SPANS, dashboardFileName, dashboardOf, defaultFilters, emptyStateOf, filterOptions, rebuildQuestion, reportCsv, shiftWords } from '../lib/results/dashboard-model.js';
   import { METRICS } from '../lib/results/metric-words.js';
   import { readQueries, reachOf, sessionsFor } from '../lib/access/scope.js';
@@ -66,6 +69,9 @@
   let missing = $state<string[]>([]);
   let heading = $state<HTMLElement>();
   let settingsOpen = $state(false);
+  /** When the figures were last read (Prompt 60: the Results head's time, as on Sessions). */
+  let updated = $state('');
+  const stamp = () => { if (!loader.error) updated = `Updated ${new Date().toLocaleTimeString()}`; };
 
   /** A role without results.names never sees a guest's name (decision B); before there were roles, the PIN's admin does. */
   const mayName = $derived(!access || canView(access, 'results.names', {}));
@@ -95,6 +101,7 @@
   const scaleTop = $derived(Math.max(150, ...board.byClient.map((row) => Math.ceil((row.index ?? 0) / 10) * 10)));
   const tile = (id: string) => board.tiles.find((each) => each.id === id);
   const whole = (value: number | null | undefined) => (value === null || value === undefined ? '' : String(Math.round(value)));
+  const latestQuarter = $derived(latestIndex(board.trend, (row) => row.index));
   const quarterWords = (period: string) => period.replace('-', ' ');
 
   function restore(): Filters | null {
@@ -124,6 +131,7 @@
       rebuilding = '';
     }
     await loader.load();
+    checkMissing();
   }
 
   function saveView() {
@@ -172,39 +180,65 @@
   }
 
   // (A reload, after Rebuild or a change of the reporting settings, shows the loading face again: load(), not refresh().)
-  const loader = createLoader({
+  // (Prompt 59, Phase 3: the figures are drawn on the summaries and the clients. The check for ended sessions with no summary, which reads the
+  // whole list of sessions, is asked for after them and never holds them back. What was read is held for the page's life under the person's
+  // reach (lib/admin/list-cache.js through the loader's `key`): a return draws it at once and reads behind it; a write since makes it stale.)
+  type Read = { read: Awaited<ReturnType<typeof readDashboard>>; startMonth: number; minSample: number | null } | null;
+  let begun = false;
+  let checked = 0;
+  const loader = createLoader<Read>({
+    // svelte-ignore state_referenced_locally
+    key: `dashboard:${reachKey(access)}`,
+    writes: () => dataService.writesSent(),
     read: async () => {
       if (emptyStateOf({ reach, summaries: [] })?.kind === 'no-scope') return null;
       const settings = await dataService.getAppSettings().catch(() => null) as { fiscalYearStartMonth?: number | null; minSample?: number | null } | null;
       const month = Number(settings?.fiscalYearStartMonth);
-      startMonth = Number.isInteger(month) && month >= 1 && month <= 12 ? month : 6; // (ASSUMED June until the manager confirms it)
-      minSample = Number(settings?.minSample) > 0 ? Number(settings?.minSample) : null;
-      const read = await readDashboard(access, { startMonth });
-      return { read, missing: mayRebuild ? await sessionsWithout(read.summaries) : null };
+      const start = Number.isInteger(month) && month >= 1 && month <= 12 ? month : 6; // (ASSUMED June until the manager confirms it)
+      const read = await readDashboard(access, { startMonth: start });
+      return { read, startMonth: start, minSample: Number(settings?.minSample) > 0 ? Number(settings?.minSample) : null };
     },
     adopt: (data) => {
       if (!data) return;
+      startMonth = data.startMonth;
+      minSample = data.minSample;
       summaries = data.read.summaries;
       clients = data.read.clients;
-      if (data.missing) missing = data.missing;
+      if (!begun) { begun = true; const saved = restore(); filters = saved ?? defaultFilters({ startMonth }); draft = { ...filters }; if (saved) onHideNames(Boolean(saved.hideNames)); }
     },
     isEmpty: (data) => data !== null && data.read.summaries.length === 0,
     words: 'Could not load the dashboard.',
-    done: () => { const saved = restore(); filters = saved ?? defaultFilters({ startMonth }); draft = { ...filters }; if (saved) onHideNames(Boolean(saved.hideNames)); },
+    done: () => {
+      stamp();
+      if (!begun) { begun = true; const saved = restore(); filters = saved ?? defaultFilters({ startMonth }); draft = { ...filters }; if (saved) onHideNames(Boolean(saved.hideNames)); }
+      checkMissing();
+    },
   });
+  /** Refresh (the Results head): the figures read again behind those shown, then the check for sessions with no summary. */
+  function refresh() {
+    void loader.refresh().then(() => { stamp(); checkMissing(); });
+  }
+  /** The ended sessions with no summary, for those who may rebuild them: asked for once the figures are drawn, and again after a reload. */
+  function checkMissing() {
+    if (!mayRebuild) return;
+    const mine = (checked += 1);
+    void sessionsWithout(summaries).then((found) => { if (mine === checked) missing = found; }).catch(() => {});
+  }
   onMount(() => {
     void tick().then(() => focusHeading(heading));
   });
 </script>
 
-{#if settingsOpen}<ReportingSettings {access} onBack={closeSettings} onSaved={() => void loader.load()} {onToast} />{/if}
+{#if settingsOpen}<ReportingSettings {access} onBack={closeSettings} onSaved={() => void loader.load().then(checkMissing)} {onToast} />{/if}
 {#if asking}
   <ConfirmDialog title="Rebuild summaries?" lead={rebuildQuestion(missing.length)} confirmLabel="Rebuild summaries" onConfirm={() => void rebuild()} onCancel={() => { asking = false; }} />
 {/if}
+<!-- (Prompt 60, design pages 61 and 62: the head of Results over the dashboard, as over Sessions; then the view switch on its own row; then the
+     dashboard's own title, its line, and its actions at the right, Export last and primary.) -->
+<ResultsHead {updated} busy={loader.loading || Boolean(rebuilding)} onRefresh={refresh} />
 <section class="panel dash" aria-busy={loader.loading || Boolean(rebuilding)} aria-labelledby="dash-title">
-  <!-- (Design page 59: the view switch on its own row; the title, its line, and the actions, Export last and primary.) -->
   <div class="dash__views">{@render viewSwitch?.()}</div>
-  <PageHead id="dash-title" eyebrow="Session reporting" title="Leadership dashboard" focusable bind:heading
+  <PageHead id="dash-title" headClass="dash__head" title="Leadership dashboard" focusable bind:heading
     description="Based on summaries from ended sessions. Saved views last only while this page is open.">
     {#snippet actions()}
     <div class="dash__actions">
@@ -219,13 +253,8 @@
   <AsyncPanel {loader}>
   {#snippet skeleton()}<p role="status">Loading the dashboard...</p>{/snippet}
   {#snippet content()}
-    {#if mayRebuild && missing.length}
-      <div class="dash__rebuild" role="status" data-testid="dash-rebuild">
-        <p><strong>{missing.length} ended {missing.length === 1 ? 'session is' : 'sessions are'} missing {missing.length === 1 ? 'its summary' : 'summaries'}</strong><span>{missing.length === 1 ? 'It is' : 'They are'} not included in this dashboard yet.</span></p>
-        <button class="btn btn--small" type="button" aria-haspopup="dialog" onclick={() => { asking = true; }} disabled={Boolean(rebuilding)}>{rebuilding || 'Rebuild summaries'}</button>
-      </div>
-    {/if}
     {#if empty}
+      {@render rebuildNotice()}
       <div class="dash__empty" role="status"><h3>{empty.title}</h3><p>{empty.line}</p></div>
     {:else}
 
@@ -289,6 +318,8 @@
       <div class="dash__apply"><span class="muted">Guest aliases apply to the dashboard and its export.{dirty ? ' These choices are not applied yet.' : ''}</span><button class="btn btn--small btn--primary" type="submit" disabled={!dirty}>Apply filters</button></div>
     </form>
     </details>
+    <!-- (Design page 62: the notice of sessions with no summary under the filters, over the snapshot.) -->
+    {@render rebuildNotice()}
 
     <!-- (Design page 59: the period's eyebrow over the headline, in the green wash. The sentence is lib/results/dashboard-model.js's.) -->
     <div class="dash__snapshot"><p class="page-eyebrow">{board.window.words} snapshot</p>
@@ -297,9 +328,10 @@
     {#if !board.empty}
       <ul class="adm-card dash__tiles dash__tiles--strip" aria-label="Key figures">
         {#each board.tiles as each (each.id)}
-          <li class="dash__tile">
+          <li class="dash__tile" data-tile={each.id}>
             <span class="dash__tile-name">{METRICS[each.id].label}<MetricInfo id={each.id} /></span>
             <span class="dash__tile-value" class:dash__tile-value--none={'value' in each && each.value === null}>{each.text}</span>
+            {#if each.caption}<span class="dash__tile-caption">{each.caption}</span>{/if}
             {#if each.low}<span class="chip chip--warn">Low sample (n = {each.n})</span>{/if}
           </li>
         {/each}
@@ -317,8 +349,8 @@
               <li class="dash__bar-row">
                 <span class="dash__bar-label">{row.name}</span>
                 <span class="dash__bar-track" class:dash__bar-track--none={row.index === null} aria-hidden="true">
-                  <span class="dash__bar" style:width="{Math.min(100, ((row.index ?? 0) / scaleTop) * 100)}%"></span>
-                  <span class="dash__bar-line" style:left="{(100 / scaleTop) * 100}%"></span>
+                  <span class="dash__bar" style:width="{barShare(row.index, scaleTop)}%"></span>
+                  <span class="dash__bar-line" style:left="{barShare(100, scaleTop)}%"></span>
                 </span>
                 <span class="dash__bar-value">{row.index === null ? 'Not measured' : whole(row.index)}{row.low ? ' (low sample)' : ''}</span>
                 <span class="dash__shift" data-testid="client-shift">
@@ -333,15 +365,14 @@
 
         <section class="card dash__card" aria-labelledby="dash-trend">
           <h3 id="dash-trend">{METRICS.trend.label}<MetricInfo id="trend" /></h3>
-          <ul class="dash__bars">
-            {#each board.trend as row (row.period)}
-              <li class="dash__bar-row">
+          <!-- (Prompt 59, design page 61: upright columns, the figure above each and the quarter below; earlier quarters in the muted green
+               and the latest in the dark, which also says "latest" to a screen reader. The tick is the baseline of 100.) -->
+          <ul class="dash__cols" data-testid="dash-trend">
+            {#each board.trend as row, at (row.period)}
+              <li class="dash__col">
+                <span class="dash__bar-value">{row.index === null ? 'No sessions' : whole(row.index)}{row.low ? ' (low sample)' : ''}{#if at === latestQuarter}<span class="dash__sr"> (latest)</span>{/if}</span>
+                <span class="dash__plot" aria-hidden="true"><span class="dash__column" class:dash__column--latest={at === latestQuarter} style:height="{barShare(row.index, 150)}%"></span><span class="dash__plot-line" style:bottom="{barShare(100, 150)}%"></span></span>
                 <span class="dash__bar-label">{quarterWords(row.period)}</span>
-                <span class="dash__bar-track" aria-hidden="true">
-                  <span class="dash__bar" style:width="{Math.min(100, ((row.index ?? 0) / 150) * 100)}%"></span>
-                  <span class="dash__bar-line" style:left="{(100 / 150) * 100}%"></span>
-                </span>
-                <span class="dash__bar-value">{row.index === null ? 'No sessions' : whole(row.index)}{row.low ? ' (low sample)' : ''}</span>
               </li>
             {/each}
           </ul>
@@ -401,7 +432,8 @@
           {:else}
             <ul class="dash__list">
               {#each board.priority as row (row.label)}
-                <li><strong>{row.label}</strong>: first for {whole(row.share)}% here, {whole(row.baseShare)}% in the baseline. Index {row.index === null ? 'none' : whole(row.index)}{row.low ? ' (low sample)' : ''}</li>
+                <li><span><strong>{row.label}</strong>: first for {whole(row.share)}% here, {whole(row.baseShare)}% in the baseline. Index {row.index === null ? 'none' : whole(row.index)}{row.low ? ' (low sample)' : ''}</span>
+                  <span class="dash__bar-track" aria-hidden="true"><span class="dash__bar" style:width="{barShare(row.share, 100)}%"></span><span class="dash__bar-line" style:left="{barShare(row.baseShare, 100)}%"></span></span></li>
               {/each}
             </ul>
           {/if}
@@ -411,18 +443,22 @@
           <h3 id="dash-steps">{METRICS.distribution.label}<MetricInfo id="distribution" /></h3>
           {#if !board.distribution}<p class="muted">The confidence check was not asked in these sessions.</p>
           {:else}
-            {#each [['Before', board.distribution.before, board.distribution.beforeCount], ['After', board.distribution.after, board.distribution.afterCount]] as [side, steps, count] (side)}
-              <p class="dash__steps-name">{side} ({count} answers)</p>
-              <ul class="dash__bars">
-                {#each steps as value, at (at)}
-                  <li class="dash__bar-row">
-                    <span class="dash__bar-label">Step {at + 1}</span>
-                    <span class="dash__bar-track" aria-hidden="true"><span class="dash__bar dash__bar--{side === 'After' ? 'after' : 'before'}" style:width="{value}%"></span></span>
-                    <span class="dash__bar-value">{whole(value)}%</span>
-                  </li>
-                {/each}
-              </ul>
-            {/each}
+            <!-- (Prompt 59, design page 61: paired upright columns for each step, Before muted and After dark, each with its share above it
+                 and the legend in words; a screen reader hears "Before" and "After" with each figure.) -->
+            {@const steps = board.distribution}
+            {@const peak = Math.max(1, ...steps.before, ...steps.after)}
+            <p class="dash__legend"><span class="dash__key dash__key--before">Before ({steps.beforeCount} answers)</span><span class="dash__key">After ({steps.afterCount} answers)</span></p>
+            <ul class="dash__cols" data-testid="dash-steps">
+              {#each steps.before as value, at (at)}
+                <li class="dash__col">
+                  <span class="dash__twin">
+                    <span class="dash__col"><span class="dash__bar-value"><span class="dash__sr">Before </span>{whole(value)}%</span><span class="dash__plot" aria-hidden="true"><span class="dash__column dash__bar--before" style:height="{columnShares([value], peak)[0]}%"></span></span></span>
+                    <span class="dash__col"><span class="dash__bar-value"><span class="dash__sr">After </span>{whole(steps.after[at])}%</span><span class="dash__plot" aria-hidden="true"><span class="dash__column dash__column--latest dash__bar--after" style:height="{columnShares([steps.after[at]], peak)[0]}%"></span></span></span>
+                  </span>
+                  <span class="dash__bar-label">Step {at + 1}</span>
+                </li>
+              {/each}
+            </ul>
           {/if}
         </section>
       </div>
@@ -440,7 +476,7 @@
             {/each}
           </ul>
           <div class="dash__table">
-            <table class="dash__grid">
+            <table class="dash__rows">
               <caption class="dash__sr">Art of the Possible by client</caption>
               <thead><tr><th scope="col">Client</th><th scope="col">Top sub-process</th><th scope="col">People in High band<MetricInfo id="aop-people-high" /></th><th scope="col">Share<MetricInfo id="aop-share" /></th><th scope="col">Index<MetricInfo id="aop-index" /></th></tr></thead>
               <tbody>
@@ -463,7 +499,7 @@
         {#if board.themes.length === 0}<p class="muted">No Survey feedback was written in these sessions.</p>
         {:else}
           <p class="muted">Frequently used words in survey comments.</p>
-          <ul class="dash__themes">{#each board.themes as theme (theme.word)}<li>{theme.word} <span class="muted">({theme.count})</span></li>{/each}</ul>
+          <ul class="dash__themes">{#each board.themes as theme (theme.word)}<li><span>{theme.word} <span class="muted">({theme.count})</span></span><span class="dash__bar-track" aria-hidden="true"><span class="dash__bar" style:width="{barShare(theme.count, board.themes[0].count)}%"></span></span></li>{/each}</ul>
         {/if}
       </section>
       <!-- (Design page 59: the comments are a card of their own; three first, the rest of what was read on "View more comments".) -->
@@ -493,7 +529,27 @@
   </AsyncPanel>
 </section>
 
+{#snippet rebuildNotice()}
+  {#if mayRebuild && missing.length}
+    <div class="dash__rebuild" role="status" data-testid="dash-rebuild">
+      <p><strong>{missing.length} ended {missing.length === 1 ? 'session is' : 'sessions are'} missing {missing.length === 1 ? 'its summary' : 'summaries'}</strong><span>{missing.length === 1 ? 'It is' : 'They are'} not included in this dashboard yet.</span></p>
+      <button class="btn btn--small" type="button" aria-haspopup="dialog" onclick={() => { asking = true; }} disabled={Boolean(rebuilding)}>{rebuilding || 'Rebuild summaries'}</button>
+    </div>
+  {/if}
+{/snippet}
+
 <style>
+  /* (Design pages 61 and 62: the dashboard's title is a section's, under the page's own "Results".) */
+  :global(.panel__head.dash__head h2) {
+    font-size: var(--adm-fs-title);
+    line-height: var(--adm-lh-title);
+  }
+
+  /* (Its line of words on one line, as drawn.) */
+  :global(.shell__body .panel__head.dash__head > div:first-child > p.page-desc) {
+    max-width: none;
+  }
+
   .dash__actions {
     display: flex;
     flex-wrap: wrap;
@@ -502,7 +558,7 @@
 
   .dash__views {
     display: flex;
-    margin-bottom: var(--adm-s4);
+    margin-bottom: var(--adm-s5);
   }
 
   /* (Design page 59) The filters' row: a Filters button, what is applied now as a line with rules between, and the Names hidden chip. */
@@ -717,9 +773,44 @@
     overflow-x: auto;
   }
 
-  .dash__grid {
+  /* The Art of the Possible list by client (design page 61): a washed band of heads, then one line a client, each cell under its head. (It had
+     the name of the cards' two-column layout below, and was laid out as one: the heads at the left, the rows adrift.) */
+  .dash__rows {
     width: 100%;
     border-collapse: collapse;
+    font-size: var(--adm-fs-body);
+  }
+
+  .dash__rows :is(th, td) {
+    padding: var(--adm-s3);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  .dash__rows thead th {
+    color: var(--adm-muted);
+    font-size: var(--adm-fs-small);
+    font-weight: var(--fw-semibold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: var(--adm-wash);
+  }
+
+  .dash__rows thead th:first-child { border-radius: var(--adm-radius-sm) 0 0 var(--adm-radius-sm); }
+  .dash__rows thead th:last-child { border-radius: 0 var(--adm-radius-sm) var(--adm-radius-sm) 0; }
+
+  .dash__rows tbody tr + tr :is(th, td) {
+    border-top: 1px solid var(--adm-line);
+  }
+
+  .dash__rows td {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* (The low-sample note stands clear of the client's name.) */
+  .dash__rows tbody th .muted {
+    margin-inline-start: var(--adm-s2);
+    font-weight: var(--fw-regular, 400);
   }
 
   .dash__tiles {
@@ -759,6 +850,16 @@
 
   /* Prompt 39: "Not measured" or "None yet" where a figure would be: muted words at the running size, so they do not shout (16 px, not the brief's
      14: CLAUDE.md rule 9). */
+  /* (Design pages 61 and 64) Under each figure, what it is made of. The shift in the primary, as on Sessions' strip. */
+  .dash__tile-caption {
+    color: var(--adm-ink-2);
+    font-size: var(--adm-fs-label);
+  }
+
+  .dash__tile[data-tile='confidence-shift'] .dash__tile-value:not(.dash__tile-value--none) {
+    color: var(--adm-primary);
+  }
+
   .dash__tile-value--none {
     align-self: end;
     color: var(--adm-ink-2);
@@ -782,18 +883,7 @@
 
   /* On a laptop (Prompt 32): the shift charts, one under the other, and the By client rows beside them. */
   @media (min-width: 1100px) {
-    .dash__pair {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: var(--adm-gutter);
-      align-items: start;
-    }
-
-    .dash__pair > .dash__charts {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0;
-      margin-bottom: 0;
-    }
+    /* (Prompt 59, design page 61: the index card and Trend by quarter side by side; By client under them, the whole width.) */
   }
 
   .dash__card {
@@ -831,19 +921,108 @@
     min-height: 2.25rem;
   }
 
+  /* Prompt 59 (design page 61): an 8 px bar with round ends, the one dark green, on a pale track; the baseline is a tick of ink taller than
+     the bar. "Not measured" is a grey track with the word beside it. */
   .dash__bar-track {
     position: relative;
-    height: 1.1rem;
-    background: var(--viz-grid);
-    border-radius: 3px;
+    height: 8px;
+    background: var(--viz-track);
+    border-radius: 999px;
   }
 
-  /* Prompt 41: one colour, graph 1, 45% to full; "Not measured" is a grey track (graph 3 at 30%) with the word beside it. */
   .dash__bar {
     position: absolute;
     inset: 0 auto 0 0;
-    background: var(--viz-bar, var(--viz-primary));
-    border-radius: 3px;
+    background: var(--viz-primary);
+    border-radius: 999px;
+  }
+
+  /* Upright columns: the figure above, the column in a plot of one height, the label below. */
+  .dash__cols {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: var(--adm-s2);
+    margin: var(--adm-s3) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .dash__col {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    font-size: var(--adm-fs-label);
+    text-align: center;
+  }
+
+  .dash__plot {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+    height: 6rem;
+  }
+
+  .dash__column {
+    width: min(100%, 54px);
+    min-height: 2px;
+    background: var(--viz-primary-tint);
+    border-radius: 3px 3px 0 0;
+  }
+
+  .dash__column--latest {
+    background: var(--viz-primary);
+  }
+
+  .dash__plot-line {
+    position: absolute;
+    right: 20%;
+    left: 20%;
+    height: 2px;
+    background: var(--viz-marker);
+  }
+
+  .dash__twin {
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .dash__twin .dash__column {
+    width: min(100%, 22px);
+  }
+
+  .dash__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--adm-s2) var(--adm-s4);
+    margin: 0;
+    font-size: var(--adm-fs-label);
+    font-weight: 600;
+  }
+
+  .dash__key {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dash__key::before {
+    width: 10px;
+    height: 10px;
+    background: var(--viz-primary);
+    border-radius: 2px;
+    content: '';
+  }
+
+  .dash__key--before::before {
+    background: var(--viz-primary-tint);
   }
 
   .dash__bar-track--none {
@@ -856,8 +1035,8 @@
 
   .dash__bar-line {
     position: absolute;
-    top: -0.3rem;
-    bottom: -0.3rem;
+    top: -4px;
+    bottom: -4px;
     width: 2px;
     background: var(--viz-marker);
   }
@@ -923,21 +1102,33 @@
   }
 
   .dash__list li,
+  .dash__themes li {
+    display: grid;
+    gap: 4px;
+    margin: 0 0 var(--adm-s3);
+  }
+
+  /* (Prompt 59, design page 61: each comment a block with a line between.) */
   .dash__quotes li {
-    margin: 0.35rem 0;
+    padding: var(--adm-s3) 0;
+    border-top: 1px solid var(--adm-line-soft);
+  }
+
+  .dash__quotes li > .muted {
+    display: block;
+    margin-top: 2px;
+    font-size: var(--adm-fs-label);
   }
 
   .dash__themes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    margin-bottom: 0.75rem;
     font-weight: 600;
   }
 
-  .dash__steps-name {
-    margin: 0.5rem 0 0.25rem;
-    font-weight: 600;
+  /* (Prompt 60, design page 61: a theme is one row, its word and count at the left of its bar.) */
+  .dash__themes li {
+    grid-template-columns: minmax(6rem, 10rem) 1fr;
+    align-items: center;
+    column-gap: 0.75rem;
   }
 
 </style>

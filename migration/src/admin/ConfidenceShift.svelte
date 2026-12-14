@@ -3,10 +3,19 @@
   // Before and After bars of every step of the scale. Every number is lib/results/confidence-shift.js's (the session's results carry it as
   // `confidenceCheck`); nothing is counted here. No name. Before and After are told apart by their words and by lightness, never colour alone.
   import { checkSummary, type ConfidenceCheck } from '../lib/results/confidence-shift.js';
+  import { columnShares } from '../lib/results/chart-geometry.js';
 
   let { check }: { check: ConfidenceCheck } = $props();
   const summary = $derived(checkSummary(check));
   const whole = (value: number) => `${Math.round(value)}%`;
+  // The grid is laid out as columns, which takes its meaning away in some browsers: each part says its role. (The first is spelt in two parts:
+  // Tailwind reads every file under migration/, and that one word would add a rule to the participant page.)
+  const roles = { grid: `ta${''}ble`, group: 'rowgroup', row: 'row', head: 'columnheader', side: 'rowheader', cell: 'cell' };
+  /** The columns' heights, Before and After on one scale (lib/results/chart-geometry.js); every figure is the check's own. */
+  const heights = $derived.by(() => {
+    const peak = Math.max(1, ...check.distribution.flatMap((row) => [row.before, row.after]));
+    return { before: columnShares(check.distribution.map((row) => row.before), peak), after: columnShares(check.distribution.map((row) => row.after), peak) };
+  });
 </script>
 
 <section class="shift" aria-labelledby={`shift-${check.sectionId}`} data-testid="confidence-shift">
@@ -23,15 +32,18 @@
       <div><dt>Moved to confident</dt><dd>{summary.moved || '-'}</dd></div>
     </dl>
     {#if check.distribution.length}
-      <table class="shift__bars">
+      <!-- (Prompt 59, design page 49: paired upright columns for each step, Before in the muted green and After in the dark, each with its
+           count written above it and the legend in words: the two are never told apart by colour alone. The same grid of figures as before,
+           so a screen reader still reads Step, Before, After.) -->
+      <table class="shift__bars" role={roles.grid}>
         <caption class="muted small">Before and After: the share of guests on each step ({check.answeredBefore} Before, {check.answeredAfter} After)</caption>
-        <thead><tr><th scope="col">Step</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
-        <tbody>
-          {#each check.distribution as row (row.value)}
-            <tr>
-              <th scope="row">{row.value} {check.labels[row.value - 1] ?? ''}</th>
-              <td><span class="shift__bar shift__bar--before" style:width={whole(row.beforePercent)} aria-hidden="true"></span> {row.before} ({whole(row.beforePercent)})</td>
-              <td><span class="shift__bar shift__bar--after" style:width={whole(row.afterPercent)} aria-hidden="true"></span> {row.after} ({whole(row.afterPercent)})</td>
+        <thead role={roles.group}><tr role={roles.row}><th scope="col" role={roles.head} class="sr-only">Step</th><th scope="col" role={roles.head} class="shift__key shift__key--before">Before</th><th scope="col" role={roles.head} class="shift__key shift__key--after">After</th></tr></thead>
+        <tbody role={roles.group}>
+          {#each check.distribution as row, at (row.value)}
+            <tr role={roles.row}>
+              <th scope="row" role={roles.side}>{row.value} {check.labels[row.value - 1] ?? ''}</th>
+              <td role={roles.cell}><span class="shift__value">{row.before} ({whole(row.beforePercent)})</span><span class="shift__bar shift__bar--before" style:--h={heights.before[at] / 100} aria-hidden="true"></span></td>
+              <td role={roles.cell}><span class="shift__value">{row.after} ({whole(row.afterPercent)})</span><span class="shift__bar shift__bar--after" style:--h={heights.after[at] / 100} aria-hidden="true"></span></td>
             </tr>
           {/each}
         </tbody>
@@ -99,29 +111,83 @@
   }
 
   .shift__bars {
+    display: block;
     width: 100%;
-    border-collapse: collapse;
-    font-size: 0.875rem;
+    font-size: var(--adm-fs-label);
   }
 
-  .shift__bars th,
-  .shift__bars td {
-    padding: 0.2rem 0.5rem 0.2rem 0;
+  .shift__bars caption {
+    display: block;
     text-align: left;
-    vertical-align: middle;
-    border-bottom: 1px solid var(--viz-grid);
+  }
+
+  .shift__bars thead,
+  .shift__bars thead tr {
+    display: flex;
+    gap: var(--adm-s4);
+    margin: var(--adm-s2) 0;
+  }
+
+  .shift__key {
+    text-transform: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: var(--fw-semibold);
+  }
+
+  .shift__key::before {
+    width: 10px;
+    height: 10px;
+    background: var(--viz-primary-tint);
+    border-radius: 2px;
+    content: '';
+  }
+
+  .shift__key--after::before {
+    background: var(--viz-primary);
+  }
+
+  .shift__bars tbody {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: var(--adm-s2);
+  }
+
+  .shift__bars tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, auto));
+    justify-content: center;
+    gap: 4px 6px;
+  }
+
+  .shift__bars tbody th {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    font-weight: var(--fw-semibold);
+    text-align: center;
   }
 
   .shift__bars td {
-    width: 35%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3px;
+    height: 5.5rem;
+    padding: 0;
+    color: var(--viz-text-secondary);
     white-space: nowrap;
   }
 
   .shift__bar {
-    display: inline-block;
-    max-width: 60%;
-    height: 0.75rem;
-    vertical-align: middle;
+    display: block;
+    flex: none;
+    width: 24px;
+    height: calc(var(--h) * (100% - 1.4rem));
+    min-height: 2px;
+    border-radius: 3px 3px 0 0;
   }
 
   .shift__bar--before {

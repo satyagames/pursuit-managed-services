@@ -7,6 +7,7 @@
   import { APP_NAME, APP_SHORT_NAME } from './lib/common/app-name.js';
   import { deployment } from './lib/settings/start.js';
   import { mayLeave } from './lib/admin/unsaved.js';
+  import { forgetResults } from './lib/admin/results-state.svelte.js';
   import { ADMIN_TABS, tabsShown } from './lib/admin/tabs.js';
   import { PRINT_HASH, hashOfTab, liveHash, liveOfHash, openingScreen, tabKeyTarget, tabOfHash } from './lib/admin/router.js';
   import { LIVE, redirectHash, tabAddress } from './lib/admin/workspace.js';
@@ -230,6 +231,7 @@
     // A screen with unsaved changes (Brand Studio) asks first.
     if (!(await mayLeave())) return;
     guardWith(null);
+    forgetResults(); // (Prompt 59) nothing Results read is kept past Lock
     admin = null;
     printing = false;
     liveDisplay = null;

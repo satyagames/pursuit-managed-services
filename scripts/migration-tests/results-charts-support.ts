@@ -42,10 +42,10 @@ export async function walkTheWall(page: Page, label: string) {
       await expect(card.getByRole('button', { name: 'Hide answer' })).toBeVisible();
       await look(`${where}, the answer shown`);
     }
-    await card.getByRole('button', { name: 'View as table' }).click();
+    await card.getByRole('button', { name: /^(View as table|Numbers)$/ }).click(); // (Prompt 59: "Chart, Numbers" on the admin page)
     await expect(card.locator('table')).toBeVisible();
     await look(`${where}, its numbers`);
-    await card.getByRole('button', { name: 'View as chart' }).click();
+    await card.getByRole('button', { name: /^(View as chart|Chart)$/ }).click();
   }
 
   const live = page.locator('section.live');
@@ -150,13 +150,16 @@ export const chartProblems = (page: Page) => page.evaluate((selector) => {
         const step = column.getBoundingClientRect();
         const fill = column.querySelector('.scale__fill')!.getBoundingClientRect();
         const count = column.querySelector('.scale__count')!.getBoundingClientRect();
-        const expected = Math.min(step.width, Math.max(24 * size, Math.min(0.4 * step.width, 72 * size)));
+        // (Prompt 59) On the admin page a column is the design's 47 px, or its step if that is narrower; the wall's rule is as it was.
+        const expected = card.classList.contains('result-card--plain') ? Math.min(step.width, 47) : Math.min(step.width, Math.max(24 * size, Math.min(0.4 * step.width, 72 * size)));
         if (Math.abs(fill.width - expected) > 1) problems.push(`${id}: step ${index + 1}'s column is ${fill.width.toFixed(1)}px wide in a step ${step.width.toFixed(1)}px wide (it should be ${expected.toFixed(1)}px)`);
         if (!near(count.left + count.width / 2, fill.left + fill.width / 2, 1) || count.bottom > fill.top + 1) problems.push(`${id}: step ${index + 1}'s count is not above its column`);
       });
     }
     for (const split of card.querySelectorAll<HTMLElement>('.split')) {
-      const bar = split.querySelector('.split__bar')!.getBoundingClientRect();
+      // (Prompt 59) On the admin page the two sides are the bar itself: they are at the ends of the chart.
+      const drawn = split.querySelector('.split__bar')!.getBoundingClientRect();
+      const bar = drawn.width ? drawn : split.getBoundingClientRect();
       const [left, right] = [...split.querySelectorAll('.split__side')].map((element) => element.getBoundingClientRect());
       if (!near(left.left, bar.left, 2) || !near(right.right, bar.right, 2)) problems.push(`${id}: True and False are not at the ends of their bar`);
     }
@@ -338,3 +341,7 @@ export const emptyRoom = (page: Page, { plot = false } = {}) => page.evaluate((w
   }
   return found;
 }, plot);
+
+/** (Prompt 59) The control that opens a card's numbers, and the one that brings its chart back: "View as table" and "View as chart" on the wall, the "Chart, Numbers" switch's part that is not pressed on the admin page. */
+export const toNumbers = (root: Page | Locator) => root.getByRole('button', { name: 'View as table' }).or(root.locator('.result-card__seg[aria-pressed="false"]', { hasText: 'Numbers' }));
+export const toChart = (root: Page | Locator) => root.getByRole('button', { name: 'View as chart' }).or(root.locator('.result-card__seg[aria-pressed="false"]', { hasText: 'Chart' }));

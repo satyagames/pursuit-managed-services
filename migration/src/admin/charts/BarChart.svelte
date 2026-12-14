@@ -298,6 +298,29 @@
     flex: 1 0 auto;
   }
 
+  /* (Prompt 59, design page 57) In full screen the bars are the design's: each on a pale track with round ends, the one dark green, its value at
+     the track's right end; no gridlines and no scale under them (every bar has its value written). */
+  .bars--fit :is(.bars__grid, .bars__axis) {
+    display: none;
+  }
+
+  .bars--fit .bars__track {
+    margin-right: var(--value-room);
+    padding-right: 0;
+    background: var(--viz-track);
+    border-radius: 999px;
+  }
+
+  .bars--fit .bars__track .bars__bar {
+    background: var(--viz-primary);
+    border-radius: 999px;
+  }
+
+  .bars.bars--fit .bars__track .bars__value {
+    left: calc(100% + 0.6em);
+    transition: none;
+  }
+
   .bars__value {
     position: absolute;
     top: 50%;
@@ -374,6 +397,59 @@
     transition: none;
   }
 
+  /* ---- Prompt 59: a card on the admin page as the 11 Dec 2026 design draws it (page 49): a 10 px bar with round ends on a pale track the
+     whole width of its column, no scale and no gridlines, the value at the right. Every bar is the one dark green: the top choice and the
+     correct answer are said in words beside the label (and the tick), never by the bar's colour. (In full screen the bar is the design's too: `.bars--fit`, above.) ---- */
+  :global(.result-card--plain) .bars--cols {
+    --bars-columns: minmax(0, 24%) minmax(0, 1fr) 76px;
+    --bar-thickness: 10px;
+    --mark-target: 32px; /* the design's rows are 27 px apart; a row is a button, and the admin page's smallest target is 32 px (D7) */
+    font-size: var(--adm-fs-small);
+  }
+
+  :global(.result-card--plain) .bars--cols.bars--ranked {
+    --bars-columns: 1.6rem minmax(0, 24%) minmax(0, 1fr) 76px;
+  }
+
+  :global(.result-card--plain) .bars--cols :is(.bars__grid, .bars__axis) {
+    display: none;
+  }
+
+  :global(.result-card--plain) .bars--cols .bars__rows {
+    gap: 0;
+  }
+
+  :global(.result-card--plain) .bars--cols .bars__row {
+    padding: 0;
+  }
+
+  :global(.result-card--plain) .bars--cols .bars__label {
+    font-weight: 500;
+  }
+
+  :global(.result-card--plain) .bars--cols .bars__label .bars__text {
+    flex: 0 1 auto;
+  }
+
+  :global(.result-card--plain) .bars--cols .bars__tag {
+    font-size: var(--adm-fs-label);
+  }
+
+  :global(.result-card--plain) .bars--cols .bars__track {
+    background: var(--viz-track);
+    border-radius: 999px;
+  }
+
+  :global(.result-card--plain) .bars--cols .bars__track .bars__bar {
+    background: var(--viz-primary);
+    border-radius: 999px;
+  }
+
+  :global(.result-card--plain) .bars--cols .bars__row > .bars__value {
+    justify-self: start;
+    text-align: left;
+  }
+
   /* A phone: the label above its bar, so the bar has the card's whole width (beside it, a 100% bar would be a few dozen pixels). Every bar still
      starts at the same left edge and has its value written at its end; the shared gridlines and the scale are left out, because they would run
      through the labels. */
@@ -426,5 +502,10 @@
     .bars__value {
       transition: none;
     }
+  }
+
+  /* The Live display keeps its 44 px rows (D7). */
+  :global(.live .result-card--plain) .bars--cols {
+    --mark-target: 44px;
   }
 </style>

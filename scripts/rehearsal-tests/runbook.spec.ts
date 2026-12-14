@@ -718,10 +718,10 @@ test('the runbook\'s note for the PCOE site (Phase 11a): the pages replaced, Set
   await expect(panel.getByRole('heading')).toHaveText(/^Who picked: .+ \(1 person\)$/);
   await expect(panel.locator('.names__name')).toHaveText(['Mike A']);
   await shoot(page, `pcoe-11a-${browserName}-note4-names`);
-  await card.getByRole('button', { name: 'View as table' }).click();
+  await card.getByRole('button', { name: 'Numbers', exact: true }).click(); // (Prompt 59: the card's "Chart, Numbers" switch)
   const label = pack.options.find((option) => option.id === picked[0])!.label;
   await expect(card.locator('tbody tr').filter({ hasText: label })).toContainText(/1\s*100%/);
-  await card.getByRole('button', { name: 'View as chart' }).click();
+  await card.getByRole('button', { name: 'Chart', exact: true }).click();
 
   // 5. Full screen: every question, no name anywhere, and a quiz question's answer marked only after Show answer. Then the page "Open in a new tab" opens.
   await page.getByRole('button', { name: 'Full screen' }).click();

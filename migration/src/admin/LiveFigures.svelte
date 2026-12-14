@@ -1,41 +1,45 @@
 <script lang="ts">
-  // The wall's three figures (Prompt 56, Phase 5; design page 55): Guests, Finished every activity and Confidence shift, on the line of the
-  // question's place, at its right. The design draws them as a band of their own across the wall; here they take no room of their own, so
-  // the question's card keeps the size the room reads (the wall's type sizes and its fit are pinned by live-display.spec.ts). The figures
-  // are Results' own lead figures (lib/admin/admin-results.js's leadFigures): counts and percentages, never a name.
+  // The wall's three figures (Prompt 56, Phase 5; design page 57): Guests, Finished every activity and Confidence shift. Prompt 60, at the
+  // owner's word: a band of their own under the wall's heading, in the band's lighter green (the primary's wash in Light), each figure under
+  // its label, sized for the room. The figures are Results' own lead figures (lib/admin/admin-results.js's leadFigures): counts and
+  // percentages, never a name. The question's card keeps what is left, and still fits whole (live-display.spec.ts holds both).
   let { figures }: { figures: { key: string; figure: string; label: string }[] } = $props();
 </script>
 
-<span class="live__figures" data-testid="wall-figures">
+<p class="live__figures" data-testid="wall-figures">
   {#each figures as each (each.key)}<span class="live__figure" data-wall-figure={each.key}>{each.label} <strong>{each.figure}</strong></span>{/each}
-</span>
+</p>
 
 <style>
-  /* (It never makes the line wrap: it takes what room is left and is cut short with an ellipsis before it would.) */
   .live__figures {
-    flex: 1 1 0;
-    min-width: 0;
-    overflow: hidden;
-    font-weight: 400;
-    letter-spacing: 0;
-    text-align: end;
-    text-overflow: ellipsis;
-    text-transform: none;
-    white-space: nowrap;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: calc(1rem * var(--chart-scale, 1));
+    flex: 0 0 auto;
+    margin: 0;
+    padding: calc(0.25rem * var(--chart-scale, 1)) calc(1.25rem * var(--chart-scale, 1));
+    color: var(--wall-ink);
+    background: var(--wall-band);
+    border-radius: 12px;
+    font-size: calc(0.75rem * var(--chart-scale, 1));
+    font-weight: 600;
+    line-height: 1.15;
   }
 
-  .live__figure + .live__figure::before {
-    content: '·';
-    margin-inline: 0.6em;
+  .live__figure {
+    min-width: 0;
   }
 
   .live__figure strong {
-    color: var(--wall-figure, inherit);
+    display: block;
+    color: var(--wall-figure);
+    font-size: calc(1.2rem * var(--chart-scale, 1));
     font-variant-numeric: tabular-nums;
     font-weight: 700;
+    line-height: 1.05;
   }
 
-  /* (A phone or a small tablet as the wall: the place alone.) */
+  /* (A phone or a small tablet as the wall: the card alone, as before.) */
   @media (max-width: 1099px) {
     .live__figures { display: none; }
   }

@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { axeCheck, describeFindings, type Finding } from './a11y-support.js';
 import { ds, openAdmin, startLocal, stopLocal, type Local } from './admin-local.js';
 import { seedBigCharts, seedVine } from '../results-charts-fixtures.js';
+import { toChart, toNumbers } from './results-charts-support.js';
 
 // Phase 11a, part E: axe-core at WCAG 2.1 A and AA (colour contrast on) on the Results charts, on Live results and on Results' own cards, in every
 // state a chart has: as drawn, a names panel open, the numbers view, a word chosen among the written answers, the wall with its answer shown, and
@@ -38,9 +39,9 @@ test('Live results, the Results cards and the wall: axe finds nothing, in every 
     }
     await check(page, `Live results, ${name}, a names panel open on each chart and a word chosen`, findings);
     // Every card in its numbers view.
-    while (await page.getByRole('button', { name: 'View as table' }).count()) await page.getByRole('button', { name: 'View as table' }).first().click();
+    while (await toNumbers(page).count()) await toNumbers(page).first().click();
     await check(page, `Live results, ${name}, the numbers views`, findings);
-    while (await page.getByRole('button', { name: 'View as chart' }).count()) await page.getByRole('button', { name: 'View as chart' }).first().click();
+    while (await toChart(page).count()) await toChart(page).first().click();
     // The names hidden.
     await page.getByRole('switch', { name: /Names shown/ }).click();
     await check(page, `Live results, ${name}, the names hidden`, findings);
@@ -70,7 +71,7 @@ test('Live results, the Results cards and the wall: axe finds nothing, in every 
   await sessionCard.locator('.result-card[data-question="v1"] [data-mark="v1b"]').click();
   await sessionCard.locator('.result-card[data-question="v6"] [data-mark]').first().click();
   await check(page, 'Results, a names panel open and a word chosen', findings);
-  await sessionCard.getByRole('button', { name: 'View as table' }).first().click();
+  await toNumbers(sessionCard).first().click();
   await check(page, 'Results, a numbers view', findings);
   expect(findings, describeFindings(findings)).toEqual([]);
 });

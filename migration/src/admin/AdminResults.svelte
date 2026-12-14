@@ -6,7 +6,7 @@
   import Select from './ui/Select.svelte';
   import * as dataService from '../lib/data/dataService.js';
   import Icon from './Icon.svelte';
-  import PageHead from './ui/PageHead.svelte';
+  import ResultsHead from './ResultsHead.svelte';
   import Fold from './ui/Fold.svelte';
   import { REMOVE_VISIT, answersWords, canRemoveVisit, codeCounts, glanceOf, leadFigures, longDay, rowStatusClass, rowStatusText, sessionWord, visitHistory } from '../lib/admin/admin-results.js';
   import { dayWords, sessionTitle } from '../lib/access/people.js';
@@ -47,13 +47,8 @@
 </script>
 
 <section class="panel sessions-panel" aria-busy={t.face.loading || t.busy}>
-  <!-- (Design page 47: the eyebrow, the title and its line; Refresh at the top right with the time under it.) -->
-  <PageHead headClass="results-head" eyebrow="Session reporting" title="Results" focusable bind:heading={t.pageHeading}
-    description="How each session went: open one for its charts, the people who took part and the reports for leaders.">
-    {#snippet actions()}
-      <div class="panel__actions results-refresh"><button class="btn btn--small btn--with-icon" type="button" onclick={() => t.refreshAll()} disabled={t.busy}><Icon name="refresh" size={16} />Refresh</button><span class="muted results-updated" data-testid="results-updated">{t.updated}</span></div>
-    {/snippet}
-  </PageHead>
+  <!-- (Design pages 47 and 49: the eyebrow, the title and its line; Refresh at the top right with the time under it. ResultsHead.svelte.) -->
+  <ResultsHead focusable bind:heading={t.pageHeading} updated={t.updated} busy={t.busy} onRefresh={() => t.refreshAll()} />
   <!-- (The view switch on the left; Hide names and Download, the chosen session's files, on the right.) -->
   <div class="results-actions">{@render t.viewSwitch?.()}<span class="results-actions__gap"></span>{#if t.mayName}<label class="choice"><input type="checkbox" checked={t.hideNames} onchange={(event) => t.onHideNames((event.currentTarget as HTMLInputElement).checked)} /><span>Hide names</span></label>{/if}{#if !t.shownCard || t.may('results.export', t.shownCard.results.session)}<button class="btn btn--primary btn--small btn--with-icon" type="button" data-testid="results-download" aria-haspopup="dialog" disabled={!t.shownCard} onclick={() => { downloading = true; }}>Download<Icon name="chevron-down" size={16} /></button>{/if}</div>
   {#if t.shownCard && t.may('results.export', t.shownCard.results.session)}
@@ -218,21 +213,6 @@
 {/snippet}
 
 <style>
-  /* (Design page 47) Refresh at the head's right, the time under it. */
-  .results-refresh {
-    display: grid;
-    justify-items: end;
-    gap: var(--adm-s1);
-  }
-
-  /* (The time's width changes as it refreshes: it is alone on its line, so nothing moves.) */
-  .results-updated {
-    min-height: 16px;
-    white-space: nowrap;
-    font-size: var(--adm-fs-label);
-    font-variant-numeric: tabular-nums;
-  }
-
   /* The view switch on the left; Hide names and Download on the right. */
   .results-actions {
     display: flex;
@@ -279,13 +259,18 @@
     line-height: 1.15;
   }
 
-  /* (Hide names is a plain checkbox and its words in this row, as drawn.) */
+  /* (Hide names is a plain checkbox and its words in this row, as drawn: the box and the words on one line, level with Download.) */
   .results-actions :global(.choice) {
+    align-items: center;
     min-height: var(--adm-control-h);
     padding: 0;
     border: 0;
     background: transparent;
     font-size: var(--adm-fs-body);
+  }
+
+  .results-actions :global(.choice span) {
+    font-weight: var(--fw-regular);
   }
 
   .lead__note {
@@ -391,37 +376,52 @@
     transition: transform var(--motion-duration-cell) var(--motion-ease-standard);
   }
 
-  .tally[open] .tally__mark :global(.icon) {
+  /* (Prompt 59, design pages 49 and 55: the chevron points down when shut and up when open.) */
+  .tally__mark :global(.icon) {
     transform: rotate(90deg);
+  }
+
+  .tally[open] .tally__mark :global(.icon) {
+    transform: rotate(-90deg);
   }
 
   .tally__charts {
     display: flex;
     flex-direction: column;
-    gap: var(--adm-s4);
-    padding: 0 var(--adm-s5) var(--adm-s5);
+    gap: 10px;
+    padding: 0 var(--adm-s4) var(--adm-s4);
   }
 
   /* Each activity's title: "01 · Knowledge check", in the primary, over its cards. */
   .tally__section {
     margin: var(--adm-s2) 0 0;
     color: var(--adm-primary);
-    font-size: var(--adm-fs-h3);
-    line-height: var(--adm-lh-h3);
+    font-size: var(--adm-fs-small);
+    line-height: var(--adm-lh-small);
   }
 
   /* Prompt 39: the cards of a row one width and one height (the open names of one card make its row taller, every card with it). Art of the
      Possibility takes the whole row. */
   .tally__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-    align-items: stretch;
-    gap: var(--adm-gutter);
+    grid-template-columns: minmax(0, 1fr); /* Prompt 59 (design page 49): one card to a row, the whole width */
+    gap: 10px;
   }
 
+  /* (Prompt 59, Phase 3) A card far below the fold is laid out and painted when it comes near the window, not before: a long session is ready
+     sooner. Every card stays in the page (the reader, Tab, find-in-page and print reach it); `auto` remembers a drawn card's real height. */
   .tally__cell {
     display: grid;
     min-width: 0;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 180px;
+  }
+
+  /* On paper every card is drawn, whatever was near the window. */
+  @media print {
+    .tally__cell {
+      content-visibility: visible;
+    }
   }
 
   .tally__cell > :global(*) {
@@ -654,7 +654,10 @@
     font-size: var(--adm-fs-label);
   }
 
-  .chosen__live {
+  /* (Design page 50: the live note is the whole width of its card, a little clear of the four figures.) */
+  .chosen > .chosen__live {
+    max-width: none;
+    margin-top: var(--adm-s3);
     background: var(--adm-primary-wash);
     color: var(--adm-primary-hover);
     font-weight: var(--fw-semibold);

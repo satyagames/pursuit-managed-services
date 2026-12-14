@@ -173,20 +173,65 @@ describe('the designer palette (Prompt 45, on the tests of Prompt 41)', () => {
     for (const old of ['#00593e', '#f4f4f2', '#1a1a1a', '#2e5e00', '#a4262c', '#26890d', '#0df200', '#1f7009', '#eaf4e6', '#1f2a24', '#2f6b4f', '#a9cb6b', '#22513b', '#16231c', '#4b574f', '#3b7f8c', '#3f8f5a', '#e7ebe3', '#f6f7f3']) assert.ok(!css.includes(old), old);
   });
 
-  it('the charts on the admin page draw with the three graph colours and their tints only', async () => {
+  it('the charts on the admin page draw in the design\'s greens (Prompt 59): the same values as results-tokens.css, flat, no gradient', async () => {
     const css = await read(TOKENS);
     const value = resolver(css);
-    const allowed = new Set(['#0097a9', '#00a3e0', '#75787b', '#e6f5f6', '#bfe5ea', '#a6dbe1', '#8cd0d8', '#66c1cb', '#59bbc7', '#26a7b6', '#a6dff4', '#8cd6f1', '#66c8ec', '#d6d7d7', '#cfd0d1', '#c1c2c4', '#acaeb0']);
-    for (const name of ['viz-primary', 'viz-primary-tint', 'viz-secondary', 'viz-tertiary', 'viz-not-measured', ...[1, 2, 3, 4].map((n) => `viz-heat-${n}`),
+    const paper = Object.fromEntries([...(await read('migration/src/styles/results-tokens.css')).matchAll(/(--viz-[a-z0-9-]+):\s*(#[0-9a-f]{6})\s*;/gi)].map((match) => [match[1].slice(2), match[2].toLowerCase()]));
+    for (const name of ['viz-primary', 'viz-primary-tint', 'viz-secondary', 'viz-correct', 'viz-marker', 'viz-track', 'viz-off', 'viz-wash', 'viz-note', 'viz-note-ink', 'viz-text', 'viz-text-secondary', 'viz-grid', 'viz-surface', ...[1, 2, 3, 4].map((n) => `viz-heat-${n}`),
       ...[1, 2, 3].map((n) => `viz-ramp-3-${n}`), ...[1, 2, 3, 4].map((n) => `viz-ramp-4-${n}`), ...[1, 2, 3, 4, 5].map((n) => `viz-ramp-5-${n}`)]) {
-      assert.ok(allowed.has(value(name)), `--${name} is ${value(name)}, not a graph colour or its tint`);
+      assert.equal(value(name), paper[name], `--${name} on the page is the paper's`);
     }
-    assert.match(css, /--viz-bar: var\(--adm-grad-graph-1\);/);
-    assert.equal(value('viz-correct'), '#12613f', 'Correct is the tick in the primary, not a bar colour');
-    assert.equal(value('viz-heat-ink'), '#192521');
+    assert.doesNotMatch(css, /--viz-bar:/, 'no gradient on a bar');
+    assert.equal(value('viz-primary'), '#12613f');
+    assert.equal(value('viz-primary-tint'), '#8eae9c');
     // results-tokens.css (the paper files' palette) is loaded first, so the admin's names win on the page.
     const main = await read('migration/src/admin-main.ts');
     assert.ok(main.indexOf("'./styles/results-tokens.css'") < main.indexOf("'./styles/admin/tokens.css'"), 'admin/tokens.css after results-tokens.css');
+  });
+
+  // Prompt 59, after its report (the owner: "follow as it is in figma design pdf"): the wall in full screen is the design's page 57. A deep-green
+  // ground, a lighter green band for the place and the three figures, the small capitals in lime, and the question on a white card that draws
+  // its chart exactly as a card of the admin page does (the display sets no chart colour of its own any more).
+  it('the wall is the design\'s page 57: the deep-green ground and its band, white and lime at 7:1 on them, and a card with the admin page\'s own chart colours', async () => {
+    const value = resolver(await read(TOKENS));
+    assert.equal(value('adm-wall-ground'), '#12251e');
+    assert.equal(value('adm-wall-band'), '#2b4739');
+    assert.equal(value('adm-wall-accent'), '#a9e36a');
+    for (const [ink, ground] of [['adm-on-primary', 'adm-wall-ground'], ['adm-on-primary', 'adm-wall-band'], ['adm-wall-accent', 'adm-wall-ground']]) {
+      assert.ok(contrastRatio(value(ink), value(ground)) >= 7, `${ink} on ${ground}: ${contrastRatio(value(ink), value(ground)).toFixed(2)} (the wall is read from the back of a room: 7:1)`);
+    }
+    const style = /<style>([\s\S]*)<\/style>/.exec(await read('migration/src/admin/LiveDisplay.svelte'))[1].replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.match(style, /--wall-ground: var\(--adm-wall-ground\);/);
+    assert.match(style, /--wall-band: var\(--adm-wall-band\);/);
+    assert.doesNotMatch(style, /adm-bar-black|adm-graph-|adm-grad-/, 'nothing of the old black wall or its teal bars');
+    const own = [...style.matchAll(/(--viz-[a-z0-9-]+):/g)].map((match) => match[1]).filter((name) => !/^--viz-ramp-4-[1-4]$/.test(name));
+    assert.deepEqual(own, [], 'the card on the wall takes the admin page\'s chart colours (only the rating grid\'s four steps are named, after its tiles)');
+  });
+
+  // Prompt 60: the three lead figures are a band of their own under the session's name (page 57). Every pair of words on that band and on the
+  // ground, in both looks, with its number as measured: Dark is read from the back of a room (7:1); Light keeps the words' 4.5:1, and its small
+  // capitals in the admin's primary green on the page ground are 6.89:1, the one pair under 7.
+  it('the wall\'s band of figures and its heading: every pair of words on them, Dark and Light, with its number', async () => {
+    const value = resolver(await read(TOKENS));
+    const ratio = (ink, ground) => Number(contrastRatio(value(ink), value(ground)).toFixed(2));
+    const pairs = [
+      ['Dark', 'adm-on-deep', 'adm-wall-band', 10.18, 7, 'the figures\' labels on the band'],
+      ['Dark', 'adm-on-primary', 'adm-wall-band', 10.18, 7, 'the figures on the band'],
+      ['Dark', 'adm-wall-accent', 'adm-wall-ground', 10.6, 7, 'the small capitals and the place line on the ground'],
+      ['Dark', 'adm-on-deep', 'adm-wall-ground', 16.04, 7, 'the session\'s name, its day and the answers line'],
+      ['Light', 'adm-text', 'adm-primary-wash', 13.69, 4.5, 'the figures\' labels on the band'],
+      ['Light', 'adm-deep', 'adm-primary-wash', 8.92, 4.5, 'the figures on the band'],
+      ['Light', 'adm-primary', 'adm-bg', 6.89, 4.5, 'the small capitals and the place line on the ground'],
+      ['Light', 'adm-text', 'adm-bg', 14.56, 4.5, 'the session\'s name, its day and the answers line'],
+    ];
+    for (const [look, ink, ground, measured, floor, use] of pairs) {
+      assert.equal(ratio(ink, ground), measured, `${look}: ${ink} on ${ground} (${use})`);
+      assert.ok(measured >= floor, `${look}: ${use} at ${measured}:1, under ${floor}:1`);
+    }
+    const figures = /<style>([\s\S]*)<\/style>/.exec(await read('migration/src/admin/LiveFigures.svelte'))[1].replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.match(figures, /background: var\(--wall-band\);/, 'the figures sit on the wall\'s band');
+    assert.match(figures, /color: var\(--wall-ink\);/, 'their labels in the wall\'s words colour');
+    assert.match(figures, /color: var\(--wall-figure\);/, 'the figures in the wall\'s figure colour');
   });
 
   it('words are 4.5:1 and marks 3:1; the brand colours under a floor are reported with their use', async () => {

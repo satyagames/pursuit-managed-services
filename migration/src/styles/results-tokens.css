@@ -1,68 +1,73 @@
-/* The colours of the Results charts (Phase 11a), on the admin page only: Deloitte's, as VJR chose them on 15 Oct 2026 and as they were run
- * through the dataviz validator that day (lightness band, chroma, colour-blind and normal-vision separation; the blue ramps monotone, with
- * step gaps, a light end of 2:1 or more on white, one hue). scripts/test-results-palette.js reads THIS file and holds every pair below to the
- * contrast it is stated to have; change a value and it says which pair broke.
+/* The colours of the Results charts, on the admin page and on paper. Since Prompt 59 they are the greens of the 11 Dec 2026 design (pages 49 to
+ * 64 of docs/design/PMS-Admin-v4-designs.pdf, sampled from its pixels); before it they were the blue set VJR chose on 15 Oct 2026.
+ * scripts/test-results-palette.js reads THIS file and holds every pair below to the contrast it is stated to have; change a value and it says
+ * which pair broke. scripts/test-admin-palette.js holds the admin page's own names (styles/admin/tokens.css) to these values.
  *
  * The rules the charts keep (migration/src/admin/charts/):
- *   - One series is one colour, never coloured by its value. The top choice (every tied leader) is the full blue and says "Top choice" in
- *     words; the others are the tint. Green means "correct" and nothing else, always with a tick and bold words.
- *   - Words never wear a data colour: values and labels are the text colours. Words inside a fill are white or black as stated here.
- *   - Deloitte Green is the accent only: a 4px rule on the top edge of each card. It is never a bar and never the only carrier of meaning
- *     (it and the tint are nearly the same lightness, so nothing may depend on telling them apart in greyscale).
- *   - A client's own colours do not recolour the data: the client's logo and name keep their place in the page's header.
- *   - Every chart sits on a white card, on the admin page and on the wall's dark page alike, so these light-surface values are the only ones.
- *
- * Of these, only Deloitte Green and Dark Green are in the 2025 brand guide (public/assets/BrandGuidelines, page 42, whose blues are #005587 and
- * #00A3E0, dark text #282728 and grey #E6E6E6); the blue, its tint and ramps, the teal and the three greys are not. VJR kept the validated set
- * (16 Oct 2026). */
+ *   - A bar is the dark green on a pale track; its value is written beside it. A bar is never coloured by its value.
+ *   - Right and wrong are a mark and a word, never colour alone: the correct answer carries a tick and "Correct".
+ *   - Two series (Before and After, an earlier quarter and the latest) are the muted and the dark green, 3:1 apart in lightness, each with its
+ *     value written above it and a legend in words. The two sides of a split bar carry their words inside.
+ *   - Words never wear a data colour, except the line that names the correct answer.
+ *   - A client's own colours do not recolour the data.
+ *   - Deloitte Green is paper's accent rule only: never a bar and never words.
+ */
 
 :root {
-  /* Deloitte Blue: the bars, and the top choice at full strength. 5.05:1 on white; white words on it 5.05:1. */
-  --viz-primary: #0076a8;
-  /* The other bars. About 2.4:1 on white, so every bar has its value written beside it; 2.1:1 against the blue. */
-  --viz-primary-tint: #6cb1d1;
-  /* Deloitte Dark Green: the correct answer, with a tick and bold words. 6.72:1 on white; white words on it 6.72:1. */
-  --viz-correct: #046a38;
-  /* The average marker and thin lines. 6.72:1 on white. */
-  --viz-marker: #046a38;
-  /* Deloitte Green: the accent rule only. 2.3:1 on white, which is why it is an accent; black words on it 9.23:1. */
+  /* The bars, the After column, the latest quarter. 7.5:1 on white; white words on it 7.5:1. */
+  --viz-primary: #12613f;
+  /* The muted green: Before, an earlier quarter, paper's other bars. 2.4:1 on white, so its value is always written; 3.1:1 against the dark. */
+  --viz-primary-tint: #8eae9c;
+  /* The correct answer's tick and words. */
+  --viz-correct: #12613f;
+  /* The baseline tick, the average marker and thin lines: the ink. */
+  --viz-marker: #192521;
+  /* Deloitte Green: paper's accent rule only. 2.3:1 on white. */
   --viz-brand: #86bc25;
-  /* Deloitte Teal: a second series only (Phase 11c). Black words on it 6.0:1; white words 3.5:1, which fails, so never white on it. */
-  --viz-secondary: #0097a9;
+  /* A second series: the muted green. Never white words on it. */
+  --viz-secondary: #8eae9c;
+  /* A bar's track, and the lightest cell. Decorative: 1.1:1 on white. */
+  --viz-track: #f4f6f4;
+  /* The pale side of a split bar, with its words in ink inside. */
+  --viz-off: #e7eeea;
+  /* The wash: a word chip, the Who picked panel, the middle cell. */
+  --viz-wash: #e4f2e9;
+  /* The amber note and the low-sample chip: its ground and its words (7.0:1). */
+  --viz-note: #fff5dc;
+  --viz-note-ink: #754b12;
 
-  /* An Art of the Possible row's opportunity band (Prompt 23): the only red, amber and green of the Results, always with a shape and a word. Each is 4.5:1 or better on white. */
-  --viz-band-high: #046a38;
-  --viz-band-medium: #8a5a00;
-  --viz-band-low: #b3261e;
+  /* An Art of the Possible row's opportunity band: always with a shape and a word. Each is 4.5:1 or better on white. */
+  --viz-band-high: #12613f;
+  --viz-band-medium: #754b12;
+  --viz-band-low: #a32930;
 
-  /* The blue ramp of a confidence scale, low to high: three, four or five steps (a longer scale shares the five out in order). */
-  --viz-ramp-3-1: #6cb1d1;
-  --viz-ramp-3-2: #2e8db8;
-  --viz-ramp-3-3: #0076a8;
-  --viz-ramp-4-1: #7db9d6;
-  --viz-ramp-4-2: #3f9bc4;
-  --viz-ramp-4-3: #0076a8;
-  --viz-ramp-4-4: #00547a;
-  --viz-ramp-5-1: #7db9d6;
-  --viz-ramp-5-2: #4da3c8;
-  --viz-ramp-5-3: #2b8ab8;
-  --viz-ramp-5-4: #0076a8;
-  --viz-ramp-5-5: #00547a;
+  /* A scale's columns: one colour at every step (the design draws them plain), the count above each and the step below. */
+  --viz-ramp-3-1: #12613f;
+  --viz-ramp-3-2: #12613f;
+  --viz-ramp-3-3: #12613f;
+  --viz-ramp-4-1: #12613f;
+  --viz-ramp-4-2: #12613f;
+  --viz-ramp-4-3: #12613f;
+  --viz-ramp-4-4: #12613f;
+  --viz-ramp-5-1: #12613f;
+  --viz-ramp-5-2: #12613f;
+  --viz-ramp-5-3: #12613f;
+  --viz-ramp-5-4: #12613f;
+  --viz-ramp-5-5: #12613f;
 
-  /* An Art of the Possible tile on the admin page (Prompt 39): a softened teal ramp, light to deep, its average always printed on it, black words
-     on the first three and white on the last (each 4.5:1 or better). The wall and paper keep the blue ramp of four. */
-  --viz-heat-1: #e6f4f1;
-  --viz-heat-2: #a9dacf;
-  --viz-heat-3: #5bae9d;
-  --viz-heat-4: #1f6f62;
+  /* A matrix cell, light to deep, its average always printed on it: ink on the first three, white on the last. */
+  --viz-heat-1: #f4f6f4;
+  --viz-heat-2: #e4f2e9;
+  --viz-heat-3: #c2dfcd;
+  --viz-heat-4: #12613f;
 
-  /* Words: the main text, the secondary (7.38:1) and the muted (4.44:1, so only at 18px and more, or bold at 14px and more). */
-  --viz-text: #000000;
-  --viz-text-secondary: #53565a;
-  --viz-text-muted: #75787b;
-  /* Gridlines and the axis: 1px, solid, never dashed. Decorative. */
-  --viz-grid: #d0d0ce;
-  /* The card, and the lighter of the two shades of a scale's bands (the other is the card itself). */
+  /* Words: the ink, and the design's one grey (6.4:1). */
+  --viz-text: #192521;
+  --viz-text-secondary: #52635c;
+  --viz-text-muted: #52635c;
+  /* A card's line and a rule between rows. Decorative. */
+  --viz-grid: #dee6e0;
   --viz-surface: #ffffff;
-  --viz-band-shade: #f4f4f3;
+  /* A head band. */
+  --viz-band-shade: #f4f6f4;
 }

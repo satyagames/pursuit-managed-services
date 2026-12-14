@@ -358,6 +358,22 @@ describe('Part 4: the empty states (Prompt 21, Phase 6)', async () => {
     assert.doesNotMatch(JSON.stringify(board), /NaN|Infinity/);
     assert.doesNotMatch(reportCsv(board), /NaN|Infinity/);
   });
+
+  // Prompt 60 (design pages 61 and 64): a caption under each of the six figures, in the code's own words and from the counts the figure is
+  // made of; no caption where there is no figure. (The design's "24 of 64 paired responses" under Moved to confident counts another thing:
+  // the code's rule is of those who started not confident.)
+  it('each of the six figures has its caption, from the counts it is made of, and none where nothing was measured', () => {
+    const filled = (id, guests, completed, paired, started, moved) => ({ ...silent, id, guests, completed, afterCount: paired, beforeCount: paired, pairedCount: paired, meanBefore: 2.4, meanAfter: 3.4,
+      summary: { ...silent.summary, scaleMax: 5, pairedBefore: 2.4, pairedAfter: 3.4, moved: { started, moved } } });
+    const clients = [{ id: 'kroger', name: 'Kroger' }];
+    const board = dashboardOf({ summaries: [filled('s1', 12, 11, 12, 4, 2), filled('s2', 12, 11, 12, 4, 2)], clients, filters: defaultFilters({ period: 'FY27-Q2' }), startMonth: 6, minSample: 10 });
+    assert.deepEqual(board.tiles.map((tile) => tile.caption), ['Ended sessions', 'Joined a session', '22 of 24 guests', '100 = baseline', '24 guests answered both', '4 of 8 who started not confident']);
+    const one = dashboardOf({ summaries: [filled('s1', 1, 1, 1, 1, 1)], clients, filters: defaultFilters({ period: 'FY27-Q2' }), startMonth: 6, minSample: 10 });
+    assert.deepEqual(one.tiles.map((tile) => tile.caption).slice(2), ['1 of 1 guest', '100 = baseline', '1 guest answered both', '1 of 1 who started not confident'], 'one is one guest');
+    const none = dashboardOf({ summaries: [silent], clients, filters: defaultFilters({ period: 'FY27-Q2' }), startMonth: 6, minSample: 10 });
+    assert.deepEqual(none.tiles.map((tile) => tile.caption), ['Ended sessions', 'Joined a session', '', '', '', '']);
+    assert.deepEqual(none.tiles.map((tile) => tile.text), ['1', '0', 'None yet', 'Not measured', 'Not measured', 'Not measured'], 'the figures are as they were');
+  });
 });
 
 describe('Part 5: the words (Prompt 21, Phase 6 wording review)', async () => {

@@ -70,6 +70,10 @@
 38. Items **513 to 520** (Prompt 58: the page's own dropdown, date and time fields on a laptop, an iPad and with a screen reader; the
    Templates tab; "Apply an industry template"; Copy activities on a COPY of the live site first: into a session, an update, a live
    session, Stop, the audit line). At the end of this file. Item 517 first of the copy items: it writes.
+39. Items **521 to 529** (Prompt 59: Results' cards and charts in the design's greens on a laptop, a projector and printed grey; the
+   Chart and Numbers switch; the Leadership dashboard's charts; how long Results takes on the real site, measured as
+   [docs/perf/RESULTS-HOWTO.md](docs/perf/RESULTS-HOWTO.md) says; a return to Results; a long session on an iPad; the deep-green wall
+   on the projector; the dashboard's Art of the Possible list). At the end of this file.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -235,10 +239,11 @@ with a finger (44×44 pt minimum). Run the console audit in section 6 on each sc
 - [ ] `admin.html#live-display` opens the live session's display; with nothing live it lists sessions to choose from.
 - [ ] Charts and open-text comments match what was submitted; the counts ("N answers from M iPads") update within about 12 seconds on SharePoint
       (2 on the local server), with no reload.
-- [ ] Since Phase 11a each question is a chart of its own kind, in Deloitte's colours (Deloitte Blue bars, the tint for the rest, Dark Green with a tick for
-      a quiz's correct answer, a Deloitte Green rule on each card); the client's logo and name, and its colour under the heading, are in the header.
+- [ ] Each question is a chart of its own kind. Since Prompt 59 the admin view draws them as the 11 Dec 2026 design does (every bar one dark green on a
+      pale track, a quiz's correct answer said by a tick, "Correct" and the line "Correct answer: ..."); in full screen the wall is the design's page 57 (a deep-green
+      ground, a green band, the question on a white card with the same green bars). The client's logo and name, and its colour under the heading, are in the header.
 - [ ] Each card's headline says the result in words ("Most people (75%) chose ..." only above half, "The top choice (50%) was ..." otherwise: Phase 11a-2),
-      **View as table** shows the same numbers, and on the facilitator's
+      **Numbers** (of the card's "Chart, Numbers" switch; "View as table" on the wall) shows the same numbers, and on the facilitator's
       view a bar opens **who picked it** under its card; **Names shown** hides every name. **Open in a new tab** opens the wall display
       (`#live-display/<id>/wall`): no names anywhere, and **Show answer** on each quiz question.
 - [ ] Export CSV / PDF / PPT each produce a file that opens (on an iPad: Safari's download prompt).
@@ -1235,8 +1240,8 @@ server and the mocked SharePoint REST in Chromium, WebKit and Firefox (RELEASE-1
 152. **Show answer.** *(Still to see.)* On the wall (either), a quiz question (a single choice or true or false with a correct answer) marks no answer and says nothing
     about who got it right until **Show answer** on its card; then the correct answer is Dark Green, with a tick and "Correct", and the line "N of M got it right
     first time" appears. On the facilitator's own view it is always marked.
-153. **The table view.** *(Still to see.)* On each kind of question, **View as table**: the same numbers as the chart (people, share, a ranking's support score, points
-    and first places, a scale's average, the words and their counts), the numbers right-aligned; **View as chart** brings the chart back.
+153. **The table view.** *(Still to see.)* On each kind of question, **Numbers** (on the wall, **View as table**): the same numbers as the chart (people, share, a ranking's support score, points
+    and first places, a scale's average, the words and their counts), the numbers right-aligned; **Chart** (on the wall, **View as chart**) brings the chart back.
 154. **The charts on an iPad in Safari.** *(Still to see.)* The Live display on an iPad, upright and on its side: nothing scrolls sideways, every label is whole (long
     answers wrap), a tap on a bar opens its names and the close button (×) closes them, the scale's average line does not run through a number, and full screen
     shows one question whole. (Safari does not focus a tapped button; Esc on a keyboard closes the names opened last.)
@@ -1963,7 +1968,7 @@ See docs/history/RELEASE-39.md for what changed and the decisions to confirm.
 399. **Menu.** *(Still to see.)* Narrow the window below 1024. **Expect** one Menu button instead of the tabs; it opens the six tabs as a list, a tab closes it, and so do Esc and a click elsewhere.
 400. **Your access.** *(Still to see.)* Press the chip as each role. **Expect** your name, the line of what the role does, the Role / Covers / Until table, What you can do, "Need a different role? Ask a Super admin." and Copy my details; no "Signed in with your Deloitte account", no "Not available to you"; the box under the chip, not cut by the window's edge.
 401. **The whole width.** *(Still to see.)* At 1920, look at Today, Clients with a client open, Content (Activities and Brand), Guests and QR, Results and People. **Expect** no empty bands at the sides, the first card's left edge under the wordmark, and the two columns of each split starting on one line.
-402. **Results' charts.** *(Still to see.)* Open a session with answers. **Expect** the cards of a row one width and one height, "View as table" on its own row under the meta line, each value in a column at the right, 0%, 50% and 100% apart under the bars, and Previous, Page 1 of 2 and Next on one line.
+402. **Results' charts.** *(Still to see.)* Open a session with answers. **Expect** (since Prompt 59) one card a row at the whole width, "Chart, Numbers" at the card's right, each value in a column at the right of its bar, no scale under the bars, and Previous, Page 1 of 2 and Next on one line.
 403. **Art of the Possible on Results.** *(Still to see.)* Open a session where guests rated sub-processes, beside an iPad showing the same question. **Expect** the card across the whole row, the sub-processes in the order the iPad shows them, the criteria's names as on the iPad and written across, each average on a teal tile you can read, and, on a narrow window, the grid scrolling inside the card only.
 404. **Downloads and the dashboard.** *(Still to see.)* At 1280 and wider. **Expect** For leaders, For the room and Data side by side with buttons of one height; on the dashboard the six figures on one row and "Not measured" in quiet words.
 
@@ -2307,3 +2312,64 @@ No test on a computer shows these: they need the real site, a real laptop, iPad,
      the activity being written to be as it was, the rest listed as not tried, and "Run it again" to finish them.
 520. **The audit line.** *(Still to see.)* As a Super admin, People, History of changes. **Expect** one line for each copy, saying from which
      client and how many were added, updated, failed and not tried, with the person who did it.
+
+### Prompt 59: Results' charts as the design draws them, and a faster Results tab
+
+None of these has been seen on the real site, a projector, an iPad or paper. The automated record is
+[docs/REFACTOR-59.md](docs/REFACTOR-59.md); Chromium only was run.
+
+521. **The cards beside the design.** *(Still to see.)* On a laptop at 1360 px or wider, open a session that has a question of every kind,
+     with the design's pages 49 to 56 beside it. **Expect** one card a row, the green of the design (not blue), a thin round bar on a pale
+     track for a choice and a ranking, one bar in two parts for true or false with the words inside, plain columns for a scale, wash chips
+     and quoted comments for open text, and "Correct answer: ..." in green words under a quiz question.
+522. **Printed grey, and a washed-out projector.** *(Still to see.)* Print the Results page in black and white (or show it on the projector
+     with the colour turned down). **Expect** to tell the correct answer, the top choice, True from False and Before from After by their
+     words and marks alone.
+523. **Chart and Numbers; Hide answer.** *(Still to see.)* On a card press **Numbers**, then **Chart**; on a quiz card **Hide answer**, then
+     **Show answer**. **Expect** the same figures in both views, and the correct answer's tick, word and line to go and come back. With a
+     screen reader, the switch says which of the two is pressed.
+524. **The Leadership dashboard's charts.** *(Still to see.)* With pages 61 to 64 beside it. **Expect** the index bars with a dark tick at
+     100, the trend by quarter as upright columns with the latest one dark, Before and After as paired columns with a legend and the value
+     over each, and the By client rows across the whole width under the charts. Every figure as it was before this package.
+525. **How long Results takes on the real site.** *(Still to see.)* Measure as [docs/perf/RESULTS-HOWTO.md](docs/perf/RESULTS-HOWTO.md)
+     says, on the laptop and the iPad: the requests, the longest chain, and the time to the list of sessions, the first card and the first
+     chart. **Expect** 12 requests to open Results with a live session on the page, a chain of four, and the list of sessions on the
+     screen well before the charts. Send the numbers: the fake cannot show the real site's own time for an answer.
+526. **A return to Results.** *(Still to see.)* Open Results, go to Today, come back; go to the Dashboard and back. **Expect** the session
+     to be on the screen at once with the figures it had, then, for a live session, new answers within a few seconds. With a session live
+     on an iPad, add an answer while on Today and come back: **expect** it in the figures after the read behind the return, never an
+     old figure left standing. Press **Lock**, unlock, open Results: **expect** a fresh read (the loading state first).
+527. **A long session on an iPad.** *(Still to see.)* A session of thirty or more questions, on the iPad, upright. **Expect** the first
+     charts promptly, no blank card when scrolling fast to the end, the scroll bar not jumping, find-in-page to reach a late question,
+     and the printed page to hold every card.
+528. **The deep-green wall on the projector.** *(Still to see.)* Show the wall full screen (Dark) on the room's projector, with page 57 of
+     the design beside it, in daylight and with the lights off; then Light. **Expect** a deep-green ground, the place and the three
+     figures on a lighter green band, the question on a white card with green bars on pale tracks and each value at the track's end,
+     every word readable from the back row, the band told from the ground, and nobody's name. A washed-out projector may lose the band
+     against the ground: the words on it must still read.
+529. **The dashboard's Art of the Possible list.** *(Still to see.)* Results, Dashboard, with ended sessions that have Art of the Possible
+     figures. **Expect** a washed band of heads (Client, Top sub-process, People in High band, Share, Index) and each client's line
+     under them, every figure under its own head, on a laptop and on a phone.
+
+### Prompt 60: Results, the last look differences
+
+None of these has been seen on the real site, a projector or an iPad. The automated record is [docs/REFACTOR-60.md](docs/REFACTOR-60.md);
+Chromium only was run. How to look: [docs/perf/RESULTS-HOWTO.md](docs/perf/RESULTS-HOWTO.md#prompt-60-the-look-on-the-real-site-and-no-more-requests-than-prompt-59).
+
+530. **The head of Results.** *(Still to see.)* As a Super admin, at 1280, 1440 and 1024 px wide (or a laptop and a tablet on its side).
+     **Expect** the line under "Results" on one line from 1280 up, **Refresh** with "Updated ..." under it at the right, level with the
+     title, and the row of **Dashboard / Sessions**, **Hide names** and **Download** under it; at 1024 the line may take two lines, nothing
+     else wraps.
+531. **The live note.** *(Still to see.)* A live session. **Expect** the note under the four figures as a green band the full width of
+     the card, with its dot, and the four figures in four even columns.
+532. **The dashboard's head and figures.** *(Still to see.)* As a Super admin and as Leadership, with pages 61, 62 and 64 beside it.
+     **Expect** the order of page 62 (title and line at the left, the buttons at the right, the filters, any notice, the snapshot), a line
+     under each of the six figures ("Ended sessions", "Joined a session", "N of M guests", "100 = baseline", "N guests answered both",
+     "N of M who started not confident"), each theme of Survey feedback on one row with its bar, and the Names hidden chip at the right
+     end of the filters' row when names are hidden.
+533. **The wall headed by its session.** *(Still to see.)* The Live display full screen on the projector, Dark and Light, page 57 beside
+     it. **Expect** the session's name in large type, its client and day under it with the answers line, the three figures on their own
+     band under that, then the place in small capitals and the card; readable from the back row; the whole card on the screen with
+     nothing to scroll; the names line clear of the controls; no guest's name anywhere.
+534. **No more requests than Prompt 59.** *(Still to see.)* Measure journeys (a) to (f) on the site, first open and return visit.
+     **Expect** each count no higher than Prompt 59's on the same site.

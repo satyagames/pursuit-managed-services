@@ -39,7 +39,7 @@
   {#if !t.presenting}<Breadcrumb parts={[{ label: 'Results', onclick: t.onBack }, { label: t.crumbLabel }, { label: 'Live' }]} />{/if}
   <header class="live__head">
     <LiveHead
-      wallLook={t.wallLook} onWallLook={(look) => { t.wallLook = look; }} brand={t.brand} failedLogo={t.failedLogo} clientName={t.structure ? t.brand.name : APP_NAME} wallPage={t.wallPage} meta={t.metaLine} phase={t.phase} presenting={t.presenting} live={t.results?.session.status === 'in-progress'}
+      wallLook={t.wallLook} onWallLook={(look) => { t.wallLook = look; }} brand={t.brand} failedLogo={t.failedLogo} clientName={t.structure ? t.brand.name : APP_NAME} wallPage={t.wallPage} meta={t.metaLine} phase={t.phase} presenting={t.presenting} live={t.results?.session.status === 'in-progress'} session={t.results?.session ?? null}
       onLogoFailed={() => { t.failedLogo = t.brand.logoUrl ?? ''; }} onEnter={() => void t.enter()} onLeave={() => t.leave()}
     />
   </header>
@@ -96,7 +96,7 @@
   /* ---- Full screen: the display covers the window; the type is large; ONE question at a time, sized to fit ----------------------- */
 
   .live--present {
-    --live-gap: calc(0.9rem * var(--chart-scale, 1));
+    --live-gap: calc(0.45rem * var(--chart-scale, 1)); /* (Prompt 60: 0.9rem until the band of figures took its own row) */
     --live-pad: clamp(0.75rem, 2vw, 2rem);
     position: fixed;
     inset: 0;
@@ -104,70 +104,44 @@
     box-sizing: border-box;
     padding: var(--live-pad);
     overflow: hidden; /* a projector has no scroll wheel: nothing scrolls, the card is sized to the room */
-    /* Prompt 34: the wall in one of two looks, chosen before it opens (LiveSteps.svelte's Wall: Dark or Light). Each is flat (no gradient, no
-       client colour: the client's logo keeps its place in the heading). The wall's own names (--wall-*) are the ground, the words, the figures and
-       the hairlines; the charts' colour names (--viz-*) point at the admin tokens, so a chart draws on either with nothing of its own changed.
-       DARK, the data look (Prompt 41): #222222, white words and figures; the accent #0DF200 for lines and dots only; the bars in the three graph
-       colours (each 3:1 or better on #222222, scripts/test-admin-palette.js); the correct answer's tick in the primary, with the word. */
-    --wall-ground: var(--adm-bar-black);
+    /* The wall in one of two looks, chosen before it opens (LiveSteps.svelte's Wall: Dark or Light). Each is flat (no gradient, no client colour:
+       the client's logo keeps its place in the heading). The wall's own names (--wall-*) are the ground, the band, the words, the figures and the
+       lines of what stands AROUND the question's card.
+       DARK is the design's page 57 (Prompt 59): a deep-green ground, white words, a lighter green band for the three figures (Prompt 60: their own row under the heading), the
+       small capitals and the outlines in lime. The question is on a white card, which draws its chart in the admin page's own chart colours
+       (styles/admin/tokens.css, section 4): this display names none of them, so a bar here is the bar of a card on the admin page. */
+    --wall-ground: var(--adm-wall-ground);
+    --wall-band: var(--adm-wall-band);
     --wall-ink: var(--adm-on-deep);
     --wall-figure: var(--adm-on-primary);
-    --wall-line: var(--adm-accent);
-    --wall-step: var(--adm-graph-1);
+    --wall-line: var(--adm-wall-accent);
     color: var(--wall-ink);
     background: var(--wall-ground);
-    --viz-surface: var(--wall-ground);
-    --viz-text: var(--wall-ink);
-    --viz-text-secondary: var(--wall-ink);
-    --viz-text-muted: var(--wall-ink);
-    --viz-grid: var(--adm-text-muted);
-    --viz-band-shade: var(--adm-dark-2);
-    --viz-primary: var(--adm-graph-1);
-    --viz-primary-tint: var(--adm-graph-1-60);
-    --viz-correct: var(--adm-primary);
-    --viz-marker: var(--wall-ink);
-    --viz-brand: var(--adm-accent);
-    --viz-band-high: var(--wall-ink);
-    --viz-band-medium: var(--wall-ink);
-    --viz-band-low: var(--wall-ink);
   }
 
-  /* LIGHT, for a bright room: white, the ink, figures in the primary's shade (6.2:1), the bars in the graph colours (each has its value
-     written beside it), the correct answer's tick in the primary, lines in the card line, a scale's steps graph 1. */
+  /* LIGHT, for a bright room: the page's pale ground, the ink, the band in the primary's wash, figures and outlines in the primary. */
   .live--present.live--light {
-    --wall-ground: var(--adm-card);
+    --wall-ground: var(--adm-bg);
+    --wall-band: var(--adm-primary-wash);
     --wall-ink: var(--adm-text);
     --wall-figure: var(--adm-deep);
+    --wall-line: var(--adm-primary);
+  }
+
+  /* The card, in either look: white, with the card's own hairline; its hero figure in the primary (7.4:1 on white). */
+  .live--present :global(.result-card) {
+    --wall-figure: var(--adm-primary);
     --wall-line: var(--adm-card-line);
-    --wall-step: var(--adm-graph-1);
-    --viz-grid: var(--adm-card-line);
-    --viz-band-shade: var(--adm-wash);
-    --viz-primary: var(--adm-graph-1);
-    --viz-primary-tint: var(--adm-graph-1-60);
-    --viz-correct: var(--adm-primary);
-    --viz-brand: var(--adm-accent);
-    --viz-band-high: var(--adm-primary);
-    --viz-band-medium: var(--adm-warn-ink);
-    --viz-band-low: var(--adm-danger);
   }
 
-  .live--present :global(.scale) {
-    --viz-ramp-3-1: var(--wall-step); --viz-ramp-3-2: var(--wall-step); --viz-ramp-3-3: var(--wall-step);
-    --viz-ramp-4-1: var(--wall-step); --viz-ramp-4-2: var(--wall-step); --viz-ramp-4-3: var(--wall-step); --viz-ramp-4-4: var(--wall-step);
-    --viz-ramp-5-1: var(--wall-step); --viz-ramp-5-2: var(--wall-step); --viz-ramp-5-3: var(--wall-step); --viz-ramp-5-4: var(--wall-step); --viz-ramp-5-5: var(--wall-step);
+  /* The rating grid's four steps on the wall are the four steps of its tiles on the admin page. */
+  .live--present :global(.aop) {
+    --viz-ramp-4-1: var(--viz-heat-1); --viz-ramp-4-2: var(--viz-heat-2); --viz-ramp-4-3: var(--viz-heat-3); --viz-ramp-4-4: var(--viz-heat-4);
   }
 
-  /* Words on a fill the wall recolours: a chosen word is ink on graph 1 (4.55:1); every Art of the Possible step is ink (white is under 4.5:1 on each). */
-  .live--present:not(.live--light) :global(.words__word[aria-pressed='true']) {
-    color: var(--adm-bar-black);
-  }
-
-  .live--present :global(.aop__heat:is([data-tone='0'], [data-tone='1'])) {
-    color: var(--adm-bar-black);
-  }
-
-  .live--present :global(.aop__heat:is([data-tone='2'], [data-tone='3'])) {
-    color: var(--adm-bar-black);
+  /* (Its third step is pale: ink on it, as on the admin page; white is for the deepest only.) */
+  .live--present :global(.aop__heat[data-tone='2']) {
+    color: var(--viz-text);
   }
 
   /* The wall's buttons: outlined, in the wall's words on its ground, with its hairline. */
@@ -192,8 +166,10 @@
     cursor: none;
   }
 
+  /* (Design page 57: no rule under the wall's heading; the band of figures follows it.) */
   .live--present .live__head {
-    border-bottom: 1.5px solid var(--wall-line);
+    padding-bottom: 0;
+    border-bottom: 0;
   }
 
   .live--present .live__status {
