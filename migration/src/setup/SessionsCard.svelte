@@ -4,6 +4,8 @@
   // count what they would pick before anything is selected; a tick box on each row, and Delete data... on a row or Delete selected... for the ticked
   // ones, both through the one safety pattern in the danger zone (lib/setup/session-tools.js runs Results' own Delete session for each). A site owner's
   // only (decision 2). The rules are lib/setup/sessions-browser.js.
+  import Select from '../admin/ui/Select.svelte';
+  import DatePicker from '../admin/ui/DatePicker.svelte';
   import { tick } from 'svelte';
   import Pager from '../admin/ui/Pager.svelte';
   import { PER_PAGE, pageRows, pagerState } from '../lib/common/paging.js';
@@ -30,6 +32,7 @@
   let counts = $state<Record<string, Counts>>({});
   let status = $state('');
   let failed = $state(false);
+  const STAGES = [{ value: '', label: 'All stages' }, { value: 'upcoming', label: 'Upcoming' }, { value: 'live', label: 'Live' }, { value: 'ended', label: 'Ended' }, { value: 'open', label: 'Not ended' }];
   let filters = $state({ search: '', clientId: '', stage: '', order: 'newest' as 'newest' | 'oldest' });
   let at = $state(1);
   let selected = $state(new Set<string>());
@@ -149,31 +152,24 @@
     <div class="setup-filters" role="search" aria-label="Find sessions">
       <label>Search <input class="setup-filters__search" type="search" bind:value={filters.search} oninput={() => { at = 1; }} placeholder="Client, title or day" /></label>
       <label>Client
-        <select bind:value={filters.clientId} onchange={() => { at = 1; }}>
-          <option value="">All clients</option>
-          {#each clients as client (client.id)}<option value={client.id}>{client.name || client.id}</option>{/each}
-        </select>
+        <Select size={36} wide={false} bind:value={filters.clientId} options={[{ value: '', label: 'All clients' }, ...clients.map((client) => ({ value: client.id, label: client.name || client.id }))]} onchange={() => { at = 1; }} />
       </label>
       <label>Stage
-        <select bind:value={filters.stage} onchange={() => { at = 1; }}>
-          <option value="">All stages</option><option value="upcoming">Upcoming</option><option value="live">Live</option><option value="ended">Ended</option><option value="open">Not ended</option>
-        </select>
+        <Select size={36} wide={false} bind:value={filters.stage} options={STAGES} onchange={() => { at = 1; }} />
       </label>
       <label>Order
-        <select bind:value={filters.order}><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select>
+        <Select size={36} wide={false} bind:value={filters.order} options={[{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }]} />
       </label>
     </div>
 
     <fieldset class="setup-quick" data-testid="sessions-quick">
       <legend>Quick filters</legend>
       <label>Pick
-        <select bind:value={quick.kind} onchange={() => { quick.picked = null; quick.words = ''; }}>
-          {#each Object.entries(QUICK) as [kind, entry] (kind)}<option value={kind}>{entry.label}</option>{/each}
-        </select>
+        <Select size={36} wide={false} bind:value={quick.kind} options={Object.entries(QUICK).map(([kind, entry]) => ({ value: kind, label: entry.label }))} onchange={() => { quick.picked = null; quick.words = ''; }} />
       </label>
       {#if quick.kind === 'older'}
-        <label>Years <select bind:value={quick.years}><option value={1}>1 year</option><option value={2}>2 years</option><option value={3}>3 years</option></select></label>
-        <label>or before <input type="date" bind:value={quick.date} /></label>
+        <label>Years <Select size={36} wide={false} bind:value={quick.years} options={[{ value: 1, label: '1 year' }, { value: 2, label: '2 years' }, { value: 3, label: '3 years' }]} /></label>
+        <label>or before <DatePicker size={36} wide={false} bind:value={quick.date} clearable /></label>
       {/if}
       <div class="setup-actions">
         <button class="btn" type="button" onclick={() => void countQuick()} disabled={!allowed || page.busy}>Count them</button>

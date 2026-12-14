@@ -7,6 +7,7 @@
   // Prompt 52, Phase 4 (design pages 17 and 19): Team access, the design's card of rows (team member, role chip, scope, Edit access and Remove),
   // and Add team member and Edit access as its drawer (admin/ui/Drawer.svelte). Edit access is new: team.js changeTeamAccess gives the new role or
   // place before it removes the old.
+  import Select from './ui/Select.svelte';
   import { tick } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { focusHeading } from '../lib/common/focus.js';
@@ -236,17 +237,13 @@
         <div class="field"><label class="field__label" for="team-search">Team member <span class="field__star" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
           <input id="team-search" class="input" type="search" bind:value={search} disabled={busy} autocomplete="off" placeholder="Search people by name" aria-describedby="team-search-help" />
           <span id="team-search-help" class="muted small">Only people added under People can be chosen. {candidates.length} match{candidates.length === 1 ? '' : 'es'}.</span>
-          <select id="team-person" class="select select--block" aria-label="Person" aria-required="true" bind:value={userKey} disabled={busy} aria-invalid={submitted && Boolean(problems.userKey)} aria-describedby={submitted && problems.userKey ? 'team-person-problem' : undefined}>
-            <option value="">Choose a person</option>
-            {#each candidates as user (user.id)}<option value={user.id}>{user.fullName || user.email || user.id} ({user.email || user.id})</option>{/each}
-          </select>
+          <Select id="team-person" label="Person" required bind:value={userKey} options={[{ value: '', label: 'Choose a person', hint: true }, ...candidates.map((user) => ({ value: user.id, label: `${user.fullName || user.email || user.id} (${user.email || user.id})` }))]}
+            disabled={busy} invalid={submitted && Boolean(problems.userKey)} describedby={submitted && problems.userKey ? 'team-person-problem' : undefined} />
           {#if submitted && problems.userKey}<span id="team-person-problem" class="error small">{problems.userKey}</span>{/if}
         </div>
       {/if}
       <div class="field"><label class="field__label" for="team-role">Role <span class="field__star" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
-        <select id="team-role" class="select select--block" aria-required="true" bind:value={role} disabled={busy} onchange={() => { if (role !== 'Designer') editActivities = false; }} aria-describedby="team-roles">
-          {#each TEAM_ROLES as each (each)}<option value={each}>{each}</option>{/each}
-        </select>
+        <Select id="team-role" required bind:value={role} options={TEAM_ROLES.map((each) => ({ value: each, label: each }))} disabled={busy} onchange={() => { if (role !== 'Designer') editActivities = false; }} describedby="team-roles" />
       </div>
       <ul class="team__notes" id="team-roles">
         {#each TEAM_ROLES as each (each)}<li>{each} · {ROLE_NOTES[each]}</li>{/each}
@@ -256,10 +253,7 @@
         <label class="check"><input type="checkbox" bind:checked={editActivities} disabled={busy} /> May also edit activities</label>
       {/if}
       <div class="field"><label class="field__label" for="team-scope">Access scope <span class="field__star" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
-        <select id="team-scope" class="select select--block" bind:value={scope} disabled={busy} aria-describedby="team-scope-help">
-          <option value="client">Whole client</option>
-          <option value="sessions" disabled={sessions.length === 0}>Selected sessions</option>
-        </select>
+        <Select id="team-scope" bind:value={scope} options={[{ value: 'client', label: 'Whole client' }, { value: 'sessions', label: 'Selected sessions', disabled: sessions.length === 0 }]} disabled={busy} describedby="team-scope-help" />
         <span id="team-scope-help" class="muted small">Choose specific sessions to limit where this role applies.</span>
       </div>
       {#if scope === 'sessions'}

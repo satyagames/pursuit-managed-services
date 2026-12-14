@@ -3,6 +3,7 @@ import {
   activityRow, activityTitles, activityTools, addActivity, another, answerQuestions, chooseTab, ds, expectClient, expectFits, openAdmin, participantUrl, pickClient, shoot, startLocal, stopLocal,
   today, viewports, type Local,
 } from './admin-local.js';
+import { chooseOption, expectFieldValue, expectFieldWords } from './fields.js';
 
 // Phase 5b: the Content screen, scoped by client, end to end. The BUILT admin and participant pages
 // against the REAL local server on a scratch copy of server/data, one server per test. What is on
@@ -57,7 +58,7 @@ test("the client switcher shows only that client's activities, and an activity m
   await expect(activityTitles(page)).toHaveText(["Domino's History", 'Guess the Innovation']);
   await pickClient(page, 'Kroger');
   await expect(activityTitles(page)).toHaveText(["Kroger's History", 'Guess the Brand', 'Confidence Continuum', 'Open Feedback', 'Straight Talk']);
-  await expect(page.locator('#acts-session option:checked')).toHaveText('Client template'); // (Prompt 52: the client's whole list)
+  await expectFieldWords(page.locator('#acts-session'), 'Client template'); // (Prompt 52: the client's whole list)
 
   await pickClient(page, "Domino's");
   await page.getByRole('button', { name: 'Add activity' }).first().click();
@@ -255,7 +256,7 @@ test('Layout and option pictures round-trip through the editor, and the particip
   await expect(page.getByLabel('Option 4 text')).toHaveCount(0);
   await expect(page.getByLabel(/picture address/), 'a list has no picture fields').toHaveCount(0);
   await openLayout(page);
-  await page.getByLabel('Layout').selectOption('image-grid');
+  await chooseOption(page.getByLabel('Layout'), 'image-grid');
   await expect(page.getByLabel(/picture address/)).toHaveCount(3);
   await expect(page.getByTestId('tile-hint')).toContainText('A text tile will be used for any option with no picture (none has one yet, so every tile shows text)');
   // A link that is not a web address is refused, with the reason.
@@ -296,10 +297,10 @@ test('Layout and option pictures round-trip through the editor, and the particip
   // Back to a list: the picture fields go, the stored layout says so, and the participant draws rows of text.
   await activityRow(page, section.id).locator('.acts__select').click();
   await page.locator('.acts__detail .questions__row').filter({ hasText: 'pizza logo' }).getByRole('button', { name: /^Edit question/ }).click();
-  await expect(page.getByLabel('Layout')).toHaveValue('image-grid');
+  await expectFieldValue(page.getByLabel('Layout'), 'image-grid');
   await expect(page.getByLabel('Option 1 picture address')).toHaveValue('https://img.test/alpha.svg');
   await openLayout(page);
-  await page.getByLabel('Layout').selectOption('text-list');
+  await chooseOption(page.getByLabel('Layout'), 'text-list');
   await expect(page.getByLabel(/picture address/)).toHaveCount(0);
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
   await expect(page.locator('.toast')).toContainText('Saved');
@@ -312,7 +313,7 @@ test('Layout and option pictures round-trip through the editor, and the particip
   // Tiles again, and one picture is cleared: it is stored as none, and that tile is text.
   await page.locator('.acts__detail .questions__row').filter({ hasText: 'pizza logo' }).getByRole('button', { name: /^Edit question/ }).click();
   await openLayout(page);
-  await page.getByLabel('Layout').selectOption('image-grid');
+  await chooseOption(page.getByLabel('Layout'), 'image-grid');
   await page.getByLabel('Option 1 picture address').fill('');
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
   await expect(page.locator('.toast')).toContainText('Saved');
@@ -330,7 +331,7 @@ test('an older question with no stored layout opens as tiles when every answer h
   await activityRow(page, id).locator('.acts__select').click();
   await expect(page.locator('.acts__detail')).toContainText('picture tiles');
   await page.getByRole('button', { name: /^Edit question/ }).click();
-  await expect(page.getByLabel('Layout')).toHaveValue('image-grid');
+  await expectFieldValue(page.getByLabel('Layout'), 'image-grid');
   await page.getByLabel('Question', { exact: true }).fill('Pick one now');
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
   await expect(page.locator('.toast')).toContainText('Saved');
@@ -387,32 +388,56 @@ test("Preview opens the real participant pager in the selected client's colours"
 
 // ---- Copy from another client ------------------------------------------------------------------------------------
 
-// (The copy dialog is its own; Prompt 52 made the activity form a drawer, which dialogOf names.)
-const copyOf = (page: Page) => page.getByRole('dialog', { name: /^Copy activities to / });
+// (Prompt 58, Phase 5, design page 39; the owner's decisions 2 and 3. The dialog is three steps: choose, review, copy. The source is the other
+// client's latest session's activities; the copy goes into what the Activities page shows, here the client template, since Domino's has no
+// session; an activity the target has by name is UPDATED after the Review step, where it was skipped before. These journeys changed for that
+// reason alone: the writes, their order, the failure rule and "Run it again" are held as they were.)
+const copyOf = (page: Page) => page.getByRole('dialog', { name: 'Copy activities from another client' });
 async function openCopy(page: Page) {
   await page.getByRole('button', { name: 'Copy from another client...' }).click();
-  await expect(copyOf(page).getByRole('heading', { name: /^Copy activities to / })).toBeVisible();
+  await expect(copyOf(page).getByRole('heading', { name: 'Copy activities from another client' })).toBeVisible();
+  await expect(copyOf(page).getByRole('checkbox', { name: /^Kroger's History/ })).toBeVisible();
 }
 const tick = (page: Page, title: string) => copyOf(page).getByRole('checkbox', { name: new RegExp(`^${title}`) }).check();
+/** Ticks these activities and no other. */
+async function only(page: Page, ...titles: string[]) {
+  const all = copyOf(page).getByRole('checkbox', { name: 'Select all' });
+  await all.check();
+  await all.uncheck();
+  for (const title of titles) await tick(page, title);
+}
 
-test('copying from Kroger to Domino\'s: the counts are shown first, the copy has new ids, the same questions, is not live and goes last; copying again does nothing and says so', async ({ page }) => {
+test('copying from Kroger to Domino\'s: the counts are shown first, then a review; the copy has new ids, the same questions, is not live and goes last; copying again updates what is there', async ({ page }) => {
   const requests = await openAdmin(page, local, 'Content');
   await expectClient(page, 'c-dominos');
   await openCopy(page);
   const dialog = copyOf(page);
-  await expect(dialog.getByLabel('Copy from')).toHaveValue('c-kroger');
-  await expect(dialog.getByRole('checkbox', { name: /^Kroger's History/ })).toBeVisible();
-  await expect(dialog.locator('.copy-row').first()).toContainText('5 questions, 20 options');
-  await expect(dialog.getByTestId('copy-summary')).toContainText('Tick the activities to copy.');
-  await expect(dialog.getByRole('button', { name: 'Copy', exact: true })).toBeDisabled();
+  await expectFieldWords(dialog.getByLabel('Copy from client'), 'Kroger');
+  await expect(dialog.getByTestId('copy-where')).toContainText('Copying into the client template.');
+  await expect(dialog.getByTestId('copy-origin')).toHaveText("These are the activities of Kroger's latest session, 18 Sep 2026.");
+  await expect(dialog.getByTestId('copy-count')).toHaveText('5 of 5 selected');
+  await expect(dialog.locator('.copy__row').nth(1)).toContainText('5 questions · 20 options');
+  await dialog.getByRole('checkbox', { name: 'Select all' }).uncheck();
+  await expect(dialog.getByTestId('copy-count')).toHaveText('0 of 5 selected');
+  await expect(dialog.getByRole('button', { name: 'Review & copy' })).toBeDisabled();
+  await dialog.getByLabel('Search activities').fill('guess');
+  await expect(dialog.locator('.copy__row')).toHaveCount(2); // Select all, and the one match
+  await dialog.getByLabel('Search activities').fill('');
   await tick(page, "Kroger's History");
   await tick(page, 'Guess the Brand');
-  await expect(dialog.getByTestId('copy-summary')).toContainText("Copying 2 activities, 6 questions, 24 options to Domino's.");
-  await expect(dialog.getByTestId('copy-summary')).toContainText('They start switched off');
+  await expect(dialog.getByTestId('copy-summary')).toContainText('2 activities');
+  await expect(dialog.getByTestId('copy-summary')).toContainText('6 questions');
+  await expect(dialog.getByTestId('copy-summary')).toContainText('24 options');
+  await expect(dialog.getByTestId('copy-update-note')).toHaveCount(0);
   await shoot(page, 'content-copy-dialog', { full: false });
+  await dialog.getByRole('button', { name: 'Review & copy' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Review what will change in the client template' })).toBeFocused();
+  await expect(dialog.getByTestId('copy-adds')).toContainText('Added (2)');
+  await expect(dialog.getByTestId('copy-adds')).toContainText('switched off');
+  await expect(dialog.getByTestId('copy-updates')).toHaveCount(0);
   const before = requests.length;
   await dialog.getByRole('button', { name: 'Copy 2 activities' }).click();
-  await expect(dialog.getByTestId('copy-result')).toContainText("Copied 2 activities to Domino's. They are not live yet.");
+  await expect(dialog.getByTestId('copy-result')).toContainText('Added 2 activities to the client template.');
   const writes = requests.slice(before).filter((entry) => entry.startsWith('POST '));
   expect(writes.filter((entry) => entry.startsWith('POST options')).length).toBe(24);
   expect(writes.filter((entry) => entry.startsWith('POST questions')).length).toBe(6);
@@ -435,22 +460,31 @@ test('copying from Kroger to Domino\'s: the counts are shown first, the copy has
   expect(copiedOptions.every((option: { questionId: string }) => option.questionId === copiedQuestions[0].id)).toBe(true);
   expect((await ds.getSection('sec-trivia')).enabled, 'the source is untouched').toBe(true);
 
-  // Again: both are there already, which the dialog says before and after; a third is copied beside them.
+  // Again (decision 3): both are there already, which the dialog says; they are updated, not made twice, and a third is added beside them.
+  await ds.updateSection('sec-trivia~c-dominos', { enabled: true });
+  await ds.updateQuestion(copy.questionIds[0], { prompt: 'Changed at Domino\'s?' });
   await openCopy(page);
-  await expect(dialog.locator('.copy-row').first()).toContainText("Domino's already has it");
-  await tick(page, "Kroger's History");
-  await tick(page, 'Guess the Brand');
-  await expect(dialog.getByTestId('copy-summary')).toContainText('Nothing to copy.');
-  await expect(dialog.getByTestId('copy-summary')).toContainText('Skipping 2 that Domino\'s already has: "Kroger\'s History", "Guess the Brand".');
-  await expect(dialog.getByRole('button', { name: 'Copy', exact: true })).toBeDisabled();
+  await expect(dialog.locator('.copy__row').nth(1).getByTestId('copy-already')).toHaveText("Already in Domino's");
+  await only(page, "Kroger's History", 'Guess the Brand');
+  await expect(dialog.getByTestId('copy-update-note')).toContainText('All 2 selected activities already exist in the client template. Copying will update them with the latest content from Kroger.');
   await tick(page, 'Confidence Continuum');
-  await expect(dialog.getByTestId('copy-summary')).toContainText("Copying 1 activity, 1 question, 3 options to Domino's.");
-  await expect(dialog.getByTestId('copy-summary')).toContainText('Skipping 2 that Domino\'s already has');
-  await dialog.getByRole('button', { name: 'Copy 1 activity' }).click();
-  await expect(dialog.getByTestId('copy-result')).toContainText('Copied 1 activity');
-  await expect(dialog.getByTestId('copy-result'), 'what was skipped is said again, after').toContainText('Skipped: "Kroger\'s History" is already one of this client\'s activities.');
+  await expect(dialog.getByTestId('copy-update-note')).toContainText('2 of the 3 selected activities already exist in the client template.');
+  await dialog.getByRole('button', { name: 'Review & copy' }).click();
+  await expect(dialog.getByTestId('copy-adds')).toContainText('Confidence Continuum');
+  await expect(dialog.getByTestId('copy-updates')).toContainText("Kroger's History 5 questions · 20 options replace 5 questions · 20 options");
+  await expect(dialog.getByTestId('copy-updates')).toContainText('keeps its place, its name and its live switch');
+  await shoot(page, 'content-copy-review', { full: false });
+  await dialog.getByRole('button', { name: 'Back' }).click();
+  await expect(dialog.getByTestId('copy-count')).toHaveText('3 of 5 selected');
+  await dialog.getByRole('button', { name: 'Review & copy' }).click();
+  await dialog.getByRole('button', { name: 'Copy 3 activities' }).click();
+  await expect(dialog.getByTestId('copy-result')).toContainText('Added 1 and updated 2 activities in the client template.');
   await dialog.getByRole('button', { name: 'Close' }).click();
-  expect((await ds.listClientSections('c-dominos')).length).toBe(5);
+  const after = await ds.listClientSections('c-dominos');
+  expect(after.length, 'nothing is made twice').toBe(5);
+  const updated = after.find((section: { id: string }) => section.id === 'sec-trivia~c-dominos');
+  expect([updated.enabled, updated.order, updated.questionIds], 'it keeps its live switch, its place and its ids').toEqual([true, 3, copy.questionIds]);
+  expect((await ds.getQuestion(copy.questionIds[0])).prompt, 'its content is the source\'s again').toBe(sourceQuestions[0].prompt);
 });
 
 test('a copy that fails part way leaves no half-built activity, the others are copied, and running it again completes only what is missing', async ({ page }) => {
@@ -464,11 +498,11 @@ test('a copy that fails part way leaves no half-built activity, the others are c
   });
   await openCopy(page);
   const dialog = copyOf(page);
-  await tick(page, "Kroger's History");
-  await tick(page, 'Guess the Brand');
+  await only(page, "Kroger's History", 'Guess the Brand');
+  await dialog.getByRole('button', { name: 'Review & copy' }).click();
   await dialog.getByRole('button', { name: 'Copy 2 activities' }).click();
   const result = dialog.getByTestId('copy-result');
-  await expect(result).toContainText("Copied 1 activity to Domino's");
+  await expect(result).toContainText('Added 1 activity to the client template.');
   await expect(result).toContainText('Not copied: "Kroger\'s History" (Injected failure). Nothing of it was kept.');
   await expect(result).toContainText('Run it again to copy what is missing');
   await expect(result).toHaveClass(/copy-result--warning/);
@@ -484,7 +518,8 @@ test('a copy that fails part way leaves no half-built activity, the others are c
   failing = false;
   const before = requests.length;
   await dialog.getByRole('button', { name: 'Run it again' }).click();
-  await expect(result).toContainText("Copied 1 activity to Domino's");
+  await expect(result).toContainText('Added 1 activity to the client template.');
+  await expect(result).not.toContainText('Not copied');
   const writes = requests.slice(before).filter((entry) => entry.startsWith('POST '));
   expect(writes.filter((entry) => entry.startsWith('POST options')).length).toBe(20);
   expect(writes.filter((entry) => entry.startsWith('POST questions')).length).toBe(5);
@@ -492,6 +527,38 @@ test('a copy that fails part way leaves no half-built activity, the others are c
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(activityTitles(page)).toHaveText(["Domino's History", 'Guess the Innovation', 'Guess the Brand', "Kroger's History"]);
   expect((await ds.getSection('sec-trivia~c-dominos')).questionIds).toHaveLength(5);
+});
+
+test('the copy goes into the session the page shows, and that session lists it; a session that has started is refused in words', async ({ page }) => {
+  // Kroger's session has started in the seed (it lists the client's five). Domino's gets a session of its own, planned with its two activities.
+  const planned = await ds.planSession({ clientId: 'c-dominos', date: today, startTime: '10:00', participationMode: 'staff' });
+  const day = new Date(`${today}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  await openAdmin(page, local, 'Content');
+  await expectClient(page, 'c-dominos');
+  await chooseOption(page.getByLabel('Session', { exact: true }), { value: planned.id });
+  await expect(page.getByTestId('save-template')).toBeVisible(); // a session is chosen: both buttons are in the foot
+  await openCopy(page);
+  const dialog = copyOf(page);
+  await expect(dialog.getByTestId('copy-where')).toHaveText(`Copying into the ${day} session.`);
+  await only(page, 'Straight Talk');
+  await dialog.getByRole('button', { name: 'Review & copy' }).click();
+  await dialog.getByRole('button', { name: 'Copy 1 activity' }).click();
+  await expect(dialog.getByTestId('copy-result')).toContainText(`Added 1 activity to the ${day} session.`);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  const session = await ds.getSession(planned.id);
+  expect(session.sectionIds.at(-1)).toBe(`sec-straight-talk~${planned.id}`);
+  expect(await ds.getSection(`sec-straight-talk~${planned.id}`)).toMatchObject({ sessionId: planned.id, clientId: 'c-dominos', enabled: false });
+  expect((await ds.listClientSections('c-dominos')).length, 'the client template is not touched').toBe(2);
+  const audit = ((await ds.readLists([{ list: 'auditlog' }]))[0] as { action: string; clientId: string; sessionId: string; detail: string }[]).filter((line: { action: string }) => line.action === 'content');
+  expect(audit.map((line: { clientId: string; sessionId: string; detail: string }) => [line.clientId, line.sessionId, line.detail])).toEqual([['c-dominos', planned.id, 'Copied activities from Kroger: 1 added, 0 updated, 0 failed, 0 not tried.']]);
+
+  // Kroger's session has started: it cannot receive a copy, and the dialog says why (a live one is refused the same way: scripts/test-copy-into.js).
+  await pickClient(page, 'Kroger');
+  await chooseOption(page.getByLabel('Session', { exact: true }), { value: 's-kroger-kickoff' });
+  await page.getByRole('button', { name: 'Copy from another client...' }).click();
+  await expect(dialog.getByTestId('copy-refusal')).toHaveText('This session has started. A session that has started keeps its activities as they are.');
+  await expect(dialog.getByRole('button', { name: 'Review & copy' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
 });
 
 test('an archived client is not the first choice, and cannot have activities added or copied into it', async ({ page }) => {
@@ -584,7 +651,7 @@ test('Content fits 390, 820 and 1440 wide, with its dialogs: no sideways scroll,
 
     for (const [name, box, open] of [
       ['add-activity', dialogOf(page), async () => page.getByRole('button', { name: 'Add activity' }).first().click()],
-      ['copy', copyOf(page), async () => { await page.getByRole('button', { name: 'Copy from another client...' }).click(); await copyOf(page).getByRole('checkbox', { name: /^Kroger's History/ }).check(); }],
+      ['copy', copyOf(page), async () => { await page.getByRole('button', { name: 'Copy from another client...' }).click(); await expect(copyOf(page).getByRole('checkbox', { name: /^Kroger's History/ })).toBeChecked(); }],
     ] as const) {
       await open();
       await expect(box).toBeVisible();
@@ -612,7 +679,7 @@ test('keyboard: the controls come in reading order and show the green ring, dial
     const focused = await page.evaluate(() => {
       const element = document.activeElement as HTMLElement;
       const style = getComputedStyle(element);
-      return { name: (element.getAttribute('aria-label') || (element.tagName === 'SELECT' ? element.id : element.textContent?.trim()) || element.id || element.tagName).replace(/\s+/g, ' ').slice(0, 40), outline: `${style.outlineStyle} ${style.outlineWidth}`, halo: style.boxShadow !== 'none' };
+      return { name: (element.getAttribute('aria-label') || ((element.tagName === 'SELECT' || element.getAttribute('role') === 'combobox') ? element.id : element.textContent?.trim()) || element.id || element.tagName).replace(/\s+/g, ' ').slice(0, 40), outline: `${style.outlineStyle} ${style.outlineWidth}`, halo: style.boxShadow !== 'none' };
     });
     order.push(focused.name);
     if (focused.outline !== 'solid 2px' || !focused.halo) rings.push(`${focused.name} ${focused.outline}`);
@@ -640,7 +707,7 @@ test('keyboard: the controls come in reading order and show the green ring, dial
   await expect(add).toBeFocused();
   await page.getByRole('button', { name: 'Copy from another client...' }).focus();
   await page.keyboard.press('Enter');
-  await expect(copyOf(page).getByLabel('Copy from')).toBeFocused();
+  await expect(copyOf(page).getByLabel('Copy from client')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Copy from another client...' })).toBeFocused();
   // Edit activity by the keyboard (Prompt 52: a button in the selected activity's head): Enter opens the drawer on the name, Escape gives the

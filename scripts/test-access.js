@@ -457,6 +457,11 @@ describe('grants, their guards and the audit list', () => {
     assert.deepEqual(AUDIT_ACTIONS, META.auditlog.columns.Action.values);
   });
 
+  it('(Prompt 58) content is an action, with the schema\'s words: activities copied from another client are a line', () => {
+    assert.ok(AUDIT_ACTIONS.includes('content'));
+    assert.deepEqual(AUDIT_ACTIONS, META.auditlog.columns.Action.values);
+  });
+
   it('an audit line is short and holds no answers', async () => {
     assert.deepEqual(AUDIT_ACTIONS, META.auditlog.columns.Action.values, 'the writer and the schema say the same words');
     const { fake, ds } = await siteWith();

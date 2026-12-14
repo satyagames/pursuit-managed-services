@@ -13,6 +13,7 @@ import { LIBRARY, LISTS, VERSION } from '../../migration/src/lib/schema/pms-sche
 import { makePlan, showPlan, siteApi } from '../../migration/src/lib/setup/provision.js';
 import { emptyRoom, scrollProblems, tipProblems } from '../migration-tests/results-charts-support.js';
 import { answerSetup } from '../migration-tests/setup-ask.js';
+import { chooseOption } from '../migration-tests/fields.js';
 
 // Phase 10f, part D: RUNBOOK.md rehearsed on the mocked SharePoint REST, with the pages OF THE RELEASE PACKAGE (not a dev build), served at the new
 // site's own addresses: ${SITE}/Shared%20Documents/PMS/. Steps 3 to 15, twice: on an empty site, and on a site built by hand with every list and
@@ -206,7 +207,7 @@ async function fromGoLiveToResults(page: Page, browser: Browser, site: Site, lab
   await page.getByRole('textbox', { name: 'PIN' }).fill(PIN);
   await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Kroger' });
+  await chooseOption(page.getByLabel('Client', { exact: true }), { label: 'Kroger' });
   const goLive = page.getByRole('button', { name: /^(Go live|Going live\.\.\.|Checking\.\.\.)$/ });
   await expect(goLive).toBeEnabled({ timeout: 15_000 });
   await expect(page.getByText(/has no logo or hero image/)).toHaveCount(0);
@@ -388,7 +389,7 @@ test('a site that already has its lists of this version, an admin and the sample
   const pack = samplePack();
   const titles = (clientId: string) => pack.sections.filter((section) => section.clientId === clientId).map((section) => section.title);
   for (const [clientId, name] of [['c-kroger', 'Kroger'], ['c-dominos', "Domino's"]]) {
-    await page.getByLabel('Client', { exact: true }).selectOption({ label: name });
+    await chooseOption(page.getByLabel('Client', { exact: true }), { label: name });
     // (Each activity of the client has its live switch: the two of each, and no other.)
     await expect(page.getByRole('checkbox', { name: /^Set .+ live$/ })).toHaveCount(2);
     for (const title of titles(clientId)) await expect(page.getByRole('checkbox', { name: `Set ${title} live` })).toBeChecked();

@@ -4,6 +4,7 @@ import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoi
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
 import { openWorkspace } from './workspace-support.js';
+import { chooseOption } from './fields.js';
 
 // Prompt 28, Part 2: "Email them about this" in the BUILT admin page, against the mocked SharePoint REST. On every screen that changes access the box
 // is there and unticked, and unticked again when the screen opens again (nothing remembered); ticked, the message appears after the save, never
@@ -70,7 +71,7 @@ test.describe('Email them about this', () => {
     dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('checkbox', { name: 'Email them about this' })).not.toBeChecked(); // (nothing remembered)
     // Unticked: the change, and nothing more.
-    await dialog.getByRole('combobox', { name: /^Client/ }).selectOption({ label: 'Kroger' });
+    await chooseOption(dialog.getByRole('combobox', { name: /^Client/ }), { label: 'Kroger' });
     let before = fake.requests.length;
     await dialog.getByRole('button', { name: 'Give access' }).click();
     await expect(page.getByTestId('access-row')).toHaveCount(1);
@@ -81,7 +82,7 @@ test.describe('Email them about this', () => {
     await page.getByRole('region', { name: 'Milder, Brian' }).getByRole('button', { name: 'Give access' }).click();
     dialog = page.getByRole('dialog');
     await dialog.getByRole('radio', { name: 'Leadership' }).check();
-    await dialog.getByRole('combobox', { name: /^Client/ }).selectOption({ label: 'Kroger' });
+    await chooseOption(dialog.getByRole('combobox', { name: /^Client/ }), { label: 'Kroger' });
     await dialog.getByRole('checkbox', { name: 'Email them about this' }).check();
     await expect(page.getByTestId('email-panel')).toHaveCount(0); // (not before the save)
     before = fake.requests.length;
@@ -165,7 +166,7 @@ test.describe('Email them about this', () => {
     await page.locator('.part__head').getByRole('button', { name: 'Add team member' }).click();
     await expect(page.getByRole('checkbox', { name: 'Email them about this' })).not.toBeChecked();
     await page.getByTestId('team-drawer').getByLabel(/^Team member/).fill('milder'); // (Prompt 52: the Add team member drawer)
-    await page.getByLabel('Person').selectOption({ label: 'Milder, Brian (bmilder@deloitte.com)' });
+    await chooseOption(page.getByLabel('Person'), { label: 'Milder, Brian (bmilder@deloitte.com)' });
     await expect(page.getByTestId('email-box')).toContainText('To: bmilder@deloitte.com.');
     await page.getByRole('checkbox', { name: 'Email them about this' }).check();
     await page.getByTestId('team-drawer').getByRole('button', { name: 'Add team member', exact: true }).click();

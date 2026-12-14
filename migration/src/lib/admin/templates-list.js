@@ -1,4 +1,4 @@
-// The Templates tab's rules (Prompt 54): the brand templates as six sections, one for each industry; the place of an option within its
+// The Templates tab's rules (Prompt 54; the overview, the search and an industry's page, Prompt 58): the brand templates as six sections, one for each industry; the place of an option within its
 // industry and what a move writes; a copy of one; what stops a save, in words; the record a save writes; and the tab's addresses. Plain JS
 // with JSDoc, no DOM and no request (scripts/test-templates-list.js); admin/AdminTemplates.svelte and admin/TemplateEditor.svelte draw it, the
 // "Use an industry template" dialog reads its sections, and lib/admin/templates-ops.js does the writing. The six industries are the schema's
@@ -79,7 +79,7 @@ export const recordOf = (fields, draft) => ({
 export function templateProblems(fields, report) {
   const name = String(fields.name ?? '').trim();
   const problems = [];
-  if (!name) problems.push('Give the template a name.');
+  if (!name) problems.push('Enter a template name to continue.');
   else if (name.length > MAX_TEMPLATE_NAME) problems.push(`A template's name is ${MAX_TEMPLATE_NAME} characters at most.`);
   if (!INDUSTRIES.includes(fields.industry)) problems.push('Choose one of the six industries.');
   for (const row of report.rows) {
@@ -99,14 +99,63 @@ export const duplicateOf = (template, templates, id) => ({
   kind: 'Custom', starterKey: '', themeVersion: 1, theme: JSON.parse(JSON.stringify(template.theme ?? {})),
 });
 
+/** How many of an industry's templates the overview shows; the rest are on the industry's own page (Prompt 58, design pages 87 and 90). */
+export const FIRST = 3;
+
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const spoken = (query) => String(query ?? '').trim().replace(/\s+/g, ' ');
+const found = (options, query, industry = '') => {
+  const wanted = spoken(query).toLowerCase();
+  return wanted ? options.filter((each) => `${each.name ?? ''} ${industry}`.toLowerCase().includes(wanted)) : options;
+};
+
+/**
+ * The overview (Prompt 58): each industry with the templates it shows (the first three; with a search, every match), how many it has, and
+ * whether View all is offered; and the count in words. A search matches a name or an industry and leaves only the sections with a match.
+ * @param {any[]} templates @param {string} [query]
+ */
+export function overviewOf(templates, query = '') {
+  const asked = spoken(query);
+  const sections = sectionsOf(templates).map((section) => {
+    const options = found(section.options, asked, section.industry);
+    const all = !!asked || section.industry === 'Other';
+    return { ...section, total: options.length, shown: all ? options : options.slice(0, FIRST), more: !all && options.length > FIRST };
+  }).filter((section) => !asked || section.total);
+  const total = sections.reduce((sum, section) => sum + section.total, 0);
+  const words = total
+    ? `${count(total, 'template')} across ${count(sections.filter((section) => section.total).length, 'industry', 'industries')}`
+    : asked ? `No templates match "${asked}"` : 'No templates yet';
+  return { sections, words };
+}
+
+/** One industry's page (design page 91): all of its templates, or the ones a search finds, and the count. @param {any[]} templates @param {string} industry @param {string} [query] */
+export function industryPageOf(templates, industry, query = '') {
+  const options = found(within(templates, industry), query);
+  return { options, words: options.length || !spoken(query) ? count(options.length, 'template') : `No templates match "${spoken(query)}"` };
+}
+
+/** An industry's name in an address: lower case, dashes. @param {string} industry */
+export const industrySlug = (industry) => String(industry ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** The address of one industry's page. @param {string} industry */
+export const industryHash = (industry) => `#templates/industry/${industrySlug(industry)}`;
+
 /** The tab's address: the list, one option, or a new one in an industry. @param {string} [id] @param {string} [industry] */
 export const templateHash = (id = '', industry = '') => `#templates${id ? `/${encodeURIComponent(id)}` : ''}${id === 'new' && industry ? `?industry=${encodeURIComponent(industry)}` : ''}`;
 
-/** What an address of the tab asks for; null when it is not the tab's. @param {string} hash @returns {{ id: string | null, industry: string } | null} */
+/**
+ * What an address of the tab asks for; null when it is not the tab's. An industry's page carries `page: 'industry'`.
+ * @param {string} hash @returns {{ id: string | null, industry: string, page?: 'industry' } | null}
+ */
 export function templateOfHash(hash) {
   const [path, query = ''] = String(hash ?? '').split('?');
   if (path !== '#templates' && !path.startsWith('#templates/')) return null;
-  const id = decodeURIComponent(path.slice('#templates/'.length)) || null;
+  const rest = path.slice('#templates/'.length);
+  if (rest.startsWith('industry/')) {
+    const named = INDUSTRIES.find((each) => industrySlug(each) === rest.slice('industry/'.length));
+    return named ? { id: null, industry: named, page: 'industry' } : { id: null, industry: '' };
+  }
+  const id = decodeURIComponent(rest) || null;
   const industry = new URLSearchParams(query).get('industry') ?? '';
   return { id, industry: INDUSTRIES.includes(industry) ? industry : '' };
 }

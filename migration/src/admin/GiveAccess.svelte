@@ -5,6 +5,8 @@
   // Prompt 56 (design pages 73 and 74): the shared dialog (admin/ui/Modal.svelte); the role and where it applies are segments of real radios.
   // All clients is always drawn, and can be chosen only when a Super admin gives Leadership (the rule is unchanged); its two days are then
   // Start date and End date. Anywhere else the one date is End date (optional): the last day the access can be used.
+  import Select from './ui/Select.svelte';
+  import DatePicker from './ui/DatePicker.svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { can } from '../lib/access/can.js';
   import { ROLE_SUMMARY } from '../lib/access/access-matrix.js';
@@ -100,31 +102,25 @@
     </fieldset>
     {#if place !== 'period'}
       <label class="field"><span class="field__label">Client</span>
-        <select class="select select--block" bind:value={clientId} onchange={() => { sessionId = ''; }} disabled={busy}>
-          <option value="">Choose a client</option>
-          {#each clientChoices as client}<option value={client.id}>{client.name ?? client.id}</option>{/each}
-        </select>
+        <Select size={40} bind:value={clientId} options={[{ value: '', label: 'Choose a client', hint: true }, ...clientChoices.map((client) => ({ value: client.id, label: client.name ?? client.id }))]} onchange={() => { sessionId = ''; }} disabled={busy} />
       </label>
     {/if}
     {#if place === 'session'}
       <label class="field"><span class="field__label">Session</span>
-        <select class="select select--block" bind:value={sessionId} disabled={busy || !clientId}>
-          <option value="">{clientId ? 'Choose a session' : 'Select a client first'}</option>
-          {#each sessionChoices as session}<option value={session.id}>{session.label}</option>{/each}
-        </select>
+        <Select size={40} bind:value={sessionId} options={[{ value: '', label: clientId ? 'Choose a session' : 'Select a client first', hint: true }, ...sessionChoices.map((session: { id: string; label: string }) => ({ value: session.id, label: session.label }))]} disabled={busy || !clientId} />
       </label>
     {/if}
     {#if place === 'period'}
       <div class="give__pair">
-        <label class="field"><span class="field__label">Start date</span><input class="input" type="date" bind:value={periodFrom} disabled={busy} /></label>
-        <label class="field"><span class="field__label">End date</span><input class="input" type="date" bind:value={periodTo} disabled={busy} /></label>
+        <label class="field"><span class="field__label">Start date</span><DatePicker size={40} bind:value={periodFrom} max={periodTo} clearable disabled={busy} /></label>
+        <label class="field"><span class="field__label">End date</span><DatePicker size={40} bind:value={periodTo} min={periodFrom} clearable disabled={busy} /></label>
       </div>
     {/if}
     {#if role === 'Designer'}
       <label class="give__check"><input type="checkbox" bind:checked={editsActivities} disabled={busy} /> May also edit activities (a Designer edits the brand)</label>
     {/if}
     <label class="field"><span class="field__label">{place === 'period' ? 'Access ends on (optional)' : 'End date (optional)'}</span>
-      <input class="input" type="date" bind:value={validUntil} disabled={busy} aria-describedby="give-ends" />
+      <DatePicker size={40} bind:value={validUntil} clearable disabled={busy} describedby="give-ends" />
       <span id="give-ends" class="muted small">The last day they can use it. Leave empty for no end date.</span>
     </label>
     {#if submitted && problem}<p class="error" role="alert">{problem}</p>{/if}

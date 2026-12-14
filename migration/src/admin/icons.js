@@ -80,6 +80,13 @@ export const PATHS = Object.freeze({
   'alert-triangle': 'M12 3l10 18H2zM12 10v4M12 17.5h.01',
   'check-circle': 'M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0zM8 12.5l2.7 2.7L16 9.5',
   info: 'M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0zM12 11v6M12 7.5h.01',
+  // The six industries' cards in "Apply an industry template" (Prompt 58, design page 38).
+  'ind-consumer': 'M6 8h12l1 12H5zM9 8V6a3 3 0 0 1 6 0v2',
+  'ind-energy': 'M3 20V10l6 4v-4l6 4V5h4v15z',
+  'ind-finance': 'M12 4c3.9 0 7 1.1 7 2.5S15.9 9 12 9S5 7.9 5 6.5S8.1 4 12 4zM5 6.5v5.5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6.5M5 12v5.5C5 18.9 8.1 20 12 20s7-1.1 7-2.5V12',
+  'ind-public': 'M4 20h16M5 10h14M12 4l8 6H4zM7 10v10M12 10v10M17 10v10',
+  'ind-health': 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10zM8 12h2l1.5-2l1.5 4l1-2h2',
+  'ind-tech': 'M12 13v8M9 21h6M12 13a2 2 0 1 0 0-4a2 2 0 0 0 0 4zM7.5 15.5a6.4 6.4 0 0 1 0-9M16.5 6.5a6.4 6.4 0 0 1 0 9',
 });
 
 /** Each question type's icon (beside its word, never alone). */

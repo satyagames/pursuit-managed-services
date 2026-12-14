@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from '../ui/Select.svelte';
   import { GuestAvatar } from '../../preview/index.js';
   import MetricInfo from '../MetricInfo.svelte';
   import type { Snippet } from 'svelte';
@@ -37,11 +38,11 @@
     {@render head?.()}
     <div class="aop__tools">
       <label class="aop__tool"><span>Sort by</span>
-        <select bind:value={sort}><option value="order">Original order</option><option value="opportunity">Opportunity</option><option value="people">People</option><option value="name">Name</option></select>
+        <Select size={36} wide={false} bind:value={sort} options={[{ value: 'order', label: 'Original order' }, { value: 'opportunity', label: 'Opportunity' }, { value: 'people', label: 'People' }, { value: 'name', label: 'Name' }]} />
       </label>
       {#if chart.views.length > 0}
         <label class="aop__tool"><span>Show</span>
-          <select bind:value={group}><option value="">All guests</option>{#each chart.views as each (each.group)}<option value={each.group}>{each.group} ({each.respondents})</option>{/each}</select>
+          <Select size={36} wide={false} bind:value={group} options={[{ value: '', label: 'All guests' }, ...chart.views.map((each: { group: string; respondents: number }) => ({ value: each.group, label: `${each.group} (${each.respondents})` }))]} />
         </label>
       {/if}
       {@render tools?.()}
@@ -141,13 +142,10 @@
     font-weight: 600;
   }
 
-  .aop__tool select {
-    min-height: 44px;
+  /* (The chart's own surface and ink, so the field reads on the Results page and on the wall alike.) */
+  .aop__tool :global(.fld) {
     color: var(--viz-text);
-    font: inherit;
     background: var(--viz-surface);
-    border: 1px solid var(--viz-text-secondary);
-    border-radius: 0.4rem;
   }
 
   .aop__scroll {

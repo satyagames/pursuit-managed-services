@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Select from './ui/Select.svelte';
+  import DatePicker from './ui/DatePicker.svelte';
+  import TimeSelect from './ui/TimeSelect.svelte';
   import Icon from './Icon.svelte';
   // The Sessions part of a client's page (Prompt 21, Phase 3; board 5): every session of the client with its date and time, title, period, label
   // (Upcoming, Live, In progress, Ended; Prompt 47) and team, upcoming first, then the newest; and New session (the date, the start time, a
@@ -276,17 +279,17 @@
       {:else}
         <div class="plan__pair">
           <div class="field"><label class="field__label" for="plan-date">Visit date <span class="field__star" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
-            <input id="plan-date" class="input" type="date" bind:value={date} disabled={busy} required aria-invalid={submitted && Boolean(problems.date)} aria-describedby={submitted && problems.date ? 'plan-date-problem' : undefined} />
+            <DatePicker id="plan-date" bind:value={date} disabled={busy} invalid={submitted && Boolean(problems.date)} describedby={submitted && problems.date ? 'plan-date-problem' : undefined} />
             {#if submitted && problems.date}<span id="plan-date-problem" class="error small">{problems.date}</span>{/if}
           </div>
           <div class="field"><label class="field__label" for="plan-time">Start time <span class="field__star" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
-            <input id="plan-time" class="input" type="time" bind:value={startTime} disabled={busy} required aria-invalid={submitted && Boolean(problems.startTime)} aria-describedby={submitted && problems.startTime ? 'plan-time-problem' : undefined} />
+            <TimeSelect id="plan-time" bind:value={startTime} disabled={busy} required invalid={submitted && Boolean(problems.startTime)} describedby={submitted && problems.startTime ? 'plan-time-problem' : undefined} />
             {#if submitted && problems.startTime}<span id="plan-time-problem" class="error small">{problems.startTime}</span>{/if}
           </div>
         </div>
         <div class="plan__pair">
           <div class="field"><label class="field__label" for="plan-end">End time</label>
-            <input id="plan-end" class="input" type="time" bind:value={endTime} disabled={busy} aria-invalid={submitted && Boolean(problems.endTime)} aria-describedby={submitted && problems.endTime ? 'plan-end-problem' : 'plan-end-help'} />
+            <TimeSelect id="plan-end" bind:value={endTime} after={startTime} none="No end time" disabled={busy} invalid={submitted && Boolean(problems.endTime)} describedby={submitted && problems.endTime ? 'plan-end-problem' : 'plan-end-help'} />
             {#if submitted && problems.endTime}<span id="plan-end-problem" class="error small">{problems.endTime}</span>{:else}<span id="plan-end-help" class="muted small">Optional. Today shows the time range.</span>{/if}
           </div>
           <div class="field"><span class="field__label">Period</span><span class="plan__value" data-testid="plan-period">{period || '—'}</span><span class="muted small">From the visit date.</span></div>
@@ -297,10 +300,8 @@
           <button class="link plan__to-team" type="button" onclick={() => void toTeam()}>Change the team in Team access</button></div>
       {:else}
         <div class="field"><label class="field__label" for="plan-team">Assigned team</label>
-          <select id="plan-team" class="select select--block" value={clientTeam ? 'client' : 'own'} onchange={(event) => { clientTeam = (event.currentTarget as HTMLSelectElement).value === 'client'; }} disabled={busy} aria-describedby="plan-team-help">
-            <option value="client">{clientTeamWords === 'No team yet' ? 'Client team (nobody yet)' : clientTeamWords}</option>
-            <option value="own">Choose people once it is added</option>
-          </select>
+          <Select id="plan-team" value={clientTeam ? 'client' : 'own'} options={[{ value: 'client', label: clientTeamWords === 'No team yet' ? 'Client team (nobody yet)' : clientTeamWords }, { value: 'own', label: 'Choose people once it is added' }]}
+            onchange={(value) => { clientTeam = value === 'client'; }} disabled={busy} describedby="plan-team-help" />
           <span id="plan-team-help" class="muted small">{clientTeam ? 'Everyone on the client\'s team can work on this session.' : 'Once it is planned, choose who works on this session in Team access.'}</span>
         </div>
       {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from './ui/Select.svelte';
   import { AOP_LIMITS, DIRECTIONS } from '../lib/schema/aop-rules.js';
   import { editingNotice, newCriterion, parsePastedRows, rowsLine } from '../lib/admin/aop-editor.js';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
@@ -75,9 +76,7 @@
       <li class="opt matrix-criterion">
         <div class="opt__line">
           <input class="input" aria-label={`Criterion ${index + 1} name`} placeholder="Criterion name" bind:value={criterion.label} maxlength={AOP_LIMITS.maxLabel} disabled={busy} />
-          <select class="select" aria-label={`Criterion ${index + 1} direction`} bind:value={criterion.direction} disabled={busy}>
-            {#each DIRECTIONS as direction}<option value={direction}>{DIRECTION_WORDS[direction]}</option>{/each}
-          </select>
+          <Select label={`Criterion ${index + 1} direction`} wide={false} bind:value={criterion.direction} options={DIRECTIONS.map((direction) => ({ value: direction, label: DIRECTION_WORDS[direction] }))} disabled={busy} />
           <button class="btn btn--small btn--icon" type="button" aria-label={`Move criterion ${index + 1} up`} title="Move up" onclick={() => { criteria = move(criteria, index, -1); }} disabled={busy || index === 0}><Icon name="arrow-up" /></button>
           <button class="btn btn--small btn--icon" type="button" aria-label={`Move criterion ${index + 1} down`} title="Move down" onclick={() => { criteria = move(criteria, index, 1); }} disabled={busy || index === criteria.length - 1}><Icon name="arrow-down" /></button>
           <button class="btn btn--small btn--icon btn--danger" type="button" aria-label={`Remove criterion ${index + 1}`} title="Remove" onclick={() => askRemove('criterion', criterion.id, criterion.label)} disabled={busy}><Icon name="close" /></button>

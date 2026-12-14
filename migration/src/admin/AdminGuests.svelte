@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from './ui/Select.svelte';
   import { errorText } from '../lib/admin/session-notice.js';
   import { onMount, tick } from 'svelte';
   import { createLoader } from '../lib/admin/loader.svelte.js';
@@ -531,9 +532,7 @@
             <label class="gq__search"><Icon name="search" size={16} /><span class="sr-only">Search guests</span>
               <input id="guest-search" class="input" type="search" placeholder="Search guests" autocomplete="off" bind:value={guestSearch} oninput={() => { guestPage = 1; }} /></label>
             <label class="sr-only" for="guest-status">QR status</label>
-            <select id="guest-status" class="select gq__status" bind:value={statusFilter} onchange={() => { guestPage = 1; }}>
-              {#each STATUS_FILTERS as entry (entry.value)}<option value={entry.value}>{entry.label}</option>{/each}
-            </select>
+            <Select id="guest-status" size={36} wide={false} bind:value={statusFilter} options={STATUS_FILTERS} onchange={() => { guestPage = 1; }} />
           </div>
           <div class="guests__scroll">
           <table class="gq__rows">
@@ -609,21 +608,16 @@
       </div>
       <div class="field">
         <label class="field__label" for="guest-group">Group</label>
-        <select id="guest-group" class="select" value={newGroup ? '\u0000new' : visitorGroup} disabled={busy}
-          onchange={(event) => { const value = event.currentTarget.value; newGroup = value === '\u0000new'; visitorGroup = newGroup ? '' : value; }}>
-          <option value="">No group</option>
-          {#each [...new Set([...groups, ...(visitorGroup && !newGroup ? [visitorGroup] : [])])] as group (group)}<option value={group}>{group}</option>{/each}
-          <option value={'\u0000new'}>New group...</option>
-        </select>
+        <Select id="guest-group" value={newGroup ? '\u0000new' : visitorGroup} disabled={busy}
+          options={[{ value: '', label: 'No group' }, ...[...new Set([...groups, ...(visitorGroup && !newGroup ? [visitorGroup] : [])])].map((group) => ({ value: group, label: group })), { value: '\u0000new', label: 'New group...' }]}
+          onchange={(value) => { newGroup = value === '\u0000new'; visitorGroup = newGroup ? '' : value; }} />
         {#if newGroup}<label class="sr-only" for="guest-group-new">New group's name</label><input id="guest-group-new" class="input" bind:value={visitorGroup} maxlength={MAX_GUEST_GROUP} autocomplete="off" placeholder="The new group's name" disabled={busy} />{/if}
       </div>
       <div class="gq__pair">
         <div class="field">
           <label class="field__label" for="guest-industry">Industry</label>
-          <select id="guest-industry" class="select" bind:value={visitorIndustry} disabled={busy}>
-            <option value="">Select industry</option>
-            {#each [...new Set([...INDUSTRIES, ...(visitorIndustry ? [visitorIndustry] : [])])] as industry (industry)}<option value={industry}>{industry}</option>{/each}
-          </select>
+          <Select id="guest-industry" bind:value={visitorIndustry} disabled={busy}
+            options={[{ value: '', label: 'Select industry', hint: true }, ...[...new Set([...INDUSTRIES, ...(visitorIndustry ? [visitorIndustry] : [])])].map((industry) => ({ value: industry, label: industry }))]} />
         </div>
         <div class="field">
           <label class="field__label" for="guest-region">Region</label>
@@ -887,9 +881,6 @@
     background: transparent;
   }
 
-  .gq__status {
-    width: auto;
-  }
 
   .gq__rows {
     width: 100%;

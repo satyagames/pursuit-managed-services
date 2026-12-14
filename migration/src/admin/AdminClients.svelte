@@ -4,6 +4,7 @@
   // Prompt 52 (v2 design pages 12 to 15): the list is rows under column heads, with a search and two filters (lib/admin/clients-list.js), its empty state the
   // three steps, and Add client and Edit client are a drawer (Client name, Industry from Deloitte's six, Region; Edit adds the slug; the event's
   // words stay under More details). Generate QR, Archive, Restore and Delete stay in each row's "···" menu.
+  import Select from './ui/Select.svelte';
   import Pager from './ui/Pager.svelte';
   import Icon from './Icon.svelte';
   import PageHead from './ui/PageHead.svelte';
@@ -17,6 +18,9 @@
   import ClientWorkspace from './ClientWorkspace.svelte';
   import { MAX_CLIENT_NAME, defaultEventTitle } from '../lib/admin/admin-clients.js';
   import { INDUSTRIES } from '../lib/admin/client-tags.js';
+
+  /** The list's Status filter (design page 15). */
+  const STATUS_CHOICES = [{ value: '', label: 'All statuses' }, { value: 'active', label: 'Active' }, { value: 'live', label: 'Live now' }, { value: 'archived', label: 'Archived' }];
   import { activitiesWords, avatarOf, clientCount, clientStatus, industryChoices, lastLiveWords } from '../lib/admin/clients-list.js';
   import Drawer from './ui/Drawer.svelte';
   import { createClients, type ClientsProps, type Session } from '../lib/admin/clients-state.svelte.js';
@@ -44,10 +48,7 @@
         {:else}<span class="muted small" id="name-seen">Participants see this name on their screens.</span>{/if}
       </div>
       <div class="field"><label class="field__label" for="client-industry">Industry</label>
-        <select id="client-industry" class="select select--block" bind:value={t.industry} disabled={t.busy}>
-          <option value="">Select an industry</option>
-          {#each industryChoices(t.editing?.industry) as choice (choice)}<option value={choice}>{choice}</option>{/each}
-        </select>
+        <Select id="client-industry" bind:value={t.industry} options={[{ value: '', label: 'Select an industry', hint: true }, ...industryChoices(t.editing?.industry).map((choice) => ({ value: choice, label: choice }))]} disabled={t.busy} />
       </div>
       <div class="field"><label class="field__label" for="client-region">Region</label>
         <input id="client-region" class="input" bind:value={t.region} disabled={t.busy} maxlength="60" placeholder="e.g. South" />
@@ -171,13 +172,8 @@
         <input class="input clients-list__search" type="search" autocomplete="off" aria-label="Search clients" placeholder="Search clients" value={t.query} oninput={(event) => { t.query = (event.currentTarget as HTMLInputElement).value; }} />
         <span class="muted small" data-testid="clients-count" role="status">{clientCount(t.listRows.length)}</span>
         <span class="clients-list__filters">
-          <select class="select" aria-label="Industry" value={t.industryFilter} onchange={(event) => { t.industryFilter = (event.currentTarget as HTMLSelectElement).value; }}>
-            <option value="">All industries</option>
-            {#each INDUSTRIES as choice (choice)}<option value={choice}>{choice}</option>{/each}
-          </select>
-          <select class="select" aria-label="Status" value={t.statusFilter} onchange={(event) => { t.statusFilter = (event.currentTarget as HTMLSelectElement).value; }}>
-            <option value="">All statuses</option><option value="active">Active</option><option value="live">Live now</option><option value="archived">Archived</option>
-          </select>
+          <Select label="Industry" size={36} wide={false} value={t.industryFilter} options={[{ value: '', label: 'All industries' }, ...INDUSTRIES.map((choice) => ({ value: choice, label: choice }))]} onchange={(value) => { t.industryFilter = value; }} />
+          <Select label="Status" size={36} wide={false} value={t.statusFilter} options={STATUS_CHOICES} onchange={(value) => { t.statusFilter = value; }} />
         </span>
       </div>
       <div class="clients-list__scroll">
@@ -343,11 +339,8 @@
     margin-left: auto;
   }
 
-  .clients-list__filters .select {
-    width: auto;
+  .clients-list__filters :global(.fld) {
     max-width: 12rem;
-    min-height: 38px;
-    border-color: var(--adm-line);
     font-weight: var(--fw-semibold);
   }
 
@@ -472,8 +465,7 @@
     gap: var(--adm-s4);
   }
 
-  .drawer-form .input,
-  .drawer-form .select {
+  .drawer-form .input {
     min-height: var(--adm-input-h);
   }
 

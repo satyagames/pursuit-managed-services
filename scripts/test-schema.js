@@ -223,6 +223,11 @@ export const CHANGES = [
     if (action) action.values = [...action.values, 'template'];
     return shape;
   }],
+  ['(Prompt 58, v11) PMSAuditLog.Action\'s words gain content (activities copied from another client): a word of a text column, so no new version', (shape) => {
+    const action = shape.lists.auditlog?.columns.find((column) => column.column === 'Action');
+    if (action) action.values = [...action.values, 'content'];
+    return shape;
+  }],
   // (Prompt 54, Phase 1, schema version 11: the brand templates. One list; only its AppId is indexed, for the page reads it whole.)
   ['(Prompt 54 Phase 1, v11) PMSBrandTemplates, an industry look a client\'s brand can start from: its words (Industry, Status, Kind) are text, its look is the same JSON a client keeps', (shape) => {
     const plain = { indexed: false, unique: false, mustExist: true, required: false, format: null, values: null };

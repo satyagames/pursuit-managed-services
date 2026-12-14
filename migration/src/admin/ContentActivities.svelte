@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from './ui/Select.svelte';
   import { onMount, untrack } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { answersToQuestions, confirmSampleClient, orphanNote } from '../lib/admin/adminData.js';
@@ -371,9 +372,7 @@
   <div class="acts__tools">
     <div class="acts__pick">
       <label class="acts__label" for="acts-session">Session</label>
-      <select id="acts-session" class="select" value={sessionId} onchange={(event) => choose(event.currentTarget.value)} disabled={busy} data-testid="activities-session">
-        {#each choices as entry (entry.value)}<option value={entry.value}>{entry.label}</option>{/each}
-      </select>
+      <Select id="acts-session" size={36} wide={false} value={sessionId} options={choices} onchange={(value) => choose(value)} disabled={busy} testid="activities-session" />
     </div>
     {#if owned.length > 0}
       <button class="btn btn--primary btn--with-icon" type="button" onclick={() => { form = { mode: 'add' }; }} disabled={archived || busy} title={archived ? 'Restore this client on Clients to add activities' : undefined}><Icon name="plus" />Add activity</button>
@@ -478,11 +477,8 @@
 <div class="acts__foot">
   <p class="content-look" data-testid="content-look">Participant look: {look} <button class="btn btn--with-icon content-look__edit" type="button" onclick={onEditBrand}>Open brand<Icon name="arrow-right" size={16} /></button></p>
   <div class="acts__foot-tools">
-    {#if inSession}
-      <button class="btn" type="button" onclick={() => { saving = 'ask'; }} disabled={busy || owned.length === 0} data-testid="save-template">Save to client template</button>
-    {:else}
-      <button class="btn" type="button" onclick={() => { copyOpen = true; }} disabled={archived || busy} title={archived ? 'Restore this client on Clients to add activities' : undefined}>Copy from another client...</button>
-    {/if}
+    {#if inSession}<button class="btn" type="button" onclick={() => { saving = 'ask'; }} disabled={busy || owned.length === 0} data-testid="save-template">Save to client template</button>{/if}
+    <button class="btn" type="button" onclick={() => { copyOpen = true; }} disabled={archived || busy} title={archived ? 'Restore this client on Clients to add activities' : undefined} data-testid="copy-from-client">Copy from another client...</button>
   </div>
 </div>
 
@@ -522,7 +518,9 @@
     onConfirm={() => void saveTemplate()} onCancel={() => { saving = null; }} />
 {/if}
 {#if copyOpen}
-  <CopyActivitiesDialog target={client} {clients} {sections} onDone={copied} onClose={() => { copyOpen = false; }} />
+  <CopyActivitiesDialog target={client} {clients} {sections} {owned} {access} {liveSessionId} session={inSession ? sessions.find((entry) => entry.id === sessionId) ?? null : null}
+    where={inSession ? `the ${(choice?.label ?? '').split(' · ')[0]} session` : 'the client template'}
+    hint={!inSession && choices.length === 1 ? `${client.name} has no session yet. Plan one on Sessions & team and it starts with these activities.` : ''} onDone={copied} onClose={() => { copyOpen = false; }} />
 {/if}
 
 <style>
@@ -563,8 +561,7 @@
     text-transform: uppercase;
   }
 
-  .acts__pick .select {
-    width: auto;
+  .acts__pick :global(.fld) {
     min-width: 12rem;
   }
 
@@ -785,6 +782,7 @@
 
   .acts__foot-tools {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--adm-s2);
   }
 

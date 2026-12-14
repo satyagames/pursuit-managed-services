@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { newFake, onSite, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
+import { chooseOption } from './fields.js';
 
 // Prompt 21, Phase 2: the People screens (boards 3 and 4) in the BUILT admin page, signed in as a person of the new lists (no PIN), against the mocked
 // SharePoint REST. The list and its filters, Add user with the people picker by keyboard alone, Give access, Remove with its confirmation, the picker
@@ -80,7 +81,7 @@ test.describe('the People screens', () => {
     await page.getByLabel('Search', { exact: true }).fill('mathur');
     await expect(page.getByTestId('user-row')).toHaveCount(1);
     await page.getByRole('button', { name: 'Clear filters' }).click();
-    await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Kroger' });
+    await chooseOption(page.getByLabel('Client', { exact: true }), { label: 'Kroger' });
     await expect(page.getByTestId('user-row')).toHaveCount(5); // (the two Super admins and the Admin reach every client, with the Producer and the Designer)
     await expect(page.getByLabel('Session', { exact: true })).toBeEnabled();
     expect(served.unexpected).toEqual([]);
@@ -123,7 +124,7 @@ test.describe('the People screens', () => {
     await page.getByRole('region', { name: 'Milder, Brian' }).getByRole('button', { name: 'Give access' }).click();
     const give = page.getByRole('dialog');
     await give.getByRole('radio', { name: 'Leadership' }).check(); // (Prompt 56: the roles are the design's segments, real radios)
-    await give.getByRole('combobox', { name: /^Client/ }).selectOption({ label: 'Kroger' });
+    await chooseOption(give.getByRole('combobox', { name: /^Client/ }), { label: 'Kroger' });
     await axe(page, 'Give access');
     await give.getByRole('button', { name: 'Give access' }).click();
     await expect(page.getByTestId('access-row')).toHaveCount(1);
@@ -212,7 +213,7 @@ test.describe('the People screens', () => {
     await expect(page.getByTestId('audit-lines').getByRole('row').first()).toContainText('Gone, Leaver');
     await axe(page, 'History of changes');
     await page.locator('summary', { hasText: /^Filters/ }).click(); // (Prompt 38: the filters are folded, with a line of what they are)
-    await page.getByLabel('What was done').selectOption({ label: 'Access given' });
+    await chooseOption(page.getByLabel('What was done'), { label: 'Access given' });
     await expect(page.getByTestId('audit-lines').getByRole('row')).toHaveCount(1);
     await page.getByRole('dialog').getByRole('button', { name: 'Clear filters' }).click(); // (People, behind the dialog, has its own)
     await expect(page.getByLabel('Person'), 'clearing the filters leaves their fold open').toBeVisible();

@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { sharePointFolderPath } from '../deployment-config.js';
 import { addFlowContent, makeVisitor, mockApi, type Fixture } from './fixtures.js';
+import { chooseOption } from './fields.js';
 
 // The participant flow, run against the built release page (build-svelte/release) with a synthetic
 // API. One question per screen, graded feedback and Retry, every answer saved as it is given into
@@ -707,7 +708,7 @@ test('admin preview steps through the questions, shows the right answers, and ne
   await expect(page.locator('#ws-tab-activities')).toHaveAttribute('aria-selected', 'true');
   // (Prompt 52, Phase 3 and design page 22: the fixture's session lists the client's activities, as before version 10, and owns none, so they are
   // the client template's; an activity's Preview is in the panel beside the list, for the activity selected.)
-  await page.locator('#acts-session').selectOption({ label: 'Client template' });
+  await chooseOption(page.locator('#acts-session'), { label: 'Client template' });
   const preview = async (title: string) => {
     await page.locator('.acts__rows .acts__select').filter({ hasText: title }).click();
     await page.locator('.acts__detail').getByRole('button', { name: `Preview ${title}`, exact: true }).click();

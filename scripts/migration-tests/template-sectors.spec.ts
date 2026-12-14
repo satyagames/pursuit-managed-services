@@ -66,19 +66,36 @@ test.describe('the 43 looks on the Templates tab and in the dialog (Prompt 57)',
       await serveSharePoint(page, fake);
       await page.goto(`${pageUrl('admin.html')}#templates`);
       await expect(page.getByTestId('template-section')).toHaveCount(6);
+      // (Prompt 58, the 11 Dec design, pages 87 and 91: the overview shows an industry's first three looks; all of them are on the industry's own
+      // page, behind View all. What was checked on the overview for every look is checked there, for every look as before.)
       for (const industry of INDUSTRIES) {
         const section = page.getByTestId('template-section').filter({ has: page.getByRole('heading', { name: industry, exact: true }) });
-        await expect(section.getByTestId('template-card').locator('.tpl__name')).toHaveText(byIndustry(industry));
+        await expect(section.getByTestId('template-card').locator('.tpl__name')).toHaveText(byIndustry(industry).slice(0, 3));
         expect(await cut(section.locator('.tpl__name')), `${industry}: a name cut short`).toEqual([]);
         expect(await astray(section.getByTestId('template-card')), industry).toEqual([]);
       }
-      await expect(page.getByText(LONGEST, { exact: true })).toBeVisible();
       expect(await sideways(page.locator('html')), 'the page scrolls sideways').toBe(false);
-      const consumer = page.getByTestId('template-section').first().getByTestId('template-card');
-      await consumer.first().locator('a, button').first().focus();
-      await page.keyboard.press('Shift+Tab');
-      expect(await tabThrough(page, consumer, 30)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
       await axe(page, `the Templates tab at ${width}`);
+      let longest = false;
+      for (const industry of INDUSTRIES) {
+        await page.getByTestId('template-section').filter({ has: page.getByRole('heading', { name: industry, exact: true }) }).getByTestId('template-all').click();
+        await expect(page.getByRole('heading', { name: industry, level: 2 })).toBeFocused();
+        const cards = page.getByTestId('template-card');
+        await expect(cards.locator('.tpl__name')).toHaveText(byIndustry(industry));
+        expect(await cut(cards.locator('.tpl__name')), `${industry}: a name cut short`).toEqual([]);
+        expect(await astray(cards), industry).toEqual([]);
+        longest ||= await page.getByText(LONGEST, { exact: true }).isVisible();
+        expect(await sideways(page.locator('html')), `${industry}: the page scrolls sideways`).toBe(false);
+        if (industry === INDUSTRIES[0]) {
+          await cards.first().locator('a, button').first().focus();
+          await page.keyboard.press('Shift+Tab');
+          expect(await tabThrough(page, cards, 16)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]); // (two stops a card: Edit and its menu)
+          await axe(page, `one industry's page at ${width}`);
+          if (process.env.PMS_SHOOT) await page.screenshot({ path: `${process.env.PMS_SHOOT}/templates-industry-${width}.png`, fullPage: true });
+        }
+        await page.getByRole('button', { name: 'Back to templates' }).click();
+      }
+      expect(longest, 'the longest name is shown whole on its industry\'s page').toBe(true);
       if (process.env.PMS_SHOOT) await page.screenshot({ path: `${process.env.PMS_SHOOT}/templates-${width}.png`, fullPage: true });
     });
   }
@@ -92,28 +109,44 @@ test.describe('the 43 looks on the Templates tab and in the dialog (Prompt 57)',
       await openBrand(page, 'Kroger');
       await page.getByRole('button', { name: 'Use industry template' }).click();
       const dialog = page.getByTestId('use-template');
+      // (Prompt 58, the 11 Dec design, page 38: the industries and the looks are two groups of radio cards, so the keyboard reaches a group with
+      // Tab and moves through it with the arrows; a look is applied from the review, the dialog's third step.)
+      const industryCard = (industry: string) => dialog.locator('label.use__ind').filter({ has: page.getByRole('radio', { name: industry, exact: true }) });
+      const noSideways = async () => {
+        for (const part of await dialog.locator('*').evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth + 1 && getComputedStyle(each).overflowX !== 'visible' && getComputedStyle(each).overflowX !== 'hidden').map((each) => each.className))) expect(part, 'a part of the dialog scrolls sideways').toBe('');
+        expect(await sideways(page.locator('html')), 'the page scrolls sideways').toBe(false);
+      };
       for (const industry of INDUSTRIES) {
-        await dialog.getByRole('button', { name: industry, exact: true }).click();
+        await industryCard(industry).click();
         const cards = dialog.locator('.use__card');
         await expect(cards).toHaveCount(byIndustry(industry).length);
         await expect(dialog.locator('.use__name')).toHaveText(byIndustry(industry).map((name) => new RegExp(`^${name}`)));
         expect(await cut(dialog.locator('.use__name')), `${industry}: a name cut short`).toEqual([]);
         expect(await astray(cards), industry).toEqual([]);
       }
-      await dialog.getByRole('button', { name: 'Consumer', exact: true }).click();
+      await industryCard('Consumer').click();
       const cards = dialog.locator('.use__card');
-      await dialog.getByRole('button', { name: INDUSTRIES.at(-1)!, exact: true }).focus();
-      expect(await tabThrough(page, cards, 8)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-      await cards.nth(7).click();
-      await expect(dialog.getByTestId('use-preview')).toContainText('Consumer products: Shelf Line');
-      for (const part of await dialog.locator('*').evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth + 1 && getComputedStyle(each).overflowX !== 'visible' && getComputedStyle(each).overflowX !== 'hidden').map((each) => each.className))) expect(part, 'a part of the dialog scrolls sideways').toBe('');
-      expect(await sideways(page.locator('html')), 'the page scrolls sideways').toBe(false);
-      const use = dialog.getByRole('button', { name: 'Use this look' });
+      const held = () => cards.evaluateAll((all) => all.findIndex((each) => each.contains(document.activeElement)));
+      await page.keyboard.press('Tab');
+      const order = [await held()];
+      for (let at = 1; at < 8; at += 1) { await page.keyboard.press('ArrowRight'); order.push(await held()); }
+      expect(order).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+      await expect(dialog.getByRole('radio', { name: 'Consumer products: Shelf Line' })).toBeChecked();
+      await noSideways();
+      const use = dialog.getByRole('button', { name: 'Use this template' });
       await use.scrollIntoViewIfNeeded();
       await expect(use).toBeInViewport({ ratio: 1 });
       await expect(use).toBeEnabled();
       await axe(page, `the dialog at ${width}`);
       if (process.env.PMS_SHOOT) await page.screenshot({ path: `${process.env.PMS_SHOOT}/dialog-${width}.png` });
+      await use.click();
+      await expect(dialog.getByTestId('use-preview')).toContainText('Consumer products: Shelf Line');
+      await noSideways();
+      const applyButton = dialog.getByRole('button', { name: 'Apply template' });
+      await applyButton.scrollIntoViewIfNeeded();
+      await expect(applyButton).toBeInViewport({ ratio: 1 });
+      await axe(page, `the dialog's review at ${width}`);
+      if (process.env.PMS_SHOOT) await page.screenshot({ path: `${process.env.PMS_SHOOT}/dialog-review-${width}.png` });
     });
   }
 });

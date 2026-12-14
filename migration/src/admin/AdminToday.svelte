@@ -7,6 +7,7 @@
   // default selection and remembered pick (lib/admin/today-day.js openingPick); the date navigator filters what Today already read, so moving a day
   // costs no request. Its state and actions are lib/admin/today-state.svelte.ts, its rules lib/admin/today-day.js, today-view.js,
   // today-sessions.js and admin-today.js; this file is its markup and its sheet.
+  import DatePicker from './ui/DatePicker.svelte';
   import Icon from './Icon.svelte';
   import { notLiveText } from '../lib/admin/admin-today.js';
   import { NO_SESSIONS, sessionName } from '../lib/admin/today-sessions.js';
@@ -38,13 +39,6 @@
   };
   const kind = $derived(dayKind(t.day, t.today));
   const scheduleItems = $derived(t.schedule.groups.flatMap((group) => group.items));
-  let dateField = $state<HTMLInputElement>();
-
-  /** The calendar button opens the browser's own date picker (a real date field under it). */
-  function pickDate() {
-    try { dateField?.showPicker(); } catch { dateField?.focus(); }
-  }
-
   /** In the schedule the arrows move between its rows (each a button; Enter or a click selects). */
   function onRowsKey(event: KeyboardEvent) {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
@@ -68,10 +62,7 @@
     <div class="today__when">
       <nav class="datenav" aria-label="Date">
         <button class="btn datenav__step" type="button" aria-label="Previous day" title="Previous day" onclick={() => t.showDay(shiftDay(t.day, -1))} disabled={!t.loaded}><Icon name="chevron-left" size={16} /></button>
-        <span class="datenav__pick">
-          <button class="btn datenav__day" type="button" data-testid="today-date" aria-label={`Date: ${fullDay(t.day)}. Choose another date`} onclick={pickDate} disabled={!t.loaded}><Icon name="calendar" size={16} />{navDay(t.day)}</button>
-          <input bind:this={dateField} class="datenav__field" type="date" tabindex="-1" aria-hidden="true" value={t.day} onchange={(event) => { const value = (event.currentTarget as HTMLInputElement).value; if (value) t.showDay(value); }} />
-        </span>
+        <DatePicker bare class="btn datenav__day" testid="today-date" label={`Date: ${fullDay(t.day)}. Choose another date`} value={t.day} today={t.today} onchange={(value) => { if (value) t.showDay(value); }} disabled={!t.loaded}><Icon name="calendar" size={16} />{navDay(t.day)}</DatePicker>
         <button class="btn datenav__step" type="button" aria-label="Next day" title="Next day" onclick={() => t.showDay(shiftDay(t.day, 1))} disabled={!t.loaded}><Icon name="chevron-right" size={16} /></button>
         <button class="btn" type="button" data-testid="today-today" onclick={() => t.showDay(t.today)} disabled={!t.loaded} aria-pressed={kind === 'today'}>Today</button>
       </nav>
@@ -330,24 +321,9 @@
     padding: 0;
   }
 
-  .datenav__pick {
-    position: relative;
-    display: inline-flex;
-  }
-
   /* (One width for every date, so the arrows do not move under the pointer.) */
-  .datenav .datenav__day {
+  .datenav :global(.datenav__day) {
     min-width: 13.5rem;
-  }
-
-  /* (The browser's date field, under the calendar button: showPicker() opens it there; it is never seen or tabbed to.) */
-  .datenav__field {
-    position: absolute;
-    inset: auto 0 0;
-    width: 100%;
-    height: 1px;
-    opacity: 0;
-    pointer-events: none;
   }
 
   .today__zone {

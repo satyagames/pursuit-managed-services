@@ -26,6 +26,7 @@
   import { writeAudit } from '../lib/access/audit.js';
   import { focusHeading } from '../lib/common/focus.js';
   import AssetUploader from './AssetUploader.svelte';
+  import Select from './ui/Select.svelte';
   import BrandColours from './BrandColours.svelte';
   import BrandPreviewPanel from './BrandPreviewPanel.svelte';
   import StickyBar from './ui/StickyBar.svelte';
@@ -159,7 +160,7 @@
     if (!template) void participantPageUrl().then((base) => {
       deviceUrl = previewAddress(base, client.id);
     });
-    const remove = setLeaveGuard(() => (dirty ? reveal().then(() => new Promise<boolean>((resolve) => { leaving = resolve; })) : true), () => dirty);
+    const remove = setLeaveGuard(() => (dirty && !cancelled ? reveal().then(() => new Promise<boolean>((resolve) => { leaving = resolve; })) : true), () => dirty && !cancelled);
     return () => {
       remove();
       for (const slot of BRAND_SLOTS) if (pending[slot]) URL.revokeObjectURL(pending[slot]!.url);
@@ -175,6 +176,13 @@
 
   async function back() {
     if (await mayLeave()) onClose();
+  }
+
+  /** (Prompt 58) Cancel on a new template: the press is the answer, so nothing is asked. */
+  let cancelled = false;
+  function cancel() {
+    cancelled = true;
+    onClose();
   }
 
   // ---- Editing ---------------------------------------------------------------------------------------
@@ -402,8 +410,8 @@
     {/if}
     <div class="brand__title">
       {#if template}
-        <h2 id="brand-title" tabindex="-1" bind:this={heading}>{template.fresh ? 'New template' : record.name}</h2>
-        <p class="muted">A look a client's brand can start from: colours, the logo plate and a background picture. It holds no client's name, logo or words.</p>
+        <h2 id="brand-title" class="brand__big" tabindex="-1" bind:this={heading}>{template.fresh ? 'New template' : `Edit ${record.name}`}</h2>
+        <p class="muted">Define a reusable look with colours, a logo plate and an optional background. Templates don't store client names, logos or copy.</p>
       {:else}
         <h2 id="brand-title">{embedded ? 'Brand customization' : `Brand Studio · ${record.name}`}</h2>
         <p class="muted">Customize the participant experience and check it at each device size.</p>
@@ -411,38 +419,40 @@
     </div>
     <!-- (Prompt 56, Phase 3; the 11 Dec design, pages 34 and 35: the three buttons in the section's head, outlined, in this order, with one line
          under them. Reset is drawn on a standard look too, and is off there. "Started from" is not drawn: it is kept, under the line.) -->
+    {#if !template}
     <div class="brand__head-actions" role="group" aria-label="Colours" data-testid="brand-head-actions">
       <div class="brand__buttons">
-        {#if !applyOnly && (custom || !template)}<button class="btn" type="button" onclick={resetToStandard} disabled={busy || !custom} aria-describedby={template ? undefined : 'brand-head-line'}>Reset to standard blue</button>{/if}
-        {#if !template}<button class="btn" type="button" bind:this={copyButton} onclick={() => { copying = true; }} disabled={busy}>Copy brand from another client</button>{/if}
+        {#if !applyOnly}<button class="btn" type="button" onclick={resetToStandard} disabled={busy || !custom} aria-describedby="brand-head-line">Reset to standard blue</button>{/if}
+        <button class="btn" type="button" bind:this={copyButton} onclick={() => { copying = true; }} disabled={busy}>Copy brand from another client</button>
         {#if mayUse}<button class="btn" type="button" bind:this={useButton} onclick={() => { using = true; }} disabled={busy} data-testid="use-template-button">{useButtonLabel(draft.source)}</button>{/if}
       </div>
-      {#if !template}<p id="brand-head-line" class="muted small" data-testid="brand-head-line">{footNote({ custom })}</p>{/if}
+      <p id="brand-head-line" class="muted small" data-testid="brand-head-line">{footNote({ custom })}</p>
       {#if started}<p class="small brand__started" data-testid="started-from">{started}</p>{/if}
     </div>
+    {/if}
   </header>
 
   <!-- (Prompt 52, Phase 6, design pages 33 to 36: one card on the left with Assets and Appearance, the preview card on the right; Save and Revert
        are the bar's under both.) -->
   <div class="brand__grid">
     <div class="brand__controls">
-      <div class="card brand__editor">
-        {#if template}
-          <div class="brand__fields">
-            <label class="field"><span class="field__label">Name</span>
-              <input class="input" type="text" maxlength={MAX_TEMPLATE_NAME} bind:value={name} disabled={busy} data-testid="template-name" /></label>
+      {#if template}
+        <!-- (Prompt 58, design pages 88 and 89: the template's own fields in a card of their own, over the styling card.) -->
+        <section class="card brand__details" aria-labelledby="template-details">
+          <h3 id="template-details">Template details</h3>
+          <p class="muted">Set how this template is listed in the library.</p>
+          <label class="field"><span class="field__label">Name <span class="brand__req" aria-hidden="true">*</span></span>
+            <input class="input" type="text" maxlength={MAX_TEMPLATE_NAME} bind:value={name} disabled={busy} aria-required="true" data-testid="template-name" /></label>
+          <div class="brand__pair">
             <label class="field"><span class="field__label">Industry</span>
-              <select class="select" bind:value={industry} disabled={busy} data-testid="template-industry">
-                {#if !INDUSTRIES.includes(industry)}<option value={industry}>Choose an industry</option>{/if}
-                {#each INDUSTRIES as each (each)}<option value={each}>{each}</option>{/each}
-              </select></label>
+              <Select bind:value={industry} options={INDUSTRIES.map((each) => ({ value: each, label: each }))} placeholder="Choose an industry" disabled={busy} testid="template-industry" /></label>
             <label class="field"><span class="field__label">Status</span>
-              <select class="select" bind:value={status} disabled={busy} aria-describedby="template-status-help" data-testid="template-status">
-                <option value="Active">Active</option><option value="Hidden">Hidden</option>
-              </select></label>
-            <p id="template-status-help" class="muted small">Active is offered when a look is chosen for a client. Hidden is kept here and not offered. Clients that already used this look keep it either way.</p>
+              <Select bind:value={status} options={[{ value: 'Active', label: 'Active' }, { value: 'Hidden', label: 'Hidden' }]} disabled={busy} describedby="template-status-help" testid="template-status" /></label>
           </div>
-        {/if}
+          <p id="template-status-help" class="muted small">Active templates can be selected in Brand customization. Hidden templates stay in the library. Projects that already use this look keep it either way.</p>
+        </section>
+      {/if}<div class="card brand__editor">
+        {#if template}<h3 class="brand__styling">Brand styling</h3>{/if}
         <div class="brand__parts" role="group" aria-label="Brand settings">
           <button class="btn brand__part" type="button" aria-pressed={part === 'assets'} aria-controls="brand-assets" onclick={() => { part = 'assets'; }}>Assets</button>
           <button class="btn brand__part" type="button" aria-pressed={part === 'appearance'} aria-controls="brand-appearance" onclick={() => { part = 'appearance'; }}>Appearance</button>
@@ -452,13 +462,13 @@
         <fieldset class="brand__lock" disabled={applyOnly}>
         <section id="brand-assets" class="brand__pictures" aria-labelledby="brand-pictures" hidden={part !== 'assets'}>
           <h3 id="brand-pictures" class="sr-only">Pictures</h3>
-          {#if !hasAssets(draft)}
+          {#if !template && !hasAssets(draft)}
             <div class="brand__state" data-testid="brand-no-assets"><strong>No assets uploaded</strong><span class="muted">Upload pictures below to brand the participant experience. Each is cropped and shrunk here, in your browser, and uploaded when you save.</span></div>
           {/if}
           {#if artPicture}<p class="muted small brand__drawn" data-testid="template-drawn">This look's background is drawn from its colours. Upload a picture to use that instead.</p>{/if}
           {#each slots as slot (slot)}
             <AssetUploader
-              row
+              row box={!!template}
               spec={slotSpec(slot)}
               url={display(draft.assets[slot])}
               status={statusFor(slot)}
@@ -488,12 +498,13 @@
           </details>
           {/if}
         </section>
-        </fieldset>
+        </fieldset>{#if template}<div class="brand__reset"><button class="btn btn--with-icon" type="button" onclick={() => { if (custom && !busy) void resetToStandard(); }} aria-disabled={busy || !custom}><Icon name="rotate-left" />Reset to standard blue</button></div>{/if}
 
-        {#if (template && problems.length) || error || justSaved}
+        {#if (template && problems.length > 1) || error || justSaved}
         <div class="brand__actions">
           {#if template}
-            {#each problems as problem (problem)}<p class="error" data-testid="template-problem">{problem}</p>{/each}
+            <!-- (Prompt 58: the first thing that stops a save is the bar's line, as the design draws it; any others are listed here.) -->
+            {#each problems.slice(1) as problem (problem)}<p class="error" data-testid="template-problem">{problem}</p>{/each}
           {/if}
           {#if error}<p class="error" role="alert">{error}</p>{/if}
           {#if justSaved}<p class="notice" role="status" data-testid="saved-note">{OPEN_PAGES_NOTE}</p>{/if}
@@ -504,7 +515,7 @@
     <!-- (Prompt 52, Phase 8: the preview alone in the sticky column, so it stays in view beside the long Appearance part; the real-iPad card
          under it, in the grid's second row.) -->
     <aside class="brand__preview" aria-label="Preview">
-      <BrandPreviewPanel part="preview"
+      <BrandPreviewPanel part="preview" sample={!!template}
         {look} tokens={report.theme.tokens} {device} {scene} {deviceId} {sceneId} clientName={record.name} primary={draft.primary} {deviceUrl} {deviceQr}
         onDevice={(id) => { deviceId = id; }} onScene={(id) => { sceneId = id; }} onShowQr={() => void showDeviceQr()} {onToast}
       />
@@ -520,8 +531,8 @@
   </div>
   <span class="sr-only" aria-hidden="true" data-testid="brand-status">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
   <StickyBar label={template ? 'Template' : 'Brand'} icon={dirty ? 'alert-triangle' : justSaved ? 'check-circle' : 'check'} tone={dirty ? 'warn' : 'ok'} context={problems[0] ?? barWords({ busy, dirty, saved: justSaved })}
-    primary={{ label: busy ? 'Saving...' : template ? 'Save template' : 'Save brand', icon: 'check', onclick: () => void save(), disabled: busy || !dirty || problems.length > 0 }}
-    secondary={{ label: 'Revert to saved', icon: 'rotate-left', onclick: revert, disabled: busy || !dirty }} />
+    primary={{ label: busy ? 'Saving...' : template ? (template.fresh ? 'Create template' : 'Save template') : 'Save brand', icon: 'check', onclick: () => void save(), disabled: busy || !dirty || problems.length > 0 }}
+    secondary={template?.fresh ? { label: 'Cancel', onclick: cancel, disabled: busy } : { label: 'Revert to saved', icon: 'rotate-left', onclick: revert, disabled: busy || !dirty }} />
 </section>
 
 {#if leaving}
@@ -603,6 +614,11 @@
     margin-top: var(--adm-s1);
   }
 
+  .brand__title .brand__big {
+    font-size: var(--adm-fs-display);
+    line-height: 1.2;
+  }
+
   .brand__editor {
     display: grid;
     min-width: 0;
@@ -628,15 +644,44 @@
     font-weight: 600;
   }
 
-  .brand__fields {
+  .brand__details {
     display: grid;
     gap: var(--adm-s3);
-    padding: var(--adm-s4) var(--adm-s5);
-    border-bottom: 1px solid var(--adm-line);
+    padding: var(--adm-s5);
   }
 
-  .brand__fields p {
+  .brand__details > h3,
+  .brand__details > p,
+  .brand__styling {
     margin: 0;
+    font-size: var(--adm-fs-h2);
+  }
+
+  .brand__details > p {
+    font-size: inherit;
+  }
+
+  .brand__styling {
+    padding: var(--adm-s5) var(--adm-s5) 0;
+  }
+
+  .brand__pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--adm-s4);
+  }
+
+  .brand__req {
+    color: var(--adm-primary);
+  }
+
+  .brand__reset {
+    padding: 0 var(--adm-s5) var(--adm-s5);
+  }
+
+  .brand__reset [aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: default;
   }
 
   .brand__parts {

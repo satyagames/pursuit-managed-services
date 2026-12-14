@@ -9,7 +9,7 @@
   import { artLookOf, draftFromTemplate } from '../lib/brand/brand-studio.js';
   import { artUrl } from '../lib/brand/asset-image.js';
 
-  let { template }: { template: unknown } = $props();
+  let { template, band = false }: { template: unknown; /** (Prompt 58) The wide picture of a card on the Templates tab: no strip of tones under it. */ band?: boolean } = $props();
 
   const look = $derived(draftFromTemplate(template));
   const art = $derived.by(() => { try { return artLookOf(look); } catch { return artLookOf(draftFromTemplate({})); } });
@@ -22,8 +22,8 @@
   });
 </script>
 
-<span class="thumb" style:background-image={`${picture ? `url("${picture}"), ` : ''}linear-gradient(${tones.join(', ')})`} style:background-position={look.focus ? `${look.focus.x}% ${look.focus.y}%` : undefined}></span>
-<span class="tones" aria-hidden="true">{#each tones as tone}<span style:background={tone}></span>{/each}</span>
+<span class="thumb" class:thumb--band={band} style:background-image={`${picture ? `url("${picture}"), ` : ''}linear-gradient(${tones.join(', ')})`} style:background-position={look.focus ? `${look.focus.x}% ${look.focus.y}%` : undefined}></span>
+{#if !band}<span class="tones" aria-hidden="true">{#each tones as tone}<span style:background={tone}></span>{/each}</span>{/if}
 
 <style>
   .thumb {
@@ -31,6 +31,10 @@
     aspect-ratio: 16 / 9;
     background-size: cover;
     background-position: center;
+  }
+
+  .thumb--band {
+    aspect-ratio: 39 / 10;
   }
 
   .tones {

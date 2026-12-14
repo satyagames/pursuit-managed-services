@@ -17,7 +17,7 @@
    * picture that is never saved leaves no file behind and an old one is never removed before its replacement is in use).
    * All of it happens in the browser. `compact` is the short form (a button and one line) for Content.
    */
-  let { spec, url = null, status = '', disabled = false, compact = false, row = false, focus = null, onpick, onremove, onfocus }: {
+  let { spec, url = null, status = '', disabled = false, compact = false, row = false, box = false, focus = null, onpick, onremove, onfocus }: {
     spec: SlotSpec;
     /** The picture shown now: a saved address, or the object address of one just chosen. */
     url?: string | null;
@@ -27,6 +27,8 @@
     compact?: boolean;
     /** (Prompt 52, Phase 6, design pages 33 and 34) Brand's row: a thumbnail, the title, its two lines, the status and the buttons. */
     row?: boolean;
+    /** (Prompt 58, design page 88) The template editor's row: a dashed box, "Background image (optional)" and a line while it has no picture. */
+    box?: boolean;
     /** The background's focal point, percentages. */
     focus?: { x: number; y: number } | null;
     onpick: (picked: Prepared) => void;
@@ -150,7 +152,7 @@
 {#if row}
   {@const said = assetLines(spec)}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <section class="asset-row" class:asset--drag={dragging} data-slot={spec.id} aria-labelledby="{uid}-title"
+  <section class="asset-row" class:asset-row--box={box} class:asset--drag={dragging} data-slot={spec.id} aria-labelledby="{uid}-title"
     ondragover={(event) => { if (!disabled) { event.preventDefault(); dragging = true; } }} ondragleave={() => { dragging = false; }} ondrop={dropped}>
     <!-- (Prompt 52, Phase 8: as in the large frame, a click on the background's picture sets its focal point; the two number fields are the way
       for a keyboard.) -->
@@ -162,8 +164,14 @@
       {:else}<span class="muted small">{broken ? 'Cannot show' : 'No image'}</span>{/if}
     </div>
     <div class="asset-row__body">
+      {#if box}
+        <h4 id="{uid}-title">Background image (optional)</h4>
+        {#if !url}<p class="muted small" data-testid="asset-none">No image uploaded. The background uses the template colours.</p>{/if}
+        <p class="muted small" id="{uid}-spec">{said.spec.replace('tall', 'portrait')}<br />PNG, JPEG or WebP · {said.limit}</p>
+      {:else}
       <h4 id="{uid}-title">{spec.title}</h4>
       <p class="muted small" id="{uid}-spec">{said.spec}<br />{said.limit} · PNG, JPEG or WebP</p>
+      {/if}
       <div class="asset-row__actions">
         {@render picker(url ? 'Replace picture...' : 'Upload picture...')}
         {#if url && onremove}<button class="btn asset-row__remove" type="button" aria-label="Remove the {spec.title.toLowerCase()}" disabled={disabled || Boolean(busy)} onclick={onremove}>Remove</button>{/if}
@@ -479,6 +487,13 @@
     gap: var(--adm-s4);
     padding: var(--adm-s5);
     border-top: 1px solid var(--adm-line);
+  }
+
+  .asset-row--box {
+    margin: var(--adm-s5);
+    border: 1px dashed var(--adm-line-strong);
+    border-radius: var(--adm-radius);
+    background: var(--adm-surface-2);
   }
 
   .asset-row__thumb {

@@ -12,9 +12,11 @@
   import { previewCaption } from '../lib/admin/brand-studio-view.js';
   import BrandPreview from './BrandPreview.svelte';
 
-  let { part, look, tokens, device, scene, deviceId, sceneId, clientName, primary, deviceUrl, deviceQr, onDevice, onScene, onShowQr, onToast }: {
+  let { part, sample = false, look, tokens, device, scene, deviceId, sceneId, clientName, primary, deviceUrl, deviceQr, onDevice, onScene, onShowQr, onToast }: {
     /** Which card to draw: the preview, or the one that checks the saved look on a real iPad. */
     part: 'preview' | 'device';
+    /** (Prompt 58, design page 88) The template editor's card: its line of words, the two rows named, and the caption in three parts. */
+    sample?: boolean;
     look: Look;
     /** The resolved custom properties of the draft. */
     tokens: Record<string, string>;
@@ -39,12 +41,12 @@
 
 {#if part === 'preview'}
 <section class="card bp__card" aria-labelledby="brand-preview-title">
-  <div class="bp__head"><h3 id="brand-preview-title">Participant preview</h3><span class="chip bp__ro">Read-only</span></div>
+  <div class="bp__head"><h3 id="brand-preview-title">Participant preview</h3><span class="chip bp__ro">Read-only</span></div>{#if sample}<p class="muted brand__caption">See the template with sample content before saving.</p><span class="bp__label" aria-hidden="true">Device</span>{/if}
   <div class="brand__switch" role="group" aria-label="Device">
     {#each DEVICES as entry (entry.id)}
       <button class="btn brand__tab" type="button" aria-pressed={deviceId === entry.id} onclick={() => onDevice(entry.id)}>{entry.label}</button>
     {/each}
-  </div>
+  </div>{#if sample}<span class="bp__label" aria-hidden="true">Screen</span>{/if}
   <div class="brand__switch" role="group" aria-label="Screen">
     {#each SCENES as entry (entry.id)}
       <button class="btn brand__tab" type="button" aria-pressed={sceneId === entry.id} onclick={() => onScene(entry.id as Look['scene'])}>{entry.label}</button>
@@ -53,7 +55,7 @@
   <div class="bp__stage">
     <BrandPreview {look} {tokens} {device} maxHeight={400} label="{FRAME} {scene.label} screen on {device.label}, {device.width} by {device.height} pixels" />
   </div>
-  <p class="muted small brand__caption" data-testid="brand-caption">{previewCaption({ device, scene, primary })}. The real screen with sample content.</p>
+  <p class="muted small brand__caption" data-testid="brand-caption">{#if sample}{previewCaption({ device, scene, primary }).replace(/ · (?=[^·]*$)/, ' / ').replace(/ · (?=[^·]*$)/, ' / ')}{:else}{previewCaption({ device, scene, primary })}. The real screen with sample content.{/if}</p>
 </section>
 {:else}
 
@@ -101,6 +103,12 @@
   .bp__head h3 {
     margin: 0;
     font-size: var(--adm-fs-h2);
+  }
+
+  .bp__label {
+    margin-bottom: calc(-1 * var(--adm-s2));
+    font-size: var(--adm-fs-label);
+    font-weight: 600;
   }
 
   .bp__ro {

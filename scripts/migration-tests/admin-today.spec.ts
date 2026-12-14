@@ -12,6 +12,7 @@ import { sharePointFolderPath } from '../deployment-config.js';
 import { clientRow, openBrand } from './workspace-support.js';
 import { expectToday, pickTodayClient, todayCard } from './today-support.js';
 import { dayWords } from '../../migration/src/lib/access/people.js';
+import { chooseOption } from './fields.js';
 
 /** Opens a tab, through Menu below 1,024 px (Prompt 39; as admin-local.ts's chooseTab, which this file does not import). */
 async function chooseTab(page: Page, name: string) {
@@ -752,7 +753,7 @@ test.describe('capabilities that moved', () => {
     await page.evaluate(() => { window.location.hash = '#clients/kroger/activities'; });
     await expect(page.locator('#workspace-heading')).toHaveText('Kroger');
     // (Prompt 52, design page 13: the client template is the whole list; the live switch is in the selected activity's panel.)
-    await page.locator('#acts-session').selectOption({ label: 'Client template' });
+    await chooseOption(page.locator('#acts-session'), { label: 'Client template' });
     await page.locator('li.acts__row[data-activity="sec-trivia"] .acts__select').click();
     await expect(page.locator('.acts__detail').getByRole('checkbox', { name: "Set Kroger's History live" })).toBeChecked();
     await page.getByRole('button', { name: 'Lock' }).click();

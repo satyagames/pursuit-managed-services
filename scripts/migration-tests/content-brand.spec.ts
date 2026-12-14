@@ -5,6 +5,7 @@ import { CONTENT_VIEWS } from '../../migration/src/lib/admin/admin-content-views
 import { WORKSPACE_TABS } from '../../migration/src/lib/admin/workspace.js';
 import { chooseTab, PIN, activityRow, activityTools, addActivity, adminUrl, ds, expectClient, expectFits, openAdmin, pickClient, startLocal, stopLocal, today, type Local } from './admin-local.js';
 import { brandPart } from './workspace-support.js';
+import { fieldValue } from './fields.js';
 
 // Phase 18: Brand Studio beside a client's activities. Since Prompt 45 they are two of the four tab cards of a client's workspace
 // (lib/admin/workspace.js), at #clients/<key>/activities and #clients/<key>/brand; the old #content addresses land there. A view is made the
@@ -288,14 +289,14 @@ test('the bridge: Open Brand switches view; "Preview an activity in this look...
   await page.getByRole('button', { name: /^Save (activity|brand|question|client)$/ }).click();
   await expect(status(page)).toHaveText('All changes saved');
   await expect(preview).toBeEnabled();
-  const chosen = await bridge.getByLabel('Activity').inputValue();
+  const chosen = await fieldValue(bridge.getByLabel('Activity'));
   expect(requests.slice(before).some((entry) => entry.startsWith('GET sections')), 'the picker reads what Content holds').toBe(false);
   await preview.click();
   const frame = page.locator('.preview__frame');
   await expect(frame).toBeVisible();
   expect(await frame.evaluate((element) => (element as HTMLElement).dataset.client)).toBe('c-kroger');
   expect(await frame.evaluate((element) => getComputedStyle(element).getPropertyValue('--bg-mid').trim().toUpperCase())).toBe('#5B3A99');
-  await expect(page.locator('dialog[open]')).toContainText(await bridge.getByLabel('Activity').locator(`option[value="${chosen}"]`).innerText());
+  await expect(page.locator('dialog[open]')).toContainText((await bridge.getByLabel('Activity').innerText()).trim());
 });
 
 test('keyboard: Up, Down, Home and End on the tab cards; a click puts focus on the new heading without moving the page', async ({ page }) => {

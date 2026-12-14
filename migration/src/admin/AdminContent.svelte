@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from './ui/Select.svelte';
   import { tick, untrack } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { createLoader } from '../lib/admin/loader.svelte.js';
@@ -185,9 +186,7 @@
                 {:else}
                   <div class="content-bridge__pick">
                     <label class="field__label" for="content-bridge-activity">Activity</label>
-                    <select id="content-bridge-activity" class="select" value={bridgeSection?.id ?? ''} onchange={(event) => { bridgeId = event.currentTarget.value; }} aria-describedby="content-bridge-why">
-                      {#each owned as section (section.id)}<option value={section.id}>{section.title}</option>{/each}
-                    </select>
+                    <Select id="content-bridge-activity" wide={false} value={bridgeSection?.id ?? ''} options={owned.map((section) => ({ value: section.id, label: section.title }))} onchange={(value) => { bridgeId = value; }} describedby="content-bridge-why" />
                     <button class="btn" type="button" disabled={brandDirty || !bridgeSection} aria-describedby="content-bridge-why" onclick={() => { bridgePreview = bridgeSection; }}>Preview</button>
                   </div>
                   <p id="content-bridge-why" class="muted" data-testid="content-bridge-why">{brandDirty ? 'Save to preview your activities in this look.' : 'Opens the activity with its real questions, in the saved look (not unsaved changes).'}</p>
@@ -231,10 +230,8 @@
     flex: 1 0 100%;
   }
 
-  .content-bridge__pick .select {
-    width: auto;
+  .content-bridge__pick :global(.fld) {
     min-width: 12rem;
-    max-width: 100%;
   }
 
 </style>

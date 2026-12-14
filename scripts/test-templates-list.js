@@ -13,8 +13,8 @@ import { ADMIN_TABS, legacyTabs, tabsShown } from '../migration/src/lib/admin/ta
 import { brandReport, draftFromTemplate, themeOfTemplate, tonesOf } from '../migration/src/lib/brand/brand-studio.js';
 import { isTemplatePicture } from '../migration/src/lib/brand/asset-names.js';
 import {
-  INDUSTRIES, SOFT_LIMIT, canMove, duplicateOf, moveChanges, newTemplateId, nextOrder, recordOf, sectionsOf, templateHash, templateOfHash,
-  templateProblems,
+  INDUSTRIES, SOFT_LIMIT, canMove, duplicateOf, industryHash, industryPageOf, industrySlug, moveChanges, newTemplateId, nextOrder, overviewOf, recordOf,
+  sectionsOf, templateHash, templateOfHash, templateProblems,
 } from '../migration/src/lib/admin/templates-list.js';
 import { deleteTemplate, duplicateTemplate, moveTemplate, saveTemplate, setTemplateStatus } from '../migration/src/lib/admin/templates-ops.js';
 
@@ -123,7 +123,7 @@ describe('a template\'s record', () => {
   it('a save is stopped, in words, by a missing name, a name too long, an industry that is none of the six, and a contrast check that fails', () => {
     const fine = brandReport(draftFromTemplate({ theme: look('#166534') }));
     assert.deepEqual(templateProblems({ name: 'Fresh Green', industry: CONSUMER }, fine), []);
-    assert.deepEqual(templateProblems({ name: '  ', industry: CONSUMER }, fine), ['Give the template a name.']);
+    assert.deepEqual(templateProblems({ name: '  ', industry: CONSUMER }, fine), ['Enter a template name to continue.']);
     assert.deepEqual(templateProblems({ name: 'n'.repeat(81), industry: CONSUMER }, fine), ['A template\'s name is 80 characters at most.']);
     assert.deepEqual(templateProblems({ name: 'Fresh Green', industry: 'Mining' }, fine), ['Choose one of the six industries.']);
     const failing = { ...fine, rows: fine.rows.map((row, at) => (at === 0 ? { ...row, pass: false, ratio: 3.2 } : row)) };
@@ -164,6 +164,69 @@ describe('the addresses', () => {
     assert.equal(templateHash('tpl-x'), '#templates/tpl-x');
     assert.equal(templateHash('new', 'Energy, Resources & Industrials'), '#templates/new?industry=Energy%2C%20Resources%20%26%20Industrials');
     assert.deepEqual(templateOfHash(templateHash('new', 'Energy, Resources & Industrials')), { id: 'new', industry: 'Energy, Resources & Industrials' });
+  });
+});
+
+// Prompt 58, Phase 3 (the 11 Dec design, pages 87, 90 and 91): the overview shows the first three of an industry, the rest behind View all;
+// the count and the search; one industry's page and its address.
+describe('the overview: the first three, View all, the count and the search (Prompt 58)', () => {
+  const nine = [1, 2, 3, 4, 5].map((n) => tpl(`tpl-c${n}`, CONSUMER, n, { name: `Consumer look ${n}` })).concat([1, 2, 3].map((n) => tpl(`tpl-f${n}`, FINANCE, n, { name: `Ledger ${n}` })), [tpl('tpl-t1', 'Technology, Media & Telecommunications', 1, { name: 'Signal' })]);
+
+  it('shows the first three of each industry in their saved order, and View all only above three', () => {
+    const view = overviewOf(nine);
+    assert.equal(view.sections.length, 6);
+    const consumer = view.sections.find((each) => each.industry === CONSUMER);
+    assert.deepEqual(consumer.shown.map((each) => each.id), ['tpl-c1', 'tpl-c2', 'tpl-c3']);
+    assert.equal(consumer.total, 5);
+    assert.equal(consumer.more, true);
+    const finance = view.sections.find((each) => each.industry === FINANCE);
+    assert.equal(finance.shown.length, 3);
+    assert.equal(finance.more, false);
+    assert.equal(view.words, '9 templates across 3 industries');
+  });
+
+  it('counts in words: one template, one industry, none', () => {
+    assert.equal(overviewOf([tpl('tpl-a', CONSUMER, 1)]).words, '1 template across 1 industry');
+    assert.equal(overviewOf([]).words, 'No templates yet');
+  });
+
+  it('a search matches a name or an industry, whatever its case; only the sections with a match are left, with every match', () => {
+    const byName = overviewOf(nine, '  consumer LOOK ');
+    assert.deepEqual(byName.sections.map((each) => each.industry), [CONSUMER]);
+    assert.equal(byName.sections[0].shown.length, 5);
+    assert.equal(byName.sections[0].more, false);
+    assert.equal(byName.words, '5 templates across 1 industry');
+    assert.deepEqual(overviewOf(nine, 'financial').sections.map((each) => each.industry), [FINANCE]);
+    const none = overviewOf(nine, 'zebra');
+    assert.deepEqual(none.sections, []);
+    assert.equal(none.words, 'No templates match "zebra"');
+  });
+
+  it('a template of no known industry is kept under Other, all of them, with no page of its own', () => {
+    const view = overviewOf([1, 2, 3, 4].map((n) => tpl(`tpl-o${n}`, 'Space', n)));
+    const other = view.sections.at(-1);
+    assert.equal(other.industry, 'Other');
+    assert.equal(other.shown.length, 4);
+    assert.equal(other.more, false);
+  });
+
+  it('one industry: all of its templates, its count and its search', () => {
+    const all = industryPageOf(nine, CONSUMER);
+    assert.deepEqual(all.options.map((each) => each.id), ['tpl-c1', 'tpl-c2', 'tpl-c3', 'tpl-c4', 'tpl-c5']);
+    assert.equal(all.words, '5 templates');
+    const found = industryPageOf(nine, CONSUMER, 'look 4');
+    assert.deepEqual(found.options.map((each) => each.id), ['tpl-c4']);
+    assert.equal(found.words, '1 template');
+    assert.equal(industryPageOf(nine, CONSUMER, 'zebra').words, 'No templates match "zebra"');
+  });
+
+  it('an industry has an address of its own, read both ways', () => {
+    assert.equal(industrySlug('Energy, Resources & Industrials'), 'energy-resources-industrials');
+    assert.equal(industryHash(CONSUMER), '#templates/industry/consumer');
+    for (const industry of INDUSTRIES) assert.deepEqual(templateOfHash(industryHash(industry)), { id: null, industry, page: 'industry' });
+    assert.deepEqual(templateOfHash('#templates/industry/nowhere'), { id: null, industry: '' }, 'an industry that is not one of the six is the list');
+    assert.deepEqual(templateOfHash('#templates/tpl-abc'), { id: 'tpl-abc', industry: '' });
+    assert.deepEqual(templateOfHash('#templates/new?industry=Consumer'), { id: 'new', industry: CONSUMER });
   });
 });
 
