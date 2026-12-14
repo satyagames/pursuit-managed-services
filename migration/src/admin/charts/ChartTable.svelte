@@ -113,6 +113,11 @@
     background: var(--viz-band-shade);
   }
 
+  /* The Live display's smallest type is 12 px. */
+  :global(.live .result-card--plain) .numbers__grid thead th {
+    font-size: var(--adm-fs-label);
+  }
+
   :global(.result-card--plain) .numbers__grid thead th:first-child {
     border-radius: 6px 0 0 6px;
   }
@@ -133,6 +138,16 @@
     .numbers__grid th,
     .numbers__grid td {
       padding: 0.4rem 0.35rem;
+    }
+
+    /* A phone has no room for whole words in five columns: they break as they did. */
+    :global(.result-card--plain) .numbers__grid :is(th, td) {
+      padding: 0.4rem 0.35rem;
+      overflow-wrap: anywhere;
+    }
+
+    :global(.result-card--plain) .numbers__grid thead th {
+      letter-spacing: 0;
     }
   }
 </style>

@@ -377,52 +377,52 @@
   /* ---- Prompt 59: a card on the admin page as the 11 Dec 2026 design draws it (page 49): a 10 px bar with round ends on a pale track the
      whole width of its column, no scale and no gridlines, the value at the right. Every bar is the one dark green: the top choice and the
      correct answer are said in words beside the label (and the tick), never by the bar's colour. The wall keeps its own bars. ---- */
-  .bars--cols {
+  :global(.result-card--plain) .bars--cols {
     --bars-columns: minmax(0, 24%) minmax(0, 1fr) 76px;
     --bar-thickness: 10px;
     --mark-target: 27px;
     font-size: var(--adm-fs-small);
   }
 
-  .bars--cols.bars--ranked {
+  :global(.result-card--plain) .bars--cols.bars--ranked {
     --bars-columns: 1.6rem minmax(0, 24%) minmax(0, 1fr) 76px;
   }
 
-  .bars--cols :is(.bars__grid, .bars__axis) {
+  :global(.result-card--plain) .bars--cols :is(.bars__grid, .bars__axis) {
     display: none;
   }
 
-  .bars--cols .bars__rows {
+  :global(.result-card--plain) .bars--cols .bars__rows {
     gap: 0;
   }
 
-  .bars--cols .bars__row {
+  :global(.result-card--plain) .bars--cols .bars__row {
     padding: 0;
   }
 
-  .bars--cols .bars__label {
+  :global(.result-card--plain) .bars--cols .bars__label {
     font-weight: 500;
   }
 
-  .bars--cols .bars__label .bars__text {
+  :global(.result-card--plain) .bars--cols .bars__label .bars__text {
     flex: 0 1 auto;
   }
 
-  .bars--cols .bars__tag {
+  :global(.result-card--plain) .bars--cols .bars__tag {
     font-size: var(--adm-fs-label);
   }
 
-  .bars--cols .bars__track {
+  :global(.result-card--plain) .bars--cols .bars__track {
     background: var(--viz-track);
     border-radius: 999px;
   }
 
-  .bars--cols .bars__track .bars__bar {
+  :global(.result-card--plain) .bars--cols .bars__track .bars__bar {
     background: var(--viz-primary);
     border-radius: 999px;
   }
 
-  .bars--cols .bars__row > .bars__value {
+  :global(.result-card--plain) .bars--cols .bars__row > .bars__value {
     justify-self: start;
     text-align: left;
   }
@@ -479,5 +479,10 @@
     .bars__value {
       transition: none;
     }
+  }
+
+  /* The Live display keeps its 44 px rows (D7). */
+  :global(.live .result-card--plain) .bars--cols {
+    --mark-target: 44px;
   }
 </style>

@@ -471,7 +471,7 @@
 
   .result-card__seg,
   .result-card--plain .result-card__tool {
-    min-height: 30px;
+    min-height: 32px;
     padding: 0 12px;
     color: var(--viz-text);
     font: inherit;
@@ -493,6 +493,11 @@
     border-color: var(--viz-grid);
     border-radius: var(--adm-radius-sm);
     white-space: nowrap;
+  }
+
+  /* The Live display keeps its 44 px targets (D7: it is used at arm's length, beside the projector). */
+  :global(.live) .result-card--plain :is(.result-card__seg, .result-card__tool) {
+    min-height: 44px;
   }
 
   @media (max-width: 640px) {

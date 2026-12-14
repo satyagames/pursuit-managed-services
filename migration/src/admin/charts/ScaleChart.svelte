@@ -280,31 +280,31 @@
 
   /* ---- Prompt 59: on the admin page, plain columns in the one dark green (design page 49): the count above each, the step below, a step
      nobody chose a thin base line. No bands and no average line: the average is in the card's headline and in the Numbers view. ---- */
-  .scale:not(.scale--fit) {
+  :global(.result-card--plain) .scale {
     --plot-height: 5.5rem;
     font-size: var(--adm-fs-small);
   }
 
-  .scale:not(.scale--fit) :is(.scale__average-row, .scale__average, .scale__axis, .scale__bands, .scale__band) {
+  :global(.result-card--plain) .scale :is(.scale__average-row, .scale__average, .scale__axis, .scale__bands, .scale__band) {
     display: none;
   }
 
-  .scale:not(.scale--fit) .scale__plot {
+  :global(.result-card--plain) .scale .scale__plot {
     border-bottom: 0;
   }
 
-  .scale:not(.scale--fit) .scale__count {
+  :global(.result-card--plain) .scale .scale__count {
     font-weight: 600;
     background: none;
   }
 
-  .scale:not(.scale--fit) .scale__fill {
+  :global(.result-card--plain) .scale .scale__fill {
     width: min(100%, 47px);
     min-height: 2px;
     border-radius: 3px 3px 0 0;
   }
 
-  .scale:not(.scale--fit) .scale__step {
+  :global(.result-card--plain) .scale .scale__step {
     color: var(--viz-text-secondary);
     font-size: var(--adm-fs-label);
   }

@@ -256,8 +256,8 @@ test('Prompt 22: each client shows its shift and moved to confident beside its b
 });
 
 // Prompt 32, step 3: on a laptop the six tiles are one strip the whole width, and under them the shift charts (by client, by quarter) and the By
-// client table stand in two columns. Below 1,100 px, one under the other as before.
-test('Prompt 32: on a laptop the tiles are one full-width strip, then the shift charts and the By client table in two columns', async ({ page }) => {
+// client table stood in two columns. Since Prompt 59 the design's order: the charts, then the By client rows the whole width, at every width.
+test('Prompt 32 and 59: on a laptop the tiles are one full-width strip, then the shift charts, then the By client rows the whole width', async ({ page }) => {
   const fake = await site(me('bmilder', 'Milder, Brian'), 'Leadership', 'period', { PeriodFrom: '2026-09-01T00:00:00Z', PeriodTo: '2026-11-30T00:00:00Z' });
   for (const size of [{ width: 1366, height: 650 }, { width: 1440, height: 780 }, { width: 1536, height: 740 }, { width: 1920, height: 950 }]) {
     await page.setViewportSize(size);
@@ -270,8 +270,9 @@ test('Prompt 32: on a laptop the tiles are one full-width strip, then the shift 
     expect(strip!.width, `${at}: the strip the whole width`).toBeGreaterThanOrEqual(panel!.width - 64);
     const charts = await page.getByRole('region', { name: /Confidence index and shift by client/ }).boundingBox();
     const table = await page.getByRole('region', { name: 'By client', exact: true }).boundingBox();
-    expect(table!.x, `${at}: the table beside the charts`).toBeGreaterThanOrEqual(charts!.x + charts!.width);
-    expect(table!.y, `${at}: side by side, not under`).toBeLessThan(charts!.y + charts!.height);
+    // (Prompt 59, the 11 Dec 2026 design, page 61) The By client rows take the whole width under the charts: Prompt 32's two columns are gone.
+    expect(table!.y, `${at}: the By client rows under the charts`).toBeGreaterThanOrEqual(charts!.y + charts!.height);
+    expect(table!.width, `${at}: the By client rows the whole width`).toBeGreaterThanOrEqual(panel!.width - 64);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${at}: no sideways scroll`).toBe(true);
     if (size.width === 1366 || size.width === 1920) await page.screenshot({ path: `test-results/admin/wide/dashboard-${size.width}x${size.height}.png` });
   }

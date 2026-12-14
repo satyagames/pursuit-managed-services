@@ -78,7 +78,7 @@ flowchart LR
 | `migration/src/lib/exports/` | The files a leader gets: the leader report (data, counting, layout, PDF writer, fonts) and the Live display's summary pack (PDF, PowerPoint) and summary CSV. | 18 |
 | `migration/src/lib/motion/` | The participant screens' motion, behind one door (`motion.ts`): the plan by kind of question and part of a screen, the tokens and shapes (CSS), the level and the governor. | 4 |
 | `migration/src/lib/participant/` | The participant page: the boot sequence, the visit, the activities held for the page's life, the pager's rules, saving answers, screen moves. | 21 |
-| `migration/src/lib/results/` | Results counted and shown: the tally, the chart model (every number a chart shows), the palette, the figure on paper, names, the takeaways, where a tooltip goes. | 21 |
+| `migration/src/lib/results/` | Results counted and shown: the tally, the chart model (every number a chart shows), the palette, the figure on paper, names, the takeaways, where a tooltip goes. | 22 |
 | `migration/src/lib/schema/` | The lists and columns: `pms-schema.js`, the names every page carries, and `pms-schema-meta.js`, everything else about them (Setup, the tests and the generators only). | 4 |
 | `migration/src/lib/settings/` | How a page starts: the browser check, where its settings come from (`pms-config.txt`, the build, its address), which site and lists are its own, and the stop screen. | 8 |
 | `migration/src/lib/setup/` | The Setup page's own modules: the plan and Create, Mark the site as ready, the admins, the seed-file import, the sample clients and their pictures, the self-test's probes. | 29 |
@@ -87,10 +87,10 @@ flowchart LR
 | `migration/src/routes/` | The participant page's screens: Welcome, the Activities hub, the quiz route, the finale, "not live", the preview, and the old addresses that redirect. | 10 |
 | `migration/src/setup/` | Setup's pieces (Svelte): the copy panel, where the lists are, the plan view, and the sample pictures as data. | 30 |
 | `migration/src/unsupported/` | The "needs a recent browser" notice: a page and an ES5 check, put into each HTML shell at build time. | 1 |
-| `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 218 |
+| `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 219 |
 | `scripts/admin-today/` | The parts of `scripts/test-admin-today.js`, by theme (Prompt 51, Phase F): its harness (`fixtures.js`), the rules, the requests on the mocked SharePoint and on the local server. That file runs them in one process, in this order. | 4 |
 | `scripts/local-site/` | The local PCOE stand-in (`npm run local:site`), its scenarios and VJR's dummy dataset, the screenshot harness and the measurements. | 12 |
-| `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 124 |
+| `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 125 |
 | `scripts/participant-storage/` | The parts of `scripts/test-participant-storage.js`, by theme (Prompt 51, Phase F): its harness (`fixtures.js`), the request budgets, races and resume, the adapters, the site checks, Phase 9a and later fixes. That file runs them in one process, in this order. | 7 |
 | `scripts/rehearsal-tests/` | The rehearsal of RUNBOOK.md on the mock with a package's own pages (`npm run test:rehearsal`). | 1 |
 | `scripts/schema-baseline/` | The schema as it was before Phase 10c-2b, and the scripts that translated the request baselines (each baseline names the one that touched it). | 14 |
@@ -384,12 +384,13 @@ Results counted and shown: the tally, the chart model (every number a chart show
 
 - **Imports from:** `lib/data`, `lib/participant`, `lib/schema`
 - **Imported by:** `lib/admin`, `lib/exports`, `src/admin`, `src/admin/charts`
-- **Node suites that import it:** `test-admin-results.js`, `test-aop-math.js`, `test-aop-results.js`, `test-column-names.js`, `test-confidence-check.js`, `test-export-summary.js`, `test-hide-names.js`, `test-index-math.js`, `test-leader-dashboard.js`, `test-leader-report-charts.js`, `test-live-display.js`, `test-live-view.js`, `test-local-site.js`, `test-named-reads.js`, `test-participant-names.js`, `test-participant-storage.js`, `test-polling.js`, `test-present-fit.js`, `test-results-chart-fit.js`, `test-results-chart-model.js`, `test-results-csv.js`, `test-results-export.js`, `test-results-pack.js`, `test-results-wall.js`, `test-review-9b.js`, `test-schema-upgrade.js`, `test-session-summary.js`, `test-sessions.js`, `test-ux-12.js`
+- **Node suites that import it:** `test-admin-results.js`, `test-aop-math.js`, `test-aop-results.js`, `test-chart-geometry.js`, `test-column-names.js`, `test-confidence-check.js`, `test-export-summary.js`, `test-hide-names.js`, `test-index-math.js`, `test-leader-dashboard.js`, `test-leader-report-charts.js`, `test-live-display.js`, `test-live-view.js`, `test-local-site.js`, `test-named-reads.js`, `test-participant-names.js`, `test-participant-storage.js`, `test-polling.js`, `test-present-fit.js`, `test-results-chart-fit.js`, `test-results-chart-model.js`, `test-results-csv.js`, `test-results-export.js`, `test-results-pack.js`, `test-results-wall.js`, `test-review-9b.js`, `test-schema-upgrade.js`, `test-session-summary.js`, `test-sessions.js`, `test-ux-12.js`
 
 | Module | What it is (its header) | Exports |
 |---|---|---|
 | `aop-math.js` | An Art of the Possible question's numbers (Prompt 23): the ONLY place its formulas live. | `BAND_HIGH`, `BAND_LOW`, `SPLIT_UNDER`, `peopleOf`, `bandOf`, `countedGrid`, `aopResults`, `whereToStart`, `byGroup`, `criterionProfile`, `poolAop` |
 | `chart-answers.js` | Who answered a Results chart's question and how the shares are shown (Phase 11a): the names and pictures of who picked what, answer counts and whole percentages that add up to 100 by the largest-remainder rule. | 15 exports |
+| `chart-geometry.js` | The geometry of the Results charts (Prompt 59): a bar's length, a column's height and the baseline's place, as shares of their room (0 to 100). | `barShare`, `columnShares`, `latestIndex` |
 | `chart-words.js` | The words of written answers on a Results chart (Phase 11a): which words came up most (counted by comment, common words and short ones left out), and where a word sits in a comment. | `TOP_WORDS`, `FIRST_COMMENTS`, `STOP_WORDS`, `wordsIn`, `foldPlural`, `topWords`, `segmentsOf` |
 | `confidence-shift.js` | The confidence check's arithmetic (Phase 20): the one place its numbers are worked out. | 16 exports |
 | `csv-cell.js` | One CSV cell (Phase 7b; the guard widened in Phase 9a): the one rule that no cell of a file the app writes starts a formula in a spreadsheet. | `csvCell` |

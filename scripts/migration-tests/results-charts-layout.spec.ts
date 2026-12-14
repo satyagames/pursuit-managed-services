@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { ds, openAdmin, startLocal, stopLocal, type Local } from './admin-local.js';
 import { seedBigCharts, seedVine } from '../results-charts-fixtures.js';
-import { chartProblems, fitProblems, smallText } from './results-charts-support.js';
+import { chartProblems, fitProblems, smallText, toChart, toNumbers } from './results-charts-support.js';
 
 // Phase 11a, part E: alignment, colour and readability, measured and not only looked at. The BUILT admin page against the REAL local server, with
 // VJR's run in miniature (four people, one question of each kind) and a large session (60 people, 15 questions, answers of 90 characters, eight of
@@ -47,13 +47,13 @@ async function openDisplay(page: Page, sessionId: string) {
 
 /** Every card's numbers view, opened, checked, and closed again. */
 async function checkNumbers(page: Page, label: string) {
-  const buttons = page.getByRole('button', { name: 'View as table' });
+  const buttons = toNumbers(page);
   const count = await buttons.count();
   for (let index = 0; index < count; index += 1) await buttons.first().click();
   await expect(page.locator('.numbers__grid')).toHaveCount(count);
   expect(await chartProblems(page), `${label}, the numbers views`).toEqual([]);
   expect(await smallText(page, 'section.live'), `${label}, the numbers views: nothing under 12px`).toEqual([]);
-  const back = page.getByRole('button', { name: 'View as chart' });
+  const back = toChart(page);
   for (let index = 0; index < count; index += 1) await back.first().click();
 }
 
@@ -183,11 +183,20 @@ test('a confidence scale (Phase 11a-2): wider columns, the average at its true p
   await page.setViewportSize({ width: 1280, height: 800 });
   await openDisplay(page, vineId);
   // VJR's scale, 0, 2, 0: the average is 2.0, on the middle step; three steps, three bands, and no band names (each step names itself).
-  expect(await scaleProblems('v4')).toEqual([]);
+  // (Prompt 59, the design's page 49) On the admin page the scale is plain columns, 47 px wide: no average line and no bands are drawn there (the
+  // average is in the card's words and its Numbers view). The wall page and full screen keep them, and are checked as before.
   expect(await chartProblems(page)).toEqual([]);
+  for (const part of ['.scale__average', '.scale__band']) await expect(page.locator(`.result-card[data-question="v4"] ${part}`).first(), `${part} is not drawn on the admin page`).toBeHidden();
   const middle = await page.locator('.result-card[data-question="v4"] .scale__column').nth(1).evaluate((element) => element.getBoundingClientRect().width);
   const fill = await page.locator('.result-card[data-question="v4"] .scale__fill').nth(1).evaluate((element) => element.getBoundingClientRect().width);
-  expect(fill, 'on the admin page a column is 40% of its step, at most 72px').toBeCloseTo(Math.min(72, 0.4 * middle), 0);
+  expect(fill, 'on the admin page a column is the design\'s 47px, or its step if that is narrower').toBeCloseTo(Math.min(47, middle), 0);
+  await page.evaluate((id) => { window.location.hash = `#live-display/${id}/wall`; }, vineId);
+  await expect(page.locator('.result-card[data-question="v4"] .scale__average')).toBeVisible();
+  await page.waitForTimeout(700);
+  expect(await scaleProblems('v4'), 'on the wall page').toEqual([]);
+  const [wallStep, wallFill] = [await page.locator('.result-card[data-question="v4"] .scale__column').nth(1).evaluate((element) => element.getBoundingClientRect().width), await page.locator('.result-card[data-question="v4"] .scale__fill').nth(1).evaluate((element) => element.getBoundingClientRect().width)];
+  expect(wallFill, 'on the wall page a column is 40% of its step, at most 72px').toBeCloseTo(Math.min(72, 0.4 * wallStep), 0);
+  await openDisplay(page, vineId);
   await page.getByRole('button', { name: 'Full screen' }).click();
   for (let step = 0; step < 3; step += 1) await page.getByRole('button', { name: 'Next question' }).click();
   await expect(page.locator('section.live[data-presenting="true"] .result-card')).toHaveAttribute('data-question', 'v4');
@@ -196,8 +205,9 @@ test('a confidence scale (Phase 11a-2): wider columns, the average at its true p
   expect(await chartProblems(page), 'in full screen').toEqual([]);
   await page.keyboard.press('Escape');
   // The large session's five steps: an average between two steps, and the three bands named under the axis.
-  await openDisplay(page, bigId);
+  await page.evaluate((id) => { window.location.hash = `#live-display/${id}/wall`; }, bigId);
   await page.locator('.result-card[data-question="w5"]').scrollIntoViewIfNeeded();
-  expect(await scaleProblems('w5')).toEqual([]);
+  await page.waitForTimeout(700);
+  expect(await scaleProblems('w5'), 'on the wall page').toEqual([]);
   await expect(page.locator('.result-card[data-question="w5"] .scale__band-name')).toHaveCount(3);
 });

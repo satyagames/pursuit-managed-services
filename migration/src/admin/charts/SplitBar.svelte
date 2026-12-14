@@ -213,49 +213,50 @@
   /* ---- Prompt 59: on the admin page, one 32 px bar in two parts with the words inside (design page 49): the first side the dark green with
      white words, the second pale with ink words. The sides are told apart by their words and counts, never by colour alone; the correct one
      keeps its tick and "Correct". Each part is the button, as wide as its share and never narrower than its words. The wall keeps its bar. ---- */
-  .split:not(.split--fit) .split__bar {
+  :global(.result-card--plain) .split .split__bar {
     display: none;
   }
 
-  .split:not(.split--fit) .split__labels {
+  :global(.result-card--plain) .split .split__labels {
     gap: 0;
   }
 
-  .split:not(.split--fit) .split__side {
+  :global(.result-card--plain) .split .split__side {
     flex: var(--share) 1 0;
     flex-direction: row;
     align-items: center;
-    gap: 0.5rem;
-    min-width: max-content;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+    min-width: min-content;
     min-height: 32px;
-    padding: 0 10px;
+    padding: 2px 10px;
     color: var(--viz-surface);
     font-size: var(--adm-fs-small);
     background: var(--viz-primary);
     border-radius: 6px 0 0 6px;
   }
 
-  .split:not(.split--fit) .split__side--right {
+  :global(.result-card--plain) .split .split__side--right {
     justify-content: flex-start;
     color: var(--viz-text);
     background: var(--viz-off);
     border-radius: 0 6px 6px 0;
   }
 
-  .split:not(.split--fit) .split__word {
+  :global(.result-card--plain) .split .split__word {
     font-size: 1em;
   }
 
-  .split:not(.split--fit) .split__count {
+  :global(.result-card--plain) .split .split__count {
     color: inherit;
     font-size: 1em;
   }
 
-  .split:not(.split--fit) .split__tick {
+  :global(.result-card--plain) .split .split__tick {
     stroke: currentcolor;
   }
 
-  .split:not(.split--fit) .split__side:is(:hover, [aria-expanded='true']) {
+  :global(.result-card--plain) .split .split__side:is(:hover, [aria-expanded='true']) {
     outline: 2px solid var(--viz-text);
     outline-offset: 1px;
   }
@@ -264,5 +265,9 @@
     .split__slice {
       transition: none;
     }
+  }
+
+  :global(.live .result-card--plain) .split .split__side {
+    min-height: 44px;
   }
 </style>

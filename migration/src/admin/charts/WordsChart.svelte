@@ -213,25 +213,25 @@
 
   /* ---- Prompt 59: on the admin page (design page 49): the words as wash chips, "Training 4", over the comments, each comment in quotation
      marks with a line between. The wall keeps its own. ---- */
-  .words:not(.words--fit) {
+  :global(.result-card--plain) .words {
     flex-direction: column;
     gap: 10px;
     font-size: var(--adm-fs-small);
   }
 
-  .words:not(.words--fit) :is(.words__side, .words__main) {
+  :global(.result-card--plain) .words :is(.words__side, .words__main) {
     flex: 0 0 auto;
     width: 100%;
   }
 
-  .words:not(.words--fit) .words__heading {
+  :global(.result-card--plain) .words .words__heading {
     margin-bottom: 6px;
     color: var(--viz-text-secondary);
     font-size: var(--adm-fs-label);
     font-weight: 600;
   }
 
-  .words:not(.words--fit) .words__word {
+  :global(.result-card--plain) .words .words__word {
     gap: 0.35rem;
     min-height: 26px;
     padding: 0 10px;
@@ -240,33 +240,33 @@
     border-color: transparent;
   }
 
-  .words:not(.words--fit) .words__word[aria-pressed='true'] {
+  :global(.result-card--plain) .words .words__word[aria-pressed='true'] {
     color: var(--viz-surface);
     background: var(--viz-primary);
   }
 
-  .words:not(.words--fit) .words__count {
+  :global(.result-card--plain) .words .words__count {
     min-width: 0;
     padding: 0;
     border: 0;
   }
 
-  .words:not(.words--fit) .words__count::before {
+  :global(.result-card--plain) .words .words__count::before {
     content: '· ';
   }
 
-  .words:not(.words--fit) .words__all {
+  :global(.result-card--plain) .words .words__all {
     min-height: 36px;
     font-size: var(--adm-fs-small);
     border-color: var(--viz-grid);
     border-radius: var(--adm-radius-sm);
   }
 
-  .words:not(.words--fit) .words__comments {
+  :global(.result-card--plain) .words .words__comments {
     gap: 0;
   }
 
-  .words:not(.words--fit) .words__comment {
+  :global(.result-card--plain) .words .words__comment {
     padding: 10px 0;
     background: none;
     border: 0;
@@ -274,11 +274,11 @@
     border-radius: 0;
   }
 
-  .words:not(.words--fit) .words__text::before {
+  :global(.result-card--plain) .words .words__text::before {
     content: '“';
   }
 
-  .words:not(.words--fit) .words__text::after {
+  :global(.result-card--plain) .words .words__text::after {
     content: '”';
   }
 
@@ -320,5 +320,14 @@
     align-content: start;
     min-height: calc(5.5rem * var(--chart-scale, 1));
     overflow: hidden;
+  }
+
+  :global(.live .result-card--plain) .words .words__word {
+    min-height: 44px;
+  }
+
+  /* 0.875em of 13 px is under the page's smallest type: these lines are the label size. */
+  :global(.result-card--plain) .words :is(.words__showing, .words__none, .words__more, .words__who) {
+    font-size: var(--adm-fs-label);
   }
 </style>

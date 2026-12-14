@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { ds, openAdmin, startLocal, stopLocal, type Local } from './admin-local.js';
 import { seedBigCharts, seedVine } from '../results-charts-fixtures.js';
-import { chartProblems, emptyRoom, fitProblems, scrollProblems, tipProblems } from './results-charts-support.js';
+import { chartProblems, emptyRoom, fitProblems, scrollProblems, tipProblems, toNumbers } from './results-charts-support.js';
 
 // Phase 11a-2, part B: the charts fit their card and their tooltips are never cut off. On the real site (16 Oct 2026, a Windows laptop in Chrome) a
 // confidence question in full screen had a scrollbar inside its chart, its tooltip ("2 people · 100%") cut off at the chart's bottom edge and lying over
@@ -187,7 +187,7 @@ test('the admin view: every tooltip of every chart is whole, seen at its corners
     problems.push(...(await scrollProblems(page)).map((problem) => `${size.width}x${size.height}: ${problem}`));
     for (const questionId of ['v1', 'v2', 'v3', 'v4', 'v5']) problems.push(...(await everyTip(page, questionId)).map((problem) => `${size.width}x${size.height}, admin view, ${questionId}: ${problem}`));
     // Each numbers view, too: no box in it scrolls.
-    const buttons = page.getByRole('button', { name: 'View as table' });
+    const buttons = toNumbers(page);
     const count = await buttons.count();
     for (let index = 0; index < count; index += 1) await buttons.first().click();
     problems.push(...(await scrollProblems(page)).map((problem) => `${size.width}x${size.height}, the numbers views: ${problem}`));
@@ -196,8 +196,8 @@ test('the admin view: every tooltip of every chart is whole, seen at its corners
   expect(problems).toEqual([]);
 });
 
-// (Prompt 39: on Results the cards of a row are one height, so the card beside grows with its row; on the Live display it keeps its own.)
-test('a card beside one with its names open keeps its own height on the Live display, and on Results grows with its row', async ({ browser }) => {
+// (Prompt 39: on Results the cards of a row were one height. Prompt 59: a card is the whole row there, so the next card only moves down.)
+test('a card beside one with its names open keeps its own height on the Live display, and on Results the card under it only moves down', async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await pageAt(browser, { width: 1280, height: 900, scale: 1 });
   await openDisplay(page, sessions.vine);
@@ -212,9 +212,10 @@ test('a card beside one with its names open keeps its own height on the Live dis
       await expect(page.locator(`${scope} .result-card`).first()).toBeVisible();
       await settle(page);
     }
-    // v1 and v2 share a row at this width.
+    // v1 and v2 share a row at this width on the Live display; on Results a card takes the whole row (Prompt 59, the design's page 49).
     const [first, second] = [await box('v1', scope), await box('v2', scope)];
-    expect(first.top, `${scope}: v1 and v2 are in one row`).toBe(second.top);
+    if (scope === 'section.live') expect(first.top, `${scope}: v1 and v2 are in one row`).toBe(second.top);
+    else expect(second.top, `${scope}: v2 is under v1`).toBeGreaterThanOrEqual(first.top + first.height);
     await page.locator(`${scope} .result-card[data-question="v1"] [data-mark]`).first().click();
     await expect(page.locator(`${scope} .result-card[data-question="v1"]`).getByTestId('names-panel')).toBeVisible();
     const [opened, beside] = [await box('v1', scope), await box('v2', scope)];
@@ -223,7 +224,7 @@ test('a card beside one with its names open keeps its own height on the Live dis
       expect(beside, `${scope}: the card beside it keeps its own place and height`).toEqual(second);
       expect(await emptyRoom(page), `${scope}: no card has empty room under its last piece`).toEqual([]);
     } else {
-      expect(beside, `${scope}: the card beside it keeps its place and takes its row's height`).toEqual({ top: second.top, height: opened.height });
+      expect(beside, `${scope}: the card under it keeps its height and moves down by what the names took`).toEqual({ top: second.top + opened.height - first.height, height: second.height });
     }
     await page.keyboard.press('Escape');
   }

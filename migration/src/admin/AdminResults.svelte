@@ -423,9 +423,13 @@
     gap: 10px;
   }
 
+  /* (Prompt 59, Phase 3) A card far below the fold is laid out and painted when it comes near the window, not before: a long session is ready
+     sooner. Every card stays in the page (the reader, Tab, find-in-page and print reach it); `auto` remembers a drawn card's real height. */
   .tally__cell {
     display: grid;
     min-width: 0;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 180px;
   }
 
   .tally__cell > :global(*) {
