@@ -8,7 +8,9 @@ import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, type Fake } f
 //   2. the QR codes are asked for beside the session's results, not before them;
 //   3. coming back to Results draws the session at once from what this page already read, and reads again behind it;
 //   4. the dashboard draws on its summaries: the check for sessions with no summary does not hold it back;
-//   5. coming back to the dashboard draws it at once.
+//   5. coming back to the dashboard draws it at once;
+//   6. the live session's answers are asked for beside its activities, not after its questions;
+//   7. behind a return, an ended session's answers are not read again.
 // The figures are the same before and after: (3) and (5) compare the words on the screen.
 
 const PIN = '2468';
@@ -71,6 +73,17 @@ test('the QR codes are asked for beside the results, not before them', async ({ 
   expect(started.get('activities')! - started.get('codes')!, 'the session is read beside the codes: its activities are asked for one answer later, not two').toBeLessThan(WAIT * 1.6);
 });
 
+test('the live session\'s answers are asked for beside its activities, not after its questions', async ({ page }) => {
+  const { fake, session } = await site();
+  await unlock(page, fake, '#results');
+  await expect(page.locator(`article[data-session="${session.id}"] .result-card`).first()).toBeVisible();
+  // The fake notes a request when it answers it. The answers used to be the last thing answered, a step after the questions.
+  const order = sent(fake).map((entry) => [entry.list, ...(entry.parts ?? []).map((part) => part.list)].filter(Boolean).join('+'));
+  const [answers, questions] = [order.findIndex((lists) => lists.includes('responses')), order.findIndex((lists) => lists.includes('questions'))];
+  expect(answers, `the answers were read: ${order.join(', ')}`).toBeGreaterThanOrEqual(0);
+  expect(answers, `the answers come back before the questions do: ${order.join(', ')}`).toBeLessThan(questions);
+});
+
 test('coming back to Results draws the session at once from what was read, with the same figures, and reads again behind it', async ({ page }) => {
   const { fake, session } = await site();
   await unlock(page, fake, '#results');
@@ -90,6 +103,28 @@ test('coming back to Results draws the session at once from what was read, with 
   await expect.poll(() => sent(fake).length).toBeGreaterThan(asked);
   await page.waitForTimeout(WAIT * 6);
   expect(await figures()).toEqual(before);
+});
+
+test('behind a return, an ended session\'s answers are not read again; Refresh reads them', async ({ page }) => {
+  const { fake, session } = await site();
+  await onSite(fake, (ds) => ds.endSession(session.id));
+  fake.reset();
+  await unlock(page, fake, '#results');
+  const card = page.locator(`article[data-session="${session.id}"]`);
+  await expect(card.locator('.result-card').first()).toBeVisible();
+  const words = await card.locator('.result-card').first().innerText();
+  await page.getByRole('tab', { name: 'Today' }).click();
+  await expect(card).toHaveCount(0);
+  await page.waitForTimeout(WAIT * 3);
+  fake.reset();
+  await page.getByRole('tab', { name: 'Results' }).click();
+  await expect(card.locator('.result-card').first()).toBeVisible();
+  await expect.poll(() => listsOf(fake), 'the list of sessions is read again behind it').toContain('sessions');
+  await page.waitForTimeout(WAIT * 6);
+  expect(listsOf(fake), 'an ended session\'s answers do not change by themselves').not.toContain('responses');
+  expect(await card.locator('.result-card').first().innerText()).toBe(words);
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect.poll(() => listsOf(fake), 'Refresh reads everything').toContain('responses');
 });
 
 test('the dashboard draws on its summaries: the check for sessions with no summary does not hold it back; a return draws it at once', async ({ page }) => {

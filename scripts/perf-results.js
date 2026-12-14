@@ -68,13 +68,25 @@ async function openPage({ delay = DELAY } = {}) {
   return { page, log, quiet };
 }
 
+/**
+ * Waits until `locator` is on the screen, looking every 15 ms. (Playwright's own waitFor looks again after 0, 20, 100, 100 and then every
+ * 500 ms: a time read from it is right to half a second only, which is what the first BEFORE table had. Both tables are measured with this.)
+ */
+async function seen(page, locator, timeout = 120_000) {
+  const until = performance.now() + timeout;
+  while (!(await locator.isVisible().catch(() => false))) {
+    if (performance.now() > until) throw new Error('not on the screen in time');
+    await page.waitForTimeout(15);
+  }
+}
+
 /** Runs `act` and reports what the page sent from then until it was quiet. `marks` are locators timed from the act. */
 async function measure(view, name, act, marks, { whole = false } = {}) {
   const { page, log, quiet } = view;
   const from = log.length;
   const started = performance.now();
   const times = {};
-  const waits = Object.entries(marks).map(async ([key, locator]) => { await locator(page).first().waitFor({ state: 'visible', timeout: 60_000 }); times[key] = Math.round(performance.now() - started); });
+  const waits = Object.entries(marks).map(async ([key, locator]) => { await seen(page, locator(page).first()); times[key] = Math.round(performance.now() - started); });
   await act(page);
   await Promise.all(waits);
   await quiet();
@@ -95,6 +107,7 @@ async function measure(view, name, act, marks, { whole = false } = {}) {
 const tab = (name) => (page) => page.getByRole('tab', { name, exact: true }).click();
 const card = (page) => page.locator('article[data-session] .chosen');
 const chart = (page) => page.locator('article[data-session] .result-card, article[data-session] .shift');
+const list = (page) => page.locator('[data-open-session]');
 const dashCard = (page) => page.locator('.dash__headline');
 const dashChart = (page) => page.locator('.dash__bar-row');
 const viewButton = (name) => (page) => page.locator('.results-views').getByRole('button', { name, exact: true }).click();
@@ -103,7 +116,7 @@ async function journeys() {
   const rows = [];
   // (a) Results opened for the first time, on Sessions: the list, the newest session's card and the live one's.
   let view = await openPage();
-  rows.push(await measure(view, '(a) Open Results (Sessions)', tab('Results'), { card, chart }));
+  rows.push(await measure(view, '(a) Open Results (Sessions)', tab('Results'), { list, card, chart }));
   // (d) A second session's card: an ended one, not read yet.
   rows.push(await measure(view, '(d) Open a second session (ended)', (page) => page.locator('[data-open-session]', { hasText: 'Ended' }).first().click(),
     { card: (page) => page.locator('article[data-session] .chosen__status', { hasText: 'Ended' }), chart: (page) => page.locator('article[data-session]', { has: page.locator('.chosen__status', { hasText: 'Ended' }) }).locator('.result-card, .shift') }));
@@ -111,11 +124,11 @@ async function journeys() {
   rows.push(await measure(view, '(e) Refresh', (page) => page.getByRole('button', { name: 'Refresh' }).click(), { card }, { whole: true }));
   // (c) Sessions to the Dashboard and back.
   rows.push(await measure(view, '(c) Sessions to Dashboard', viewButton('Dashboard'), { card: dashCard, chart: dashChart }));
-  rows.push(await measure(view, '(c) Dashboard back to Sessions', viewButton('Sessions'), { card, chart }));
+  rows.push(await measure(view, '(c) Dashboard back to Sessions', viewButton('Sessions'), { list, card, chart }));
   // (f) Leave Results and come back.
   await view.page.getByRole('tab', { name: 'Today', exact: true }).click();
   await view.quiet();
-  rows.push(await measure(view, '(f) Leave Results and come back', tab('Results'), { card, chart }));
+  rows.push(await measure(view, '(f) Leave Results and come back', tab('Results'), { list, card, chart }));
   await view.page.context().close();
   // (b) The Dashboard opened first (a page that has read nothing of Results).
   view = await openPage();
@@ -147,7 +160,7 @@ async function renderOnce(label) {
   const before = await read();
   const started = performance.now();
   await tab('Results')(view.page);
-  await chart(view.page).first().waitFor({ state: 'visible', timeout: 120_000 });
+  await seen(view.page, chart(view.page).first());
   const firstChart = Math.round(performance.now() - started);
   await view.quiet();
   const after = await read();
@@ -164,8 +177,8 @@ let journeyRows = [];
 let renderRows = [];
 if (!ONLY || ONLY === 'journeys') {
   journeyRows = await journeys();
-  out.push('| Journey | Requests | Lists read | Longest chain | kB received | First card (s) | First chart (s) | Network quiet (s) |', '|---|---:|---:|---:|---:|---:|---:|---:|',
-    ...journeyRows.map((row) => `| ${row.name} | ${row.requests} | ${row.parts} | ${row.chain} | ${kb(row.bytes)} | ${seconds(row.card)} | ${seconds(row.chart)} | ${seconds(row.quietMs)} |`), '');
+  out.push('| Journey | Requests | Lists read | Longest chain | kB received | Session list (s) | First card (s) | First chart (s) | Network quiet (s) |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|',
+    ...journeyRows.map((row) => `| ${row.name} | ${row.requests} | ${row.parts} | ${row.chain} | ${kb(row.bytes)} | ${seconds(row.list)} | ${seconds(row.card)} | ${seconds(row.chart)} | ${seconds(row.quietMs)} |`), '');
   out.push('The waterfalls (each line a request: its depth in the chain, then the lists it read; a `$batch` reads several):', '');
   for (const row of journeyRows) out.push(`**${row.name}**`, '', '```', ...(row.waterfall.length ? row.waterfall : ['(no request)']), '```', '');
 }

@@ -8,7 +8,7 @@ import { onMount, tick, untrack, type Snippet } from 'svelte';
 import * as dataService from '../data/dataService.js';
 import { restartClientTrack, getSessionResults, removeEmptyVisit } from './adminData.js';
 import type { SessionResults, SessionTrack, SessionSection } from './adminData.js';
-import { loadLiveStructure, readLive, type LiveStructure } from './live-session.js';
+import { openLive, readLive, type LiveStructure } from './live-session.js';
 import { namesByVisit, unreadableNotice } from '../results/unreadable.js';
 import { createPageWatcher, type PageWatcher } from '../common/page-watch.js';
 import { adminDelay } from '../common/poll-schedule.js';
@@ -438,7 +438,7 @@ export function createResults(props: ResultsProps) {
     // (Prompt 59: behind a return visit, a session kept that has ended is not read again; see `kept`.)
     const fromKept = seeded;
     seeded = false;
-    const ended = (id: string) => sessions.find((session) => session.id === id)?.status === 'ended' && cards.some((card) => card.results.session.id === id);
+    const ended = (id: string) => sessions.find((session) => session.id === id)?.status === 'completed' && cards.some((card) => card.results.session.id === id);
     const toRead = sessionRows.filter((session) => wanted.has(session.id) && !(fromKept && ended(session.id)));
     const waiting = toRead.map((session) => session.id).filter((id) => !cards.some((card) => card.results.session.id === id));
     opening = [...new Set([...opening, ...waiting])];
@@ -474,11 +474,8 @@ export function createResults(props: ResultsProps) {
     const results = (await Promise.all(sessions.map(async (session) => {
       let result: SessionResults | null = null;
       if (!local && settings?.activeSessionId === session.id) {
-        const opened = await loadLiveStructure(session.id);
-        if (opened) {
-          const read = await readLive(opened);
-          if (!read.gone) { held = read.structure; result = read.results; }
-        }
+        const read = await openLive(session.id);
+        if (read && !read.gone) { held = read.structure; result = read.results; }
       }
       result ??= await getSessionResults(session.id);
       if (result && sessionsNeedingNames([result]).length === 0) {
