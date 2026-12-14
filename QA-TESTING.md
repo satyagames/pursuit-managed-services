@@ -70,9 +70,10 @@
 38. Items **513 to 520** (Prompt 58: the page's own dropdown, date and time fields on a laptop, an iPad and with a screen reader; the
    Templates tab; "Apply an industry template"; Copy activities on a COPY of the live site first: into a session, an update, a live
    session, Stop, the audit line). At the end of this file. Item 517 first of the copy items: it writes.
-39. Items **521 to 527** (Prompt 59: Results' cards and charts in the design's greens on a laptop, a projector and printed grey; the
+39. Items **521 to 529** (Prompt 59: Results' cards and charts in the design's greens on a laptop, a projector and printed grey; the
    Chart and Numbers switch; the Leadership dashboard's charts; how long Results takes on the real site, measured as
-   [docs/perf/RESULTS-HOWTO.md](docs/perf/RESULTS-HOWTO.md) says; a return to Results; a long session on an iPad). At the end of this file.
+   [docs/perf/RESULTS-HOWTO.md](docs/perf/RESULTS-HOWTO.md) says; a return to Results; a long session on an iPad; the deep-green wall
+   on the projector; the dashboard's Art of the Possible list). At the end of this file.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -239,8 +240,8 @@ with a finger (44×44 pt minimum). Run the console audit in section 6 on each sc
 - [ ] Charts and open-text comments match what was submitted; the counts ("N answers from M iPads") update within about 12 seconds on SharePoint
       (2 on the local server), with no reload.
 - [ ] Each question is a chart of its own kind. Since Prompt 59 the admin view draws them as the 11 Dec 2026 design does (every bar one dark green on a
-      pale track, a quiz's correct answer said by a tick, "Correct" and the line "Correct answer: ..."); the wall keeps its own bars on its dark
-      ground. The client's logo and name, and its colour under the heading, are in the header.
+      pale track, a quiz's correct answer said by a tick, "Correct" and the line "Correct answer: ..."); in full screen the wall is the design's page 57 (a deep-green
+      ground, a green band, the question on a white card with the same green bars). The client's logo and name, and its colour under the heading, are in the header.
 - [ ] Each card's headline says the result in words ("Most people (75%) chose ..." only above half, "The top choice (50%) was ..." otherwise: Phase 11a-2),
       **Numbers** (of the card's "Chart, Numbers" switch; "View as table" on the wall) shows the same numbers, and on the facilitator's
       view a bar opens **who picked it** under its card; **Names shown** hides every name. **Open in a new tab** opens the wall display
@@ -2341,4 +2342,11 @@ None of these has been seen on the real site, a projector, an iPad or paper. The
 527. **A long session on an iPad.** *(Still to see.)* A session of thirty or more questions, on the iPad, upright. **Expect** the first
      charts promptly, no blank card when scrolling fast to the end, the scroll bar not jumping, find-in-page to reach a late question,
      and the printed page to hold every card.
-
+528. **The deep-green wall on the projector.** *(Still to see.)* Show the wall full screen (Dark) on the room's projector, with page 57 of
+     the design beside it, in daylight and with the lights off; then Light. **Expect** a deep-green ground, the place and the three
+     figures on a lighter green band, the question on a white card with green bars on pale tracks and each value at the track's end,
+     every word readable from the back row, the band told from the ground, and nobody's name. A washed-out projector may lose the band
+     against the ground: the words on it must still read.
+529. **The dashboard's Art of the Possible list.** *(Still to see.)* Results, Dashboard, with ended sessions that have Art of the Possible
+     figures. **Expect** a washed band of heads (Client, Top sub-process, People in High band, Share, Index) and each client's line
+     under them, every figure under its own head, on a laptop and on a phone.

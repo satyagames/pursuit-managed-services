@@ -91,6 +91,17 @@ await running.site.load('results-design', { rebuild: true });
     await page.locator('.result-card').first().waitFor({ timeout: 30_000 });
     await shot(page, 'live-display');
   });
+  await attempt('the wall', async () => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.getByRole('button', { name: 'Show the wall full screen' }).click();
+    await page.locator('.live[data-presenting="true"] .result-card').waitFor({ timeout: 30_000 });
+    await shot(page, 'live-wall', false);
+    await page.getByRole('button', { name: 'Exit full screen' }).click();
+    await page.getByRole('group', { name: 'Wall' }).getByRole('button', { name: 'Light' }).click();
+    await page.getByRole('button', { name: 'Show the wall full screen' }).click();
+    await page.locator('.live[data-presenting="true"] .result-card').waitFor({ timeout: 30_000 });
+    await shot(page, 'live-wall-light', false);
+  });
   await page.context().close();
 }
 

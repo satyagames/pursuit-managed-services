@@ -189,6 +189,25 @@ describe('the designer palette (Prompt 45, on the tests of Prompt 41)', () => {
     assert.ok(main.indexOf("'./styles/results-tokens.css'") < main.indexOf("'./styles/admin/tokens.css'"), 'admin/tokens.css after results-tokens.css');
   });
 
+  // Prompt 59, after its report (the owner: "follow as it is in figma design pdf"): the wall in full screen is the design's page 57. A deep-green
+  // ground, a lighter green band for the place and the three figures, the small capitals in lime, and the question on a white card that draws
+  // its chart exactly as a card of the admin page does (the display sets no chart colour of its own any more).
+  it('the wall is the design\'s page 57: the deep-green ground and its band, white and lime at 7:1 on them, and a card with the admin page\'s own chart colours', async () => {
+    const value = resolver(await read(TOKENS));
+    assert.equal(value('adm-wall-ground'), '#12251e');
+    assert.equal(value('adm-wall-band'), '#2b4739');
+    assert.equal(value('adm-wall-accent'), '#a9e36a');
+    for (const [ink, ground] of [['adm-on-primary', 'adm-wall-ground'], ['adm-on-primary', 'adm-wall-band'], ['adm-wall-accent', 'adm-wall-ground']]) {
+      assert.ok(contrastRatio(value(ink), value(ground)) >= 7, `${ink} on ${ground}: ${contrastRatio(value(ink), value(ground)).toFixed(2)} (the wall is read from the back of a room: 7:1)`);
+    }
+    const style = /<style>([\s\S]*)<\/style>/.exec(await read('migration/src/admin/LiveDisplay.svelte'))[1].replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.match(style, /--wall-ground: var\(--adm-wall-ground\);/);
+    assert.match(style, /--wall-band: var\(--adm-wall-band\);/);
+    assert.doesNotMatch(style, /adm-bar-black|adm-graph-|adm-grad-/, 'nothing of the old black wall or its teal bars');
+    const own = [...style.matchAll(/(--viz-[a-z0-9-]+):/g)].map((match) => match[1]).filter((name) => !/^--viz-ramp-4-[1-4]$/.test(name));
+    assert.deepEqual(own, [], 'the card on the wall takes the admin page\'s chart colours (only the rating grid\'s four steps are named, after its tiles)');
+  });
+
   it('words are 4.5:1 and marks 3:1; the brand colours under a floor are reported with their use', async () => {
     const { lines, failures } = pairReport(await read(TOKENS));
     console.log(lines.join('\n'));

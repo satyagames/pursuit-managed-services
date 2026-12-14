@@ -467,7 +467,7 @@
             {/each}
           </ul>
           <div class="dash__table">
-            <table class="dash__grid">
+            <table class="dash__rows">
               <caption class="dash__sr">Art of the Possible by client</caption>
               <thead><tr><th scope="col">Client</th><th scope="col">Top sub-process</th><th scope="col">People in High band<MetricInfo id="aop-people-high" /></th><th scope="col">Share<MetricInfo id="aop-share" /></th><th scope="col">Index<MetricInfo id="aop-index" /></th></tr></thead>
               <tbody>
@@ -744,9 +744,38 @@
     overflow-x: auto;
   }
 
-  .dash__grid {
+  /* The Art of the Possible list by client (design page 61): a washed band of heads, then one line a client, each cell under its head. (It had
+     the name of the cards' two-column layout below, and was laid out as one: the heads at the left, the rows adrift.) */
+  .dash__rows {
     width: 100%;
     border-collapse: collapse;
+    font-size: var(--adm-fs-body);
+  }
+
+  .dash__rows :is(th, td) {
+    padding: var(--adm-s3);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  .dash__rows thead th {
+    color: var(--adm-muted);
+    font-size: var(--adm-fs-small);
+    font-weight: var(--fw-semibold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: var(--adm-wash);
+  }
+
+  .dash__rows thead th:first-child { border-radius: var(--adm-radius-sm) 0 0 var(--adm-radius-sm); }
+  .dash__rows thead th:last-child { border-radius: 0 var(--adm-radius-sm) var(--adm-radius-sm) 0; }
+
+  .dash__rows tbody tr + tr :is(th, td) {
+    border-top: 1px solid var(--adm-line);
+  }
+
+  .dash__rows td {
+    font-variant-numeric: tabular-nums;
   }
 
   .dash__tiles {

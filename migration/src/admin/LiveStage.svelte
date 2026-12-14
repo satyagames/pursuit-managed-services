@@ -87,15 +87,19 @@
     min-height: 0;
   }
 
-  /* The activity and the place, as the wall's small upper-case label (Prompt 34). */
+  /* The activity and the place, as the wall's small upper-case label (Prompt 34), on the wall's band with the three figures (design page 57). */
   .live__eyebrow {
     display: flex;
     flex-wrap: wrap;
+    align-items: baseline;
     justify-content: space-between;
     gap: 0 1.5em;
     flex: 0 0 auto;
     margin: 0;
+    padding: calc(0.45rem * var(--chart-scale, 1)) calc(0.9rem * var(--chart-scale, 1));
     color: var(--wall-ink);
+    background: var(--wall-band);
+    border-radius: 12px;
     font-size: calc(1rem * var(--chart-scale, 1));
     font-weight: 600;
     letter-spacing: 0.08em;

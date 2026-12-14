@@ -320,12 +320,12 @@
     min-height: auto;
   }
 
-  /* ---- The wall's dark data look (Prompt 34): an outlined panel on black, a 1.5 px lime hairline and a 12 px radius; the headline and the hero
-     figure side by side; small labels upper case and tracked, never under 28 px at 1080p (0.95rem at the wall's 1.9). Its colours are the wall's
-     (LiveDisplay.svelte points the --viz-* names at the admin tokens while it is full screen). */
+  /* ---- The wall's card (Prompt 34; since Prompt 59 the design's page 57): a white card with a hairline and a 16 px radius on the wall's deep
+     green; the headline and the hero figure side by side; small labels upper case and tracked, never under 28 px at 1080p (0.95rem at the
+     wall's 1.9). Its chart colours are the admin page's own (LiveDisplay.svelte names only the card's hairline and its figure). */
   .result-card--fit {
     border: 1.5px solid var(--wall-line, var(--adm-lime));
-    border-radius: 12px;
+    border-radius: 16px;
   }
 
   .result-card__top {

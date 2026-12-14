@@ -336,8 +336,9 @@ the Danger card under a session.
 
 Kept for a rule of the code:
 
-- **The wall and full screen** keep their own charts and colours (the dark green is under 3:1 on the wall's ground; the wall's type and
-  its scale's bands were tuned for a room). The Live display's deep-green ground of page 57 is not drawn.
+- **The wall in full screen** is page 57's since section 10 (the ground, the band, the white card, the bars). What it keeps for the room:
+  the heading's words ("Live results", the answers and the time), the hero figure and the type sizes of Prompt 34, the three figures on
+  the place's line (on the band, not as a band of their own), the controls, the scale's bands and average line.
 - **The Live display's admin view** keeps 44 px targets and 12 px type, so its rows and switch are taller than the design's.
 - **A bar's row is 32 px**, not the design's 27: a row is a button, and 32 px is the admin page's smallest target.
 - **Tags beside a label** ("Correct", "Top choice") and the "Hide answer" button are not in the design: they are the cue that colour
@@ -348,8 +349,8 @@ Not done in this prompt (look only, no rule against them; left for the owner to 
 live note the full width of its card; captions under the dashboard's six figures and the chip beside the strip; the dashboard's head
 order; "View all N comments" as the design words it.
 
-Found and not touched: on the dashboard, the Art of the Possible card's small list is out of line with its heads. It is the same in the
-BEFORE picture (`docs/design/REFACTOR-59-compare/before/dashboard.png`), so it came with `main`.
+Found, and mended in section 10: on the dashboard, the Art of the Possible card's small list was out of line with its heads. It is the
+same in the BEFORE picture (`docs/design/REFACTOR-59-compare/before/dashboard.png`), so it came with `main`.
 
 ### The pictures
 
@@ -405,3 +406,31 @@ Section 7's fourteen took their defaults. New ones:
    list (question 6).
 5. **The request target of 8** was missed on purpose (it needed the first session of the page not to be read beside the live one). Say
    if that trade is wanted.
+
+## 10. After the report: the owner's four answers
+
+1. **A bar's row stays 32 px.** Nothing changed.
+2. **The wall is drawn as page 57** ("follow as it is in figma design pdf"). Test first (`scripts/test-admin-palette.js`, "the wall is the
+   design's page 57", shown failing on the missing tokens), then:
+   - two tokens, `--adm-wall-ground` (#12251E) and `--adm-wall-band` (#2B4739); white is 15.9:1 and 10.2:1 on them, the lime
+     `--adm-wall-accent` 10.6:1 on the ground;
+   - `LiveDisplay.svelte` in full screen: the ground, white words, lime outlines; the place and the three figures on the band
+     (`LiveStage.svelte`); it names no chart colour any more, so the question's white card draws in the admin page's greens. Light is
+     the page's pale ground, the band in the primary's wash, the same card;
+   - a bar in full screen (`.bars--fit`, `BarChart.svelte`) is the design's: round, the one dark green on a pale track, its value at
+     the track's end, no gridlines and no scale; the rating grid's four steps there are its tiles' four steps on the admin page.
+   - Kept for the room, and so not as the page draws them: the heading's words, the hero figure (96 px at 1080p) and the 28 px labels,
+     one question a screen sized to fit, the controls, and the three figures on the place's line. The design's own title (the session's
+     name and date), its hand-written headline and "62.5%" are section 7's questions 3 and 4, which kept the code's words and figures.
+   - The pin that moved: `live-display.spec.ts`, "the wall at 1080p", held the ground at #222222; it now holds #12251E, the white card
+     and the band. The PDF and PowerPoint packs keep their own Dark and Light (`lib/exports/report-look.js`): no export changed.
+3. **The five failures on `main`'s code** are the owner's to run on Windows. Nothing changed.
+4. **The dashboard's Art of the Possible list is mended.** The list's element had the class of the cards' two-column layout
+   (`.dash__grid`), so its heads and its rows were laid out as two cells of that layout. It is `.dash__rows` now: a washed band of
+   heads, one line a client, each figure under its own head (the form of the design's lists, page 61). Its columns and figures are
+   the code's, unchanged (the design's own columns are question 6). Test first: `leader-dashboard.spec.ts`, "the Art of the Possible
+   list by client has each head over its own column", shown failing on the old build (the first row's cells began at 691 px, their
+   heads at 104 px).
+
+Pictures: `docs/design/REFACTOR-59-compare/after/live-wall.png` and `live-wall-light.png` (new, 1920 by 1080), and `dashboard.png`
+(retaken). `scripts/results-shots.js` takes them.
