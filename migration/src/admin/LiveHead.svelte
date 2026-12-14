@@ -6,12 +6,16 @@
   // screen name the display (`.live--present`) as the ancestor it is.
   // Prompt 56, Phase 5 (design page 55): in full screen, the small capitals "Deloitte. / Live display" over the heading, and a Live chip
   // (a dot and the word) while the session is in progress.
+  // Prompt 60 (design page 57, at the owner's word): in full screen the heading is the session's own (its title, or its client's name), its
+  // client and day under it, and beside them, quieter, how many answered and when; the small capitals over it. The client's name at the right
+  // is then said once already, so only its logo stays there.
   import Icon from './Icon.svelte';
+  import { wallHeadingOf } from '../lib/admin/live-view.js';
   import { focusHeading } from '../lib/common/focus.js';
   import LookChoice, { type Look } from './LookChoice.svelte';
 
   let {
-    wallLook, onWallLook, brand, failedLogo, clientName, wallPage, meta, phase, presenting, live = false,
+    wallLook, onWallLook, brand, failedLogo, clientName, wallPage, meta, phase, presenting, live = false, session = null,
     onLogoFailed, onEnter, onLeave,
   }: {
     /** The wall's look, chosen on the wall page before it goes full screen. */
@@ -30,6 +34,8 @@
     presenting: boolean;
     /** The session is in progress: the wall says Live. */
     live?: boolean;
+    /** The session on the display, once read: its title and day head the wall. */
+    session?: { id?: string; title?: string; date?: string } | null;
     onLogoFailed: () => void;
     onEnter: () => void;
     onLeave: () => void;
@@ -37,17 +43,24 @@
 
   // Full screen focuses the heading as it opens (Prompt 34): the button that opened it has gone, and the next Tab is then the way out.
   let heading = $state<HTMLElement>();
+  const wall = $derived(wallHeadingOf(session, clientName));
   $effect(() => { if (presenting) focusHeading(heading); });
 </script>
 
 <div class="live__title">
-  <h2 bind:this={heading} tabindex="-1">{#if !presenting}<Icon name="bar-chart" />{/if}Live results{wallPage ? ' · Wall display' : ''}</h2>
-  {#if !presenting}<p class="live__lead">{wallPage ? 'What the room sees, live. Nobody\'s name is on this page.' : 'What the room sees, live.'}</p>{/if}
-  {#if presenting || wallPage}<p class="live__meta" aria-live="off">{meta}</p>{/if}
+  {#if presenting}
+    <p class="live__wall-eyebrow">Deloitte. / Live display</p>
+    <h2 bind:this={heading} tabindex="-1">{wall.title}</h2>
+    <p class="live__day">{#if wall.line}<span data-testid="wall-day">{wall.line}</span>{/if}<span class="live__meta" aria-live="off">{meta}</span></p>
+  {:else}
+    <h2 bind:this={heading} tabindex="-1"><Icon name="bar-chart" />Live results{wallPage ? ' · Wall display' : ''}</h2>
+    <p class="live__lead">{wallPage ? 'What the room sees, live. Nobody\'s name is on this page.' : 'What the room sees, live.'}</p>
+    {#if wallPage}<p class="live__meta" aria-live="off">{meta}</p>{/if}
+  {/if}
 </div>
 <div class="live__brand">
   {#if brand.logoUrl && failedLogo !== brand.logoUrl}<span class="live__logo"><img src={brand.logoUrl} alt={brand.name} onerror={onLogoFailed} /></span>{/if}
-  <strong class="live__client">{clientName}</strong>
+  {#if !presenting}<strong class="live__client">{clientName}</strong>{/if}
 </div>
 {#if presenting}
   <div class="live__actions">{#if live}<span class="live__on" data-testid="wall-live"><span class="live__on-dot" aria-hidden="true"></span>Live</span>{/if}<button class="btn live__exit" type="button" onclick={onLeave}>Exit full screen</button></div>
@@ -133,23 +146,43 @@
     opacity: 0;
   }
 
-  :global(.live--present) .live__client {
-    font-size: calc(1.1rem * var(--chart-scale, 1));
-  }
-
   :global(.live--present) .live__logo img {
     height: calc(2.5rem * var(--chart-scale, 1));
     max-width: calc(12rem * var(--chart-scale, 1));
   }
 
   :global(.live--present) .live__title h2 {
-    font-size: calc(1.4rem * var(--chart-scale, 1));
-    font-weight: 600;
+    font-size: calc(1.5rem * var(--chart-scale, 1));
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  /* (Design page 57) Over the heading, the small capitals in the wall's lime (the primary in Light). */
+  .live__wall-eyebrow {
+    margin: 0;
+    color: var(--wall-line);
+    font-size: calc(0.75rem * var(--chart-scale, 1));
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+
+  /* Under it, the client and the day; beside them, quieter, how many answered and when. */
+  .live__day {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 1.5em;
+    margin: calc(0.05rem * var(--chart-scale, 1)) 0 0;
+    color: var(--wall-ink);
+    font-size: calc(1rem * var(--chart-scale, 1));
+    line-height: 1.15;
   }
 
   :global(.live--present) .live__meta {
     color: var(--wall-ink);
-    font-size: calc(1rem * var(--chart-scale, 1));
+    font-size: calc(0.75rem * var(--chart-scale, 1));
   }
 
   /* (Design page 55) The Live chip, beside the way out. */

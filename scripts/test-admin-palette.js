@@ -208,6 +208,32 @@ describe('the designer palette (Prompt 45, on the tests of Prompt 41)', () => {
     assert.deepEqual(own, [], 'the card on the wall takes the admin page\'s chart colours (only the rating grid\'s four steps are named, after its tiles)');
   });
 
+  // Prompt 60: the three lead figures are a band of their own under the session's name (page 57). Every pair of words on that band and on the
+  // ground, in both looks, with its number as measured: Dark is read from the back of a room (7:1); Light keeps the words' 4.5:1, and its small
+  // capitals in the admin's primary green on the page ground are 6.89:1, the one pair under 7.
+  it('the wall\'s band of figures and its heading: every pair of words on them, Dark and Light, with its number', async () => {
+    const value = resolver(await read(TOKENS));
+    const ratio = (ink, ground) => Number(contrastRatio(value(ink), value(ground)).toFixed(2));
+    const pairs = [
+      ['Dark', 'adm-on-deep', 'adm-wall-band', 10.18, 7, 'the figures\' labels on the band'],
+      ['Dark', 'adm-on-primary', 'adm-wall-band', 10.18, 7, 'the figures on the band'],
+      ['Dark', 'adm-wall-accent', 'adm-wall-ground', 10.6, 7, 'the small capitals and the place line on the ground'],
+      ['Dark', 'adm-on-deep', 'adm-wall-ground', 16.04, 7, 'the session\'s name, its day and the answers line'],
+      ['Light', 'adm-text', 'adm-primary-wash', 13.69, 4.5, 'the figures\' labels on the band'],
+      ['Light', 'adm-deep', 'adm-primary-wash', 8.92, 4.5, 'the figures on the band'],
+      ['Light', 'adm-primary', 'adm-bg', 6.89, 4.5, 'the small capitals and the place line on the ground'],
+      ['Light', 'adm-text', 'adm-bg', 14.56, 4.5, 'the session\'s name, its day and the answers line'],
+    ];
+    for (const [look, ink, ground, measured, floor, use] of pairs) {
+      assert.equal(ratio(ink, ground), measured, `${look}: ${ink} on ${ground} (${use})`);
+      assert.ok(measured >= floor, `${look}: ${use} at ${measured}:1, under ${floor}:1`);
+    }
+    const figures = /<style>([\s\S]*)<\/style>/.exec(await read('migration/src/admin/LiveFigures.svelte'))[1].replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.match(figures, /background: var\(--wall-band\);/, 'the figures sit on the wall\'s band');
+    assert.match(figures, /color: var\(--wall-ink\);/, 'their labels in the wall\'s words colour');
+    assert.match(figures, /color: var\(--wall-figure\);/, 'the figures in the wall\'s figure colour');
+  });
+
   it('words are 4.5:1 and marks 3:1; the brand colours under a floor are reported with their use', async () => {
     const { lines, failures } = pairReport(await read(TOKENS));
     console.log(lines.join('\n'));

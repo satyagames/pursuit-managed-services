@@ -162,7 +162,10 @@ test('Prompt 56 (design page 59): the head, the period\'s snapshot, the key figu
   await open(page, await site(me('bmilder', 'Milder, Brian'), 'Leadership', 'period', { PeriodFrom: '2026-09-01T00:00:00Z', PeriodTo: '2026-11-30T00:00:00Z' }));
   await page.setViewportSize({ width: 1440, height: 900 });
   const head = page.locator('.dash .panel__head');
-  await expect(head).toContainText('Session reporting');
+  // (Prompt 60, design pages 61 and 62: "Session reporting" is the eyebrow of the Results head over the dashboard, as over Sessions; the
+  // dashboard's own title has none.)
+  await expect(page.locator('.results-head .page-eyebrow')).toHaveText('Session reporting');
+  await expect(head.locator('.page-eyebrow')).toHaveCount(0);
   await expect(head).toContainText('Based on summaries from ended sessions. Saved views last only while this page is open.');
   const actions = await head.getByRole('button').allTextContents();
   expect(actions.map((each) => each.trim())).toEqual(['Save this view', 'Reset', 'Export report (CSV)']);

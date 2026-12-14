@@ -3,6 +3,7 @@
 //
 //   node scripts/results-shots.js --out docs/design/REFACTOR-59-compare/before     (build first: npm run build:svelte:release)
 //   node scripts/results-shots.js --out <folder> --scale 2
+//   node scripts/results-shots.js --out <folder> --package build-svelte/package/pms-1234567   (default: build-svelte/release, the build of this tree)
 //
 // Development only: no page imports it. The scenarios are scripts/local-site/scenarios.js's; the clock starts at their "now" (16 Oct 2026).
 import './fresh-page.js';
@@ -18,7 +19,7 @@ const OUT = path.resolve(option('out', 'test-results/results-shots'));
 const SCALE = Number(option('scale', '1'));
 mkdirSync(OUT, { recursive: true });
 
-const running = await startLocalSite({ port: 0, scenario: 'ready', latency: 'none', persist: false, fresh: true });
+const running = await startLocalSite({ port: 0, scenario: 'ready', latency: 'none', persist: false, fresh: true, packageDir: path.resolve(option('package', 'build-svelte/release')) });
 const browser = await chromium.launch({ args: running.browserArgs });
 
 async function open(persona = 'admin') {

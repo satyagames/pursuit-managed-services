@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   LIVE_WORDS, crumbLabelOf, csvClientName, exportFailedText, liveBrand, metaLineOf, pagerStep, pickerMessage, presentScaleFor, sectionTitleOf, sessionLabel,
-  shownIndex, stepFrom, unreadableText,
+  shownIndex, stepFrom, unreadableText, wallHeadingOf,
 } from '../migration/src/lib/admin/live-view.js';
 import { unreadableNotice, wallUnreadableNotice } from '../migration/src/lib/results/unreadable.js';
 import { masterColours } from '../migration/src/lib/brand/legacy-colours.js';
@@ -116,6 +116,15 @@ describe('the Live display, its words (Prompt 51, Phase D)', () => {
   it('the breadcrumb: the client and the date, else Session', () => {
     assert.equal(crumbLabelOf(true, 'Kroger', '2026-09-18'), 'Kroger · 2026-09-18');
     assert.equal(crumbLabelOf(true, 'Kroger', undefined), 'Kroger');
+  });
+
+  // Prompt 60 (design page 57): the wall in full screen is headed by the session's name, the client and the day under it; a session with no
+  // title of its own by its client; nothing read yet, Live results.
+  it('the wall\'s heading: the session\'s title, then its client and its day', () => {
+    assert.deepEqual(wallHeadingOf({ id: 's1', title: 'Store leadership Q&A', date: '2026-12-08' }, 'Domino\'s'), { title: 'Store leadership Q&A', line: 'Domino\'s · Tue, 8 December 2026' });
+    assert.deepEqual(wallHeadingOf({ id: 's1', title: 's1', date: '2026-12-08' }, 'Kroger'), { title: 'Kroger', line: 'Tue, 8 December 2026' }, 'a title that is the id is none');
+    assert.deepEqual(wallHeadingOf({ id: 's1', title: '', date: '' }, ''), { title: 'Live results', line: '' });
+    assert.deepEqual(wallHeadingOf(null, 'Kroger'), { title: 'Live results', line: '' }, 'nothing read yet');
     assert.equal(crumbLabelOf(true, '', ''), '');
     assert.equal(crumbLabelOf(false, 'Kroger', '2026-09-18'), 'Session');
   });

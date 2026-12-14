@@ -38,8 +38,9 @@
 
 <div class="live__stage" bind:this={stage}>
   {#if current}
-    <!-- (Prompt 56, design page 55: the session's three figures, at the right of the place. They take no room of their own.) -->
-    <p class="live__eyebrow"><span>{currentTitle ? `${currentTitle} · ` : ''}Question {at + 1} of {count}</span>{#if figures.length}<LiveFigures {figures} />{/if}</p>
+    <!-- (Prompt 60, design page 57: the session's three figures, a band of their own; then the question's place, over its card.) -->
+    {#if figures.length}<LiveFigures {figures} />{/if}
+    <p class="live__eyebrow"><span>{currentTitle ? `${currentTitle} · ` : ''}Question {at + 1} of {count}</span></p>
     {#key current.id}
       {#if currentChart}<ResultCard chart={currentChart} wall marked={!!revealed[currentChart.id]} onToggleAnswer={() => onToggleAnswer(current.id)} selected={selected[current.id] ?? null} onSelect={(id) => onSelect(current.id, id)} {scale} fit {spill} level={3} />{/if}
     {/key}
@@ -49,9 +50,8 @@
 </div>
 {#if count > 0}
   <div class="live__foot" bind:clientHeight={footHeight}>
-    <!-- (Prompt 56, design page 55: whose display it is, and that no name is ever on it, in the corners of the controls' row. They float there
-         and take no room, so the card is the size it was.) -->
-    <p class="live__corner live__wall-eyebrow">Deloitte. / Live display</p>
+    <!-- (Prompt 56, design page 55: that no name is ever on it, in the corner of the controls' row. It floats there and takes no room. Whose
+         display it is, "Deloitte. / Live display", is over the heading since Prompt 60, as page 57 draws it: LiveHead.svelte.) -->
     <p class="live__corner live__never" data-testid="wall-no-names">Names are never shown on the room display.</p>
     <!-- (It floats over the page just above the controls and takes no room, so nothing moves under the pointer when it goes.) -->
     {#if spill}<p class="live__more" data-testid="more-below" style:visibility={atEnd ? 'hidden' : null}>More below <span aria-hidden="true">↓</span></p>{/if}
@@ -83,53 +83,38 @@
     display: flex;
     flex: 1 1 0;
     flex-direction: column;
-    gap: calc(0.5rem * var(--chart-scale, 1));
+    gap: calc(0.3rem * var(--chart-scale, 1));
     min-height: 0;
   }
 
-  /* The activity and the place, as the wall's small upper-case label (Prompt 34), on the wall's band with the three figures (design page 57). */
+  /* The activity and the place, as the wall's small upper-case label (Prompt 34), over the card in the wall's lime (the primary in Light),
+     as page 57 draws the place in its card. */
   .live__eyebrow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0 1.5em;
     flex: 0 0 auto;
     margin: 0;
-    padding: calc(0.45rem * var(--chart-scale, 1)) calc(0.9rem * var(--chart-scale, 1));
-    color: var(--wall-ink);
-    background: var(--wall-band);
-    border-radius: 12px;
+    color: var(--wall-line);
     font-size: calc(1rem * var(--chart-scale, 1));
     font-weight: 600;
     letter-spacing: 0.08em;
+    line-height: 1.1;
     text-transform: uppercase;
   }
 
+  /* (Prompt 60: the corner is the right column of the controls' row, so it can never run under them; it wraps inside that column and is never
+     taller than the controls, so it takes no height of its own.) */
   .live__corner {
-    position: absolute;
-    bottom: 0;
+    grid-row: 1;
+    align-self: end;
     margin: 0;
     color: var(--wall-ink);
     font-size: calc(0.75rem * var(--chart-scale, 1));
     line-height: 1.3;
-    white-space: nowrap;
-  }
-
-  .live__wall-eyebrow {
-    left: 0;
-    color: var(--adm-wall-accent);
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  :global(.live--light) .live__wall-eyebrow {
-    color: var(--adm-primary);
   }
 
   .live__never {
-    right: 0;
+    grid-column: 3;
+    justify-self: end;
+    text-align: right;
   }
 
   /* (Where the controls take the row's width, or wrap, the corners are not drawn; nor while the screen scrolls as one page.) */
@@ -143,11 +128,11 @@
 
   .live__foot {
     position: relative;
-    display: flex;
+    display: grid;
     flex: 0 0 auto;
-    flex-direction: column;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    gap: 0.5rem;
+    column-gap: 0.75rem;
   }
 
   /* A question too long for the screen: the screen scrolls as one page, the controls stay at its foot, and "More below" says there is more. */
@@ -168,6 +153,8 @@
   .live__more {
     position: absolute;
     bottom: calc(100% + 0.5rem);
+    left: 50%;
+    translate: -50% 0;
     margin: 0;
     padding: 0.25rem 0.9rem;
     color: var(--wall-ink);
@@ -182,6 +169,8 @@
   }
 
   .live__pager {
+    grid-row: 1;
+    grid-column: 2;
     display: flex;
     flex: 0 0 auto;
     flex-wrap: wrap;

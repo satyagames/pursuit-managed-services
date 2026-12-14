@@ -174,13 +174,19 @@ export function dashboardOf({ summaries, clients, filters, startMonth = 6, minSa
   const moved = movedOf(segment);
   const guests = sum(segment, 'guests');
   const completed = sum(segment, 'completed');
+  // (Prompt 60, design pages 61 and 64: a caption under each figure, from the counts it is made of, in the code's own words; none where there
+  // is no figure.)
+  const guestsOf = (count) => `${count} ${count === 1 ? 'guest' : 'guests'}`;
   const tiles = [
-    { id: 'sessions', value: segment.length, text: String(segment.length), n: segment.length, low: false },
-    { id: 'guests', value: guests, text: String(guests), n: guests, low: false },
-    { id: 'completion', value: guests ? (completed * 100) / guests : null, text: guests ? `${whole((completed * 100) / guests)}%` : 'None yet', n: guests, low: lowSample(guests, min) },
-    { id: 'confidence-index', value: index, text: index === null ? 'Not measured' : whole(index), n: afters, low: index !== null && lowSample(afters, min) },
-    { id: 'confidence-shift', value: shift.percent, text: shift.percent === null ? 'Not measured' : signed(shift.percent), n: shift.n, low: shift.percent !== null && lowSample(shift.n, min) },
-    { id: 'moved', value: moved.percent, text: moved.percent === null ? 'Not measured' : `${whole(moved.percent)}%`, n: moved.started, low: moved.percent !== null && lowSample(moved.started, min) },
+    { id: 'sessions', value: segment.length, text: String(segment.length), n: segment.length, low: false, caption: 'Ended sessions' },
+    { id: 'guests', value: guests, text: String(guests), n: guests, low: false, caption: 'Joined a session' },
+    { id: 'completion', value: guests ? (completed * 100) / guests : null, text: guests ? `${whole((completed * 100) / guests)}%` : 'None yet', n: guests, low: lowSample(guests, min),
+      caption: guests ? `${completed} of ${guestsOf(guests)}` : '' },
+    { id: 'confidence-index', value: index, text: index === null ? 'Not measured' : whole(index), n: afters, low: index !== null && lowSample(afters, min), caption: index === null ? '' : '100 = baseline' },
+    { id: 'confidence-shift', value: shift.percent, text: shift.percent === null ? 'Not measured' : signed(shift.percent), n: shift.n, low: shift.percent !== null && lowSample(shift.n, min),
+      caption: shift.percent === null ? '' : `${guestsOf(shift.n)} answered both` },
+    { id: 'moved', value: moved.percent, text: moved.percent === null ? 'Not measured' : `${whole(moved.percent)}%`, n: moved.started, low: moved.percent !== null && lowSample(moved.started, min),
+      caption: moved.percent === null ? '' : `${moved.moved} of ${moved.started} who started not confident` },
   ];
 
   // By client: each against the baseline, highest first, with the change since the quarter before and its sessions against its own average.

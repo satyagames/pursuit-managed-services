@@ -19,6 +19,7 @@
   import { BASELINES } from '../lib/results/index-math.js';
   import Icon from './Icon.svelte';
   import PageHead from './ui/PageHead.svelte';
+  import ResultsHead from './ResultsHead.svelte';
   import { barShare, columnShares, latestIndex } from '../lib/results/chart-geometry.js';
   import { reachKey } from '../lib/admin/results-state.svelte.js';
   import { SPANS, dashboardFileName, dashboardOf, defaultFilters, emptyStateOf, filterOptions, rebuildQuestion, reportCsv, shiftWords } from '../lib/results/dashboard-model.js';
@@ -68,6 +69,9 @@
   let missing = $state<string[]>([]);
   let heading = $state<HTMLElement>();
   let settingsOpen = $state(false);
+  /** When the figures were last read (Prompt 60: the Results head's time, as on Sessions). */
+  let updated = $state('');
+  const stamp = () => { if (!loader.error) updated = `Updated ${new Date().toLocaleTimeString()}`; };
 
   /** A role without results.names never sees a guest's name (decision B); before there were roles, the PIN's admin does. */
   const mayName = $derived(!access || canView(access, 'results.names', {}));
@@ -205,10 +209,15 @@
     isEmpty: (data) => data !== null && data.read.summaries.length === 0,
     words: 'Could not load the dashboard.',
     done: () => {
+      stamp();
       if (!begun) { begun = true; const saved = restore(); filters = saved ?? defaultFilters({ startMonth }); draft = { ...filters }; if (saved) onHideNames(Boolean(saved.hideNames)); }
       checkMissing();
     },
   });
+  /** Refresh (the Results head): the figures read again behind those shown, then the check for sessions with no summary. */
+  function refresh() {
+    void loader.refresh().then(() => { stamp(); checkMissing(); });
+  }
   /** The ended sessions with no summary, for those who may rebuild them: asked for once the figures are drawn, and again after a reload. */
   function checkMissing() {
     if (!mayRebuild) return;
@@ -224,10 +233,12 @@
 {#if asking}
   <ConfirmDialog title="Rebuild summaries?" lead={rebuildQuestion(missing.length)} confirmLabel="Rebuild summaries" onConfirm={() => void rebuild()} onCancel={() => { asking = false; }} />
 {/if}
+<!-- (Prompt 60, design pages 61 and 62: the head of Results over the dashboard, as over Sessions; then the view switch on its own row; then the
+     dashboard's own title, its line, and its actions at the right, Export last and primary.) -->
+<ResultsHead {updated} busy={loader.loading || Boolean(rebuilding)} onRefresh={refresh} />
 <section class="panel dash" aria-busy={loader.loading || Boolean(rebuilding)} aria-labelledby="dash-title">
-  <!-- (Design page 59: the view switch on its own row; the title, its line, and the actions, Export last and primary.) -->
   <div class="dash__views">{@render viewSwitch?.()}</div>
-  <PageHead id="dash-title" eyebrow="Session reporting" title="Leadership dashboard" focusable bind:heading
+  <PageHead id="dash-title" headClass="dash__head" title="Leadership dashboard" focusable bind:heading
     description="Based on summaries from ended sessions. Saved views last only while this page is open.">
     {#snippet actions()}
     <div class="dash__actions">
@@ -242,13 +253,8 @@
   <AsyncPanel {loader}>
   {#snippet skeleton()}<p role="status">Loading the dashboard...</p>{/snippet}
   {#snippet content()}
-    {#if mayRebuild && missing.length}
-      <div class="dash__rebuild" role="status" data-testid="dash-rebuild">
-        <p><strong>{missing.length} ended {missing.length === 1 ? 'session is' : 'sessions are'} missing {missing.length === 1 ? 'its summary' : 'summaries'}</strong><span>{missing.length === 1 ? 'It is' : 'They are'} not included in this dashboard yet.</span></p>
-        <button class="btn btn--small" type="button" aria-haspopup="dialog" onclick={() => { asking = true; }} disabled={Boolean(rebuilding)}>{rebuilding || 'Rebuild summaries'}</button>
-      </div>
-    {/if}
     {#if empty}
+      {@render rebuildNotice()}
       <div class="dash__empty" role="status"><h3>{empty.title}</h3><p>{empty.line}</p></div>
     {:else}
 
@@ -312,6 +318,8 @@
       <div class="dash__apply"><span class="muted">Guest aliases apply to the dashboard and its export.{dirty ? ' These choices are not applied yet.' : ''}</span><button class="btn btn--small btn--primary" type="submit" disabled={!dirty}>Apply filters</button></div>
     </form>
     </details>
+    <!-- (Design page 62: the notice of sessions with no summary under the filters, over the snapshot.) -->
+    {@render rebuildNotice()}
 
     <!-- (Design page 59: the period's eyebrow over the headline, in the green wash. The sentence is lib/results/dashboard-model.js's.) -->
     <div class="dash__snapshot"><p class="page-eyebrow">{board.window.words} snapshot</p>
@@ -320,9 +328,10 @@
     {#if !board.empty}
       <ul class="adm-card dash__tiles dash__tiles--strip" aria-label="Key figures">
         {#each board.tiles as each (each.id)}
-          <li class="dash__tile">
+          <li class="dash__tile" data-tile={each.id}>
             <span class="dash__tile-name">{METRICS[each.id].label}<MetricInfo id={each.id} /></span>
             <span class="dash__tile-value" class:dash__tile-value--none={'value' in each && each.value === null}>{each.text}</span>
+            {#if each.caption}<span class="dash__tile-caption">{each.caption}</span>{/if}
             {#if each.low}<span class="chip chip--warn">Low sample (n = {each.n})</span>{/if}
           </li>
         {/each}
@@ -520,7 +529,27 @@
   </AsyncPanel>
 </section>
 
+{#snippet rebuildNotice()}
+  {#if mayRebuild && missing.length}
+    <div class="dash__rebuild" role="status" data-testid="dash-rebuild">
+      <p><strong>{missing.length} ended {missing.length === 1 ? 'session is' : 'sessions are'} missing {missing.length === 1 ? 'its summary' : 'summaries'}</strong><span>{missing.length === 1 ? 'It is' : 'They are'} not included in this dashboard yet.</span></p>
+      <button class="btn btn--small" type="button" aria-haspopup="dialog" onclick={() => { asking = true; }} disabled={Boolean(rebuilding)}>{rebuilding || 'Rebuild summaries'}</button>
+    </div>
+  {/if}
+{/snippet}
+
 <style>
+  /* (Design pages 61 and 62: the dashboard's title is a section's, under the page's own "Results".) */
+  :global(.panel__head.dash__head h2) {
+    font-size: var(--adm-fs-title);
+    line-height: var(--adm-lh-title);
+  }
+
+  /* (Its line of words on one line, as drawn.) */
+  :global(.shell__body .panel__head.dash__head > div:first-child > p.page-desc) {
+    max-width: none;
+  }
+
   .dash__actions {
     display: flex;
     flex-wrap: wrap;
@@ -529,7 +558,7 @@
 
   .dash__views {
     display: flex;
-    margin-bottom: var(--adm-s4);
+    margin-bottom: var(--adm-s5);
   }
 
   /* (Design page 59) The filters' row: a Filters button, what is applied now as a line with rules between, and the Names hidden chip. */
@@ -821,6 +850,16 @@
 
   /* Prompt 39: "Not measured" or "None yet" where a figure would be: muted words at the running size, so they do not shout (16 px, not the brief's
      14: CLAUDE.md rule 9). */
+  /* (Design pages 61 and 64) Under each figure, what it is made of. The shift in the primary, as on Sessions' strip. */
+  .dash__tile-caption {
+    color: var(--adm-ink-2);
+    font-size: var(--adm-fs-label);
+  }
+
+  .dash__tile[data-tile='confidence-shift'] .dash__tile-value:not(.dash__tile-value--none) {
+    color: var(--adm-primary);
+  }
+
   .dash__tile-value--none {
     align-self: end;
     color: var(--adm-ink-2);
@@ -1083,6 +1122,13 @@
 
   .dash__themes {
     font-weight: 600;
+  }
+
+  /* (Prompt 60, design page 61: a theme is one row, its word and count at the left of its bar.) */
+  .dash__themes li {
+    grid-template-columns: minmax(6rem, 10rem) 1fr;
+    align-items: center;
+    column-gap: 0.75rem;
   }
 
 </style>

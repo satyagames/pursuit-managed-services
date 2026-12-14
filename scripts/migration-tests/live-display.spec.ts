@@ -10,6 +10,7 @@ import {
 } from './admin-local.js';
 import { holdClock, setHidden } from './polling-support.js';
 import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
+import { wallHeadingOf } from '../../migration/src/lib/admin/live-view.js';
 // (Prompt 52, Phase 3: a session made by Go live answers its own copy of the client's template, each id `<template id>~<session id>`.)
 const own = (id: string, sessionId = `kroger-${today}`) => copyIdFor(id, sessionId);
 
@@ -768,7 +769,9 @@ test('the wall at 1080p: a hero figure of 96 px, labels of 28 px, flat deep gree
   // owner's word: the wall is the design's page 57, a deep green #12251E, with the question on a white card.)
   expect(await display(page).evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(18, 37, 30)');
   expect(await display(page).locator('.result-card').evaluate((element) => getComputedStyle(element).backgroundColor), 'the question on a white card').toBe('rgb(255, 255, 255)');
-  expect(await display(page).locator('.live__eyebrow').evaluate((element) => getComputedStyle(element).backgroundColor), 'the place and the figures on the band').toBe('rgb(43, 71, 57)');
+  // (Prompt 60, design page 57: the three figures are a band of their own, under the heading; the place is on the ground, over the card.)
+  expect(await display(page).getByTestId('wall-figures').evaluate((element) => getComputedStyle(element).backgroundColor), 'the three figures on the band').toBe('rgb(43, 71, 57)');
+  expect(await display(page).locator('.live__eyebrow').evaluate((element) => getComputedStyle(element).backgroundColor), 'the place on the ground').toBe('rgba(0, 0, 0, 0)');
   const hero = display(page).getByTestId('wall-hero');
   await expect(hero).toBeVisible();
   const px = (selector: string) => display(page).locator(selector).evaluateAll((elements) => elements.map((element) => parseFloat(getComputedStyle(element).fontSize)));
@@ -784,11 +787,14 @@ test('the wall at 1080p: a hero figure of 96 px, labels of 28 px, flat deep gree
 });
 
 // Prompt 56, Phase 5 (design page 55, "Full Screen Result"): the wall says whose display it is and that it is live, shows the session's three
-// lead figures, and says that names are never shown. Nothing of a person is on it: the figures are counts and a percentage. The design draws
-// the figures as a band of their own; here they stand at the right of the question's place and the two lines in the corners of the controls'
-// row, so that none of it takes room from the card: the wall's type sizes and its fit (the tests above) are as they were.
-test('Prompt 56: the wall has its eyebrow and Live mark, the three lead figures and the names line, no name anywhere, and the card as large as it was', async ({ page }) => {
-  await liveKroger();
+// lead figures, and says that names are never shown. Nothing of a person is on it: the figures are counts and a percentage. Prompt 60 (design
+// page 57, at the owner's word): the heading is the session's own, its client and day under it, with how many answered and when as a quiet line
+// beside them; "Deloitte. / Live display" over it; the three figures a band of their own under it. The question's card still fits whole at
+// 1920 by 1080 and at 1280 by 720, in Dark and in Light, with its 96 px hero figure at 1080p.
+test('Prompt 56 and 60: the wall is headed by its session, the three lead figures are a band of their own, the names line, no name anywhere, the card whole', async ({ page }) => {
+  const { session } = await liveKroger();
+  const client = (await ds.getClient('c-kroger')) as { name: string };
+  const heading = wallHeadingOf(session as unknown as { id: string; title?: string; date?: string }, client.name);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openAdmin(page, local);
   await page.getByRole('button', { name: 'Live display' }).click();
@@ -797,6 +803,9 @@ test('Prompt 56: the wall has its eyebrow and Live mark, the three lead figures 
   await expect(display(page).getByTestId('wall-live')).toHaveCount(0);
   await page.getByRole('button', { name: 'Show the wall full screen' }).click();
   await expect(display(page)).toHaveAttribute('data-presenting', 'true');
+  await expect(display(page).getByRole('heading', { level: 2 })).toHaveText(heading.title);
+  await expect(display(page).getByTestId('wall-day')).toHaveText(heading.line);
+  await expect(meta(page), 'how many answered and when, kept').toContainText(/answers from 3 iPads · updated/);
   await expect(display(page).locator('.live__wall-eyebrow')).toHaveText('Deloitte. / Live display');
   await expect(display(page).getByTestId('wall-live')).toHaveText('Live');
   const figures = display(page).getByTestId('wall-figures');
@@ -807,16 +816,31 @@ test('Prompt 56: the wall has its eyebrow and Live mark, the three lead figures 
   await expect(display(page).getByTestId('wall-no-names')).toHaveText('Names are never shown on the room display.');
   const words = await display(page).innerText();
   expect(words, 'no name on the wall').not.toMatch(/Person \d|Guest \d|iPad \d/);
-  // No room is taken: the figures are on the place's own line, the two lines beside the controls, clear of them, and the card is whole.
   const box = async (selector: string) => (await display(page).locator(selector).first().boundingBox())!;
-  const [place, band, pager, left, right, card] = [await box('.live__eyebrow > span'), (await figures.boundingBox())!, await box('.live__pager'), await box('.live__wall-eyebrow'), await box('[data-testid="wall-no-names"]'), await box('.result-card')];
-  expect(Math.abs(band.y - place.y), 'the figures on the line of the place').toBeLessThan(place.height);
-  expect(left.x + left.width, 'the eyebrow clear of the controls').toBeLessThan(pager.x);
-  expect(right.x, 'the names line clear of the controls').toBeGreaterThan(pager.x + pager.width);
-  expect(left.y, 'in the controls\' row').toBeGreaterThanOrEqual(pager.y - 1);
-  expect(card.y + card.height, 'the whole card is on the screen').toBeLessThanOrEqual(1080);
-  for (const size of await display(page).locator('.result-card__hero-figure').evaluateAll((all) => all.map((each) => parseFloat(getComputedStyle(each).fontSize)))) expect(size, 'the hero figure as large as it was').toBeGreaterThanOrEqual(96);
-  await shoot(page, 'live-display-wall-figures-1920x1080', { full: false });
+  for (const [width, height, look] of [[1920, 1080, 'Dark'], [1280, 720, 'Dark'], [1920, 1080, 'Light'], [1280, 720, 'Light']] as const) {
+    // (A window in the browser's own full screen cannot be resized: out, the size and the look, and in again.)
+    await page.getByRole('button', { name: 'Exit full screen' }).click();
+    await page.setViewportSize({ width, height });
+    await page.getByRole('group', { name: 'Wall' }).getByRole('button', { name: look }).click();
+    await page.getByRole('button', { name: 'Show the wall full screen' }).click();
+    await expect(display(page)).toHaveAttribute('data-presenting', 'true');
+    const at = `${width}x${height} ${look}`;
+    await expect.poll(async () => (await box('.result-card')).y + (await box('.result-card')).height, `${at}: the whole card is on the screen`).toBeLessThanOrEqual(height);
+    const [eyebrow, title, band, place, card] = [await box('.live__wall-eyebrow'), await box('.live__title h2'), (await figures.boundingBox())!, await box('.live__eyebrow > span'),
+      await box('.result-card')];
+    expect(eyebrow.y + eyebrow.height, `${at}: Deloitte. / Live display over the heading`).toBeLessThanOrEqual(title.y + 1);
+    expect(band.y, `${at}: the figures' band under the heading`).toBeGreaterThanOrEqual(title.y + title.height);
+    expect(band.y + band.height, `${at}: and over the place`).toBeLessThanOrEqual(place.y + 1);
+    expect(card.y, `${at}: the card under the place`).toBeGreaterThanOrEqual(place.y + place.height - 1);
+    // (Polled: after a resize the controls take their new size a frame or two after the card does.)
+    await expect.poll(async () => { const [line, controls] = [await box('[data-testid="wall-no-names"]'), await box('.live__pager')]; return line.x - (controls.x + controls.width); },
+      `${at}: the names line clear of the controls`).toBeGreaterThan(0);
+    await expect(display(page), `${at}: nothing scrolls`).not.toHaveClass(/live--spill/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${at}: no sideways scroll`).toBeLessThanOrEqual(width);
+    expect(await figures.evaluate((element) => getComputedStyle(element).backgroundColor), `${at}: the band`).toBe(look === 'Dark' ? 'rgb(43, 71, 57)' : 'rgb(228, 242, 233)');
+    if (width === 1920) for (const size of await display(page).locator('.result-card__hero-figure').evaluateAll((all) => all.map((each) => parseFloat(getComputedStyle(each).fontSize)))) expect(size, `${at}: the hero figure as large as it was`).toBeGreaterThanOrEqual(96);
+    await shoot(page, `live-display-wall-${look.toLowerCase()}-${width}x${height}`, { full: false });
+  }
   await page.getByRole('button', { name: 'Exit full screen' }).click();
   await expect(display(page).getByTestId('wall-figures')).toHaveCount(0);
 });

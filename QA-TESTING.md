@@ -2350,3 +2350,26 @@ None of these has been seen on the real site, a projector, an iPad or paper. The
 529. **The dashboard's Art of the Possible list.** *(Still to see.)* Results, Dashboard, with ended sessions that have Art of the Possible
      figures. **Expect** a washed band of heads (Client, Top sub-process, People in High band, Share, Index) and each client's line
      under them, every figure under its own head, on a laptop and on a phone.
+
+### Prompt 60: Results, the last look differences
+
+None of these has been seen on the real site, a projector or an iPad. The automated record is [docs/REFACTOR-60.md](docs/REFACTOR-60.md);
+Chromium only was run. How to look: [docs/perf/RESULTS-HOWTO.md](docs/perf/RESULTS-HOWTO.md#prompt-60-the-look-on-the-real-site-and-no-more-requests-than-prompt-59).
+
+530. **The head of Results.** *(Still to see.)* As a Super admin, at 1280, 1440 and 1024 px wide (or a laptop and a tablet on its side).
+     **Expect** the line under "Results" on one line from 1280 up, **Refresh** with "Updated ..." under it at the right, level with the
+     title, and the row of **Dashboard / Sessions**, **Hide names** and **Download** under it; at 1024 the line may take two lines, nothing
+     else wraps.
+531. **The live note.** *(Still to see.)* A live session. **Expect** the note under the four figures as a green band the full width of
+     the card, with its dot, and the four figures in four even columns.
+532. **The dashboard's head and figures.** *(Still to see.)* As a Super admin and as Leadership, with pages 61, 62 and 64 beside it.
+     **Expect** the order of page 62 (title and line at the left, the buttons at the right, the filters, any notice, the snapshot), a line
+     under each of the six figures ("Ended sessions", "Joined a session", "N of M guests", "100 = baseline", "N guests answered both",
+     "N of M who started not confident"), each theme of Survey feedback on one row with its bar, and the Names hidden chip at the right
+     end of the filters' row when names are hidden.
+533. **The wall headed by its session.** *(Still to see.)* The Live display full screen on the projector, Dark and Light, page 57 beside
+     it. **Expect** the session's name in large type, its client and day under it with the answers line, the three figures on their own
+     band under that, then the place in small capitals and the card; readable from the back row; the whole card on the screen with
+     nothing to scroll; the names line clear of the controls; no guest's name anywhere.
+534. **No more requests than Prompt 59.** *(Still to see.)* Measure journeys (a) to (f) on the site, first open and return visit.
+     **Expect** each count no higher than Prompt 59's on the same site.

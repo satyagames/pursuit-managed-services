@@ -7,6 +7,8 @@ import { embeddedAssetUrl } from '../brand/assets.js';
 import { masterColours } from '../brand/legacy-colours.js';
 import { withoutRetiredLogo } from '../brand/retired-logos.js';
 import { answersFrom } from '../results/chart-answers.js';
+import { sessionTitle } from '../access/people.js';
+import { longDay } from './admin-results.js';
 import { namesByVisit, unreadableNotice, wallUnreadableNotice } from '../results/unreadable.js';
 
 /**
@@ -105,6 +107,18 @@ export const metaLineOf = (read, answered, updated, message) => (read ? `${answe
  * @param {boolean} held @param {string} name @param {string | undefined} date
  */
 export const crumbLabelOf = (held, name, date) => (held ? [name, date].filter(Boolean).join(' · ') : 'Session');
+
+/**
+ * The wall's heading in full screen (Prompt 60, design page 57): the session's title, and under it its client and its day; a session with no
+ * title of its own is headed by its client. Live results until the session is read.
+ * @param {{ id?: string, title?: string, date?: string } | null | undefined} session @param {string} clientName
+ */
+export function wallHeadingOf(session, clientName) {
+  const title = sessionTitle(session);
+  const name = String(clientName ?? '').trim();
+  if (!session || !(title || name)) return { title: 'Live results', line: '' };
+  return { title: title || name, line: [title ? name : '', longDay(session.date)].filter(Boolean).join(' · ') };
+}
 
 /** The client's name the summary CSV is named by (Phase 13): the one the display holds, trimmed; '' when it holds none. @param {any} client (its stored row) */
 export const csvClientName = (client) => (typeof client?.name === 'string' ? client.name.trim() : '');

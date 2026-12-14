@@ -6,6 +6,7 @@
 //   npm run build:svelte:release && npm run perf:results          prints the tables
 //   npm run perf:results -- --write RESULTS-BEFORE                and writes docs/perf/RESULTS-BEFORE.md (RESULTS-AFTER likewise)
 //   npm run perf:results -- --delay 0 --only render               one part: journeys, render
+//   npm run perf:results -- --package build-svelte/package/pms-xxxxxxx   the pages of a package (Prompt 60; the default is build-svelte/release, the working tree's build)
 //
 // For each journey: the requests the page sent, the longest chain of requests that waited for each other (a request's depth is one more than
 // the deepest request that had finished before it started), the bytes received (as sent, compressed), the time to the first card and to the
@@ -25,7 +26,7 @@ const DELAY = Number(option('delay', '400'));
 const ONLY = option('only');
 const QUIET_MS = Math.max(1200, DELAY * 3);
 
-const running = await startLocalSite({ port: 0, scenario: 'results-design', latency: 'none', persist: false, fresh: true });
+const running = await startLocalSite({ port: 0, scenario: 'results-design', latency: 'none', persist: false, fresh: true, packageDir: path.resolve(option('package', 'build-svelte/release')) });
 const browser = await chromium.launch({ args: running.browserArgs });
 
 /** The lists a request reads: one for a plain read, each part's for a $batch. */

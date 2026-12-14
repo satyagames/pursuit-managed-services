@@ -39,3 +39,21 @@ Repeat steps 3 to 5 for each journey, clearing first every time:
 
 For each journey: requests, kB, the longest chain, and the two times; the browser and whether it was the laptop or the iPad; how many sessions the
 site has and how many questions and guests the session shown has (the long tail of both is what the fake cannot show).
+
+## Prompt 60: the look on the real site, and no more requests than Prompt 59
+
+Prompt 60 changed how Results looks, not what it reads: on the fake every journey sends the requests of [RESULTS-AFTER.md](RESULTS-AFTER.md)
+(12, 4, 4, 12, 6, 17 and 12; `npm run perf:results` now measures the working tree's build, or `-- --package <folder>` a package). On the site:
+
+1. **As a Super admin**, open **Results**. The head: "Results" with its line under it on one line, **Refresh** and "Updated ..." at the right,
+   level with the title; **Dashboard / Sessions** and, on Sessions, **Hide names** and **Download** in the row under it. Open a live session:
+   the note "Live results refresh ..." is a green band the width of the card. Open **Dashboard**: the same head, then "Leadership dashboard"
+   with **Save this view**, **Reset**, **Reporting settings** and **Export report (CSV)** at its right, the filters, then the snapshot. Each of
+   the six figures has its small line under it.
+2. **As Leadership** (a second browser profile, or ask a colleague), open **Results**: the dashboard, no **Reporting settings**. Tick **Hide
+   names** in **Filters**: the "Names hidden" chip at the right end of the filters' row, in the green wash.
+3. **The Live display** on the projector, or a 1920 x 1080 screen, in full screen, Dark and then Light: "Deloitte. / Live display", the
+   session's name, its client and day, then the three figures on their own band, then the place and the card. Nothing scrolls; the line
+   "Names are never shown on the room display." is clear of the controls; no name of a guest anywhere.
+4. **The requests.** Measure journeys (a) to (f) as above, first open and return visit. Compare each count with RESULTS-AFTER.md's column
+   and with what you measured for Prompt 59 on the site: any journey that sends more is a fault of this package; send its waterfall.

@@ -39,7 +39,7 @@
   {#if !t.presenting}<Breadcrumb parts={[{ label: 'Results', onclick: t.onBack }, { label: t.crumbLabel }, { label: 'Live' }]} />{/if}
   <header class="live__head">
     <LiveHead
-      wallLook={t.wallLook} onWallLook={(look) => { t.wallLook = look; }} brand={t.brand} failedLogo={t.failedLogo} clientName={t.structure ? t.brand.name : APP_NAME} wallPage={t.wallPage} meta={t.metaLine} phase={t.phase} presenting={t.presenting} live={t.results?.session.status === 'in-progress'}
+      wallLook={t.wallLook} onWallLook={(look) => { t.wallLook = look; }} brand={t.brand} failedLogo={t.failedLogo} clientName={t.structure ? t.brand.name : APP_NAME} wallPage={t.wallPage} meta={t.metaLine} phase={t.phase} presenting={t.presenting} live={t.results?.session.status === 'in-progress'} session={t.results?.session ?? null}
       onLogoFailed={() => { t.failedLogo = t.brand.logoUrl ?? ''; }} onEnter={() => void t.enter()} onLeave={() => t.leave()}
     />
   </header>
@@ -96,7 +96,7 @@
   /* ---- Full screen: the display covers the window; the type is large; ONE question at a time, sized to fit ----------------------- */
 
   .live--present {
-    --live-gap: calc(0.9rem * var(--chart-scale, 1));
+    --live-gap: calc(0.45rem * var(--chart-scale, 1)); /* (Prompt 60: 0.9rem until the band of figures took its own row) */
     --live-pad: clamp(0.75rem, 2vw, 2rem);
     position: fixed;
     inset: 0;
@@ -107,7 +107,7 @@
     /* The wall in one of two looks, chosen before it opens (LiveSteps.svelte's Wall: Dark or Light). Each is flat (no gradient, no client colour:
        the client's logo keeps its place in the heading). The wall's own names (--wall-*) are the ground, the band, the words, the figures and the
        lines of what stands AROUND the question's card.
-       DARK is the design's page 57 (Prompt 59): a deep-green ground, white words, a lighter green band for the place and the three figures, the
+       DARK is the design's page 57 (Prompt 59): a deep-green ground, white words, a lighter green band for the three figures (Prompt 60: their own row under the heading), the
        small capitals and the outlines in lime. The question is on a white card, which draws its chart in the admin page's own chart colours
        (styles/admin/tokens.css, section 4): this display names none of them, so a bar here is the bar of a card on the admin page. */
     --wall-ground: var(--adm-wall-ground);
@@ -166,8 +166,10 @@
     cursor: none;
   }
 
+  /* (Design page 57: no rule under the wall's heading; the band of figures follows it.) */
   .live--present .live__head {
-    border-bottom: 1.5px solid var(--wall-band);
+    padding-bottom: 0;
+    border-bottom: 0;
   }
 
   .live--present .live__status {
