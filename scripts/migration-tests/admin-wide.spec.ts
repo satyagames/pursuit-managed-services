@@ -294,7 +294,7 @@ test('Guests & QR at 683 px: the guest list follows Add guest', async ({ page })
 // before reads nothing again.
 const chartColumns = (page: Page) => page.locator('.tally__grid').first().evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
 
-test('Results on a laptop: the sessions a narrow list on the left, the one chosen beside it, its charts in 2 columns', async ({ page }) => {
+test('Results on a laptop: the sessions a narrow list on the left, the one chosen beside it, its charts one card a row', async ({ page }) => {
   await mkdir(pictures, { recursive: true });
   await ds.activateClient('c-dominos', today);
   for (const size of LAPTOPS) {
@@ -310,8 +310,8 @@ test('Results on a laptop: the sessions a narrow list on the left, the one chose
     expect(list!.width, `${at}: the list is narrow`).toBeLessThanOrEqual(shown!.width / 2);
     await expect(page.locator('details.tally')).toHaveAttribute('open', '');
     await expect(page.locator('.tally__grid').first()).toBeVisible();
-    // (Prompt 45: the page is at most 1,440 px wide, as the design draws it, so the charts stay in 2 columns on a wide screen too.)
-    expect(await chartColumns(page), `${at}: the charts' columns`).toBe(2);
+    // (Prompt 59, the 11 Dec 2026 design's page 49: a chart's card takes the whole row. They were in 2 columns since Prompt 45.)
+    expect(await chartColumns(page), `${at}: the charts' columns`).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${at}: no sideways scroll`).toBe(true);
     if (size.width === 1366 || size.width === 1920) await page.screenshot({ path: `${pictures}results-${size.width}x${size.height}.png` });
     // The other session, chosen in the list: it takes the place of the first, which is marked no more.

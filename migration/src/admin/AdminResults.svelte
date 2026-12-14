@@ -432,6 +432,13 @@
     contain-intrinsic-size: auto 180px;
   }
 
+  /* On paper every card is drawn, whatever was near the window. */
+  @media print {
+    .tally__cell {
+      content-visibility: visible;
+    }
+  }
+
   .tally__cell > :global(*) {
     min-width: 0;
   }

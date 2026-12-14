@@ -34,7 +34,8 @@ async function unlock(page, hash = '#results') {
   await page.getByRole('button', { name: 'Unlock' }).click();
 }
 const quiet = async (page, ms = 900) => { await page.evaluate(() => document.fonts?.ready).catch(() => {}); await page.clock.runFor(ms).catch(() => {}); await page.waitForTimeout(350); };
-const shot = async (page, name, fullPage = true) => { await quiet(page); await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage, animations: 'disabled', caret: 'hide' }); console.log(name); };
+// (A card far below the window is laid out when it comes near, Prompt 59: a picture of the whole page draws them all first.)
+const shot = async (page, name, fullPage = true) => { await quiet(page); await page.addStyleTag({ content: '.tally__cell { content-visibility: visible !important; }' }); await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage, animations: 'disabled', caret: 'hide' }); console.log(name); };
 const attempt = async (label, work) => { try { await work(); } catch (cause) { console.log(`(not taken) ${label}: ${String(cause?.message ?? cause).split('\n')[0]}`); } };
 
 await running.site.load('results-design', { rebuild: true });

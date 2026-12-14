@@ -127,6 +127,29 @@ test('behind a return, an ended session\'s answers are not read again; Refresh r
   await expect.poll(() => listsOf(fake), 'Refresh reads everything').toContain('responses');
 });
 
+test('a session that was live when Results kept it and has ended since is read again behind a return: never an old figure', async ({ page }) => {
+  const { fake, session } = await site();
+  await unlock(page, fake, '#results');
+  const card = page.locator(`article[data-session="${session.id}"]`);
+  await expect(card.locator('.result-card').first()).toBeVisible();
+  await expect(card.locator('.glance')).toContainText('3');
+  await page.getByRole('tab', { name: 'Today' }).click();
+  await expect(card).toHaveCount(0);
+  await page.waitForTimeout(WAIT * 3);
+  // On another device: one more guest answers, and the session is ended.
+  await onSite(fake, async (ds) => {
+    const section = (await ds.getSection(session.sectionIds[0])) as { questionIds: string[] };
+    const track = await ds.beginVisit(crypto.randomUUID(), session.id, 'c-kroger');
+    await ds.saveParticipantResponses({ trackId: track.id, sessionId: session.id, clientId: 'c-kroger', responses: [{ questionId: section.questionIds[0], answer: 'x', firstAnswer: 'x', attempts: 1, correct: null, answeredAt: '2026-12-08T11:00:00.000Z' }] });
+    await ds.endSession(session.id);
+  });
+  fake.reset();
+  await page.getByRole('tab', { name: 'Results' }).click();
+  await expect(card.locator('.result-card').first()).toBeVisible();
+  await expect.poll(() => listsOf(fake), 'its answers are read again').toContain('responses');
+  await expect(card.locator('.glance'), 'the fourth guest is counted').toContainText('4');
+});
+
 test('the dashboard draws on its summaries: the check for sessions with no summary does not hold it back; a return draws it at once', async ({ page }) => {
   const { fake } = await site();
   await unlock(page, fake, '#results');

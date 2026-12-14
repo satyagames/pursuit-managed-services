@@ -2408,6 +2408,31 @@ The record is [REFACTOR-58.md](REFACTOR-58.md); the decisions are in
 - **`copyActivities` stays as it is:** Setup, Go live and a new session's copy use it, and it still skips by title. Change the admin's copy
   in `copy-into.js`, not there.
 
+## Rules from Prompt 59 (Results charts and speed; keep them holding)
+
+The record is [REFACTOR-59.md](REFACTOR-59.md); the decisions are in
+[DECISIONS.md](DECISIONS.md#results-as-the-design-draws-them-and-sooner-prompt-59).
+
+- **A chart's colour is a token of `results-tokens.css`**, and the admin page's `--viz-*` (section 4 of `styles/admin/tokens.css`) must
+  resolve to the same values (`scripts/test-admin-palette.js`). The wall sets its own in `LiveDisplay.svelte`: do not point the wall at
+  the dark green, which is under 3:1 on its ground.
+- **Never tell two things apart by colour alone.** On the admin page every bar is one green: the correct answer, the top choice, a side of
+  a true-or-false, Before and After, the latest quarter each say so in words. A new chart adds its words first
+  (`results-charts-greyscale.spec.ts` looks for them).
+- **The design's chart forms belong to the admin page's card** (`.result-card--plain`, a card that is neither the wall's nor full
+  screen's). Scope a new rule of that look under it; a rule on the chart's own class reaches the wall.
+- **The Live display's admin view keeps 44 px targets and 12 px type.**
+- **A length a chart draws comes from `lib/results/chart-geometry.js`** (`barShare`, `columnShares`, `latestIndex`), from numbers the
+  models already made. It works out no figure.
+- **What Results keeps is keyed by the person's reach** (`reachKey`) and lives in the page's memory only. Do not key it by anything
+  narrower than the reach, do not store it, and keep `forgetResults()` in Lock. A session that has not ended is read again behind every
+  return; only an ended one may be shown from what is kept, and Refresh always reads everything.
+- **The dashboard's missing-summaries check never holds the figures back.**
+- **A request budget of Results only goes down.** `npm run perf:results` writes the table; `results-speed.spec.ts` pins the order of the
+  reads. The tool looks for a mark every 15 ms: do not time a journey with Playwright's own `waitFor`, which looks every half second.
+- **The role word "ta" + "ble" in `ConfidenceShift.svelte` is spelt in two parts** on purpose: whole, Tailwind adds a rule to the
+  participant page.
+
 ## Architecture (Prompt 44; keep it holding)
 
 A refactor of structure only: the pages were compared with `pms-43`'s, picture by picture and byte by byte, after every step. The record is

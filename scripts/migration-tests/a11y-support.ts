@@ -103,12 +103,17 @@ export async function openParticipant(page: Page, fake: Fake) {
 
 // ---- Settling the page, and axe ------------------------------------------------------------------------------------------------------
 
-/** Waits for fonts and for every running animation to finish, so that a check never sees the page half way into its fade. */
+/**
+ * Waits for fonts and for every running animation to finish, so that a check never sees the page half way into its fade.
+ * (Prompt 59: a Results card far below the window is not laid out until it comes near, and the browser holds an animation inside it until
+ * then: it would never finish, and it is not on the screen to be seen half way. Those are not waited for.)
+ */
 export async function settle(page: Page) {
   await page.evaluate(async () => {
     await document.fonts.ready;
+    const drawn = (animation: Animation) => { const target = (animation.effect as KeyframeEffect | null)?.target; return !target || target.checkVisibility?.({ contentVisibilityAuto: true }) !== false; };
     for (let round = 0; round < 3; round += 1) {
-      await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {})));
+      await Promise.all(document.getAnimations().filter(drawn).map((animation) => animation.finished.catch(() => {})));
       await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
     }
   });

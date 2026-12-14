@@ -50,9 +50,9 @@ export type ResultsProps = {
 // Prompt 59, Phase 3: what Results read is kept for the life of the page (in memory only, never stored), under the person's reach
 // (lib/access/scope.js), so a person never sees what another reach read. Coming back to Results (from the Dashboard or another tab) draws
 // from it at once and reads behind it: the list of sessions again, and in full every session kept that has not ended (the live one is never
-// shown stale; its own timer carries on). An ended session's answers do not change by themselves, so its card is not read again on a
-// return; Refresh reads everything, and so does anything this screen changes (Restart, Remove a visit, Delete).
-type Kept = { sessionRows: Session[]; results: SessionResults[]; names: Map<string, string>; tokens: Token[]; sources: Map<string, NameSources>; settings: { activeSessionId?: string | null } | null; chosenId: string | null; updated: string };
+// shown stale; its own timer carries on). An ended session's answers do not change by themselves, so a card read after its session
+// ended is not read again on a return (unless this page has sent a write since); Refresh reads everything, and so does anything this screen changes (Restart, Remove a visit, Delete).
+type Kept = { sessionRows: Session[]; results: SessionResults[]; names: Map<string, string>; tokens: Token[]; sources: Map<string, NameSources>; settings: { activeSessionId?: string | null } | null; chosenId: string | null; updated: string; writes: number };
 const kept = new Map<string, Kept>();
 /** The name a person's reach is kept under. */
 export const reachKey = (access: unknown) => { const reach = access ? reachOf(access as never) : null; return !reach || reach.all ? 'all' : JSON.stringify(reach); };
@@ -140,12 +140,15 @@ export function createResults(props: ResultsProps) {
   const face = { get loading() { return !loader.settled && sessionRows.length === 0; }, get error() { return loader.error; } };
   /** A return visit: the first read behind what was kept leaves the ended sessions as they were read. */
   let seeded = false;
+  /** The writes this page had sent when Results was left: a write since then (on any tab) means everything is read again. */
+  let keptWrites = -1;
 
   onMount(() => {
     active = true;
     const before = kept.get(reachKey(access));
     if (before) {
       seeded = true;
+      keptWrites = before.writes;
       sessionRows = before.sessionRows;
       namesHeld = before.names;
       tokensHeld = before.tokens;
@@ -184,7 +187,7 @@ export function createResults(props: ResultsProps) {
     void loader.load().finally(() => { refreshing = false; watcher?.start(); });
     return () => {
       active = false; requestVersion += 1; watcher?.stop(); watcher = undefined;
-      if (sessionRows.length) kept.set(reachKey(access), { sessionRows, results: cards.map((card) => card.results), names: namesHeld, tokens: tokensHeld, sources: sourcesHeld, settings: settingsHeld, chosenId: shownId, updated });
+      if (sessionRows.length) kept.set(reachKey(access), { sessionRows, results: cards.map((card) => card.results), names: namesHeld, tokens: tokensHeld, sources: sourcesHeld, settings: settingsHeld, chosenId: shownId, updated, writes: dataService.writesSent() });
       else kept.delete(reachKey(access));
     };
   });
@@ -438,8 +441,10 @@ export function createResults(props: ResultsProps) {
     // (Prompt 59: behind a return visit, a session kept that has ended is not read again; see `kept`.)
     const fromKept = seeded;
     seeded = false;
-    const ended = (id: string) => sessions.find((session) => session.id === id)?.status === 'completed' && cards.some((card) => card.results.session.id === id);
-    const toRead = sessionRows.filter((session) => wanted.has(session.id) && !(fromKept && ended(session.id)));
+    // Only a card that was itself read after its session ended: one kept while live and ended since is read again, and so is everything
+    // when this page has sent a write since.
+    const ended = (id: string) => sessions.find((session) => session.id === id)?.status === 'completed' && cards.some((card) => card.results.session.id === id && card.results.session.status === 'completed');
+    const toRead = sessionRows.filter((session) => wanted.has(session.id) && !(fromKept && keptWrites === dataService.writesSent() && ended(session.id)));
     const waiting = toRead.map((session) => session.id).filter((id) => !cards.some((card) => card.results.session.id === id));
     opening = [...new Set([...opening, ...waiting])];
     try {

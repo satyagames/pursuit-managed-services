@@ -380,7 +380,7 @@
   :global(.result-card--plain) .bars--cols {
     --bars-columns: minmax(0, 24%) minmax(0, 1fr) 76px;
     --bar-thickness: 10px;
-    --mark-target: 27px;
+    --mark-target: 32px; /* the design's rows are 27 px apart; a row is a button, and the admin page's smallest target is 32 px (D7) */
     font-size: var(--adm-fs-small);
   }
 

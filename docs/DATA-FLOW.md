@@ -109,6 +109,19 @@ Results and the Live display read the same answers: `readLiveFeed` (one `$batch`
 shows (shares, headlines, the correct answer, a scale's average, a ranking's support score, the words that came up most). Names come from
 `lib/results/participant-names.js` and are on the admin view only: the wall (full screen, and `#live-display/<id>/wall`) is given none.
 
+**The order Results reads in** (Prompt 59; `lib/admin/results-state.svelte.ts`). Opening Results on SharePoint is 12 requests, four answers
+deep:
+
+1. The settings item beside one `$batch` of the sessions and the clients. The list of sessions is drawn from it.
+2. For the first session of the page (and the live one when it is on the page), side by side: its results (`getSessionResults`: the session,
+   its visits and answers, then its activities, then their questions and options) and the QR codes of those sessions. A live session is
+   opened by `openLive` (`lib/admin/live-session.js`): the session, then its activities and client beside its first feed, then the questions.
+3. One more request (two lists) only when somebody's name is not on their visit.
+
+A session's card is drawn when its own results and the codes are in. What was read is kept in the page's memory under the person's reach:
+a return to Results draws from it at once, then reads the list again and every kept session that has not ended. Refresh reads everything;
+Lock forgets it.
+
 The files: the leader report reads the session in 4 requests (`lib/exports/leader-report-data.js`), counts with `lib/exports/leader-report.js` (the
 counting rules it prints on its last page), lays out with `lib/exports/leader-report-layout.js` (its page frame in `leader-report-frame.js`, one part a section) and draws with jsPDF. The Live display's summary pack
 (PDF and PowerPoint) and Summary by activity (CSV) are `lib/exports/resultsExport.js`, from the same chart model and `lib/results/export-summary.js`.
@@ -219,7 +232,9 @@ The dashboard reads totals, never answers ([RULES.md](RULES.md) has the rules):
 3. **Opening the dashboard.** `getAppSettings` (the fiscal start month and the minimum sample), then `readDashboard`: the summaries (`readSessionSummaries`:
    whole for a global role; by `ClientId`, AppId or `Period`, fifteen to an address, for a scoped one) beside the clients (`readQueries` of the clients), two
    requests. The read check holds a scoped role to its places before anything is sent. Every figure is then worked out in the page
-   (`dashboardOf`), filters included: a filter sends nothing.
+   (`dashboardOf`), filters included: a filter sends nothing. The figures are drawn then; for a person who may run sessions, the list of ended
+   sessions with no summary (step 2) is asked for after, and only feeds the Rebuild notice (Prompt 59). A return to the dashboard draws
+   from what was read (held under the person's reach until a write is sent) and reads behind it.
 4. **Export.** Export report is a CSV made in the page from the figures; each session's Export (in a client's row) is that session's leader report, read
    as Results always read it.
 5. **Delete session** removes the session's summary with its other data, before the session item.

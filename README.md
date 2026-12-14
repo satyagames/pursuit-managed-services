@@ -235,7 +235,7 @@ A graded question is never shown as colour alone: right and wrong are always a m
 
 | What | Where | Notes |
 |---|---|---|
-| **Charts** | Results, a session | Open by default, the confidence check first; every question as a chart that matches its type. |
+| **Charts** | Results, a session | Open by default, the confidence check first; every question as a chart that matches its type, one card a row in the design's greens, with a **Chart, Numbers** switch. Right, wrong and highest are said in words, never by colour alone. Coming back to Results shows what the page already read at once and reads again behind it. |
 | **Live results** | Results, a session, Live | Three steps: check the room is ready (how many answered), show the wall, share the wall. |
 | **The wall** | Full screen, or in a new tab | For the projector. **Dark** (black, white words, lime figures) or **Light**. One large figure per question and a line saying what it is. **Never shows names.** |
 | **Leader report (PDF)** | Downloads, "For leaders" | At a glance on page 1, then each activity on its own pages, every question as a chart, the counting rules on the last page. |

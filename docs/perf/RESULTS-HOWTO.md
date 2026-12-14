@@ -10,7 +10,7 @@ How to see, on the real SharePoint site, how long the Results tab takes and what
 3. Press the **Clear** button of the Network panel (the circle with a line), then click the **Results** tab of the page.
 4. When the charts are drawn, read the foot of the panel: **requests** and **kB transferred**. Write both down.
 5. Look at the **Waterfall** column. Bars side by side cost one wait; bars one after another are a chain. Count the steps of the longest chain
-   (the fake's is 6 before Prompt 59's Phase 3).
+   (the fake's was 6 before Prompt 59's Phase 3 and is 4 after it).
 6. A `$batch` is one request for several lists: click it, **Payload** lists the reads inside.
 7. To keep the evidence: right-click any request, **Save all as HAR with content**, and send the file. It holds list rows, so treat it as the
    site's data.

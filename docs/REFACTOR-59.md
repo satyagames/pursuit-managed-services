@@ -3,10 +3,10 @@
 Branch `claude/jolly-hypatia-bbu6py`, from `main` at the merge of Prompt 58 (pull request 22). Nothing is pushed to `main`, and no pull request
 is opened here.
 
-This file is the plan (Phase 0). **No page code has changed.** What is added so far is for measuring and looking only: a local-site scenario
-(`results-design`, `results-long`), the picture script (`scripts/results-shots.js`), the speed tool (`npm run perf:results`), the baseline
-([perf/RESULTS-BEFORE.md](perf/RESULTS-BEFORE.md)), the owner's how-to ([perf/RESULTS-HOWTO.md](perf/RESULTS-HOWTO.md)) and the BEFORE pictures
-(`docs/design/REFACTOR-59-compare/before/`). The record of each phase is added below as it is built, after the owner says to go on.
+Sections 1 to 7 are the plan as it was sent before any page code changed (Phase 0). **Section 4's times were measured with a clock
+that was right to half a second only; section 8 says why, and the tables of section 9 and of [perf/](perf/RESULTS-BEFORE.md) are measured
+again with one finer clock.** Sections 8 and 9 are the record of Phases 1 to 4 and the final report. The owner said "complete all phases
+with defaults": every open question of section 7 took its default (the code's figures and words, drawn in the design's shape).
 
 ## 1. The source and how it was read
 
@@ -199,3 +199,209 @@ so the default in every case is: **keep the code's figure and words, draw them i
     file. Say if paper should stay blue.
 14. **The budget.** 5,636 B of room. The charts are redrawn, not added, so the aim is to stay inside; any raise would be asked for and
     recorded as `PHASE_59`.
+
+## 8. What was built (Phases 1 to 4)
+
+### Phase 1: the tokens and the charts
+
+- **The palette.** `migration/src/styles/results-tokens.css` is the design's greens (section 2's table); the admin page's `--viz-*`
+  (`styles/admin/tokens.css`, section 4) resolve to the same values, with two new admin tokens (`--adm-graph-muted` `#8EAE9C`,
+  `--adm-heat-3` `#C2DFCD`). The tests were rewritten first and shown failing: `scripts/test-results-palette.js` (every pair of the new
+  palette at its ratio, the two series 2.5:1 apart, the heat steps darker one by one) and `scripts/test-admin-palette.js` (the admin page's
+  chart tokens equal the paper's). The PDF, the PowerPoint and the leader report read the same file and are green with the screen.
+- **The wall keeps its own colours.** On the wall's dark ground the dark green is about 1.9:1, so `LiveDisplay.svelte` sets the wall's bar,
+  second series and heat ink to what they were. This is a difference from the design's page 57 (question 11's default).
+- **The chart forms**, on the admin page's card only (`.result-card--plain`; the wall page and full screen are as they were):
+  - choice, multiple choice and ranking (`BarChart.svelte`): a 10 px round bar in the one green on a pale track the width of its column,
+    no scale and no gridlines, the value at the right;
+  - true or false (`SplitBar.svelte`): one bar in two parts, each part the button, as wide as its share and never narrower than its
+    words, the words and count inside;
+  - a scale (`ScaleChart.svelte`): plain columns 47 px wide, the count above and the step below, a step nobody chose a thin base line;
+    no bands and no average line (the average is in the card's headline and in Numbers);
+  - open text (`WordsChart.svelte`): wash chips "word · n" over the comments, each in quotation marks with a line between;
+  - the confidence check (`ConfidenceShift.svelte`): paired upright columns per step, Before muted and After dark, the count above each,
+    a legend; it is still one grid of rows and cells to a screen reader;
+  - the dashboard (`LeaderDashboard.svelte`): 8 px index bars with an ink tick at the baseline, the trend by quarter as upright columns
+    of the index (the latest dark, the others muted), the priority index as bars under its sentences, Before and After as paired columns,
+    theme bars, comments as quoted blocks.
+- **Lengths** come from one new module, `lib/results/chart-geometry.js` (`barShare`, `columnShares`, `latestIndex`), tested first
+  (`scripts/test-chart-geometry.js`). It turns numbers the models already made into shares; it works out no figure.
+
+### Phase 2: the cards
+
+- A card is the whole row (two narrow cards a row before), with no top rule, a 12 px radius, the headline at 15 px and the prompt at
+  13 px, and its tools at the right: **Chart, Numbers** as one switch (it says which is pressed), and on a quiz question **Hide answer /
+  Show answer** (the answer starts shown on the facilitator's view, as before).
+- Under a quiz question's chart: "Correct answer: ..." in green words, with the tick and "Correct" beside the label as before.
+- Numbers: small-capital heads on a pale band, whole words (they break again on a phone, where five columns have no room).
+- Who picked: a wash panel with no edge, one column of names, a 32 px close button.
+- The Charts panel: the chevron points down when shut and up when open; an activity's title is 13 px.
+- The dashboard: the index and the trend side by side, the By client rows the whole width under them.
+- The Live display's admin view takes the same card, and keeps its 44 px targets and 12 px type.
+
+### Phase 3: speed
+
+Each change has a test in `scripts/migration-tests/results-speed.spec.ts` (the mocked SharePoint, every answer held 300 ms), written
+first and shown failing against the order before it.
+
+1. **The list of sessions is drawn as soon as it is read**; the chosen session's card follows. (The page was blank until the last read.)
+2. **The QR codes are asked for beside the sessions' results**, not before them; a session's card is drawn when its own results and the
+   codes are in, without waiting for a slower session.
+3. **A live session's first feed is asked for beside its structure** (`openLive`, `lib/admin/live-session.js`): one answer sooner. A
+   first cut also took the session's row from the list just read, to save one more: the list's row does not carry the session's
+   activities, the feed then disagreed and everything was read the old way, slower. It was taken out; the session is read in full.
+4. **Results keeps what it read** for the life of the page, in memory, under the person's reach (`reachKey`). A return draws from it at
+   once and reads behind it: the list, and in full every session kept that has not ended. An ended session is not read again behind a
+   return (Refresh reads it). Lock forgets everything. Restart, Remove a visit and Delete read again as they did.
+5. **The dashboard draws on its summaries.** The check for ended sessions with no summary (the whole list of sessions) is asked for
+   after the figures are drawn. A return to the dashboard draws from the held read (`dashboard:<reach>`, gone after any write).
+6. **A far card is laid out when it comes near the window** (`content-visibility: auto`, with the height it had remembered). Every card
+   is in the page from the start, so the reader, Tab, find-in-page and print reach it.
+
+**Not done, and why.** Putting a session's three reads in one `$batch` (hypothesis 2) would not shorten the chain and would change a
+request baseline for no time gained. Not reading the first session of the page when a live one is shown would change what the screen
+shows first. So the count of requests is what it was (12 to open Results; the target of 8 is missed).
+
+**The clock.** The speed tool first timed a mark with Playwright's own `waitFor`, which looks again after 0, 20, 100, 100 and then every
+500 ms: every time in section 4 is rounded up by as much as half a second. The tool now looks every 15 ms, and BEFORE was measured
+again with it from the Phase 0 commit (`c046257`), so both tables use one clock. The requests, chains and bytes of section 4 stand.
+
+### Tests whose pin moved, and why
+
+Every one pinned the look that this prompt was asked to change; none guards a figure, a count, an export or a rule of access.
+
+| Test | It pinned | It pins now |
+|---|---|---|
+| `scripts/test-results-palette.js`, `scripts/test-admin-palette.js` | The blue palette's values and ratios | The design's greens and theirs; the admin page's chart tokens equal the paper's |
+| `results-charts-greyscale.spec.ts` | On the admin view, the highlighted bar against the tint, 1.5:1 in grey | On the admin view, a mark against its track or card, and that the words are there; on the wall, the highlighted mark against the tint as before |
+| `results-charts-layout.spec.ts` | On the admin view a scale's average line and bands at their places, a column 40% of its step | The same on the wall page and in full screen; on the admin view no line and no bands, a column 47 px |
+| `results-charts-fit.spec.ts` | On Results two cards share a row and grow together | On Results a card is the row and the next only moves down; the Live display as before |
+| `results-charts-support.ts`, `-a11y`, `-fit`, `-layout`, `scripts/rehearsal-tests/runbook.spec.ts` | The button "View as table" | "Numbers" on the admin view, "View as table" on the wall |
+| `leader-dashboard.spec.ts` | Prompt 32: the By client rows beside the charts on a laptop | The rows under the charts, the whole width |
+
+## 9. The final report
+
+### BEFORE and AFTER
+
+The built admin page in Chromium on the local site, 400 ms added to every request, scenario `results-design`, both measured with the
+15 ms clock ([perf/RESULTS-BEFORE.md](perf/RESULTS-BEFORE.md) from commit `c046257`, [perf/RESULTS-AFTER.md](perf/RESULTS-AFTER.md)).
+
+| Journey | Requests | Longest chain | Session list (s) | First card (s) | First chart (s) | Target | Met |
+|---|---|---|---|---|---|---|---|
+| (a) Open Results | 12 → 12 | 6 → 4 | 2.55 → 0.47 | 2.55 → 1.74 | 2.55 → 1.74 | card 1.0 s, chart 2.0 s, 8 requests | chart yes; card no (the list is there at 0.47 s); requests no |
+| (b) Open the Dashboard | 4 → 4 | 3 → 3 | | 1.27 → 0.87 | 1.27 → 0.87 | 0.9 s | yes |
+| (c) Sessions to Dashboard | 4 → 4 | 3 → 3 | | 1.30 → 0.88 | 1.30 → 0.88 | 0.9 s | yes |
+| (c) Dashboard back to Sessions | 12 → 12 | 6 → 1 | 2.50 → 0.07 | 2.50 → 0.07 | 2.50 → 0.07 | under 0.2 s | yes |
+| (d) A second session (ended) | 6 → 6 | 4 → 3 | | 1.70 → 1.30 | 1.69 → 1.30 | 1.4 s | yes |
+| (e) Refresh (network quiet) | 17 → 17 | 6 → 4 | | 2.50 → 1.69 | | | |
+| (f) Leave Results and come back | 12 → 12 | 6 → 1 | 2.51 → 0.07 | 2.51 → 0.07 | 2.51 → 0.07 | under 0.2 s | yes |
+
+(The dashboard's chain is still 3 because its third request, the missing-summaries check, is still sent; the figures no longer wait for
+it. A return still sends its 12 requests, behind what is already on the screen.)
+
+Drawing, no delay, CPU slowed four times (the median of three runs). **These move by a third from one run to the next on this shared
+machine**: BEFORE's long session read 1,404, 1,930 and 1,870 ms on three days' runs, AFTER's 1,093 and 1,474. The tables hold the last
+run of each.
+
+| | Main-thread work (ms) | Script | Layout | First chart (s) | Target |
+|---|---|---|---|---|---|
+| The design's session (8 questions) | 540 → 778 | 208 → 272 | 58 → 77 | 0.51 → 0.70 | none: no change beyond the noise is claimed |
+| A long session (36 questions, 60 guests) | 1,870 → 1,474 | 621 → 691 | 445 → 176 | 1.37 → 1.23 | 700 ms: **missed** |
+
+What holds across the runs is the long session's layout, which fell by more than half every time (390, 532, 445 before; 149, 176 after):
+that is the far cards not being laid out until they come near. The script to build 36 cards is unchanged, and is what is left.
+
+No request baseline was re-recorded and no budget rose.
+
+### Every place where colour needed another cue
+
+| Where | The colours | What says it without colour |
+|---|---|---|
+| A quiz question's correct answer | Every bar is the one green | A tick and "Correct" beside the label; "Correct answer: ..." under the chart; "the correct answer" in the bar's name for a screen reader; a NOTE column in Numbers |
+| The top choice | The same green | "Top choice" beside the label; the headline says it |
+| True or false | A dark part and a pale part | Each part carries its word, share and count inside; the correct one its tick and "Correct" |
+| Before and After (the confidence check, the dashboard) | Muted green and dark green | A legend with the two words, the value over every column, and "Before" / "After" read out for each |
+| The latest quarter of the trend | Dark among muted | "(latest)" read out; it is the last column, and its quarter is named under it |
+| The matrix's shades | Three greens | The average is printed in every cell; the band is a shape and a word |
+| The low-sample chip, the bands | Amber, red | Their words ("Low sample (n = 8)", "High", "Medium") |
+| The baseline of an index bar | An ink tick | The index is printed at the right, and "the line is 100" above |
+
+### The differences from the design that remain, and why
+
+Kept because the prompt changes no figure, count, rule, word or export (section 7's defaults): the shift as "+13%", not "+12.5 pts";
+the confidence check's two lines; the headline and meta the code makes; whole percents; a ranking's support score; the Art of the
+Possible grid and its dashboard card; the Numbers view's columns; the dashboard's filter line and snapshot sentence; the trend plots the
+index; By client's columns; "Updated 6:30:00 AM"; the pager's words; "0%" where the design draws a dash; the one "No sessions yet" state;
+the Danger card under a session.
+
+Kept for a rule of the code:
+
+- **The wall and full screen** keep their own charts and colours (the dark green is under 3:1 on the wall's ground; the wall's type and
+  its scale's bands were tuned for a room). The Live display's deep-green ground of page 57 is not drawn.
+- **The Live display's admin view** keeps 44 px targets and 12 px type, so its rows and switch are taller than the design's.
+- **A bar's row is 32 px**, not the design's 27: a row is a button, and 32 px is the admin page's smallest target.
+- **Tags beside a label** ("Correct", "Top choice") and the "Hide answer" button are not in the design: they are the cue that colour
+  no longer gives, and the control the facilitator's view had.
+- **The scale's average** is not drawn as a line on the admin page (the design draws none); it stays in the headline and in Numbers.
+
+Not done in this prompt (look only, no rule against them; left for the owner to ask for): the page head's description on one line; the
+live note the full width of its card; captions under the dashboard's six figures and the chip beside the strip; the dashboard's head
+order; "View all N comments" as the design words it.
+
+Found and not touched: on the dashboard, the Art of the Possible card's small list is out of line with its heads. It is the same in the
+BEFORE picture (`docs/design/REFACTOR-59-compare/before/dashboard.png`), so it came with `main`.
+
+### The pictures
+
+`docs/design/REFACTOR-59-compare/before/` and `after/` hold the same twelve states at 1360 px (`node scripts/results-shots.js`); the
+design's pages are in `docs/design/PMS-Admin-v4-designs.pdf` (49 to 59, 61 to 64).
+
+### The gates
+
+| Gate | Result |
+|---|---|
+| `npm run check:svelte` | 0 errors, 0 warnings, 616 files |
+| `npm test` | 2,971 tests: 2,970 pass, 0 fail, 1 skipped (2,966 pass before; 4 added) |
+| `npm run docs:check`, `npm run docs:modules` | clean |
+| `npm run test:bundle` | participant 195,220 B (unchanged to the byte); admin 871,364 B of 875,000 B (869,364 B before: +2,000 B, 3,636 B of room); setup 944,392 B. **No budget rose; there is no `PHASE_59`.** |
+| `npm run test:charts` | 75 pass (71 before) |
+| `npm run test:report` | 168 pass, the same 168 |
+| `npm run oracle -- --seeds 500` | 0 differences |
+| `npm run look:exports` | every file made; the PDF, PowerPoint and report charts are green with the screen |
+| `npm run console:errors` | the console is clean on all three pages |
+| `npm run perf:results` | the tables above |
+| The browser specs, Chromium (873 tests) | 841 passed on the first whole run, 27 failed, 5 skipped. Of the 27: 8 were this prompt's (bar rows under 32 px in four specs, a pin of two columns, a helper waiting for an animation in a card not yet laid out, and the Art of the Possible card's guest picture, which passed on the last build) and pass now; 19 are not this prompt's and are listed below. The 96 tests of Results, the Live display, the dashboard and `a11y.spec.ts` were run again on the last build: 96 pass. |
+
+**The nineteen that fail here and are not this prompt's:**
+
+- `refactor-baseline.spec.ts` (all eleven of its tests): its pictures are recorded for Windows and there are none for Linux, so `npm run test:refactor`
+  cannot say anything in this container. **Not verified.**
+- `performance.spec.ts`: it opens the real site's address, which this container's network refuses.
+- `participant.spec.ts` (two tests of Today's End session), `sharepoint.spec.ts` (two request counts of the participant page) and
+  `devices.spec.ts` (iPhone landscape, three Clients buttons in the safe area): each fails the same way on the Phase 0 commit, whose page
+  code is `main`'s.
+- `motion-perf.spec.ts`: one long task under the 4x CPU while the whole suite ran; it passes run alone.
+- `art-of-the-possible.spec.ts`, the guest's axe check: it reads a button's colour half way through its change (1 pass in 6 here, 1 in 1 on
+  the Phase 0 commit). The participant page's code is untouched and its file is the same size to the byte.
+
+### What was not verified
+
+- **WebKit and Firefox**: neither runs in this container. Chromium was build 1243 standing in for Playwright's 1248.
+- **The real SharePoint site, an iPad, a projector, paper**: QA-TESTING.md items 521 to 527. `content-visibility` is in Safari 18 and
+  later; on an older Safari every card is laid out at once, as before.
+- **`npm run test:refactor`**: no Linux pictures (above).
+- **The times** are the fake's at 400 ms a request. The real site's are for the owner to measure
+  ([perf/RESULTS-HOWTO.md](perf/RESULTS-HOWTO.md)).
+
+### Open questions
+
+Section 7's fourteen took their defaults. New ones:
+
+1. **A bar's row is 32 px, the design's is 27.** Say if the design's should win over the 32 px target on the admin page.
+2. **The wall** was left as it was. Say if page 57's deep-green wall should be drawn (it needs its own lighter bar colour).
+3. **The three failures on `main`'s code** (Today's End session, the participant page's request counts, Clients on an iPhone on its
+   side) may be this container's clock or Chromium build, or real: worth one run on the Windows checkout.
+4. **The dashboard's Art of the Possible list** is out of line with its heads on `main`; say if it should be mended with the design's
+   list (question 6).
+5. **The request target of 8** was missed on purpose (it needed the first session of the page not to be read beside the live one). Say
+   if that trade is wanted.

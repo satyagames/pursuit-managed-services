@@ -4,13 +4,13 @@ Measured by `npm run perf:results` (`scripts/perf-results.js`): the built admin 
 
 | Journey | Requests | Lists read | Longest chain | kB received | Session list (s) | First card (s) | First chart (s) | Network quiet (s) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| (a) Open Results (Sessions) | 12 | 19 | 4 | 9.5 | 0.46 | 1.71 | 1.71 | 1.68 |
+| (a) Open Results (Sessions) | 12 | 19 | 4 | 9.5 | 0.47 | 1.74 | 1.74 | 1.70 |
 | (b) Open the Dashboard | 4 | 4 | 3 | 3.9 |  | 0.87 | 0.87 | 1.27 |
-| (c) Sessions to Dashboard | 4 | 4 | 3 | 3.9 |  | 0.89 | 0.89 | 1.28 |
-| (c) Dashboard back to Sessions | 12 | 19 | 1 | 9.5 | 0.05 | 0.05 | 0.05 | 1.68 |
-| (d) Open a second session (ended) | 6 | 7 | 3 | 4.7 |  | 1.28 | 1.28 | 1.24 |
-| (e) Refresh | 17 | 25 | 4 | 14.2 |  |  |  | 1.68 |
-| (f) Leave Results and come back | 12 | 19 | 1 | 9.5 | 0.06 | 0.06 | 0.06 | 1.68 |
+| (c) Sessions to Dashboard | 4 | 4 | 3 | 3.9 |  | 0.88 | 0.88 | 1.27 |
+| (c) Dashboard back to Sessions | 12 | 19 | 1 | 9.5 | 0.07 | 0.07 | 0.07 | 1.70 |
+| (d) Open a second session (ended) | 6 | 7 | 3 | 4.7 |  | 1.30 | 1.30 | 1.27 |
+| (e) Refresh | 17 | 25 | 4 | 14.2 |  |  |  | 1.69 |
+| (f) Leave Results and come back | 12 | 19 | 1 | 9.5 | 0.07 | 0.07 | 0.07 | 1.71 |
 
 The waterfalls (each line a request: its depth in the chain, then the lists it read; a `$batch` reads several):
 
@@ -118,7 +118,7 @@ The waterfalls (each line a request: its depth in the chain, then the lists it r
 
 | Opening Results, no delay, CPU slowed 4x | First chart (s) | Script (ms) | Style (ms) | Layout (ms) | All tasks (ms) | Chart cards | Elements | SVGs |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| The design's session: 8 questions, 9 guests | 0.44 | 164 | 59 | 70 | 498 | 6 | 459 | 6 |
-| A long session: 36 questions, 60 guests | 0.84 | 369 | 59 | 149 | 1093 | 36 | 3601 | 21 |
+| The design's session: 8 questions, 9 guests | 0.70 | 272 | 75 | 77 | 778 | 6 | 459 | 6 |
+| A long session: 36 questions, 60 guests | 1.23 | 691 | 64 | 176 | 1474 | 36 | 3601 | 21 |
 
-<!-- data: {"delay":400,"journeys":[{"name":"(a) Open Results (Sessions)","requests":12,"parts":19,"chain":4,"bytes":9739,"list":457,"card":1709,"chart":1710,"quietMs":1680},{"name":"(b) Open the Dashboard","requests":4,"parts":4,"chain":3,"bytes":4035,"card":874,"chart":874,"quietMs":1267},{"name":"(c) Sessions to Dashboard","requests":4,"parts":4,"chain":3,"bytes":4035,"card":889,"chart":889,"quietMs":1277},{"name":"(c) Dashboard back to Sessions","requests":12,"parts":19,"chain":1,"bytes":9745,"list":49,"card":49,"chart":50,"quietMs":1679},{"name":"(d) Open a second session (ended)","requests":6,"parts":7,"chain":3,"bytes":4812,"card":1278,"chart":1278,"quietMs":1244},{"name":"(e) Refresh","requests":17,"parts":25,"chain":4,"bytes":14541,"quietMs":1678},{"name":"(f) Leave Results and come back","requests":12,"parts":19,"chain":1,"bytes":9744,"list":59,"card":59,"chart":60,"quietMs":1676}],"render":[{"label":"The design's session: 8 questions, 9 guests","firstChart":440,"script":164,"style":59,"layout":70,"task":498,"cards":6,"nodes":459,"svg":6},{"label":"A long session: 36 questions, 60 guests","firstChart":843,"script":369,"style":59,"layout":149,"task":1093,"cards":36,"nodes":3601,"svg":21}]} -->
+<!-- data: {"delay":400,"journeys":[{"name":"(a) Open Results (Sessions)","requests":12,"parts":19,"chain":4,"bytes":9743,"list":466,"card":1735,"chart":1735,"quietMs":1701},{"name":"(b) Open the Dashboard","requests":4,"parts":4,"chain":3,"bytes":4035,"card":871,"chart":872,"quietMs":1266},{"name":"(c) Sessions to Dashboard","requests":4,"parts":4,"chain":3,"bytes":4035,"card":879,"chart":879,"quietMs":1270},{"name":"(c) Dashboard back to Sessions","requests":12,"parts":19,"chain":1,"bytes":9740,"list":70,"card":70,"chart":71,"quietMs":1695},{"name":"(d) Open a second session (ended)","requests":6,"parts":7,"chain":3,"bytes":4813,"card":1300,"chart":1300,"quietMs":1266},{"name":"(e) Refresh","requests":17,"parts":25,"chain":4,"bytes":14542,"quietMs":1687},{"name":"(f) Leave Results and come back","requests":12,"parts":19,"chain":1,"bytes":9739,"list":66,"card":66,"chart":68,"quietMs":1712}],"render":[{"label":"The design's session: 8 questions, 9 guests","firstChart":699,"script":272,"style":75,"layout":77,"task":778,"cards":6,"nodes":459,"svg":6},{"label":"A long session: 36 questions, 60 guests","firstChart":1227,"script":691,"style":64,"layout":176,"task":1474,"cards":36,"nodes":3601,"svg":21}]} -->
