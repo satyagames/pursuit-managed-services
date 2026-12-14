@@ -173,17 +173,17 @@ describe('the designer palette (Prompt 45, on the tests of Prompt 41)', () => {
     for (const old of ['#00593e', '#f4f4f2', '#1a1a1a', '#2e5e00', '#a4262c', '#26890d', '#0df200', '#1f7009', '#eaf4e6', '#1f2a24', '#2f6b4f', '#a9cb6b', '#22513b', '#16231c', '#4b574f', '#3b7f8c', '#3f8f5a', '#e7ebe3', '#f6f7f3']) assert.ok(!css.includes(old), old);
   });
 
-  it('the charts on the admin page draw with the three graph colours and their tints only', async () => {
+  it('the charts on the admin page draw in the design\'s greens (Prompt 59): the same values as results-tokens.css, flat, no gradient', async () => {
     const css = await read(TOKENS);
     const value = resolver(css);
-    const allowed = new Set(['#0097a9', '#00a3e0', '#75787b', '#e6f5f6', '#bfe5ea', '#a6dbe1', '#8cd0d8', '#66c1cb', '#59bbc7', '#26a7b6', '#a6dff4', '#8cd6f1', '#66c8ec', '#d6d7d7', '#cfd0d1', '#c1c2c4', '#acaeb0']);
-    for (const name of ['viz-primary', 'viz-primary-tint', 'viz-secondary', 'viz-tertiary', 'viz-not-measured', ...[1, 2, 3, 4].map((n) => `viz-heat-${n}`),
+    const paper = Object.fromEntries([...(await read('migration/src/styles/results-tokens.css')).matchAll(/(--viz-[a-z0-9-]+):\s*(#[0-9a-f]{6})\s*;/gi)].map((match) => [match[1].slice(2), match[2].toLowerCase()]));
+    for (const name of ['viz-primary', 'viz-primary-tint', 'viz-secondary', 'viz-correct', 'viz-marker', 'viz-track', 'viz-off', 'viz-wash', 'viz-note', 'viz-note-ink', 'viz-text', 'viz-text-secondary', 'viz-grid', 'viz-surface', ...[1, 2, 3, 4].map((n) => `viz-heat-${n}`),
       ...[1, 2, 3].map((n) => `viz-ramp-3-${n}`), ...[1, 2, 3, 4].map((n) => `viz-ramp-4-${n}`), ...[1, 2, 3, 4, 5].map((n) => `viz-ramp-5-${n}`)]) {
-      assert.ok(allowed.has(value(name)), `--${name} is ${value(name)}, not a graph colour or its tint`);
+      assert.equal(value(name), paper[name], `--${name} on the page is the paper's`);
     }
-    assert.match(css, /--viz-bar: var\(--adm-grad-graph-1\);/);
-    assert.equal(value('viz-correct'), '#12613f', 'Correct is the tick in the primary, not a bar colour');
-    assert.equal(value('viz-heat-ink'), '#192521');
+    assert.doesNotMatch(css, /--viz-bar:/, 'no gradient on a bar');
+    assert.equal(value('viz-primary'), '#12613f');
+    assert.equal(value('viz-primary-tint'), '#8eae9c');
     // results-tokens.css (the paper files' palette) is loaded first, so the admin's names win on the page.
     const main = await read('migration/src/admin-main.ts');
     assert.ok(main.indexOf("'./styles/results-tokens.css'") < main.indexOf("'./styles/admin/tokens.css'"), 'admin/tokens.css after results-tokens.css');

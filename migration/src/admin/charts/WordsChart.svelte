@@ -211,6 +211,77 @@
     font-weight: 600;
   }
 
+  /* ---- Prompt 59: on the admin page (design page 49): the words as wash chips, "Training 4", over the comments, each comment in quotation
+     marks with a line between. The wall keeps its own. ---- */
+  .words:not(.words--fit) {
+    flex-direction: column;
+    gap: 10px;
+    font-size: var(--adm-fs-small);
+  }
+
+  .words:not(.words--fit) :is(.words__side, .words__main) {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .words:not(.words--fit) .words__heading {
+    margin-bottom: 6px;
+    color: var(--viz-text-secondary);
+    font-size: var(--adm-fs-label);
+    font-weight: 600;
+  }
+
+  .words:not(.words--fit) .words__word {
+    gap: 0.35rem;
+    min-height: 26px;
+    padding: 0 10px;
+    font-size: var(--adm-fs-label);
+    background: var(--viz-wash);
+    border-color: transparent;
+  }
+
+  .words:not(.words--fit) .words__word[aria-pressed='true'] {
+    color: var(--viz-surface);
+    background: var(--viz-primary);
+  }
+
+  .words:not(.words--fit) .words__count {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .words:not(.words--fit) .words__count::before {
+    content: '· ';
+  }
+
+  .words:not(.words--fit) .words__all {
+    min-height: 36px;
+    font-size: var(--adm-fs-small);
+    border-color: var(--viz-grid);
+    border-radius: var(--adm-radius-sm);
+  }
+
+  .words:not(.words--fit) .words__comments {
+    gap: 0;
+  }
+
+  .words:not(.words--fit) .words__comment {
+    padding: 10px 0;
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--viz-grid);
+    border-radius: 0;
+  }
+
+  .words:not(.words--fit) .words__text::before {
+    content: '“';
+  }
+
+  .words:not(.words--fit) .words__text::after {
+    content: '”';
+  }
+
   /* Full screen: the comments take the room that is left, in columns, and what does not fit is counted, not cut. The words sit beside them on a
      screen on its side, and above them on one held upright; either way the comments' room is what the card has left, never what they would need. */
   .words--fit {

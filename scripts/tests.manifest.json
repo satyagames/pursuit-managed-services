@@ -83,6 +83,7 @@
       "scripts/test-results-palette.js",
       "scripts/test-results-wall.js",
       "scripts/test-results-chart-fit.js",
+      "scripts/test-chart-geometry.js",
       "scripts/test-present-fit.js",
       "scripts/test-oracle.js",
       "scripts/test-index-math.js",
@@ -252,6 +253,7 @@
       "scripts/test-results-palette.js",
       "scripts/test-results-wall.js",
       "scripts/test-results-chart-fit.js",
+      "scripts/test-chart-geometry.js",
       "scripts/test-present-fit.js"
     ],
     "test:unsupported": [

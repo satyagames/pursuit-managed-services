@@ -52,12 +52,10 @@ await running.site.load('results-design', { rebuild: true });
     await card.locator('[data-mark]').first().click();
     await card.scrollIntoViewIfNeeded();
     await shot(page, 'card-names', false);
-    await card.getByRole('button', { name: 'View as table' }).click();
-    const show = card.getByRole('button', { name: 'Show answer' });
-    if (await show.count()) await show.click();
+    await card.getByRole('button', { name: 'Numbers', exact: true }).click();
     await card.scrollIntoViewIfNeeded();
     await shot(page, 'card-numbers', false);
-    await card.getByRole('button', { name: 'View as chart' }).click();
+    await card.getByRole('button', { name: 'Chart', exact: true }).click();
   });
   await attempt('people', async () => {
     await page.getByTestId('participant-details').locator('.fold__button').click();

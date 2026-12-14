@@ -391,32 +391,36 @@
     transition: transform var(--motion-duration-cell) var(--motion-ease-standard);
   }
 
-  .tally[open] .tally__mark :global(.icon) {
+  /* (Prompt 59, design pages 49 and 55: the chevron points down when shut and up when open.) */
+  .tally__mark :global(.icon) {
     transform: rotate(90deg);
+  }
+
+  .tally[open] .tally__mark :global(.icon) {
+    transform: rotate(-90deg);
   }
 
   .tally__charts {
     display: flex;
     flex-direction: column;
-    gap: var(--adm-s4);
-    padding: 0 var(--adm-s5) var(--adm-s5);
+    gap: 10px;
+    padding: 0 var(--adm-s4) var(--adm-s4);
   }
 
   /* Each activity's title: "01 · Knowledge check", in the primary, over its cards. */
   .tally__section {
     margin: var(--adm-s2) 0 0;
     color: var(--adm-primary);
-    font-size: var(--adm-fs-h3);
-    line-height: var(--adm-lh-h3);
+    font-size: var(--adm-fs-small);
+    line-height: var(--adm-lh-small);
   }
 
   /* Prompt 39: the cards of a row one width and one height (the open names of one card make its row taller, every card with it). Art of the
      Possibility takes the whole row. */
   .tally__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-    align-items: stretch;
-    gap: var(--adm-gutter);
+    grid-template-columns: minmax(0, 1fr); /* Prompt 59 (design page 49): one card to a row, the whole width */
+    gap: 10px;
   }
 
   .tally__cell {

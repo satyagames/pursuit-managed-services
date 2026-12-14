@@ -130,6 +130,11 @@
     --viz-band-high: var(--wall-ink);
     --viz-band-medium: var(--wall-ink);
     --viz-band-low: var(--wall-ink);
+    /* Prompt 59: the admin page's charts went to the design's greens; the wall keeps its own (a dark green bar is 1.9:1 on its dark ground). */
+    --viz-bar: var(--adm-grad-graph-1);
+    --viz-secondary: var(--adm-graph-2);
+    --viz-heat-ink: var(--adm-ink);
+    --viz-ramp-4-1: var(--adm-graph-1-10); --viz-ramp-4-2: var(--adm-graph-1-45); --viz-ramp-4-3: var(--adm-graph-1-65); --viz-ramp-4-4: var(--adm-graph-1);
   }
 
   /* LIGHT, for a bright room: white, the ink, figures in the primary's shade (6.2:1), the bars in the graph colours (each has its value

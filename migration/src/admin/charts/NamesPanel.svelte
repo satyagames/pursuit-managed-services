@@ -43,11 +43,11 @@
 <style>
   .names {
     margin-top: calc(0.75rem * var(--chart-scale, 1));
-    padding: 0.75rem 1rem;
+    padding: 10px 12px;
     color: var(--viz-text);
-    background: var(--viz-surface);
-    border: 1px solid var(--viz-text-secondary);
-    border-radius: 0.5rem;
+    font-size: var(--adm-fs-small);
+    background: var(--viz-wash); /* Prompt 59 (design page 50): the names on the wash, no edge */
+    border-radius: var(--adm-radius-sm);
   }
 
   .names__head {
@@ -59,7 +59,7 @@
 
   .names__heading {
     margin: 0;
-    font-size: 1rem;
+    font-size: var(--adm-fs-row);
     line-height: 1.35;
     overflow-wrap: anywhere;
   }
@@ -69,9 +69,9 @@
     flex: 0 0 auto;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
-    margin: -0.5rem -0.6rem 0 0;
+    width: 32px;
+    height: 32px;
+    margin: -4px -6px 0 0;
     color: var(--viz-text);
     background: transparent;
     border: 0;
@@ -90,8 +90,8 @@
 
   .names__list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
-    gap: 0.35rem 1.25rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
     margin: 0.5rem 0 0;
     padding: 0;
     list-style: none;
@@ -102,19 +102,18 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 0 0.75rem;
-    padding: 0.3rem 0;
-    border-bottom: 1px solid var(--viz-grid);
+    padding: 3px 0;
   }
 
   .names__name {
-    font-weight: 600;
+    font-weight: 500;
     overflow-wrap: anywhere;
   }
 
   .names__when,
   .names__none {
     color: var(--viz-text-secondary);
-    font-size: 0.875rem;
+    font-size: var(--adm-fs-small);
     font-variant-numeric: tabular-nums;
   }
 
