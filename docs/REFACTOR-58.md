@@ -573,8 +573,8 @@ participant 195,220 B.
   the dialog has no close button at its top right (Cancel and Escape close it, as every dialog of the page).
 - A line under the steps says where the copy goes; the design does not draw it, and decision 2 makes it matter.
 - **A session that has started but is not the live one** (another session took its place) is refused like a live one, because an update
-  would replace questions that already have answers. The owner's decision named live and ended sessions; say if a started session
-  should take a copy.
+  would replace questions that already have answers. The owner's decision named live and ended sessions; the owner confirmed on 14 Dec 2026
+  that a started session is refused too.
 - An activity copied here before and renamed since is left alone and shown as "Copied before, renamed since": the match is by name
   (decision 3), and its old rows share their ids with the new copy.
 - The Activities page's own "Copy the client template" and the Brand screen's "Copy brand from another client" are untouched.

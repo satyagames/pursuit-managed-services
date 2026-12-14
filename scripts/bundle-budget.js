@@ -23,12 +23,12 @@ export const BUDGET = Object.freeze({
    * when the admin page stood at 729,071 B: Inter's four faces are about 67 KB of it (PHASE_52); the way size is measured is unchanged.
    * PROPOSED at 840,000 B for Prompt 54 (10 Dec 2026: the Templates tab, its editor, the "Use an industry template" dialog and the eighteen
    * starter looks, which the prompt says the admin page may grow by), when the admin page stood at 823,411 B with 6,589 B left. Every earlier
-   * raise was the site owner's: this one is for the owner to confirm (docs/REFACTOR-54.md, section 3); the way size is measured is unchanged.
+   * raise was the site owner's; the owner confirmed this one on 14 Dec 2026 (docs/DECISIONS.md); the way size is measured is unchanged.
    * Raised to 860,000 B for Prompt 56 (12 Dec 2026: the Figma Dec 11 update; the owner's answer to Q13 of docs/REFACTOR-56.md was "You can raise
    * the budget"), when the admin page stood at 845,879 B after Phase 5 (PHASE_56 says what the bytes are); the way size is measured is unchanged.
    * Raised to 875,000 B for Prompt 58 (13 Dec 2026: the second 11 Dec design set; the owner let question 8 of docs/REFACTOR-58.md stand:
    * "the budget is raised by what each phase measures"), when the admin page stood at 861,629 B after Phase 3 (PHASE_58 says what the bytes
-   * are); the way size is measured is unchanged.
+   * are); the owner confirmed the raise on 14 Dec 2026; the way size is measured is unchanged.
    */
   admin: 875_000,
 });
