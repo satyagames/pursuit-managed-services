@@ -9,9 +9,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  ACCENTS, GRADIENTS, GROUNDS, PALETTE, brandCheck, brandVerdict, drawingFindings, paletteFamily,
+  ACCENTS, GRADIENTS, GROUNDS, PALETTE, brandCheck, brandVerdict, draftBrandCheck, drawingFindings, paletteFamily, templateBrandCheck,
 } from '../migration/src/lib/brand/deloitte-brand-rules.js';
-import { STARTERS } from '../migration/src/lib/brand/template-starters.js';
+import { STARTERS, starterTemplate } from '../migration/src/lib/brand/template-starters.js';
+import { draftFromTemplate } from '../migration/src/lib/brand/brand-studio.js';
+import { readFileSync } from 'node:fs';
 
 /** A look that keeps every rule: charcoal page, Deloitte Green accent, the light plate, a drawn background. */
 const GOOD = Object.freeze({ primary: '#282728', accent: '#86BC25', plate: 'light', art: 'rings' });
@@ -131,5 +133,38 @@ describe('the 43 starter looks', () => {
       assert.ok(GROUNDS.includes(starter.primary), `${starter.name}: ${starter.primary}`);
       assert.ok(ACCENTS.includes(starter.accent), `${starter.name}: ${starter.accent}`);
     }
+  });
+});
+
+// Phase 4: the "Deloitte brand check" chip, on a template's card (its stored look) and in Brand Studio's template mode (the draft being edited).
+// Both say the same thing for the same look; it informs and never stops a save.
+describe('the brand check chip (Phase 4)', () => {
+  it('a card and the editor agree: the stored look and the draft made from it give the same verdict', () => {
+    for (const [at, starter] of STARTERS.entries()) {
+      const template = starterTemplate(starter, at);
+      assert.deepEqual(brandVerdict(draftBrandCheck(draftFromTemplate(template))), brandVerdict(templateBrandCheck(template)), starter.name);
+    }
+    const off = { id: 'tpl-x', name: 'Off', theme: { primary: '#123456', accent: '#F2A900', assets: { background: null }, art: 'rings' } };
+    assert.deepEqual(brandVerdict(draftBrandCheck(draftFromTemplate(off))), brandVerdict(templateBrandCheck(off)));
+    assert.equal(brandVerdict(templateBrandCheck(off)).ok, false);
+  });
+
+  it('the editor checks the draft as it is now: a colour changed by hand, or a picture chosen but not saved yet', () => {
+    const draft = draftFromTemplate(starterTemplate(STARTERS[0], 1));
+    assert.equal(brandVerdict(draftBrandCheck(draft)).words, 'Matches the Deloitte brand');
+    assert.match(brandVerdict(draftBrandCheck({ ...draft, primary: '#B4232C' })).words, /^Needs a look: /);
+    assert.deepEqual(draftBrandCheck(draft, { picture: true }), brandCheck({ primary: draft.primary, accent: draft.accent, plate: draft.plate, art: null, picture: true }));
+  });
+
+  it('the chip shows a mark and words, never colour alone; it sits on each card and in the editor of a template only; it never stops a save', () => {
+    const chip = readFileSync(new URL('../migration/src/admin/BrandCheck.svelte', import.meta.url), 'utf8');
+    assert.match(chip, /<Icon name=\{verdict\.ok \? 'check-circle' : 'info'\}/);
+    assert.match(chip, /\{verdict\.words\}/);
+    assert.match(chip, /data-testid="brand-check"/);
+    const list = readFileSync(new URL('../migration/src/admin/AdminTemplates.svelte', import.meta.url), 'utf8');
+    assert.match(list, /<BrandCheck verdict=\{brandVerdict\(templateBrandCheck\(template\)\)\}/);
+    const studio = readFileSync(new URL('../migration/src/admin/BrandStudio.svelte', import.meta.url), 'utf8');
+    assert.match(studio, /\{#if template && checked\}<BrandCheck verdict=\{checked\}/);
+    assert.doesNotMatch(studio.slice(studio.indexOf('const problems')), /^.*brandCheck|draftBrandCheck.*problems/m, 'the check is not among what stops the save');
   });
 });

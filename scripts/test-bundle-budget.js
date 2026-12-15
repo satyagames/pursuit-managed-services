@@ -648,8 +648,8 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.equal(BUDGET.admin, 886_621, 'Prompt 57 did not raise the admin budget');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     assert.deepEqual(built.participant.modules.map((module) => module.id.replaceAll('\\', '/')).filter((id) => /lib\/brand\/template-/.test(id)), [], 'neither the looks nor their scenes are in the participant page');
-    assert.doesNotMatch(built.participant.html, /Open Road|Stone Columns|Radar Watch/, "the sector looks' names are the admin page's and Setup's");
-    for (const page of [built.admin, built.setup]) assert.match(page.html, /Open Road/, 'the admin page and Setup carry the looks');
+    assert.doesNotMatch(built.participant.html, /Open road|Stone columns|Radar watch/, "the sector looks' names are the admin page's and Setup's");
+    for (const page of [built.admin, built.setup]) assert.match(page.html, /Open road/, 'the admin page and Setup carry the looks');
   });
 
   it('Prompt 58 (the second 11 Dec design set) left the participant page no larger than it found it, with its Tailwind rules and none of the new fields, and kept the admin page under the 875,000 B it was raised to', () => {

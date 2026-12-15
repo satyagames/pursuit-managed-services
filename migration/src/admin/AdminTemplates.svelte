@@ -4,7 +4,8 @@
   // overview has a search, the count, and one section for each industry (lib/admin/templates-list.js) with its first three looks as cards,
   // Add template and, above three, View all; an industry has a page of its own with all of its cards (#templates/industry/<slug>). A card's
   // Edit opens the editor, which is the Brand screen in its template mode (BrandStudio.svelte), at #templates/<id>; its menu moves it, hides
-  // or shows it, copies it and deletes it (lib/admin/templates-ops.js). Each page is an entry of the browser's history.
+  // or shows it, copies it and deletes it (lib/admin/templates-ops.js). Each page is an entry of the browser's history. (Prompt 62) Each card
+  // carries the Deloitte brand check of its look (BrandCheck.svelte).
   import { onMount, tick } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { focusHeading } from '../lib/common/focus.js';
@@ -20,6 +21,8 @@
   import Icon from './Icon.svelte';
   import MoreMenu from './MoreMenu.svelte';
   import TemplateThumb from './TemplateThumb.svelte';
+  import BrandCheck from './BrandCheck.svelte';
+  import { brandVerdict, templateBrandCheck } from '../lib/brand/deloitte-brand-rules.js';
 
   type Asked = { id: string | null; industry: string; page?: 'industry' };
   type Template = { id: string; name: string; industry: string; status: string; order?: number; kind?: string; theme?: any; themeVersion?: number };
@@ -176,6 +179,7 @@
           <button class="tpl__edit" type="button" onclick={() => go(template.id)} aria-label={`Edit ${template.name}`}>Edit<Icon name="chevron-right" /></button>
           <MoreMenu label={`More actions for ${template.name}`} items={menuOf(template)} />
         </div>
+        <div class="tpl__check"><BrandCheck verdict={brandVerdict(templateBrandCheck(template))} /></div>
       </li>
     {/each}
   </ul>
@@ -340,6 +344,11 @@
     align-items: center;
     gap: var(--adm-s2);
     padding: var(--adm-s2) var(--adm-s2) var(--adm-s2) var(--adm-s4);
+  }
+
+  .tpl__check {
+    display: flex;
+    padding: 0 var(--adm-s4) var(--adm-s3);
   }
 
   .tpl__name {

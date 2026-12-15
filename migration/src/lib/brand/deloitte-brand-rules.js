@@ -166,3 +166,14 @@ export function templateBrandCheck(template) {
   const picture = Boolean(theme.assets?.background);
   return brandCheck({ primary: theme.primary ?? '', accent: theme.accent ?? null, plate: theme.plate === 'dark' ? 'dark' : 'light', art: picture ? null : theme.art ?? null, picture });
 }
+
+/**
+ * (Phase 4) The check of a look being edited in Brand Studio's template mode: the draft as it is now, with `picture` when a picture is chosen and
+ * not saved yet. For the same look it says what templateBrandCheck says of the stored template. It informs and never stops a save.
+ * @param {{ primary: string, accent?: string | null, plate?: string, art?: string | null, assets?: { background?: string | null } }} draft
+ * @param {{ picture?: boolean }} [options]
+ */
+export function draftBrandCheck(draft, { picture = false } = {}) {
+  const pictured = picture || Boolean(draft.assets?.background);
+  return brandCheck({ primary: draft.primary ?? '', accent: draft.accent ?? null, plate: draft.plate === 'dark' ? 'dark' : 'light', art: pictured ? null : draft.art ?? null, picture: pictured });
+}

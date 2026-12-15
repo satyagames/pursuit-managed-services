@@ -87,6 +87,8 @@ test.describe('the Templates tab', () => {
     await page.getByRole('button', { name: 'Appearance' }).click();
     await page.getByLabel('Primary', { exact: true }).fill('#B4232C');
     await page.getByLabel('Primary', { exact: true }).press('Tab');
+    // (Prompt 62, Phase 4) The Deloitte brand check of the draft: a red outside the palette needs a look; it informs, and the save goes ahead.
+    await expect(page.getByTestId('brand-check')).toContainText(/^Needs a look: /);
     await axe(page, 'Templates, the editor');
     await page.getByRole('button', { name: 'Create template' }).click();
     await expect(page.getByText('Template saved.')).toBeVisible();
