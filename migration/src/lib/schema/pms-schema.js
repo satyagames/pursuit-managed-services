@@ -46,6 +46,11 @@
 // built-in Title, its industry, its place, whether it is shown, and its look as JSON), read whole and ordered in the page, so only AppId is indexed. A
 // site of version 10 lacks it; a page of this build stops there (PMS-LST-011) until Setup has made it.
 //
+// Schema version 12 (Prompt 65): access management. PMSAppSettings gains AccessOverrides (several lines of plain text: the site owner's changes to the
+// role matrix as JSON, written on Setup, lib/access/access-overrides.js). A site of version 11 lacks it, and the admin page's and Setup's reads of the
+// settings item name it, so those pages stop there (PMS-LST-011) until Setup has added it. The participant page never reads it: its build leaves the
+// column out of this file (`__PMS_PARTICIPANT__`, migration/vite.config.ts), so its reads name what they named before, and it stops on the version alone.
+//
 // A list is its title before any prefix (the settings may put one in front, or name the list outright) and its fields: the
 // property of a record, then the internal name of the column that holds it, then its kind when it is not text: `number`,
 // `yesno`, `date`, `array` (a JSON list kept as plain text) or `object` (a JSON object kept as plain text); then `indexed` for a
@@ -56,15 +61,17 @@
 /** The column every list is keyed by: the app's own id of a record, never SharePoint's numeric ID. Indexed and unique. */
 export const ID = 'AppId';
 /**
- * The version of the lists this build is made for (Phase 10c-2b: schema v2; Phase 10i: 3; Phase 20: 4; Prompt 21: 5; Prompt 21, Phase 3: 6; Phase 4: 7; Phase 5: 8; Prompt 23: 9; Prompt 52, Phase 3: 10; Prompt 54: 11). The site says its own in PMSAppSettings.SchemaVersion,
+ * The version of the lists this build is made for (Phase 10c-2b: schema v2; Phase 10i: 3; Phase 20: 4; Prompt 21: 5; Prompt 21, Phase 3: 6; Phase 4: 7; Phase 5: 8; Prompt 23: 9; Prompt 52, Phase 3: 10; Prompt 54: 11; Prompt 65: 12). The site says its own in PMSAppSettings.SchemaVersion,
  * which Setup writes when it makes the lists, and raises once it has added what a newer version needs; a page on lists of another version stops
  * (dataService, PMS-LST-010 to 012).
  */
-export const VERSION = 11;
+export const VERSION = 12;
 /** The picture library's title before any prefix. */
 export const LIBRARY = 'PMSClientImages';
 
 const KINDS = ['number', 'yesno', 'date', 'array', 'object'];
+/** (Prompt 65) Whether this is the admin page, Setup or Node, and not the participant page, whose build defines `__PMS_PARTICIPANT__` (its staff-only columns are left out). */
+const STAFF = typeof __PMS_PARTICIPANT__ === 'undefined';
 const list = (title, fields) => ({
   title,
   fields: Object.fromEntries(Object.entries(fields).map(([field, text]) => {
@@ -105,7 +112,7 @@ export const LISTS = {
     expiredAt: 'ExpiredAt date', clientTrackId: 'ClientTrackId',
   }),
   appsettings: list('PMSAppSettings', { id: ID, activeSessionId: 'ActiveSessionId', activeClientId: 'ActiveClientId', activatedAt: 'ActivatedAt date', schemaVersion: 'SchemaVersion number',
-    fiscalYearStartMonth: 'FiscalYearStartMonth number', minSample: 'MinSample number',
+    fiscalYearStartMonth: 'FiscalYearStartMonth number', minSample: 'MinSample number', ...(STAFF && { accessOverrides: 'AccessOverrides long' }),
   }),
   visitorroster: list('PMSGuestList', { id: ID, sessionId: 'SessionId indexed', displayName: 'GuestName', enabled: 'Enabled yesno', guestGroup: 'GuestGroup', pictureUrl: 'PictureUrl', industry: 'Industry', region: 'Region' }),
   uservisitlogs: list('PMSVisitLog', {

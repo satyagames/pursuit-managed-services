@@ -795,3 +795,17 @@ export const PHASE_63 = Object.freeze({
   adminBefore: 884_186, adminAllowance: 4_430, adminAfter: 888_616, adminBudgetBefore: 886_621, setupAfter: 947_005,
   participantUtilities: PHASE_11A.participantUtilities,
 });
+
+/**
+ * Prompt 65 (15 Dec 2026): access management on Setup. The site owner's grid of what each role may do (setup/AccessManagementCard.svelte,
+ * lib/setup/access-grid.js) is Setup's alone; the admin page carries the rules that apply a stored grid (lib/access/access-overrides.js), the
+ * page's one effective matrix (can.js), the settings item in its sign-in $batch, and the screens' View modes (Today's notice, Guests & QR's
+ * writes off, Results' Download and Hide names by their cells): 888,616 B to 890,338 B gzip, +1,722 B, inside the 891,051 B budget, which is not
+ * raised. The participant page did not grow (197,408 B gzip, 504,015 B raw, as before): its build leaves the new column out (__PMS_PARTICIPANT__
+ * in migration/vite.config.ts) and no data-layer name was added; its bytes differ from Prompt 63's only in the schema version it asks for, 12 for 11. Setup is 955,772 B gzip after it (no budget of its own).
+ */
+export const PHASE_65 = Object.freeze({
+  participantBefore: 197_408, participantAfter: 197_408,
+  adminBefore: 888_616, adminAllowance: 1_722, adminAfter: 890_338, setupAfter: 955_772,
+  participantUtilities: PHASE_11A.participantUtilities,
+});

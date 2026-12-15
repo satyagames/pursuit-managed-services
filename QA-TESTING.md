@@ -83,6 +83,9 @@
 43. Items **551 to 558** (Prompt 63: drag to rank on an iPad and with VoiceOver, Straight Talk's type on the real site, the calendar's counts for a
    Super admin and a one-client role, Copy from existing client at laptop and projector widths, the Brand head's lines, the popover card). At the
    end of this file. Item 555 first: it is a change on the site.
+44. Items **559 to 566** (Prompt 65: schema version 12 on a copy of the site first, the access grid as the site owner and as someone else, the
+   owner's Admin set-up end to end, five minutes, two owners at once, Reset and Remove these, a keyboard and a screen reader, the honest limit).
+   At the end of this file. Item 559 first: it is a change on the site.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2470,3 +2473,32 @@ only was run.
 558. **The Brand head's lines and the popover card.** *(Still to see.)* Brand customization: hover and tab to Reset, Copy brand and Use industry
      template. **Expect** the line under them to say what each does, and a screen reader to read it once. The dashboard's i, a chart bar's tip,
      a preset swatch and Live's Refresh: **expect** the same white card.
+
+### Prompt 65: access management on Setup
+
+None of these has been seen on the real site. The automated record is `scripts/test-access-overrides.js` and `access-management.spec.ts`; the
+decision is [docs/DECISIONS.md](docs/DECISIONS.md#access-management-on-setup-prompt-65).
+
+559. **Schema version 12 on a copy of the site first.** *(Still to do.)* Upload the new files to a copy (PMS-TEST). **Expect** the admin and
+     participant pages to stop with PMS-LST-011 until Setup is run: Lists, Show the plan names one column, `PMSAppSettings.AccessOverrides`;
+     Create, then Mark the site as ready says "Raised the lists from version 11 to version 12". Nothing else of the site changes. Then the live site.
+560. **The grid as the site owner.** *(Still to see.)* Setup, Manage, Access management, Read the grid. **Expect** "Never changed on this site",
+     every cell at its default, the Super admin column and the five locked rows with a lock and "Locked" (its reason on hover and focus), and
+     no "Changed" chip. As someone who does not own the site: **expect** "Ask a site owner." and every control off.
+561. **The owner's Admin set-up, end to end.** *(Still to see.)* Follow README.md's "How to give an Admin the Today tab and view access", Save.
+     **Expect** one line in the audit log (Admin, People, History of changes is a person's; the list `PMSAuditLog`, action `access-grid`). Then
+     sign in as an Admin in another browser: tabs Today, Clients, Results, Templates, People; Today without Go live, Start or End, with the "View
+     only" notice; Activities and Guests & QR "View only"; Results with "Guest 1", Hide names ticked and greyed out, no Download, no Live; People offering
+     Producer, Designer and Leadership only; Your access saying "See today's sessions (view only)".
+562. **Five minutes.** *(Still to see.)* With that Admin's page open, change a cell back and Save. **Expect** the page to take it at the next
+     tab opened five minutes or more after it last read the access, without a reload; a reload takes it at once.
+563. **Two owners at once.** *(Still to see.)* Read the grid in two tabs, save in one, then save in the other. **Expect** "Someone else changed
+     this; reload." and nothing written by the second.
+564. **Reset to defaults and Remove these.** *(Still to see.)* Reset to defaults: **expect** the dialog to count the changed cells, and every
+     role back to the defaults after it, with an audit line. Edit the column by hand in the list to a locked cell: **expect** Setup to list it
+     as ignored, Remove these to save without it, and the admin page never to apply it.
+565. **The grid with a keyboard and a screen reader.** *(Still to see.)* Tab through the grid. **Expect** each field read as "Admin, edit
+     activities and questions" with its value, "Default: No" read after a changed cell, a refusal ("Needs \"See results\" first.") read when
+     it appears, and the table's headers read for each cell.
+566. **The honest limit.** *(Still to know.)* The grid changes the app, not SharePoint's permissions. **Expect** a person with write access to
+     a list to keep it whatever the grid says; Phase 7's list permissions are the boundary.

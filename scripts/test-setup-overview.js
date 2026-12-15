@@ -42,7 +42,7 @@ describe('the rail: each area in a word', () => {
   it('a ready site: Overview, This copy and Lists ready, Admins ready, the optional ones optional', () => {
     const states = areaStatuses(READY);
     assert.deepEqual(Object.fromEntries(Object.entries(states).map(([id, state]) => [id, state.word])), {
-      overview: 'Ready', copy: 'Ready', lists: 'Ready', admins: 'Ready', samples: 'Optional', templates: 'Optional', selftest: 'Optional', move: 'Optional', sessions: 'Not checked', clients: 'Not checked', cleanup: 'Not checked', backup: 'Optional', pins: 'Ready', activity: 'Optional',
+      overview: 'Ready', copy: 'Ready', lists: 'Ready', admins: 'Ready', samples: 'Optional', templates: 'Optional', selftest: 'Optional', move: 'Optional', access: 'Not checked', sessions: 'Not checked', clients: 'Not checked', cleanup: 'Not checked', backup: 'Optional', pins: 'Ready', activity: 'Optional',
     });
     assert.deepEqual(Object.values(STATUS_WORDS), ['Ready', 'Needs attention', 'Optional', 'Not checked']);
   });
@@ -74,7 +74,7 @@ describe('the rail: each area in a word', () => {
   });
 
   it('(Phase B) the Manage group: Sessions, not checked until read, ready once read, optional for anyone who does not own the site', () => {
-    assert.deepEqual(AREAS.filter((area) => area.group === 'manage').map((area) => [area.title, area.target]), [['Sessions', 'sessions-heading'], ['Clients', 'manage-clients-heading'], ['Cleanup', 'cleanup-heading'], ['Backup', 'backup-heading'], ['PIN list', 'manage-admins-heading'], ['Activity', 'activity-heading']]);
+    assert.deepEqual(AREAS.filter((area) => area.group === 'manage').map((area) => [area.title, area.target]), [['Access management', 'access-heading'], ['Sessions', 'sessions-heading'], ['Clients', 'manage-clients-heading'], ['Cleanup', 'cleanup-heading'], ['Backup', 'backup-heading'], ['PIN list', 'manage-admins-heading'], ['Activity', 'activity-heading']]);
     assert.equal(areaStatuses({ ...READY, manage: { allowed: true, read: false, activity: 2 } }).activity.word, 'Ready', 'something was done in this visit');
     assert.equal(areaStatuses({ ...READY, manage: { allowed: true, read: false, backup: true } }).backup.word, 'Ready', 'a backup taken in this visit');
     assert.equal(areaStatuses({ ...READY, admins: 0 }).pins.word, 'Needs attention', 'no admin: nobody can open the admin page by PIN');
@@ -83,6 +83,11 @@ describe('the rail: each area in a word', () => {
     assert.equal(areaStatuses({ ...READY, manage: { allowed: true, read: false, orphans: 0 } }).cleanup.word, 'Ready', 'a scan that found none');
     assert.equal(areaStatuses({ ...READY, manage: { allowed: false, read: false } }).cleanup.word, 'Optional');
     assert.equal(areaStatuses({ ...READY, manage: { allowed: true, read: true } }).sessions.word, 'Ready');
+    // (Prompt 65) Access management: not checked until read, ready, needs attention when part of what is stored is ignored or the column is missing.
+    assert.equal(areaStatuses({ ...READY, access: 'ready', manage: { allowed: true } }).access.word, 'Ready');
+    assert.equal(areaStatuses({ ...READY, access: 'ignored', manage: { allowed: true } }).access.word, 'Needs attention');
+    assert.equal(areaStatuses({ ...READY, access: 'missing', manage: { allowed: true } }).access.word, 'Needs attention');
+    assert.equal(areaStatuses({ ...READY, manage: { allowed: false, read: false } }).access.word, 'Optional');
     assert.equal(areaStatuses({ ...READY, manage: { allowed: false, read: false } }).sessions.word, 'Optional');
     assert.equal(nextSteps({ ...READY, check: { lists: 16, problems: 0, listsWithProblems: 0 }, sizes: [{ key: 'responses', title: 'A', count: 4_700 }] })[0].target, 'sessions-heading',
       'a list near its limit leads to Sessions, where old sessions are cleaned up');

@@ -8,7 +8,7 @@
   import Select from './ui/Select.svelte';
   import DatePicker from './ui/DatePicker.svelte';
   import * as dataService from '../lib/data/dataService.js';
-  import { can } from '../lib/access/can.js';
+  import { can, changedRoles } from '../lib/access/can.js';
   import { ROLE_SUMMARY } from '../lib/access/access-matrix.js';
   import { grantProblem, grantRole } from '../lib/access/grants.js';
   import { reachWords, sessionsOfClient } from '../lib/access/people.js';
@@ -89,7 +89,7 @@
           <label class="seg__option"><input type="radio" name="give-role" value={choice} bind:group={role} disabled={busy} data-autofocus={index === 0 ? '' : undefined} />{choice}</label>
         {/each}
       </div>
-      <span id="give-role-does" class="muted small" data-testid="role-does">{ROLE_SUMMARY[role as keyof typeof ROLE_SUMMARY] ?? ''}</span>
+      <span id="give-role-does" class="muted small" data-testid="role-does">{ROLE_SUMMARY[role as keyof typeof ROLE_SUMMARY] ?? ''}{changedRoles().includes(role) ? ' (changed on this site)' : ''}</span>
     </fieldset>
     <fieldset class="give__set" role="radiogroup" aria-labelledby="give-place-label" aria-describedby="give-place-note">
       <legend id="give-place-label" class="field__label">Applies to</legend>

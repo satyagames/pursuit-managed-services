@@ -270,6 +270,34 @@ The rules are in one reviewed matrix (`lib/access/access-matrix.js`) and one che
 refuses every write the signed-in role may not make. A change to the matrix is a decision with its test, not a refactor. A role can end on a date, and
 a Super admin can turn a person off without deleting them (their roles come back when access is turned on).
 
+### Access management
+
+A site owner can change what each role may do, on Setup: **Manage, Access management**. The grid lists every action of the matrix against every
+role; each cell is **Yes**, **View** (look, change nothing), **Option** (only with the extra a Super admin gives a person in People) or **No**.
+The app's own matrix is the default; the site keeps only the cells it changed (in `PMSAppSettings.AccessOverrides`), and every save writes a
+line to the audit log.
+
+- **What cannot change**: the Super admin column, and five rows that stay a Super admin's (give Super admin or Admin, review the history of
+  access changes, change the reporting settings, delete a session's data, and change the access grid itself). A cell that needs another (Export
+  results needs See results, Add or disable people needs See the list of people) is refused beside the cell.
+- **Review, then save**: Review changes says each change in a sentence ("Admin may now see results (was: no)"); Save is a second press. Reset to
+  defaults puts every changed cell back. Preview as a role shows the tabs and "What you can do" the draft gives.
+- **When it takes effect**: an admin page opened after the save uses it at once; one already open within five minutes, at its next check of who is
+  signed in.
+- **The honest limit**: the grid changes what the app shows and what it sends. It does not change SharePoint's own permissions on the lists.
+
+**How to give an Admin the Today tab and view access** (the owner's own set-up, as an example):
+
+1. Open Setup as the site owner, go to Manage, Access management, and press **Read the grid**.
+2. In the Admin column set **Start or end a session** to View: the Today tab, to look at sessions, without Go live, Start or End.
+3. Set **Edit activities and questions**, **Add or remove guests** and **Manage QR codes** to View: Activities and Guests & QR open read-only,
+   with "View only".
+4. Set **See results** to Yes, and leave **Export results**, **Open the Live display** and **See guests' names** at No (their defaults for
+   an Admin): Results numbers the guests "Guest 1", "Guest 2", with Hide names ticked and greyed out, and has no Download or Live display.
+5. Set **See the list of people** and **Add or disable people** to Yes (View and Option by default): People offers Producer, Designer and
+   Leadership only.
+6. Choose Admin in **Preview as a role** to check the tabs (Today, Clients, Results, Templates, People), then press **Review changes** and **Save**.
+
 **What a person sees when something is missing**
 
 | What they see | What it means |

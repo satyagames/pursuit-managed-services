@@ -14,6 +14,8 @@ export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   base: './',
   plugins: [appName(), builtSettings(), unsupportedPage(), svelte(), tailwindcss(), viteSingleFile()],
+  // (Prompt 65: the participant page's build leaves the staff-only columns out of the schema file, lib/schema/pms-schema.js STAFF.)
+  define: { __PMS_PARTICIPANT__: 'true' },
   server: {
     host: '0.0.0.0',
     port: devPort,

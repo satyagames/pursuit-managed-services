@@ -80,9 +80,9 @@ const BY_SESSION_WRITES = new Set(['tracks', 'uservisitlogs', 'qrtokens', 'visit
  * Prompt 22: the guarded columns a write names (access-matrix.js FIELD_WRITES), by field (local) or column (SharePoint): each value must be one its rule
  * allows (field-values.js), and the person must hold its action for the item's place. Throws before anything is sent.
  */
-function checkFields(access, { key }, body, target, now) {
-  const guarded = FIELD_WRITES[key];
-  if (!guarded || !body || typeof body !== 'object') return;
+function checkFields(access, { key, op }, body, target, now) {
+  const guarded = FIELD_WRITES[key] ?? {};
+  if (!body || typeof body !== 'object') return;
   for (const [field, action] of Object.entries(guarded)) {
     const column = LISTS[key]?.fields[field]?.column;
     const named = Object.hasOwn(body, field) ? field : column && Object.hasOwn(body, column) ? column : null;
@@ -90,6 +90,14 @@ function checkFields(access, { key }, body, target, now) {
     const words = fieldProblem(key, field, body[named]);
     if (words) throw invalidValue(words);
     if (!can(access, action, target, { now })) throw new AccessDenied(action);
+  }
+  const field = (name) => body[name] ?? body[name[0].toUpperCase() + name.slice(1)];
+  // (Prompt 65: a role given here is never Super admin or Admin, nor for all clients, without roles.global, nor the giver's own, but the site
+  // owner's own Super admin row, decision I.)
+  if (key === 'roleassignments' && op === 'create') {
+    const role = field('role');
+    if ((/^(Super admin|Admin)$/.test(role) || /^(global|period)$/.test(field('scopeType'))) && !can(access, 'roles.global', {}, { now })) throw new AccessDenied('roles.global');
+    if (field('userKey') === access?.person?.key && !(access.owner && role === 'Super admin')) throw new AccessDenied('roles.global', 'You cannot change your own roles.');
   }
 }
 

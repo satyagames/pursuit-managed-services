@@ -24,8 +24,8 @@ const COLUMNS = [
 ];
 
 describe('schema version 11 (Prompt 54, Phase 1)', () => {
-  it('the lists are version 11, and there are seventeen', () => {
-    assert.equal(VERSION, 11);
+  it('the lists are version 11 or later (12 since Prompt 65: a column, no list), and there are seventeen', () => {
+    assert.equal(VERSION, 12);
     assert.equal(Object.keys(LISTS).length, 17);
     assert.equal(LISTS.brandtemplates.title, 'PMSBrandTemplates');
   });

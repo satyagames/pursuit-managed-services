@@ -20,6 +20,7 @@
   import TodayReadiness from './TodayReadiness.svelte';
   import TodaySessions from './TodaySessions.svelte';
   import TodayShare from './TodayShare.svelte';
+  import ViewOnly from './ViewOnly.svelte';
   import { stickyIfFits } from '../lib/admin/sticky-fit.js';
 
   let props: TodayProps & {
@@ -69,6 +70,8 @@
       {#if zoneName}<p class="muted small today__zone"><Icon name="clock" size={16} />{zoneName}</p>{/if}
     </div>
   </header>
+  <!-- (Prompt 65: a role given Today to look at, a View cell of events.run, sees the day; Go live, End, Reopen and the settings ask can() themselves.) -->
+  <ViewOnly readOnly={t.viewOnly} lock={false} words="Your role can look at today's sessions and their settings but not start or end them. Ask an admin if you need to." />
 
   {#if !t.loaded}
     <div class="today__grid" aria-hidden="true">
@@ -183,11 +186,11 @@
               <div class="selected__actions">
                 {#if t.phase === 'prepare'}
                   <button class="btn" type="button" onclick={() => void t.recheckInputs({ everything: true })} disabled={t.busy || t.inputsBusy}><Icon name="refresh" size={16} />Check again</button>
-                  <button class="btn btn--primary" type="button" data-testid="go-live" onclick={() => void t.attempt(t.goLiveWanted())} disabled={!t.canGo} aria-describedby={t.why ? 'go-live-why' : undefined}>{goLiveLabel({ goingLive: t.goingLive, checking: t.checking, alreadyLive: t.alreadyLive })}</button>
+                  {#if t.mayRun}<button class="btn btn--primary" type="button" data-testid="go-live" onclick={() => void t.attempt(t.goLiveWanted())} disabled={!t.canGo} aria-describedby={t.why ? 'go-live-why' : undefined}>{goLiveLabel({ goingLive: t.goingLive, checking: t.checking, alreadyLive: t.alreadyLive })}</button>{/if}
                 {:else if PHASE_CHIP[t.phase]}
                   <span class="chip pill" data-kind={PHASE_CHIP[t.phase].kind} role="status" data-testid="session-pill"><span class="sr-only">Session status:</span> {PHASE_CHIP[t.phase].word}</span>
                 {/if}
-                {#if t.endable && t.phase === 'live'}<button class="btn btn--danger" type="button" data-testid="end-session" onclick={() => void t.endIt(t.endable!)} disabled={t.controlsBusy}>End session</button>{/if}
+                {#if t.endable && t.phase === 'live' && t.mayRun}<button class="btn btn--danger" type="button" data-testid="end-session" onclick={() => void t.endIt(t.endable!)} disabled={t.controlsBusy}>End session</button>{/if}
                 {#if t.phase === 'ended' && t.sessionWanted(t.target) !== null}<button class="btn" type="button" onclick={() => void t.reopenIt(t.target!)} disabled={t.busy}><Icon name="refresh" size={16} />Reopen</button>{/if}
               </div>
             </div>
@@ -220,7 +223,7 @@
                   <p>{scheduledWords(t.target, zone)}</p></div>
               </div>
             {/if}
-            {#if t.why && t.phase === 'prepare'}<p class="why" id="go-live-why" role="status" data-testid="go-live-why">{t.why}</p>{/if}
+            {#if t.why && t.phase === 'prepare' && t.mayRun}<p class="why" id="go-live-why" role="status" data-testid="go-live-why">{t.why}</p>{/if}
             {#if t.oneLive && t.phase === 'prepare'}<p class="why" data-testid="one-live">{t.oneLive}</p>{/if}
             {#if t.linkNotice}<p class="why" role="status" data-testid="link-notice">{t.linkNotice}</p>{/if}
             {#if t.verified}<p class="verified" role="status">{t.verified}</p>{/if}

@@ -166,6 +166,7 @@ export const META = {
       SchemaVersion: column('Number', `The version of these lists (${VERSION}). Setup writes it when it makes the lists, and raises an earlier version once the check of this one is clean; every page reads it with the item and stops on another version. Never written by hand.`, { writes: [SETUP] }),
       FiscalYearStartMonth: column('Number', 'The month the firm\'s fiscal year starts in, 1 to 12 (Prompt 21): quarters and periods are counted from it. ASSUMED June (6) until the manager confirms it; a Super admin sets it on Reporting settings (Prompt 22).', { default: 'empty reads as 6 (June, ASSUMED)', reads: [ADMIN], writes: [ADMIN], since: 5 }),
       MinSample: column('Number', 'The fewest answers a leader\'s figure is shown for without a "low sample" mark (Prompt 21, used from Phase 5). ASSUMED 10 until the manager confirms it; a Super admin sets it on Reporting settings, a whole number of 1 or more (Prompt 22).', { default: 'empty reads as 10', reads: [ADMIN], writes: [ADMIN], since: 5 }),
+      AccessOverrides: note('The site owner\'s changes to the role matrix (Prompt 65), as JSON: { v: 1, rev, cells: { action: { role: yes, view, option or no } }, by, at }. Only the cells that differ from the code\'s defaults (lib/access/access-matrix.js MATRIX); empty is the defaults. Written on Setup\'s Access management only, by the site owner; the admin page applies it at sign-in and every five minutes, and its write guard refuses the column for every role. A value that cannot be read, or a cell outside the limits, is ignored (lib/access/access-overrides.js). The participant page never reads it.', { max: 60_000, default: 'empty: the defaults', reads: [ADMIN, SETUP], writes: [SETUP], since: 12 }),
     },
   },
   visitorroster: {
@@ -264,7 +265,7 @@ export const META = {
     columns: {
       AppId: id('audit-<UUID>'),
       Actor: text('Who did it (a Users.AppId).', { personal: true }),
-      Action: words('What was done; settings (a reporting setting) and client (a client\'s Industry or Region) since Prompt 22, in this text column, so no new version; template (a brand template made, changed, removed or applied) since Prompt 54; content (activities copied from another client) since Prompt 58.',['grant', 'revoke', 'add-user', 'disable', 'enable', 'migrate', 'settings', 'client', 'picture', 'site-add', 'site-remove', 'access-email', 'template', 'content']),
+      Action: words('What was done; settings (a reporting setting) and client (a client\'s Industry or Region) since Prompt 22, in this text column, so no new version; template (a brand template made, changed, removed or applied) since Prompt 54; content (activities copied from another client) since Prompt 58; access-grid (the access grid changed or reset on Setup) since Prompt 65.',['grant', 'revoke', 'add-user', 'disable', 'enable', 'migrate', 'settings', 'client', 'picture', 'site-add', 'site-remove', 'access-email', 'template', 'content', 'access-grid']),
       TargetUser: text('To whom (a Users.AppId).', { personal: true }),
       Role: text('The role, for a grant or a removal.'),
       ClientId: text('The client, when the role was for one.'),

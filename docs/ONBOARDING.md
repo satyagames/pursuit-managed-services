@@ -75,6 +75,13 @@ Pressing it opens **Your access**: what they can do, what is not available to th
 with **Copy my details** to paste into a message. A first visit, and the first visit after a change of role, starts with a one-line welcome saying the
 same. A role given in People shows when their page next reads their access (a reload, or a tab opened five minutes or more after the last read); nothing about it reaches the site's groups (the two steps above).
 
+## When a role does more or less than this page says (Prompt 65)
+
+A site owner can change what each role may do, on Setup's **Access management** (README.md, "Access management"). A person's **Your access**
+names what their role does on this site, with "(view only)" beside what they may look at but not change, and People marks a role the site
+changed with "(changed on this site)". A change made there reaches a page that is already open within five minutes. If a person says a tab or a
+button is missing that this page describes, ask the site owner whether the grid was changed, before changing their role.
+
 ## Giving and removing roles in People (Prompt 33)
 
 Open the person in **People**. **Super admin** and **Admin** for all clients are switches: turning one on gives the role at once; turning one off asks

@@ -68,7 +68,7 @@ describe('the role matrix (Prompt 54: decisions 3 and 3a)', () => {
     assert.equal(line('brand.edit'), 'brand.edit | Yes | Yes | View | Yes | -');
     assert.equal(ACTIONS['templates.manage'].module, 'content');
     assert.equal(ACTIONS['templates.use'].module, 'content');
-    assert.equal(Object.keys(MATRIX).length, 19, 'seventeen actions and the two new ones');
+    assert.equal(Object.keys(MATRIX).length, 20, 'seventeen actions, the two new ones, and Prompt 65\'s access.configure');
   });
 
   it('can() answers for each role, and a Producer may still only look at the brand', () => {

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { PAGES, ROOT, analyzePage } from './analyze-bundle.js';
-import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, PHASE_57, PHASE_58, PHASE_61, PHASE_62, PHASE_63, checkBudgets, utilityClasses } from './bundle-budget.js';
+import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, PHASE_57, PHASE_58, PHASE_61, PHASE_62, PHASE_63, PHASE_65, checkBudgets, utilityClasses } from './bundle-budget.js';
 import { SAMPLE_PICTURE_NAMES } from '../migration/src/lib/setup/sample-pictures.js';
 import { pageProblems } from './release-proofs.js';
 
@@ -690,8 +690,8 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.ok(built.participant.htmlGzip - PHASE_63.participantAllowance <= PHASE_62.participantBefore, `the participant page grew by ${built.participant.htmlGzip - PHASE_63.participantAllowance - PHASE_62.participantBefore} B past Prompt 63's drag code: nothing of Prompt 62 belongs on it`);
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_62.participantUtilities], "the participant page's Tailwind rules are the ones it had");
     assert.equal(PHASE_62.adminAllowance, PHASE_62.adminAfter - PHASE_62.adminBefore, 'the allowance is the measured growth');
-    // (Measured when the prompt ended: Prompt 63 grew the admin page again, held to its own allowance below.)
-    assert.ok(built.admin.htmlGzip - PHASE_63.adminAllowance <= PHASE_62.adminAfter, `the admin page grew past what Prompts 62 and 63 measured, by ${built.admin.htmlGzip - PHASE_63.adminAllowance - PHASE_62.adminAfter} B`);
+    // (Measured when the prompt ended: Prompt 63 grew the admin page again, and Prompt 65 after it, each held to its own allowance below.)
+    assert.ok(built.admin.htmlGzip - PHASE_63.adminAllowance - PHASE_65.adminAllowance <= PHASE_62.adminAfter, `the admin page grew past what Prompts 62, 63 and 65 measured, by ${built.admin.htmlGzip - PHASE_63.adminAllowance - PHASE_65.adminAllowance - PHASE_62.adminAfter} B`);
     assert.equal(PHASE_63.adminBudgetBefore, PHASE_61.adminBudgetBefore + PHASE_61.adminAllowance, 'the budget is not raised for Prompt 62: the growth fits in the room Prompt 61 left');
     assert.doesNotMatch(built.participant.html, /Matches the Deloitte brand|Refresh starter looks|PREVIOUS_STARTERS|consumer-bold-retail/, 'the brand check and the refresh are the admin page\'s and Setup\'s');
     assert.match(built.admin.html, /Matches the Deloitte brand/, 'the admin page carries the brand check');
@@ -713,6 +713,25 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.deepEqual(ranks.filter((id) => /admin\/ui\/InfoPopover|lib\/admin\/today-day|admin\/ui\/DatePicker/.test(id)), [], 'the popover card and the calendar counts are the admin page\'s');
     assert.doesNotMatch(built.participant.html, /Copy from existing client|Copy saved branding from another client/, "the Dec 15 admin words are the admin page's");
     assert.match(built.admin.html, /Copy from existing client/, 'the admin page carries the header button');
+  });
+
+  it('Prompt 65 (access management on Setup) left the participant page at its size, with its Tailwind rules, kept the grid on Setup, and grew the admin page by what it measured, inside its budget', () => {
+    console.log(`  Prompt 65: the participant page ${bytes(PHASE_65.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip; the admin page ${bytes(PHASE_65.adminBefore)} -> ${bytes(built.admin.htmlGzip)} (${bytes(PHASE_65.adminAfter)} when it ended; the budget is ${bytes(BUDGET.admin)}); Setup ${bytes(built.setup.htmlGzip)}`);
+    assert.equal(PHASE_65.participantBefore, PHASE_63.participantAfter, 'it starts where Prompt 63 left the participant page');
+    assert.equal(PHASE_65.adminBefore, PHASE_63.adminAfter, 'and the admin page');
+    assert.equal(PHASE_65.participantAfter, PHASE_65.participantBefore, 'the participant page did not grow');
+    assert.ok(built.participant.htmlGzip <= PHASE_65.participantAfter, `the participant page grew past Prompt 65, by ${built.participant.htmlGzip - PHASE_65.participantAfter} B`);
+    assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_65.participantUtilities], "the participant page's Tailwind rules are the ones it had");
+    assert.equal(PHASE_65.adminAllowance, PHASE_65.adminAfter - PHASE_65.adminBefore, 'the admin allowance is the measured growth');
+    assert.ok(built.admin.htmlGzip <= PHASE_65.adminAfter, `the admin page grew past what Prompt 65 measured, by ${built.admin.htmlGzip - PHASE_65.adminAfter} B`);
+    assert.equal(BUDGET.admin, PHASE_63.adminBudgetBefore + PHASE_63.adminAllowance, 'the budget is not raised for Prompt 65: the growth fits in the room Prompt 63 left');
+    assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
+    const ids = (page) => built[page].modules.map((module) => module.id.replaceAll('\\', '/'));
+    assert.deepEqual(ids('participant').filter((id) => /lib\/access\/access-overrides|lib\/setup\/access-grid|AccessManagementCard/.test(id)), [], 'nothing of the grid is on the participant page');
+    assert.deepEqual(ids('admin').filter((id) => /lib\/setup\/access-grid|AccessManagementCard/.test(id)), [], "the grid's card and its save are Setup's");
+    assert.ok(ids('admin').some((id) => /lib\/access\/access-overrides\.js/.test(id)), 'the admin page carries the rules that apply a stored grid');
+    assert.doesNotMatch(built.participant.html, /AccessOverrides|Access management|access-grid/, 'the participant page neither reads the column nor carries the words');
+    assert.match(built.setup.html, /Access management/, 'Setup carries the card');
   });
 
   it('the Tailwind rules check can fail: a rule added to the participant page, or one taken away, is found', () => {

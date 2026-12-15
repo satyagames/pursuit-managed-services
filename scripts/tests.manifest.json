@@ -63,6 +63,7 @@
       "scripts/test-live-display.js",
       "scripts/test-live-view.js",
       "scripts/test-access.js",
+      "scripts/test-access-overrides.js",
       "scripts/test-users.js",
       "scripts/test-sessions-plan.js",
       "scripts/test-session-edit.js",

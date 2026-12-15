@@ -84,7 +84,7 @@
   }
 </script>
 
-<h3 id="access-heading">People and access</h3>
+<h3 id="people-access-heading">People and access</h3>
 <p class="muted">
   People sign in with their own account; their roles are rows of the access lists. The site owner is always treated as a Super admin. The admins below
   still unlock with a PIN until they are copied: each one given an email becomes {MIGRATED_ROLES.join(', ')} on all clients and signs in without a PIN.

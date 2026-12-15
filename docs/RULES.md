@@ -2498,6 +2498,25 @@ The record is [REFACTOR-63.md](REFACTOR-63.md); the decisions are in
   it already holds, with the day list's own rules (`countSessionsByDate`): no request of their own.
 - **"Copy from existing client"** is in the Activities header beside the Session picker; the bar under the cards keeps Save to client template.
 
+## Rules from Prompt 65 (access management on Setup; keep them holding)
+
+The decisions are in [DECISIONS.md](DECISIONS.md#access-management-on-setup-prompt-65).
+
+- **`MATRIX` is the default and does not change** for a site's grid. The site's changes are cells that differ, in
+  `PMSAppSettings.AccessOverrides`; `applyOverrides` (`lib/access/access-overrides.js`) is the only reader of a stored value, and it clamps:
+  the Super admin column, the five locked rows (`LOCKED_ACTIONS`), a word an action does not allow (`ALLOWED_CELLS`) and a broken dependency
+  (`DEPENDS`) are ignored and listed, never applied. Unreadable or of another version is the defaults: never fail open.
+- **One effective matrix per page**: `can.js` reads `currentMatrix()`, set by `setMatrixOverrides` from the sign-in's own `$batch` and at
+  each recheck. Nothing else reads `MATRIX` to decide access; a screen asks `can()` or `canView()`, never `role === ...`.
+- **`access.configure` is No for every role**, and its column is nobody's on the admin page (`FIELD_WRITES.appsettings.accessOverrides`): the
+  grid is changed on Setup only, by the site owner.
+- **A View cell is a screen that shows and changes nothing**: Activities and Brand through `ViewOnly`, Today with the shared notice and no Go
+  live, Start or End, Guests & QR with every write off. A new screen with a write must say what View means for it before View is allowed for
+  its action (`VIEWABLE` in `lib/access/access-overrides.js`).
+- **Every save and Reset to defaults writes one audit line** (`access-grid`), and a save is refused when the stored `rev` moved.
+- **No request more**: the admin page's sign-in `$batch` carries the settings item; Setup reads only on Read the grid. The participant page's
+  build leaves the column out (`__PMS_PARTICIPANT__` in `migration/vite.config.ts`), so its requests and bytes do not change.
+
 ## Architecture (Prompt 44; keep it holding)
 
 A refactor of structure only: the pages were compared with `pms-43`'s, picture by picture and byte by byte, after every step. The record is

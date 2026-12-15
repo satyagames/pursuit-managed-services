@@ -54,6 +54,7 @@ export const ACTIONS = Object.freeze({
   'results.names': Object.freeze({ what: 'see guests\' names', module: 'results' }),
   'results.delete': Object.freeze({ what: 'delete a session\'s data', module: 'results' }),
   'settings.manage': Object.freeze({ what: 'change the reporting settings', module: 'settings' }),
+  'access.configure': Object.freeze({ what: 'change the access grid', module: 'settings' }),
 });
 
 const row = (superAdmin, admin, producer, designer, leadership) => Object.freeze({
@@ -87,6 +88,9 @@ export const MATRIX = Object.freeze({
   'results.delete': row('yes', 'no', 'no', 'no', 'no'),
   // (Prompt 22: the reporting settings, the fiscal-year start month and the minimum sample, are a Super admin's alone.)
   'settings.manage': row('yes', 'no', 'no', 'no', 'no'),
+  // (Prompt 65, the owner, 15 Dec 2026: the access grid's overrides are the site owner's, changed on Setup, which installs no guard; on the admin page
+  // nobody writes them, a Super admin included, so the write guard refuses the column for every role: FIELD_WRITES below. A locked row: no override opens it.)
+  'access.configure': row('no', 'no', 'no', 'no', 'no'),
 });
 
 /** The extras an assignment may carry: each switches on the Option cell of the action of the same code. */
@@ -160,7 +164,7 @@ export const LOOK_FIELDS = Object.freeze(['theme', 'themeVersion', 'primaryColor
  * only from settings.manage; a client takes its brand from a Designer (brand.edit), but its Industry and Region only from clients.manage.
  */
 export const FIELD_WRITES = Object.freeze({
-  appsettings: Object.freeze({ fiscalYearStartMonth: 'settings.manage', minSample: 'settings.manage' }),
+  appsettings: Object.freeze({ fiscalYearStartMonth: 'settings.manage', minSample: 'settings.manage', accessOverrides: 'access.configure' }),
   clients: Object.freeze({ industry: 'clients.manage', region: 'clients.manage' }),
 });
 

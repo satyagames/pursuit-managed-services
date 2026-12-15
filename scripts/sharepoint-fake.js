@@ -203,6 +203,8 @@ export const PHASE_21E_COLUMNS = Object.freeze(['clients.Industry', 'clients.Reg
 export const PHASE_23_COLUMNS = Object.freeze(['questions.Criteria', 'visitorroster.PictureUrl']);
 /** The columns schema version 10 added (Prompt 52, Phase 3), as 'key.Column': a site Setup made for version 9 lacks them. */
 export const PHASE_52_COLUMNS = Object.freeze(['sessions.EndTime', 'sections.SessionId', 'visitorroster.Industry', 'visitorroster.Region']);
+/** The column schema version 12 added (Prompt 65), as 'key.Column': a site Setup made for version 11 lacks the access grid's place. */
+export const PHASE_65_COLUMNS = Object.freeze(['appsettings.AccessOverrides']);
 /** The list schema version 8 added (Prompt 21, Phase 5), by key: PMSSessionSummary. */
 export const PHASE_21E_LISTS = Object.freeze(Object.keys(LISTS).filter((key) => META[key].since === 8));
 /** The list schema version 11 added (Prompt 54), by key: PMSBrandTemplates. A site Setup made for version 10 lacks it. */

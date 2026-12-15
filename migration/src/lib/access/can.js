@@ -6,7 +6,29 @@
 // An access is { person, owner, legacy, user, assignments }: `person` the signed-in account ({ key, email, name, loginName }, null on the local
 // server), `owner` whether they own the site (decision I: always a Super admin), `legacy` whether they unlocked with a PIN, `user` their PMSUsers row
 // or null, `assignments` their PMSRoleAssignments rows as records.
+//
+// Prompt 65: the matrix it reads is the page's effective one: MATRIX with the site owner's overrides applied (access-overrides.js), set once the
+// settings item is read and again when the access is (setMatrixOverrides); MATRIX itself until then. Every caller keeps its call shape.
 import { LEGACY_ACTIONS, LEGACY_ADMIN, MATRIX, ROLES, ROLE_SCOPES } from './access-matrix.js';
+import { applyOverrides } from './access-overrides.js';
+
+/** The page's effective matrix. */
+let matrix = MATRIX;
+/** Applies a stored value of PMSAppSettings.AccessOverrides (null: the defaults) to the page's matrix. Resolves to what applyOverrides says. @param {unknown} stored */
+export const setMatrixOverrides = (stored) => { const result = applyOverrides(MATRIX, stored); matrix = stored ? result.matrix : MATRIX; return result; };
+/** The page's effective matrix. */
+export const currentMatrix = () => matrix;
+/** The roles whose cells differ from the defaults on this site (Give access says so beside them). */
+export const changedRoles = () => ROLES.filter((role) => Object.keys(MATRIX).some((action) => matrix[action][role] !== MATRIX[action][role]));
+/**
+ * Runs `read` with `next` as the page's matrix and puts the page's back (Setup's Preview as a role: the same rules on a draft grid). `read` must not wait.
+ * @template T @param {Record<string, Record<string, string>>} next @param {() => T} read @returns {T}
+ */
+export function withMatrix(next, read) {
+  const kept = matrix;
+  matrix = next;
+  try { return read(); } finally { matrix = kept; }
+}
 
 const DAY_MS = 86_400_000;
 /** The day of a date or ISO time as YYYY-MM-DD, or '' when there is none. */
@@ -77,7 +99,7 @@ function covers(grant, target) {
 /** Whether one grant's role has `action` in a cell among `cells` ('option' only with the extra of the same code). */
 export function allowsIn(grant, action, cells) {
   if (grant.role === LEGACY_ADMIN) return LEGACY_ACTIONS.includes(action);
-  const cell = MATRIX[action]?.[grant.role];
+  const cell = matrix[action]?.[grant.role];
   return cells.includes(cell) || (cell === 'option' && grant.extras.includes(action));
 }
 

@@ -27,6 +27,7 @@
   import { copyText, participantPageUrl, qrImage, todayHash } from '../lib/admin/admin-links.js';
   import { isAccessDenied } from '../lib/access/access-denied.js';
   import { reachOf, readQueries } from '../lib/access/scope.js';
+  import { can } from '../lib/access/can.js';
   import {
     MAX_GUEST_GROUP, MAX_GUEST_NAME, completedTrackIds, csvFileName, guestGroups, guestKey, guestRows, guestsCsv, parseGuestList, pasteSummary, printCards, statusCounts,
   } from '../lib/admin/admin-content.js';
@@ -73,6 +74,10 @@
   let pasteGroup = $state('');
   let qrDisplay = $state<QrDisplay | null>(null);
   let busy = $state(false);
+  // (Prompt 65: each control asks its own action, so a View cell of one leaves the other's on: guests are guests.manage's, their codes qr.manage's. With
+  // neither, the workspace shows the screen to read, View only.)
+  const mayGuests = $derived(!access || can(access, 'guests.manage', { clientId: clientId ?? undefined }));
+  const mayQr = $derived(!access || can(access, 'qr.manage', { clientId: clientId ?? undefined }));
   let progress = $state<Progress | null>(null);
   let report = $state<{ level: 'success' | 'warning' | 'error'; text: string } | null>(null);
   let error = $state('');
@@ -465,8 +470,8 @@
     <div><h2 id="guests-heading">Guests &amp; QR</h2><p class="muted">Manage session guests and share their single-use sign-in codes.</p></div>
     {#if ours && guestMode && rows.length > 0}
       <div class="gq__tools">
-        <button class="btn" type="button" onclick={() => { pasteDrawer = true; }} disabled={busy || ended}>Paste a list</button>
-        <button class="btn btn--primary btn--with-icon" type="button" onclick={() => openForm({ mode: 'add' })} disabled={busy || ended}><Icon name="plus" />Add guest</button>
+        <button class="btn" type="button" onclick={() => { pasteDrawer = true; }} disabled={busy || ended || !mayGuests}>Paste a list</button>
+        <button class="btn btn--primary btn--with-icon" type="button" onclick={() => openForm({ mode: 'add' })} disabled={busy || ended || !mayGuests}><Icon name="plus" />Add guest</button>
       </div>
     {/if}
   </div>
@@ -508,8 +513,8 @@
           <h3 id="roster-heading" bind:this={rosterHeading} tabindex="-1">Add your first guest</h3>
           <p class="muted">Once a guest is added, generate a unique code for this session.</p>
           <div class="gq__empty-tools">
-            <button class="btn btn--primary btn--with-icon" type="button" onclick={() => openForm({ mode: 'add' })} disabled={busy || ended}><Icon name="plus" />Add guest</button>
-            <button class="btn" type="button" onclick={() => { pasteDrawer = true; }} disabled={busy || ended}>Paste a list</button>
+            <button class="btn btn--primary btn--with-icon" type="button" onclick={() => openForm({ mode: 'add' })} disabled={busy || ended || !mayGuests}><Icon name="plus" />Add guest</button>
+            <button class="btn" type="button" onclick={() => { pasteDrawer = true; }} disabled={busy || ended || !mayGuests}>Paste a list</button>
           </div>
           <button class="gq__how" type="button" onclick={() => { howOpen = true; }}>How guests and QR codes work<Icon name="arrow-right" size={16} /></button>
         </div>
@@ -523,7 +528,7 @@
             </div>
             <div class="gq__card-tools">
               <button class="btn" type="button" onclick={() => void refresh()} disabled={busy}>Refresh</button>
-              {#if missing > 0}<button class="btn gq__generate" type="button" onclick={() => void generateAll()} disabled={busy || Boolean(makeWhy)} aria-describedby={makeWhy ? 'make-why' : undefined}>{generateWords(missing)}</button>{/if}
+              {#if missing > 0}<button class="btn gq__generate" type="button" onclick={() => void generateAll()} disabled={busy || Boolean(makeWhy) || !mayQr} aria-describedby={makeWhy ? 'make-why' : undefined}>{generateWords(missing)}</button>{/if}
             </div>
           </div>
           {#if makeWhy && missing > 0}<p id="make-why" class="muted small gq__pad">{makeWhy}</p>{/if}
@@ -551,20 +556,20 @@
                   {:else if row.joined && !row.code?.used}
                     <button class="btn guests__qr" type="button" onclick={() => void showQr(visitor)} disabled={busy || ended}>Show QR</button>
                   {:else if row.joined}
-                    <button class="btn guests__qr" type="button" onclick={() => void showQr(visitor, true)} disabled={busy || ended}>New visit code</button>
+                    <button class="btn guests__qr" type="button" onclick={() => void showQr(visitor, true)} disabled={busy || ended || !mayQr}>New visit code</button>
                   {:else}
-                    <button class="btn guests__qr" class:gq__make={!row.code} type="button" onclick={() => void showQr(visitor)} disabled={busy || ended}>{row.code ? 'Show QR' : 'Generate QR'}</button>
+                    <button class="btn guests__qr" class:gq__make={!row.code} type="button" onclick={() => void showQr(visitor)} disabled={busy || ended || !(row.code || mayQr)}>{row.code ? 'Show QR' : 'Generate QR'}</button>
                   {/if}
-                  <button class="btn gq__edit" type="button" aria-label="Edit guest {visitor.displayName}" onclick={() => openForm({ mode: 'edit', visitor })} disabled={busy}>Edit guest</button>
+                  <button class="btn gq__edit" type="button" aria-label="Edit guest {visitor.displayName}" onclick={() => openForm({ mode: 'edit', visitor })} disabled={busy || !mayGuests}>Edit guest</button>
                   <MoreMenu label="More actions for {visitor.displayName}" items={[
                     ...(unused ? [
                       { label: 'Copy link', icon: 'copy' as IconName, onclick: () => void codeAction(visitor, 'copy') },
                       { label: 'Download PNG', icon: 'download' as IconName, onclick: () => void codeAction(visitor, 'png') },
                       { label: 'Print', icon: 'printer' as IconName, onclick: () => void codeAction(visitor, 'print') },
-                      { label: 'Replace code', icon: 'refresh' as IconName, onclick: () => void showQr(visitor, true), disabled: busy || ended },
+                      { label: 'Replace code', icon: 'refresh' as IconName, onclick: () => void showQr(visitor, true), disabled: busy || ended || !mayQr },
                     ] : []),
-                    { label: visitor.enabled === false ? 'Enable' : 'Disable', icon: 'power' as IconName, onclick: () => void setVisitorEnabled(visitor), disabled: busy || ended },
-                    ...(unused ? [{ label: 'Delete QR code', icon: 'trash' as IconName, danger: true, onclick: () => { deletingCode = { visitor, code: row.code! }; }, disabled: busy }] : []),
+                    { label: visitor.enabled === false ? 'Enable' : 'Disable', icon: 'power' as IconName, onclick: () => void setVisitorEnabled(visitor), disabled: busy || ended || !mayGuests },
+                    ...(unused ? [{ label: 'Delete QR code', icon: 'trash' as IconName, danger: true, onclick: () => { deletingCode = { visitor, code: row.code! }; }, disabled: busy || !mayQr }] : []),
                   ]} />
                 </div></td>
               </tr>

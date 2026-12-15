@@ -102,7 +102,7 @@
 
   async function checkAccess() {
     try {
-      const found = await resolveAccess(dataService);
+      const found = await resolveAccess(dataService, { withGrid: true });
       accessReadAt = Date.now();
       const step = signInStep(found);
       access = found;
@@ -134,7 +134,7 @@
     if (!admin || viaPin || !access?.person || !recheckDue(accessReadAt, Date.now())) return;
     accessReadAt = Date.now();
     try {
-      const next = await resolveAccess(dataService, { refresh: true });
+      const next = await resolveAccess(dataService, { refresh: true, withGrid: true });
       const lost = lostAccess(next);
       if (!lost) { guardWith(next); return; }
       guardWith(withoutGrants(next));

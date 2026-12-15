@@ -241,6 +241,13 @@ export const CHANGES = [
     ] };
     return shape;
   }],
+  // (Prompt 65, schema version 12: access management. One column on the settings item, several lines of plain text; and a word of the audit list.)
+  ['(Prompt 65, v12) PMSAppSettings.AccessOverrides, the site owner\'s changes to the role matrix as JSON; PMSAuditLog.Action\'s words gain access-grid', (shape) => {
+    shape.lists.appsettings.columns.push({ column: 'AccessOverrides', field: 'accessOverrides', kind: 'plain', type: 'Note', indexed: false, unique: false, mustExist: true, required: false, format: null, values: null });
+    const action = shape.lists.auditlog?.columns.find((column) => column.column === 'Action');
+    if (action) action.values = [...action.values, 'access-grid'];
+    return shape;
+  }],
 ];
 
 describe('the snapshot of the old schema, with this phase\'s changes, is the schema file', () => {
