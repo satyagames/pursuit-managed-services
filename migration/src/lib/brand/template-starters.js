@@ -10,7 +10,8 @@ import { INDUSTRIES } from '../schema/industries.js';
 import { compositionOf } from './template-scenes.js';
 
 const slug = (/** @type {string} */ words) => words.toLowerCase().replaceAll(' ', '-');
-const look = (industry, short, name, primary, accent, plate, art) => ({ key: `${short}-${slug(name)}`, name, industry: INDUSTRIES[industry], primary, accent, plate, art });
+// (Prompt 62: a general look's kind names its industry too, "bands-consumer", so its drawing carries the industry's glyph: lib/brand/template-scenes.js.)
+const look = (industry, short, name, primary, accent, plate, art) => ({ key: `${short}-${slug(name)}`, name, industry: INDUSTRIES[industry], primary, accent, plate, art: `${art}-${short}` });
 /** A sector look: its key and kind (its first sector word, as Prompt 57 made them), the official sector's name and the look's own title. */
 const sector = (industry, key, art, name, title, primary, accent, plate) => ({ key, name: `${name}: ${title}`, industry: INDUSTRIES[industry], primary, accent, plate, art });
 
@@ -73,8 +74,9 @@ export const STARTERS = Object.freeze([
   sector(5, 'tmt-digital-media', 'digital-media', 'Telecom, Media & Entertainment', 'Play screen', CHARCOAL, BLUE, 'dark'),
 ]);
 
-/** The kinds of drawn background: the six generic ones, then one for each sector look (its sector's kind). */
-export const ART_KINDS = Object.freeze(['bands', 'rings', 'lattice', 'dunes', 'arcs', 'dots', ...STARTERS.slice(18).map((starter) => starter.art)]);
+/** The kinds of drawn background: the six generic ones (drawn without a glyph, as an older copy may name them), the general looks' (a generic kind
+ * and its industry, Prompt 62), then one for each sector look (its sector's kind). */
+export const ART_KINDS = Object.freeze(['bands', 'rings', 'lattice', 'dunes', 'arcs', 'dots', ...STARTERS.map((starter) => starter.art)]);
 
 /** The official gradients' stops (visual guide p. 42; lib/brand/deloitte-brand-rules.js GRADIENTS names them too). */
 const STOPS = { G1: ['#B7E320', '#63C631'], G2: ['#FCFF5D', '#6BC930'], G3: ['#86EB22', '#3FC3EC'] };

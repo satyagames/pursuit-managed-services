@@ -48,6 +48,74 @@ const wave = (fld, y, amp, turns, shift = 0, from = 0, to = 1) => Array.from({ l
   return fld.at(t, y + sin(t * turns * TAU + shift) * amp);
 }).flat();
 
+/** Where a look's glyph sits: upper left, clear of the logo plate and the words. */
+function slot(f) {
+  const [x, y, s] = f.portrait ? [0.14 * f.w, 0.24 * f.h, 0.1 * f.w] : [0.13 * f.w, 0.27 * f.h, 0.18 * f.h];
+  return { x, y, s };
+}
+const inSlot = (f, element) => { const { x, y, s } = slot(f); return Math.abs(element.x - x) < s * 1.6 && Math.abs(element.y - y) < s * 1.6; };
+
+/**
+ * The glyphs (Prompt 62, the owner: "add more industry-relevant vector elements"): a small drawing of a thing from the industry or the sector,
+ * in the glyph's ink ('icon', made white or the accent by compositionOf so the drawing keeps to three inks). Each is drawn in a box from -1 to 1
+ * each way. Plain shapes only: no brand, logo, model or person.
+ */
+const GLYPHS = (() => {
+  const W = 0.75; // a line's strength
+  const F = 0.3; // a fill's
+  return {
+    // The six industries, for their three general looks each.
+    consumer: (g) => [g.shape([-0.75, -0.3, 0.75, -0.3, 0.9, 1, -0.9, 1], F), g.line([-0.75, -0.3, 0.75, -0.3, 0.9, 1, -0.9, 1, -0.75, -0.3], W), g.arc(0, -0.3, 0.38, PI, TAU, W)],
+    eri: (g) => [g.shape([-1, 1, -1, -0.1, -0.5, -0.5, -0.5, -0.1, 0, -0.5, 0, -0.1, 0.5, -0.5, 0.5, 1], F), g.line([-1, 1, -1, -0.1, -0.5, -0.5, -0.5, -0.1, 0, -0.5, 0, -0.1, 0.5, -0.5, 0.5, -1, 0.85, -1, 0.85, 1, -1, 1], W)],
+    fs: (g) => [...[[-0.9, 0.3], [-0.4, 0], [0.1, -0.35], [0.6, -0.7]].map(([x, top]) => g.shape([x, 1, x + 0.35, 1, x + 0.35, top, x, top], F + 0.15)), g.line([-1, 0.05, -0.25, -0.4, 0.2, -0.6, 0.95, -1], W), g.line([0.65, -1, 0.95, -1, 0.95, -0.7], W)],
+    gps: (g) => [g.arc(0, -0.25, 0.5, PI, TAU, W), g.line([-0.9, -0.25, 0.9, -0.25], W), ...[-0.7, -0.35, 0, 0.35, 0.7].map((x) => g.line([x, -0.1, x, 0.75], W)), g.line([-1, 0.85, 1, 0.85], W), g.line([0, -0.75, 0, -1], W)],
+    lshc: (g) => [g.shape([-0.3, -1, 0.3, -1, 0.3, -0.3, 1, -0.3, 1, 0.3, 0.3, 0.3, 0.3, 1, -0.3, 1, -0.3, 0.3, -1, 0.3, -1, -0.3, -0.3, -0.3], F), g.line([-0.3, -1, 0.3, -1, 0.3, -0.3, 1, -0.3, 1, 0.3, 0.3, 0.3, 0.3, 1, -0.3, 1, -0.3, 0.3, -1, 0.3, -1, -0.3, -0.3, -0.3, -0.3, -1], W)],
+    tmt: (g) => [g.line([-0.8, 0.6, -0.2, -0.3, 0.6, 0.1, 0.8, -0.8], W), g.line([-0.2, -0.3, -0.7, -0.85], W), g.line([0.6, 0.1, 0.2, 0.9], W), ...[[-0.8, 0.6], [-0.2, -0.3], [0.6, 0.1], [0.8, -0.8], [-0.7, -0.85], [0.2, 0.9]].map(([x, y]) => g.dot(x, y, 0.13, 0.95))],
+    // The sectors.
+    automotive: (g) => [g.shape([-1, 0.3, -1, 0, -0.6, -0.08, -0.32, -0.45, 0.4, -0.45, 0.72, -0.08, 1, 0, 1, 0.3], F), g.line([-1, 0.3, -1, 0, -0.6, -0.08, -0.32, -0.45, 0.4, -0.45, 0.72, -0.08, 1, 0, 1, 0.3, -1, 0.3], W), g.line([-0.55, -0.08, 0.72, -0.08], W), g.dot(-0.55, 0.38, 0.22, 0.9), g.dot(0.55, 0.38, 0.22, 0.9)],
+    retail: (g) => [g.shape([-1, -0.5, 0.35, -0.5, 1, 0, 0.35, 0.5, -1, 0.5], F), g.line([-1, -0.5, 0.35, -0.5, 1, 0, 0.35, 0.5, -1, 0.5, -1, -0.5], W), g.dot(0.42, 0, 0.12, 0.9), g.line([-0.7, -0.15, -0.1, -0.15], W), g.line([-0.7, 0.15, -0.3, 0.15], W)],
+    hospitality: (g) => [g.arc(0, 0.4, 0.8, PI, TAU, W), g.shape(g.half(0, 0.4, 0.8), F), g.line([-1, 0.5, 1, 0.5], W), g.dot(0, -0.58, 0.1, 0.9), g.line([-0.8, 0.75, 0.8, 0.75], W)],
+    transport: (g) => { const plane = [0, -1, 0.12, -0.6, 0.12, -0.15, 1, 0.25, 1, 0.42, 0.12, 0.18, 0.1, 0.7, 0.4, 0.88, 0.4, 1, 0, 0.9, -0.4, 1, -0.4, 0.88, -0.1, 0.7, -0.12, 0.18, -1, 0.42, -1, 0.25, -0.12, -0.15, -0.12, -0.6]; return [g.shape(plane, F + 0.2), g.line([...plane, 0, -1], W)]; },
+    'consumer-products': (g) => { const bottle = [-0.25, -1, 0.25, -1, 0.25, -0.6, 0.5, -0.3, 0.5, 1, -0.5, 1, -0.5, -0.3, -0.25, -0.6]; return [g.line([...bottle, -0.25, -1], W), g.shape([-0.5, 0, 0.5, 0, 0.5, 0.55, -0.5, 0.55], F + 0.2), g.line([0.7, 1, 0.7, 0.1, 1, 0.1, 1, 1], W)]; },
+    energy: (g) => [g.line([0, 1, 0, -0.25], W), ...[-PI / 2, PI / 6, (5 * PI) / 6].map((a) => g.line([0, -0.25, cos(a) * 0.85, -0.25 + sin(a) * 0.85], W)), g.dot(0, -0.25, 0.1, 0.95), g.line([-0.6, 1, 0.6, 1], W)],
+    manufacturing: (g) => [g.ring(0, 0, 0.55, W), g.dot(0, 0, 0.18, 0.9), ...Array.from({ length: 8 }, (_, at) => { const a = (at / 8) * TAU; return g.line([cos(a) * 0.62, sin(a) * 0.62, cos(a) * 0.92, sin(a) * 0.92], W); })],
+    mining: (g) => [g.shape([-1, -0.4, 1, -0.4, 0.7, 0.45, -0.7, 0.45], F), g.line([-1, -0.4, 1, -0.4, 0.7, 0.45, -0.7, 0.45, -1, -0.4], W), g.dot(-0.45, 0.72, 0.2, 0.9), g.dot(0.45, 0.72, 0.2, 0.9), g.line([-0.6, -0.4, -0.3, -0.75, 0.1, -0.6, 0.4, -0.85, 0.65, -0.4], W)],
+    utilities: (g) => [g.shape([-0.45, -1, -0.05, -0.25, -0.3, -0.25, 0.05, 0.55, -0.1, -0.05, 0.15, -0.05, -0.2, -1], F + 0.25), g.line([0.65, -0.5, 0.95, 0.1, 0.95, 0.4, 0.65, 0.7, 0.35, 0.4, 0.35, 0.1, 0.65, -0.5], W), g.line([-1, 1, 1, 1], W)],
+    chemicals: (g) => [g.line([-0.25, -1, 0.25, -1, 0.25, -0.35, 0.85, 0.9, -0.85, 0.9, -0.25, -0.35, -0.25, -1], W), g.shape([-0.55, 0.3, 0.55, 0.3, 0.85, 0.9, -0.85, 0.9], F + 0.15), g.dot(-0.1, 0.05, 0.08, 0.9), g.dot(0.12, -0.2, 0.06, 0.9)],
+    banking: (g) => [g.shape([-1, -0.45, 0, -1, 1, -0.45], F), g.line([-1, -0.45, 0, -1, 1, -0.45, -1, -0.45], W), ...[-0.7, -0.25, 0.25, 0.7].map((x) => g.line([x, -0.3, x, 0.7], W)), g.line([-1, 0.82, 1, 0.82], W), g.line([-0.85, 0.98, 0.85, 0.98], W)],
+    insurance: (g) => { const canopy = [-1, 0, -0.9, -0.45, -0.55, -0.82, 0, -1, 0.55, -0.82, 0.9, -0.45, 1, 0, 0.66, -0.12, 0.33, 0, 0, -0.12, -0.33, 0, -0.66, -0.12]; return [g.shape(canopy, F), g.line([...canopy, -1, 0], W), g.line([0, -0.1, 0, 0.75], W), g.arc(-0.18, 0.75, 0.18, 0, PI, W)]; },
+    'investment-management': (g) => [...[[-0.8, 0.2, 0.7, 0.4, 0.9], [-0.3, -0.1, 0.4, 0.1, 0.6], [0.2, -0.5, 0.1, -0.3, 0.3], [0.7, -0.95, -0.3, -0.7, 0]].flatMap(([x, top, a, b, bottom]) => [g.line([x, top, x, bottom], W), g.shape([x - 0.15, a, x + 0.15, a, x + 0.15, b, x - 0.15, b], F + 0.3)])],
+    'real-estate': (g) => [g.line([-1, 0, 0, -0.9, 1, 0], W), g.shape([-0.75, -0.1, 0.75, -0.1, 0.75, 1, -0.75, 1], F), g.line([-0.75, -0.1, -0.75, 1, 0.75, 1, 0.75, -0.1], W), g.line([-0.2, 1, -0.2, 0.45, 0.2, 0.45, 0.2, 1], W), g.line([0.4, -0.65, 0.4, -0.95, 0.6, -0.95, 0.6, -0.45], W)],
+    defence: (g) => { const shield = [0, -1, 0.85, -0.65, 0.75, 0.3, 0, 1, -0.75, 0.3, -0.85, -0.65]; return [g.shape(shield, F), g.line([...shield, 0, -1], W), g.line([-0.45, -0.1, 0, 0.3, 0.45, -0.1], W), g.line([-0.45, -0.45, 0, -0.05, 0.45, -0.45], W)]; },
+    justice: (g) => [g.shape([-0.95, -0.55, -0.35, -1.05, 0.05, -0.6, -0.55, -0.1], F + 0.2), g.line([-0.95, -0.55, -0.35, -1.05, 0.05, -0.6, -0.55, -0.1, -0.95, -0.55], W), g.line([-0.25, -0.35, 0.75, 0.65], W), g.line([-0.9, 0.8, 0.3, 0.8, 0.3, 1, -0.9, 1, -0.9, 0.8], W)],
+    'healthcare-services': (g) => { const heart = [0, 1, -0.9, 0.05, -0.95, -0.45, -0.7, -0.85, -0.3, -0.9, 0, -0.55, 0.3, -0.9, 0.7, -0.85, 0.95, -0.45, 0.9, 0.05]; return [g.shape(heart, F), g.line([...heart, 0, 1], W), g.line([-0.7, -0.15, -0.3, -0.15, -0.15, -0.45, 0.05, 0.2, 0.2, -0.15, 0.7, -0.15], W)]; },
+    'public-infrastructure': (g) => [g.shape([-0.7, -1, 0.7, -1, 0.8, 0.55, -0.8, 0.55], F), g.line([-0.7, -1, 0.7, -1, 0.8, 0.55, -0.8, 0.55, -0.7, -1], W), g.line([-0.55, -0.75, 0.55, -0.75, 0.6, -0.15, -0.6, -0.15, -0.55, -0.75], W), g.dot(-0.45, 0.25, 0.1, 0.95), g.dot(0.45, 0.25, 0.1, 0.95), g.line([-0.6, 0.55, -0.95, 1], W), g.line([0.6, 0.55, 0.95, 1], W)],
+    pharmaceuticals: (g) => { const pill = Array.from({ length: 20 }, (_, at) => { const a = (at / 20) * TAU; const x = cos(a) * 0.35 + (cos(a) > 0 ? 0.55 : -0.55); const y = sin(a) * 0.35; return [x * 0.85 - y * 0.5, x * 0.5 + y * 0.85]; }).flat(); return [g.line([...pill, pill[0], pill[1]], W), g.shape(pill.slice(0, 20).concat([0, 0]), F + 0.2), g.line([-0.17, 0.3, 0.17, -0.3], W)]; },
+    'medical-technology': (g) => [g.line([-1, -0.85, 1, -0.85, 1, 0.5, -1, 0.5, -1, -0.85], W), g.shape([-1, -0.85, 1, -0.85, 1, 0.5, -1, 0.5], F - 0.15), g.line([-0.8, -0.15, -0.35, -0.15, -0.2, -0.6, 0, 0.3, 0.15, -0.15, 0.8, -0.15], W), g.line([0, 0.5, 0, 0.85], W), g.line([-0.45, 0.95, 0.45, 0.95], W)],
+    'healthcare-providers': (g) => [g.shape([-0.9, -0.55, 0.9, -0.55, 0.9, 1, -0.9, 1], F), g.line([-0.9, -0.55, 0.9, -0.55, 0.9, 1, -0.9, 1, -0.9, -0.55], W), g.shape([-0.1, -1, 0.1, -1, 0.1, -0.85, 0.25, -0.85, 0.25, -0.65, 0.1, -0.65, 0.1, -0.55, -0.1, -0.55, -0.1, -0.65, -0.25, -0.65, -0.25, -0.85, -0.1, -0.85], 0.9), ...[-0.55, 0.35].flatMap((x) => [g.line([x, -0.25, x + 0.2, -0.25, x + 0.2, 0.05, x, 0.05, x, -0.25], W), g.line([x, 0.3, x + 0.2, 0.3, x + 0.2, 0.6, x, 0.6, x, 0.3], W)]), g.line([-0.18, 1, -0.18, 0.55, 0.18, 0.55, 0.18, 1], W)],
+    tech: (g) => [g.line([-0.6, -0.6, 0.6, -0.6, 0.6, 0.6, -0.6, 0.6, -0.6, -0.6], W), g.shape([-0.3, -0.3, 0.3, -0.3, 0.3, 0.3, -0.3, 0.3], F + 0.3), ...[-0.35, 0, 0.35].flatMap((t) => [g.line([t, -0.6, t, -0.95], W), g.line([t, 0.6, t, 0.95], W), g.line([-0.6, t, -0.95, t], W), g.line([0.6, t, 0.95, t], W)])],
+    entertainment: (g) => [g.shape([-1, -0.25, 1, -0.25, 1, 0.95, -1, 0.95], F), g.line([-1, -0.25, 1, -0.25, 1, 0.95, -1, 0.95, -1, -0.25], W), g.line([-1, -0.4, 0.9, -0.95, 0.95, -0.75, -0.95, -0.25], W), ...[-0.6, -0.15, 0.3].map((x) => g.line([x, -0.4 - (x + 1) * 0.28, x + 0.2, -0.3 - (x + 1.2) * 0.28], W)), g.shape([-0.2, 0.1, 0.3, 0.35, -0.2, 0.6], 0.8)],
+    telecom: (g) => [g.line([-0.75, -0.6, -0.05, -0.6, -0.05, 1, -0.75, 1, -0.75, -0.6], W), g.shape([-0.65, -0.45, -0.15, -0.45, -0.15, 0.75, -0.65, 0.75], F), ...[0.45, 0.75, 1.05].map((r) => g.arc(-0.05, -0.6, r, -0.45 * PI, -0.05 * PI, W))],
+    'digital-media': (g) => [g.line([-1, -0.8, 1, -0.8, 1, 0.8, -1, 0.8, -1, -0.8], W), g.shape([-0.85, 0.65, -0.3, -0.05, 0.05, 0.35, 0.35, 0.05, 0.85, 0.65], F + 0.25), g.dot(0.45, -0.4, 0.15, 0.9)],
+  };
+})();
+
+/** The pen a glyph draws with, at its slot: points in its box from -1 to 1. */
+function pen(f) {
+  const { x: cx, y: cy, s } = slot(f);
+  const P = (list) => list.map((value, at) => (at % 2 ? cy + value * s : cx + value * s));
+  const width = Math.max(1, s * 0.07);
+  return {
+    line: (list, alpha) => line(P(list), 'icon', alpha, width),
+    shape: (list, alpha) => shape(P(list), 'icon', alpha),
+    dot: (x, y, r, alpha) => dot(cx + x * s, cy + y * s, r * s, 'icon', alpha),
+    ring: (x, y, r, alpha) => circle(cx + x * s, cy + y * s, r * s, 'icon', alpha, width),
+    arc: (x, y, r, from, to, alpha) => arc(cx + x * s, cy + y * s, r * s, from, to, 'icon', alpha, width),
+    /** The points of a half circle's upper half, as a shape's outline. */
+    half: (x, y, r) => Array.from({ length: 13 }, (_, at) => [x + cos(PI + (PI * at) / 12) * r, y + sin(PI + (PI * at) / 12) * r]).flat(),
+  };
+}
+
 /** Each kind: its official gradient (G1, G2 or G3, visual guide p. 42), the size of its full circle, and its drawing. Each industry has one way
  * with the full circle, so its looks read as siblings: Consumer a warm gradient disc, generous; Energy, Resources & Industrials a ring in rings;
  * Financial Services a fine ring in a dotted orbit; Government & Public Services a clean disc in even rings; Life Sciences & Health Care a soft disc
@@ -55,7 +123,7 @@ const wave = (fld, y, amp, turns, shift = 0, from = 0, to = 1) => Array.from({ l
 const KINDS = {
   // The six generic kinds (Prompt 54), redrawn.
   bands: { gradient: 'G2', size: 1, draw: (f) => [hero(f, 'gradient'), ...arcs(f, [[1.4, 0.6, 1.4]], ['accent'], 0.4, 0.03),
-    ...Array.from({ length: 7 }, (_, at) => { const x = f.w * (at * 0.075 - 0.12); return line([x, f.h, x + f.h * 0.5, 0], 'accent', at % 2 ? 0.25 : 0.5, f.m * (at % 2 ? 0.008 : 0.03)); })
+    ...Array.from({ length: 7 }, (_, at) => { const x = f.w * (at * 0.075 - 0.12); const top = f.h * (f.portrait ? 0.4 : 0.48); return line([x, f.h, x + (f.h - top) * 0.5, top], 'accent', at % 2 ? 0.25 : 0.5, f.m * (at % 2 ? 0.008 : 0.03)); })
       .filter((_, at) => at < 5)] },
   rings: { gradient: 'G1', size: 1, draw: (f) => [hero(f, 'ring'), circle(f.x, f.y, f.r * 0.6, 'accent', 0.45), ...rings(f, [1.3, 1.65, 2.05, 2.5, 3], ['white', 'accent'], 0.35, 0.025)] },
   lattice: { gradient: 'G1', size: 1, draw: (f) => {
@@ -65,7 +133,7 @@ const KINDS = {
     return [hero(f, 'gradient'), ...Array.from({ length: across }, (_, at) => line([step * (at + 0.5), 0, step * (at + 0.5), f.h], 'accent', 0.16, f.m * 0.003)),
       ...Array.from({ length: down }, (_, at) => line([0, step * (at + 0.5), step * (across - 0.5), step * (at + 0.5)], 'accent', 0.16, f.m * 0.003)),
       ...Array.from({ length: across * down }, (_, at) => [at % across, Math.floor(at / across)]).filter(([c, r]) => (c * 7 + r * 3) % 5 === 0)
-        .map(([c, r]) => dot(step * (c + 0.5), step * (r + 0.5), f.m * 0.016, 'accent', 0.8)).filter((d) => !(d.x > f.w * 0.25 && d.x < f.w * 0.75 && d.y > f.h * 0.38 && d.y < f.h * 0.58))];
+        .map(([c, r]) => dot(step * (c + 0.5), step * (r + 0.5), f.m * 0.016, 'accent', 0.8)).filter((d) => !(d.x > f.w * 0.25 && d.x < f.w * 0.75 && d.y > f.h * 0.38 && d.y < f.h * 0.58) && !inSlot(f, d))];
   } },
   dunes: { gradient: 'G2', size: 1, draw: (f) => {
     const fld = { at: (tx, ty) => [f.w * tx, f.h * (f.portrait ? 0.8 + 0.18 * ty : 0.74 + 0.24 * ty)] };
@@ -118,7 +186,7 @@ const KINDS = {
       ...[0.55, 0.78, 1].map((y) => line(pts(fld, [0, y, 1, y]), 'white', 0.4, f.m * 0.006))];
   } },
   mining: { gradient: 'G1', size: 1, draw: (f) => {
-    const fld = { at: (tx, ty) => [(f.x - f.r * 1.75) * tx, f.h * (f.portrait ? 0.66 + 0.32 * ty : 0.2 + 0.75 * ty)] };
+    const fld = { at: (tx, ty) => [(f.x - f.r * 1.75) * tx, f.h * (f.portrait ? 0.66 + 0.32 * ty : 0.5 + 0.45 * ty)] };
     return [hero(f, 'ring'), circle(f.x, f.y, f.r * 0.5, 'accent', 0.45), ...rings(f, [1.3, 1.6], ['white'], 0.3, 0.025),
       ...Array.from({ length: 8 }, (_, at) => line(wave(fld, at / 7, 0.025, 0.8, at * 0.9), at === 4 ? 'accent' : 'white', at === 4 ? 0.85 : 0.32, f.m * (at === 4 ? 0.016 : 0.006), true))];
   } },
@@ -219,7 +287,7 @@ const KINDS = {
   } },
   entertainment: { gradient: 'G3', size: 1.05, draw: (f) => {
     const beam = (x) => shape([f.w * x, 0, f.w * (x + 0.07), 0, f.x - f.r * 1.6, f.y + f.r * 0.4, f.x - f.r * 1.75, f.y], 'accent', 0.16);
-    return [hero(f, 'gradient'), beam(0.04), beam(0.28), ...arcs(f, [[2.2, 0.7, 1.3]], ['accent'], 0.5, 0.03), ...orbit(f, 1.35, 24, 0.035, 'accent', 0.7), ...orbit(f, 1.75, 32, 0.025, 'accent', 0.45, 0.05)];
+    return [hero(f, 'gradient'), beam(0.3), beam(0.42), ...arcs(f, [[2.2, 0.7, 1.3]], ['accent'], 0.5, 0.03), ...orbit(f, 1.35, 24, 0.035, 'accent', 0.7), ...orbit(f, 1.75, 32, 0.025, 'accent', 0.45, 0.05)];
   } },
   telecom: { gradient: 'G3', size: 1.05, draw: (f) => {
     const fld = field(f);
@@ -243,10 +311,19 @@ export const DRAWN_KINDS = Object.freeze(Object.keys(KINDS));
  * @returns {{ width: number, height: number, gradient: 'G1' | 'G2' | 'G3', glow: { x: number, y: number, r: number }, elements: any[] } | null}
  */
 export function compositionOf(kind, width, height) {
-  const entry = kind && Object.hasOwn(KINDS, kind) ? KINDS[kind] : null;
+  // (Prompt 62: a general look's kind is a generic kind and its industry, "bands-consumer": the generic drawing with its industry's glyph. A generic
+  // kind alone, as a template copied before Prompt 62 may name it, is drawn without a glyph.)
+  const [, base, industry] = /^(bands|rings|lattice|dunes|arcs|dots)-(consumer|eri|fs|gps|lshc|tmt)$/.exec(kind ?? '') ?? [null, kind, null];
+  const entry = base && Object.hasOwn(KINDS, base) ? KINDS[base] : null;
   if (!entry) return null;
   const f = frame(width, height, entry.size);
+  const glyphOf = GLYPHS[industry ?? base];
   // (Prompt 57: the middle of a tall picture, where the welcome words and the button are, holds no filled shape: an orbit's dots stop short of it.)
   const calm = (each) => !(f.portrait && each.type === 'dot' && each.x > width * 0.25 - each.r && each.x < width * 0.75 + each.r && each.y > height * 0.4 - each.r && each.y < height * 0.56 + each.r);
-  return { width, height, gradient: entry.gradient, glow: { x: f.x, y: f.y, r: f.r * 2.8 }, elements: entry.draw(f).filter(calm) };
+  const drawn = entry.draw(f).filter(calm);
+  // The glyph's ink: white, unless the drawing has three inks already without it; then its accent.
+  const inks = new Set(drawn.flatMap((each) => [each.fill, each.stroke]).filter(Boolean));
+  const ink = inks.has('white') || inks.size < 3 ? 'white' : 'accent';
+  const glyph = glyphOf ? glyphOf(pen(f)).map((each) => ({ ...each, ...(each.fill ? { fill: ink } : {}), ...(each.stroke ? { stroke: ink } : {}), glyph: true })) : [];
+  return { width, height, gradient: entry.gradient, glow: { x: f.x, y: f.y, r: f.r * 2.8 }, elements: [...drawn, ...glyph] };
 }

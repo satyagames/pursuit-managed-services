@@ -14,7 +14,7 @@
       "assets": {
         "background": null
       },
-      "art": "bands"
+      "art": "bands-consumer"
     }
   },
   {
@@ -32,7 +32,7 @@
       "assets": {
         "background": null
       },
-      "art": "dunes"
+      "art": "dunes-consumer"
     }
   },
   {
@@ -51,7 +51,7 @@
       "assets": {
         "background": null
       },
-      "art": "arcs"
+      "art": "arcs-consumer"
     }
   },
   {
@@ -69,7 +69,7 @@
       "assets": {
         "background": null
       },
-      "art": "lattice"
+      "art": "lattice-eri"
     }
   },
   {
@@ -87,7 +87,7 @@
       "assets": {
         "background": null
       },
-      "art": "rings"
+      "art": "rings-eri"
     }
   },
   {
@@ -106,7 +106,7 @@
       "assets": {
         "background": null
       },
-      "art": "dunes"
+      "art": "dunes-eri"
     }
   },
   {
@@ -124,7 +124,7 @@
       "assets": {
         "background": null
       },
-      "art": "arcs"
+      "art": "arcs-fs"
     }
   },
   {
@@ -142,7 +142,7 @@
       "assets": {
         "background": null
       },
-      "art": "lattice"
+      "art": "lattice-fs"
     }
   },
   {
@@ -161,7 +161,7 @@
       "assets": {
         "background": null
       },
-      "art": "bands"
+      "art": "bands-fs"
     }
   },
   {
@@ -179,7 +179,7 @@
       "assets": {
         "background": null
       },
-      "art": "rings"
+      "art": "rings-gps"
     }
   },
   {
@@ -197,7 +197,7 @@
       "assets": {
         "background": null
       },
-      "art": "bands"
+      "art": "bands-gps"
     }
   },
   {
@@ -216,7 +216,7 @@
       "assets": {
         "background": null
       },
-      "art": "dots"
+      "art": "dots-gps"
     }
   },
   {
@@ -234,7 +234,7 @@
       "assets": {
         "background": null
       },
-      "art": "dots"
+      "art": "dots-lshc"
     }
   },
   {
@@ -252,7 +252,7 @@
       "assets": {
         "background": null
       },
-      "art": "arcs"
+      "art": "arcs-lshc"
     }
   },
   {
@@ -271,7 +271,7 @@
       "assets": {
         "background": null
       },
-      "art": "rings"
+      "art": "rings-lshc"
     }
   },
   {
@@ -289,7 +289,7 @@
       "assets": {
         "background": null
       },
-      "art": "dots"
+      "art": "dots-tmt"
     }
   },
   {
@@ -307,7 +307,7 @@
       "assets": {
         "background": null
       },
-      "art": "lattice"
+      "art": "lattice-tmt"
     }
   },
   {
@@ -326,7 +326,7 @@
       "assets": {
         "background": null
       },
-      "art": "arcs"
+      "art": "arcs-tmt"
     }
   },
   {

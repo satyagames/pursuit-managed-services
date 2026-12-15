@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { ART_KINDS, STARTERS, paintArt, starterTemplate, startersToInstall } from '../migration/src/lib/brand/template-starters.js';
+import { compositionOf } from '../migration/src/lib/brand/template-scenes.js';
 import { brandReport, draftFromTemplate, tonesOf } from '../migration/src/lib/brand/brand-studio.js';
 import { sectionsOf } from '../migration/src/lib/admin/templates-list.js';
 import { INDUSTRIES } from '../migration/src/lib/schema/industries.js';
@@ -136,8 +137,11 @@ describe('a starter\'s background, drawn in code', () => {
   it('Prompt 57: each sector look has a kind of its own, named for its sector, after the six generic kinds', () => {
     assert.deepEqual(ART_KINDS.slice(0, 6), ['bands', 'rings', 'lattice', 'dunes', 'arcs', 'dots']);
     assert.deepEqual(SECTOR.map((starter) => starter.art), INDUSTRIES.flatMap((industry) => SECTORS[industry].map((row) => row[3])));
-    assert.deepEqual(ART_KINDS.slice(6), SECTOR.map((starter) => starter.art));
-    assert.equal(new Set(ART_KINDS).size, 31);
+    // (Prompt 62: then the general looks' kinds, a generic kind and the industry, so each draws its industry's glyph; then the sector looks'.)
+    assert.deepEqual(ART_KINDS.slice(6, 24), GENERIC.map((starter) => starter.art));
+    for (const starter of GENERIC) assert.match(starter.art, /^(bands|rings|lattice|dunes|arcs|dots)-(consumer|eri|fs|gps|lshc|tmt)$/, starter.name);
+    assert.deepEqual(ART_KINDS.slice(24), SECTOR.map((starter) => starter.art));
+    assert.equal(new Set(ART_KINDS).size, 49);
   });
 
   it('fills the whole picture with the page\'s own three tones first, then the official gradient\'s glow and grain, then the drawing', () => {
@@ -172,6 +176,25 @@ describe('a starter\'s background, drawn in code', () => {
         for (const ink of [call.at(-3).slice(5), call.at(-2).slice(7)]) assert.ok(['', '#FFFFFF', '#000000', '#86BC25', starter.accent].includes(ink) || ink.startsWith('gradient'), `${starter.name}: ${ink}`);
       }
     }
+  });
+
+  // (Prompt 62, the owner: "add more industry-relevant vector elements to the backgrounds".)
+  it('every look carries a glyph of its industry (a general look) or its sector (a sector look), upper left, clear of the words, in one ink', () => {
+    const glyphs = (starter, width = 1536, height = 2048) => compositionOf(starter.art, width, height).elements.filter((each) => each.glyph);
+    const shapeOf = (starter) => JSON.stringify(glyphs(starter).map(({ type, points, x, y, r }) => [type, points?.length, Math.round(x ?? 0), Math.round(y ?? 0), Math.round(r ?? 0)]));
+    for (const starter of STARTERS) {
+      for (const [width, height] of [[1536, 2048], [640, 360], [780, 200]]) {
+        const marks = glyphs(starter, width, height);
+        assert.ok(marks.length >= 2, `${starter.name} at ${width}x${height}`);
+        assert.equal(new Set(marks.flatMap((each) => [each.fill, each.stroke]).filter(Boolean)).size, 1, `${starter.name}: one ink`);
+        for (const each of marks) for (let at = 0; at < (each.points?.length ?? 0); at += 2) assert.ok(each.points[at] < width * 0.3 && each.points[at + 1] < height * 0.5, `${starter.name}: ${each.points[at]},${each.points[at + 1]}`);
+      }
+    }
+    // The three general looks of an industry share its glyph; the industries' six differ, and so do the sectors'.
+    for (const industry of INDUSTRIES) assert.equal(new Set(GENERIC.filter((starter) => starter.industry === industry).map(shapeOf)).size, 1, industry);
+    assert.equal(new Set(INDUSTRIES.map((industry) => shapeOf(GENERIC.find((starter) => starter.industry === industry)))).size, 6);
+    assert.equal(new Set(SECTOR.map(shapeOf)).size, 25);
+    assert.equal(compositionOf('bands', 1536, 2048).elements.filter((each) => each.glyph).length, 0, 'a kind without its industry, as an older copy names it, has none');
   });
 
   it('an unknown kind draws the plain page and nothing else', () => {
@@ -254,7 +277,7 @@ describe('a starter as a template, and what Setup installs', () => {
   it('is an Active Starter option with its key, its look and the key of its drawing; no picture, logo, welcome picture or words', () => {
     assert.deepEqual(starterTemplate(STARTERS[1], 2), {
       id: 'tpl-consumer-fresh-green', name: 'Fresh Green', industry: 'Consumer', status: 'Active', order: 2, kind: 'Starter', starterKey: 'consumer-fresh-green', themeVersion: 1,
-      theme: { primary: '#046A38', accent: '#86EB22', assets: { background: null }, art: STARTERS[1].art },
+      theme: { primary: '#046A38', accent: '#86EB22', assets: { background: null }, art: 'dunes-consumer' },
     });
     assert.equal(starterTemplate(STARTERS[2], 3).theme.plate, 'dark');
     assert.equal(draftFromTemplate(starterTemplate(STARTERS[1], 2)).art, STARTERS[1].art);
