@@ -12,7 +12,7 @@
   import { notLiveText } from '../lib/admin/admin-today.js';
   import { NO_SESSIONS, sessionName } from '../lib/admin/today-sessions.js';
   import { goLiveLabel, sinceText } from '../lib/admin/today-view.js';
-  import { dayKind, fullDay, navDay, passedWords, scheduleLine, scheduledWords, shiftDay, startWords, timeRange, toLine, zoneShort, zoneWords } from '../lib/admin/today-day.js';
+  import { dayKind, fullDay, navDay, passedWords, scheduleLine, scheduledWords, sessionsWords, shiftDay, startWords, timeRange, toLine, zoneShort, zoneWords } from '../lib/admin/today-day.js';
   import { createToday, type Client, type Session, type TodayProps } from '../lib/admin/today-state.svelte.js';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import TodayControls from './TodayControls.svelte';
@@ -62,7 +62,7 @@
     <div class="today__when">
       <nav class="datenav" aria-label="Date">
         <button class="btn datenav__step" type="button" aria-label="Previous day" title="Previous day" onclick={() => t.showDay(shiftDay(t.day, -1))} disabled={!t.loaded}><Icon name="chevron-left" size={16} /></button>
-        <DatePicker bare class="btn datenav__day" testid="today-date" label={`Date: ${fullDay(t.day)}. Choose another date`} value={t.day} today={t.today} onchange={(value) => { if (value) t.showDay(value); }} disabled={!t.loaded}><Icon name="calendar" size={16} />{navDay(t.day)}</DatePicker>
+        <DatePicker bare class="btn datenav__day" testid="today-date" label={`Date: ${fullDay(t.day)}. Choose another date`} value={t.day} today={t.today} counts={t.dayCounts} countLabel={sessionsWords} onchange={(value) => { if (value) t.showDay(value); }} disabled={!t.loaded}><Icon name="calendar" size={16} />{navDay(t.day)}</DatePicker>
         <button class="btn datenav__step" type="button" aria-label="Next day" title="Next day" onclick={() => t.showDay(shiftDay(t.day, 1))} disabled={!t.loaded}><Icon name="chevron-right" size={16} /></button>
         <button class="btn" type="button" data-testid="today-today" onclick={() => t.showDay(t.today)} disabled={!t.loaded} aria-pressed={kind === 'today'}>Today</button>
       </nav>

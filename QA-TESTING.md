@@ -80,6 +80,9 @@
    Back and Next, Escape and Close; the boxes answer and nothing is written; Go live; an iPad; the editor's names whole). At the end of this file.
 42. Items **541 to 550** (Prompt 62: the starter looks to the Deloitte brand: Refresh on a copy of the site, the looks on an iPad and a projector,
    the chip, a client that used an old look, the TMT spelling, the names, the chip on a client's look, the legal lines). At the end of this file.
+43. Items **551 to 558** (Prompt 63: drag to rank on an iPad and with VoiceOver, Straight Talk's type on the real site, the calendar's counts for a
+   Super admin and a one-client role, Copy from existing client at laptop and projector widths, the Brand head's lines, the popover card). At the
+   end of this file. Item 555 first: it is a change on the site.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -303,7 +306,7 @@ switcher; `#sections` (the old Activities address) opens it. Walk the whole of "
 
 - [ ] Today: pick a client and date, Go live, the readiness rows, the status panel, the controls, End session / Reopen session.
 - [ ] Content: the client switcher (opens on the live client); each client's activities with the live switch, Preview, Rename (name and
-      description), Duplicate, Move up/down, Delete (asks, and counts recorded answers); Add activity; Copy from another client...;
+      description), Duplicate, Move up/down, Delete (asks, and counts recorded answers); Add activity; Copy from existing client (Prompt 63: in the header, beside the Session picker);
       the selected activity's questions: add/edit/delete a
       question and its options, **Layout** (list or picture tiles) and each option's picture address with its preview.
 - [ ] Clients: add/edit (slug, event title, subtitle, welcome line, results colours), archive/restore, delete, logo upload, Generate QR (image, link, Copy, Open, New code).
@@ -516,7 +519,7 @@ done once on the site.
    fill themselves in), add the subtitle and the welcome line, *Save*. A client with sessions has its slug locked.
 2. **Content**: pick the client in the switcher (it opens on whichever is live). Its activities are switched on, each with
    questions that have answers (and a correct answer where it is graded). Today's readiness list tells you if not. To start from
-   another client's work, *Copy from another client...*: choose the source, tick the activities, read the counts (and which the
+   another client's work, *Copy from existing client* (at the top right, beside the Session picker): choose the source, tick the activities, read the counts (and which the
    session already has, which will be updated), *Review & copy*, then *Copy*. New activities start switched off. A copy that cannot be finished is removed again, and
    *Run it again* copies only what is missing.
 3. **The client's look** (colours, logo, hero art, background): **Content → Brand** (or **Brand** on the client's row on Clients), see "Setting up a new client's look" below.
@@ -2307,7 +2310,7 @@ No test on a computer shows these: they need the real site, a real laptop, iPad,
      this template. **Expect** the review to show the client's own logo and words in the look, Back to keep the choice, Apply template to
      fill the draft, and nothing on the guests' iPads until Save brand.
 517. **Copy activities into a session.** *(Still to see.)* On a COPY of the site, on a client with an upcoming session chosen in the Session
-     picker: Copy from another client..., a source with several activities, Review & copy, Copy. **Expect** "Copying into the ... session",
+     picker: Copy from another client... (since Prompt 63 "Copy from existing client", in the header), a source with several activities, Review & copy, Copy. **Expect** "Copying into the ... session",
      the new activities last and switched off in that session only (the client template and other sessions unchanged), and SharePoint's
      own lists to show the new rows with the session's id.
 518. **An update.** *(Still to see.)* Copy the same source into the same session again after changing a question's words in the session.
@@ -2440,3 +2443,30 @@ only was run. Use a test copy of the site that installed the starter looks befor
 550. **The chip on a client's look.** *(Still to see.)* Clients > a client > Brand: **expect** "Mixed brand: ..." with an (i) for a client in its
      own colours or the standard blue, and "Matches the Deloitte brand" with a tick for one in a palette look (apply a starter template);
      change a colour by hand and **expect** the chip to follow at once and Save brand to work. A screen reader reads its words.
+
+### Prompt 63: the Dec 15 design, drag to rank, the calendar counts
+
+None of these has been seen on the real site, an iPad or a projector. The automated record is [docs/REFACTOR-63.md](docs/REFACTOR-63.md); Chromium
+only was run.
+
+551. **Drag on an iPad.** *(Still to see.)* A ranked question (Straight Talk once item 555 is done) on an iPad in both orientations, and on an
+     iPhone. **Expect** a finger on a row's handle to lift it and move it, the page not to scroll while the handle is held, the page to scroll
+     with a finger anywhere else, the numbers 1 to 5 to follow, and Submit to work once the order is set.
+552. **VoiceOver.** *(Still to see.)* The same with VoiceOver on. **Expect** each row's handle read as "Reorder ...", Move up and Move down read
+     with the option's name, each move said ("Moved Cost to position 2 of 5"), and a double tap on an option to rank it as before.
+553. **A keyboard on an iPad or a laptop.** *(Still to see.)* Tab to a handle, Space, the arrows, Space; then Space, an arrow, Escape. **Expect**
+     each step said, the row back in its place after Escape, and the focus on the handle all along.
+554. **Reduced motion.** *(Still to see.)* With Reduce Motion on (or the client's Animations off), move a row. **Expect** it to change place at
+     once, with no slide.
+555. **Straight Talk's type on the real site.** *(Still to do.)* The seed's Straight Talk is ranked voting; a site keeps its own. On each client
+     that uses it: Activities, Straight Talk, Edit question, Type **Ranked voting**, Save, before its next session (not during one with answers:
+     answers already given stay single choices). **Expect** the preview to show the ranked list with handles, and Results to count first choices.
+556. **The calendar's counts.** *(Still to see.)* Today's date field, as a Super admin and as a Producer on one client. **Expect** a small number at
+     the top right of each day with sessions (9+ past nine), only that client's for the Producer, the client filter to change the numbers, none
+     on a day without sessions, the selected day's badge white, and a screen reader to read "..., 3 sessions". No new request in the network panel.
+557. **Copy from existing client at laptop and projector widths.** *(Still to see.)* Clients > a client > Activities at 1024, 1280 and 1440 px
+     and on the projector (1920). **Expect** the button beside the Session picker, before Add activity, nothing overlapping, the header wrapping
+     cleanly, and the dialog "Copy activities from another client" with its mark and its X.
+558. **The Brand head's lines and the popover card.** *(Still to see.)* Brand customization: hover and tab to Reset, Copy brand and Use industry
+     template. **Expect** the line under them to say what each does, and a screen reader to read it once. The dashboard's i, a chart bar's tip,
+     a preset swatch and Live's Refresh: **expect** the same white card.

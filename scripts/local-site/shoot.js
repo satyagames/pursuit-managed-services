@@ -160,9 +160,12 @@ async function answer(page, { wrongFirst = false, text = 'Clear ownership on bot
   await all.first().waitFor();
   const labels = await all.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label') ?? ''));
   if (labels.some((label) => /not ranked|rank \d/.test(label))) {
-    const count = await all.count();
+    // (Prompt 63: each row also has a handle and Move up and Move down, and a tapped option moves up among the ranked, so the options are
+    // ranked by name: the first one not ranked yet, each time.)
+    const unranked = page.getByRole('button', { name: /, not ranked$/ });
+    const count = await unranked.count();
     for (let index = 0; index < count; index += 1) {
-      await all.nth(index).click();
+      await unranked.first().click();
       if (shots && index === 1) await shots('ranking-partly');
     }
     return 'ranking';

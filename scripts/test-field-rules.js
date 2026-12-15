@@ -273,3 +273,25 @@ describe('the admin page and Setup use the page\'s own fields', () => {
     for (const markup of ['<Select id="a" />', '<input type="text" />', 'a selection']) assert.ok(!NATIVE.test(markup), markup);
   });
 });
+
+// Prompt 63, Part C: the count badge on a calendar day and the day's spoken name with its count.
+describe('a day\'s count in the calendar (Prompt 63, Part C)', async () => {
+  const { countBadge, countedDayWords } = await import('../migration/src/lib/admin/field-dates.js');
+  it('no badge for none; the figure up to 9; 9+ above', () => {
+    assert.equal(countBadge(0), '');
+    assert.equal(countBadge(undefined), '');
+    assert.equal(countBadge(-1), '');
+    assert.equal(countBadge(1), '1');
+    assert.equal(countBadge(9), '9');
+    assert.equal(countBadge(10), '9+');
+    assert.equal(countBadge(42), '9+');
+  });
+  it('the cell is named by its day and, when it has one, its count in words (the badge itself is not read)', () => {
+    const label = (n) => `${n} ${n === 1 ? 'session' : 'sessions'}`;
+    assert.equal(countedDayWords('2026-12-09', 3, label), 'Wednesday, 9 December 2026, 3 sessions');
+    assert.equal(countedDayWords('2026-12-09', 1, label), 'Wednesday, 9 December 2026, 1 session');
+    assert.equal(countedDayWords('2026-12-09', 12, label), 'Wednesday, 9 December 2026, 12 sessions', 'the words say the true number, the badge 9+');
+    assert.equal(countedDayWords('2026-12-09', 0, label), cellWords('2026-12-09'));
+    assert.equal(countedDayWords('2026-12-09', 2), cellWords('2026-12-09'), 'no words without a countLabel');
+  });
+});

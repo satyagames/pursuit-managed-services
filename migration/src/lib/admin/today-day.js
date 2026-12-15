@@ -5,6 +5,7 @@
 // (lib/admin/today-sessions.js): Today chooses among sessions that exist, and `mayRun` is the page's can(access, 'events.run', target).
 // Plain JS, no DOM (scripts/test-today-day.js). Reads nothing and writes nothing.
 import { sessionStatus, timeWords } from './today-sessions.js';
+import { monthOf, validDay } from './field-dates.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -92,10 +93,9 @@ const byTime = (a, b) => `${a.startTime || '99:99'}|${String(a.sequence ?? 0).pa
  *   mayRun: (target: object) => boolean, archived?: (clientId: string) => boolean }} input
  */
 export function daySchedule({ sessions, nameOf, day, today, liveId, clientId, mayRun, archived = () => false }) {
+  const shown = onSchedule({ clientId, liveId, mayRun, archived });
   const items = sessions
-    .filter((session) => session.date === day && (!clientId || session.clientId === clientId)
-      && (!archived(session.clientId) || session.id === liveId)
-      && mayRun({ clientId: session.clientId, sessionId: session.id, date: session.date }))
+    .filter((session) => session.date === day && shown(session))
     .sort(byTime)
     .map((session) => {
       const status = sessionStatus(session, liveId);
@@ -111,6 +111,38 @@ export function daySchedule({ sessions, nameOf, day, today, liveId, clientId, ma
   ].filter((group) => group.items.length > 0);
   return { groups, previous: day === today ? of('ended') : [], counts };
 }
+
+/**
+ * Whether the Day schedule shows a session (on its day): the client filter's, the person may run it (Prompt 47's `mayRun`), and an archived
+ * client's only while it is live. The calendar's counts use the same rule, so the two never disagree.
+ * @param {{ clientId?: string, liveId?: string | null, mayRun: (target: object) => boolean, archived?: (clientId: string) => boolean }} scope
+ */
+const onSchedule = ({ clientId = '', liveId = null, mayRun, archived = () => false }) => (session) => (!clientId || session.clientId === clientId)
+  && (!archived(session.clientId) || session.id === liveId)
+  && mayRun({ clientId: session.clientId, sessionId: session.id, date: session.date });
+
+/**
+ * Prompt 63, Part C: how many sessions each day holds, as the Day schedule would list them (`onSchedule`), for the date picker's badges. Keyed
+ * by the session's own yyyy-mm-dd (a day is a day: no time zone moves it); a day with none is absent, never 0; with `month` (yyyy-mm) only that
+ * month's days. A date that is not a real day is not counted.
+ * @param {{ date?: string, clientId: string, id: string }[]} sessions
+ * @param {{ month?: string, clientId?: string, liveId?: string | null, mayRun: (target: object) => boolean, archived?: (clientId: string) => boolean }} scope
+ * @returns {Record<string, number>}
+ */
+export function countSessionsByDate(sessions, scope) {
+  const shown = onSchedule(scope);
+  /** @type {Record<string, number>} */
+  const counts = {};
+  for (const session of sessions) {
+    const day = session.date ?? '';
+    if (!validDay(day) || (scope.month && monthOf(day) !== scope.month) || !shown(session)) continue;
+    counts[day] = (counts[day] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** A day's count in the date picker, in words: "1 session", "3 sessions". @param {number} count */
+export const sessionsWords = (count) => `${count} ${count === 1 ? 'session' : 'sessions'}`;
 
 /** The schedule card's line. @param {string} kind dayKind() @param {{ total: number, upcoming: number, ended: number }} counts */
 export function scheduleLine(kind, counts) {

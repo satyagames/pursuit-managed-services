@@ -5,16 +5,19 @@
 
 <script lang="ts">
   import { tick } from 'svelte';
-  import { metricWords } from '../lib/results/metric-words.js';
+  import { metricWords, popoverRows } from '../lib/results/metric-words.js';
   import { placeTip } from '../lib/results/tip-place.js';
+  import InfoPopover from './ui/InfoPopover.svelte';
 
   // The i button beside every figure of the Leadership dashboard (Prompt 21, Phase 5; boards 9 and 12): hover or focus shows what the figure is, its
   // formula, what it means and an example, in the words of lib/results/metric-words.js; Escape hides them; the button names the figure for a screen reader,
   // and the words are its description. Pressing it keeps them open (a touch screen has no hover). Since Prompt 26 the bubble is in the layer fixed to the window that the
   // chart tooltips use, placed by lib/results/tip-place.js: no card or scrolling box can cut it, and it never covers its own button. It closes on a scroll, a resize and a tap
-  // elsewhere, and only one is open at a time.
+  // elsewhere, and only one is open at a time. Since Prompt 63 (design page 62) its card is the shared one (ui/InfoPopover.svelte): the figure's
+  // name, what it is, what it shows, and its example on the green row.
   let { id }: { id: string } = $props();
   const words = $derived(metricWords(id));
+  const rows = $derived(words ? popoverRows(words) : null);
   // (Prompt 22: one figure's i is on a tile and beside every client and session, so each words' id is its own: an id is never on the page twice.)
   const uid = $props.id();
   const tipId = $derived(`metric-tip-${id}-${uid}`);
@@ -60,12 +63,8 @@
     <button class="metric-info__button" bind:this={button} type="button" aria-label="About {words.label}" aria-describedby={tipId} aria-expanded={open}
       onmouseenter={() => { shown = true; }} onmouseleave={() => { shown = false; }} onfocus={() => { focusedAt = performance.now(); shown = true; }} onblur={() => { shown = false; pinned = false; }}
       onclick={() => { pinned = !pinned; }} onkeydown={(event) => { if (event.key === 'Escape') close(); }}>i</button>
-    <span class="metric-info__tip" bind:this={tip} id={tipId} role="tooltip" data-open={open} style={at ? `left: ${at.left}px; top: ${at.top}px;` : 'visibility: hidden; left: 0; top: 0;'}>
-      <strong>{words.label}</strong>
-      <span>{words.formula}</span>
-      <span>{words.meaning}</span>
-      <span class="metric-info__example">For example: {words.example}</span>
-    </span>
+    <InfoPopover bind:ref={tip} class="metric-info__tip" id={tipId} {open} title={rows?.title} lines={rows?.lines} example={rows?.example}
+      style={at ? `left: ${at.left}px; top: ${at.top}px;` : 'visibility: hidden; left: 0; top: 0;'} />
   </span>
 {/if}
 
@@ -97,31 +96,5 @@
     border: 2px solid currentColor;
     border-radius: 50%;
     pointer-events: none;
-  }
-
-  .metric-info__tip {
-    position: fixed;
-    z-index: 50;
-    display: none;
-    width: min(22rem, calc(100vw - 16px));
-    padding: 0.75rem;
-    border: 1px solid var(--ink);
-    border-radius: 6px;
-    background: var(--adm-surface);
-    color: var(--ink);
-    font-size: 1rem;
-    font-weight: 400;
-    font-style: normal;
-    line-height: 1.4;
-    box-shadow: var(--adm-shadow-pop);
-  }
-
-  .metric-info__tip[data-open='true'] {
-    display: grid;
-    gap: 0.35rem;
-  }
-
-  .metric-info__example {
-    color: var(--adm-muted);
   }
 </style>

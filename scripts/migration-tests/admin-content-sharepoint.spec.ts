@@ -170,7 +170,7 @@ test('copying two activities on SharePoint: every record once, the activity last
   await quiet(page);
 
   fake.reset();
-  await page.getByRole('button', { name: 'Copy from another client...' }).click();
+  await page.getByRole('button', { name: 'Copy from existing client' }).click();
   await expect(copyOf(page).getByRole('checkbox', { name: /^Kroger's History/ })).toBeVisible();
   await quiet(page);
   const opening = fake.requests.map(shape);
@@ -209,7 +209,7 @@ test('a failed write in a copy on SharePoint leaves nothing of that activity, an
   await openOn(page, fake);
   await page.evaluate(() => { window.location.hash = '#clients/dominos/activities'; });
   await expect(titles(page).first()).toHaveText("Domino's History");
-  await page.getByRole('button', { name: 'Copy from another client...' }).click();
+  await page.getByRole('button', { name: 'Copy from existing client' }).click();
   await reviewOnly(page, /^Kroger's History/, /^Guess the Brand/);
   let options = 0;
   fake.failNext({ status: 503, times: 1, when: (entry) => entry.method === 'POST' && entry.list === 'options' && (options += 1) === 8 });
@@ -316,7 +316,7 @@ test('smoke: Content, a new activity, the copy dialog, and Guests with its print
   await dialogOf(page).getByRole('button', { name: 'Add activity', exact: true }).click();
   await expect(titles(page).last()).toHaveText('Menu Deep Dive');
   expect(fake.item('sections', fake.lists.get('sections')!.find((row) => row.Title === 'Menu Deep Dive')!.AppId)).toMatchObject({ ClientId: 'c-dominos', Enabled: false, SortOrder: 3 });
-  await page.getByRole('button', { name: 'Copy from another client...' }).click();
+  await page.getByRole('button', { name: 'Copy from existing client' }).click();
   await reviewOnly(page, /^Guess the Brand/);
   await copyOf(page).getByRole('button', { name: 'Copy 1 activity' }).click();
   await expect(copyOf(page).getByTestId('copy-result')).toContainText('Added 1 activity', { timeout: 30_000 });

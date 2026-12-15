@@ -83,9 +83,9 @@
     if (full) wide = true;
   });
 
-  /** Escape closes what is open inside the guest's screen first, as it does on an iPad, and the preview at the next Escape. */
+  /** Escape closes what is open inside the guest's screen first (or puts back a ranked row the keys picked up, Prompt 63), as it does on an iPad, and the preview at the next Escape. */
   function onKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape') closingInside = !!frame?.shadowRoot?.querySelector('[aria-expanded="true"]');
+    if (event.key === 'Escape') closingInside = !!frame?.shadowRoot?.querySelector('[aria-expanded="true"], [data-lifted="true"]');
   }
   function onCancel(event: Event) {
     if (closingInside) event.preventDefault();

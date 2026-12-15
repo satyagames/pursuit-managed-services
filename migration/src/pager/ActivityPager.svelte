@@ -296,6 +296,13 @@
     pick();
   }
 
+  /** (Prompt 63) A move on a ranked question: the whole list, top choice first, is the ranking. */
+  function order(next: string[]) {
+    if (preview || demo || saving || !question) return;
+    drafts[question.id] = next;
+    pick();
+  }
+
   const clearRanking = () => { if (question) drafts[question.id] = []; };
   const typeText = (value: string) => { if (question) drafts[question.id] = value; };
 
@@ -452,6 +459,7 @@
               onchoose={choose}
               ontoggle={toggle}
               onrank={rank}
+              onorder={order}
               onclearrank={clearRanking}
               ontext={typeText}
               onmatrix={setMatrix}

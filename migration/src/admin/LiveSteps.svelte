@@ -6,6 +6,7 @@
   // every press is LiveDisplay's.
   import type { ComponentProps } from 'svelte';
   import Icon from './Icon.svelte';
+  import InfoPopover from './ui/InfoPopover.svelte';
   import LiveCheckCard from './LiveCheckCard.svelte';
   import LookChoice, { type Look } from './LookChoice.svelte';
 
@@ -45,7 +46,7 @@
       <h3 class="step__title"><span class="step__mark" aria-hidden="true">{#if ready}<Icon name="check" size={18} />{:else}1{/if}</span><span class="sr-only">Step 1{ready ? ', done' : ''}:</span>Check the room is ready{#if step === 1}<span class="step__now">Do this now</span>{/if}</h3>
       <p class="step__summary live__meta" aria-live="off" data-testid="live-meta">{meta}</p>
       {#if check}<LiveCheckCard {check} />{/if}
-      <div class="step__actions"><button class="btn live-action" type="button" onclick={onRefresh} title="Read the questions and answers again now"><Icon name="refresh" />Refresh</button></div>
+      <div class="step__actions"><span class="info-pop-host"><button class="btn live-action" type="button" onclick={onRefresh} aria-describedby="live-refresh-tip"><Icon name="refresh" />Refresh</button><InfoPopover layer="anchor" id="live-refresh-tip" lines={['Read the questions and answers again now']} /></span></div>
     </li>
     <li class="step" aria-current={step === 2 ? 'step' : undefined}>
       <h3 class="step__title"><span class="step__mark" aria-hidden="true">2</span><span class="sr-only">Step 2:</span>Show the wall{#if step === 2}<span class="step__now">Do this now</span>{/if}</h3>

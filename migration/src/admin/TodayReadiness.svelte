@@ -5,6 +5,7 @@
   // checks in one strip, each a tick and its title (its words as the tooltip). Each level has its own word and icon as well as its wash, never
   // colour alone. The checks are lib/admin/admin-today.js's evaluateReadiness; what a panel's button does is AdminToday's.
   import Icon, { type IconName } from './Icon.svelte';
+  import InfoPopover from './ui/InfoPopover.svelte';
 
   type Row = { id: string; level: string; title: string; detail: string; fix?: string; go?: { href?: string; label?: string; tab?: string; action?: string } };
 
@@ -39,7 +40,9 @@
   <h4 class="sr-only">Passed checks</h4>
   <ul class="passed" data-testid="passed-checks">
     {#each ready as row (row.id)}
-      <li class="passed__row" data-level="pass" data-check={row.id} title={row.detail}><Icon name="check" size={16} /><span>{row.title}</span></li>
+      <!-- (Prompt 63, A6: the check's detail is the shared card on hover and on focus, where the browser's title tip was.) -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <li class="passed__row info-pop-host" data-level="pass" data-check={row.id} tabindex="0" aria-describedby="passed-tip-{row.id}"><Icon name="check" size={16} /><span>{row.title}</span><InfoPopover layer="anchor" id="passed-tip-{row.id}" title={row.title} lines={[row.detail]} /></li>
     {/each}
   </ul>
 {/if}

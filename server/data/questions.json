@@ -2,7 +2,7 @@
   {
     "id": "q-straight-talk-objective",
     "sectionId": "sec-straight-talk",
-    "type": "single-select",
+    "type": "ranked-voting",
     "prompt": "Vote on your top business objective for transition",
     "optionIds": [
       "o-obj-cost",

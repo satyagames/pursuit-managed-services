@@ -13,7 +13,7 @@ export const HIDE_NAMES_BY_DEFAULT = false;
 /** @type {Readonly<Record<string, Readonly<MetricWords>>>} */
 export const METRICS = Object.freeze(Object.fromEntries([
   { id: 'sessions', label: 'Sessions', formula: 'The sessions in view that have a summary.', meaning: 'How many sessions these figures come from.', example: '9 sessions across 4 clients in FY27 Q2.' },
-  { id: 'guests', label: 'Guests', formula: 'Everyone who opened a session, added up over the sessions.', meaning: 'How many people took part.', example: '212 guests.' },
+  { id: 'guests', label: 'Guests', formula: 'Everyone who opened a session, added up across all sessions.', meaning: 'Shows how many people took part.', example: '212 guests.' },
   { id: 'completion', label: 'Completion', formula: 'Guests who answered every question of every activity / all guests x 100.', meaning: 'How many people finished what they were asked.', example: '170 of 212 guests finished: 80%.' },
   { id: 'confidence-index', label: 'Confidence index', formula: 'Mean confidence after the session / the same for the baseline x 100.', meaning: '100 is the baseline; above 100 is more confident than the baseline, below is less.', example: 'A mean of 3.6 against an all-client 3.3 is 109.' },
   { id: 'confidence-shift', label: 'Confidence shift', formula: '(mean After - mean Before) / the top of the scale x 100, over guests who answered both.', meaning: 'How far confidence moved during the session, as a share of the scale. It is not compared with the baseline: it is the change on the scale itself, whatever "Compare with" says.', example: 'From 2.0 to 3.0 on a 5-point scale is +20%.' },
@@ -39,3 +39,10 @@ export const METRICS = Object.freeze(Object.fromEntries([
 
 /** The words of one figure, or null. @param {string} id */
 export const metricWords = (id) => METRICS[id] ?? null;
+
+/**
+ * Prompt 63, A6 (the 15 Dec design, page 62): one figure's words on the info card: its name as the title, what it is (the formula) and what it
+ * shows (the meaning) as the two lines, and its example as the EXAMPLE row's value, without the full stop a sentence ends with.
+ * @param {Readonly<MetricWords>} words
+ */
+export const popoverRows = (words) => ({ title: words.label, lines: [words.formula, words.meaning], example: words.example.replace(/\.$/, '') });

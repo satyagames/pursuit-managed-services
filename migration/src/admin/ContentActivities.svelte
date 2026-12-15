@@ -374,6 +374,8 @@
       <label class="acts__label" for="acts-session">Session</label>
       <Select id="acts-session" size={36} wide={false} value={sessionId} options={choices} onchange={(value) => choose(value)} disabled={busy} testid="activities-session" />
     </div>
+    <!-- (Prompt 63, A1; the 15 Dec design, pages 22, 23 and 28: Copy is in the header beside the session, no longer in the bar under the cards.) -->
+    <button class="btn" type="button" onclick={() => { copyOpen = true; }} disabled={archived || busy} title={archived ? 'Restore this client on Clients to add activities' : undefined} data-testid="copy-from-client">Copy from existing client</button>
     {#if owned.length > 0}
       <button class="btn btn--primary btn--with-icon" type="button" onclick={() => { form = { mode: 'add' }; }} disabled={archived || busy} title={archived ? 'Restore this client on Clients to add activities' : undefined}><Icon name="plus" />Add activity</button>
     {/if}
@@ -478,7 +480,6 @@
   <p class="content-look" data-testid="content-look">Participant look: {look} <button class="btn btn--with-icon content-look__edit" type="button" onclick={onEditBrand}>Open brand<Icon name="arrow-right" size={16} /></button></p>
   <div class="acts__foot-tools">
     {#if inSession}<button class="btn" type="button" onclick={() => { saving = 'ask'; }} disabled={busy || owned.length === 0} data-testid="save-template">Save to client template</button>{/if}
-    <button class="btn" type="button" onclick={() => { copyOpen = true; }} disabled={archived || busy} title={archived ? 'Restore this client on Clients to add activities' : undefined} data-testid="copy-from-client">Copy from another client...</button>
   </div>
 </div>
 

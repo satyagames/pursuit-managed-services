@@ -84,6 +84,16 @@ export const footNote = ({ custom }) => (custom
   ? `Standard blue is ${DEFAULT_PRIMARY}. Resetting changes colors and the logo plate, not images.`
   : 'Copy an existing brand instead of uploading assets one at a time.');
 
+/**
+ * Prompt 63, A3 (the 15 Dec design, pages 34 to 37): what each of the three buttons does, in the line under them while it is hovered or focused.
+ * Reset's and Copy's are the design's; the template's is written in the same voice (the owner may change it).
+ */
+export const HEAD_HELP = Object.freeze({
+  reset: footNote({ custom: true }),
+  copy: 'Copy saved branding from another client.',
+  use: 'Start from an industry look; you can still edit every color.',
+});
+
 /** A preset's name, else the colour itself. @param {string} hex */
 export const colourName = (hex) => PRESETS.find((preset) => preset.hex === hex.toUpperCase())?.name ?? hex;
 

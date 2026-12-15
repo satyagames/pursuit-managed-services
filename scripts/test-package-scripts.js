@@ -133,6 +133,8 @@ const ADDED_58 = ['scripts/test-field-rules.js', 'scripts/test-copy-into.js'];
 const ADDED_59 = ['scripts/test-chart-geometry.js'];
 // Prompt 62: the Deloitte brand rules.
 const ADDED_62 = ['scripts/test-deloitte-brand-rules.js'];
+// Prompt 63: the Dec 15 admin changes, the one popover card, drag to rank.
+const ADDED_63 = ['scripts/test-dec15-admin.js', 'scripts/test-info-popover.js', 'scripts/test-drag-rank.js'];
 
 describe('the test manifest (scripts/tests.manifest.json)', async () => {
   const { allFiles, filesFor, readManifest } = await import('./run-tests.js');
@@ -159,8 +161,8 @@ describe('the test manifest (scripts/tests.manifest.json)', async () => {
     assert.deepEqual(named.filter((file) => !existsSync(path.join(ROOT, file))), []);
   });
 
-  it('runs, as npm test, exactly what the hand-written list ran, and the tests Prompt 44 (and 46, 47, 48, 49, 50, 51, 52, 54, 56, 58, 59, 62) added', () => {
-    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44, ...ADDED_46, ...ADDED_47, ...ADDED_48, ...ADDED_49, ...ADDED_50, ...ADDED_51, ...ADDED_52, ...ADDED_52_3, ...ADDED_54, ...ADDED_56, ...ADDED_58, ...ADDED_59, ...ADDED_62].sort());
+  it('runs, as npm test, exactly what the hand-written list ran, and the tests Prompt 44 (and 46, 47, 48, 49, 50, 51, 52, 54, 56, 58, 59, 62, 63) added', () => {
+    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44, ...ADDED_46, ...ADDED_47, ...ADDED_48, ...ADDED_49, ...ADDED_50, ...ADDED_51, ...ADDED_52, ...ADDED_52_3, ...ADDED_54, ...ADDED_56, ...ADDED_58, ...ADDED_59, ...ADDED_62, ...ADDED_63].sort());
   });
 
   it('gives every per-area npm script its suite, made of files the manifest knows, and package.json runs them all through scripts/run-tests.js', () => {

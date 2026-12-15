@@ -17,7 +17,7 @@
   import { participantPageUrl, qrImage } from '../lib/admin/admin-links.js';
   import { mayLeave, revealer, setLeaveGuard } from '../lib/admin/unsaved.js';
   import {
-    barWords, displayUrl as display, footNote, hasAssets, lookOf, pageGradient, previewAddress, savedMessage, slotStatus,
+    HEAD_HELP, barWords, displayUrl as display, footNote, hasAssets, lookOf, pageGradient, previewAddress, savedMessage, slotStatus,
   } from '../lib/admin/brand-studio-view.js';
   import { INDUSTRIES, MAX_TEMPLATE_NAME, templateProblems } from '../lib/admin/templates-list.js';
   import { saveTemplate } from '../lib/admin/templates-ops.js';
@@ -248,6 +248,12 @@
     onToast('Back to the saved look', 'info');
   }
 
+  /** Which of the head's three buttons is hovered or focused: its line shows under them (Prompt 63, A3). */
+  let help = $state<'' | keyof typeof HEAD_HELP>('');
+  const helpOn = (which: keyof typeof HEAD_HELP) => ({
+    onmouseenter: () => { help = which; }, onmouseleave: () => { help = ''; }, onfocus: () => { help = which; }, onblur: () => { help = ''; },
+  });
+
   /** The Reset button is off once the look is standard, so its focus moves to Copy brand beside it. */
   let copyButton: HTMLButtonElement | undefined = $state();
   async function resetToStandard() {
@@ -428,11 +434,15 @@
     {#if !template}
     <div class="brand__head-actions" role="group" aria-label="Colours" data-testid="brand-head-actions">
       <div class="brand__buttons">
-        {#if !applyOnly}<button class="btn" type="button" onclick={resetToStandard} disabled={busy || !custom} aria-describedby="brand-head-line">Reset to standard blue</button>{/if}
-        <button class="btn" type="button" bind:this={copyButton} onclick={() => { copying = true; }} disabled={busy}>Copy brand from another client</button>
-        {#if mayUse}<button class="btn" type="button" bind:this={useButton} onclick={() => { using = true; }} disabled={busy} data-testid="use-template-button">{useButtonLabel(draft.source)}</button>{/if}
+        {#if !applyOnly}<button class="btn" type="button" onclick={resetToStandard} disabled={busy || !custom} {...helpOn('reset')} aria-describedby="brand-head-line">Reset to standard blue</button>{/if}
+        <button class="btn" type="button" bind:this={copyButton} onclick={() => { copying = true; }} disabled={busy} {...helpOn('copy')} aria-describedby="brand-help-copy">Copy brand from another client</button>
+        {#if mayUse}<button class="btn" type="button" bind:this={useButton} onclick={() => { using = true; }} disabled={busy} {...helpOn('use')} aria-describedby="brand-help-use" data-testid="use-template-button">{useButtonLabel(draft.source)}</button>{/if}
       </div>
-      <p id="brand-head-line" class="muted small" data-testid="brand-head-line">{footNote({ custom })}</p>
+      <!-- (Prompt 63, A3, pages 34 to 37: the line says what the hovered or focused button does. Each button is described by its own line; the
+           resting line below is the polite live region, and a hover or a focus never changes it, so nothing is read twice.) -->
+      <p id="brand-head-line" class="muted small" class:sr-only={Boolean(help)} aria-live="polite" data-testid="brand-head-line">{footNote({ custom })}</p>
+      {#if help}<p class="muted small brand__help" aria-hidden="true">{HEAD_HELP[help]}</p>{/if}
+      <span id="brand-help-copy" class="sr-only">{HEAD_HELP.copy}</span><span id="brand-help-use" class="sr-only">{HEAD_HELP.use}</span>
       {#if started}<p class="small brand__started" data-testid="started-from">{started}</p>{/if}
     </div>
     {/if}

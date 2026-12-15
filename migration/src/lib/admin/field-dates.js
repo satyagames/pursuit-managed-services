@@ -76,3 +76,12 @@ export const inRange = (iso, min = '', max = '') => (!min || iso >= min) && (!ma
 
 /** The day itself, or the nearer limit when it is outside them. @param {string} iso @param {string} [min] @param {string} [max] */
 export const clampDay = (iso, min = '', max = '') => (min && iso < min ? min : max && iso > max ? max : iso);
+
+/** Prompt 63, Part C: a day's count badge in the calendar: nothing for none, the figure to 9, then "9+". @param {number | undefined} count */
+export const countBadge = (count) => (!count || count < 1 ? '' : count > 9 ? '9+' : String(count));
+
+/**
+ * A calendar day's name with its count in words ("Wednesday, 9 December 2026, 3 sessions"), the badge itself being hidden from a screen reader.
+ * @param {string} iso @param {number | undefined} count @param {((count: number) => string) | undefined} countLabel
+ */
+export const countedDayWords = (iso, count, countLabel) => (count && count > 0 && countLabel ? `${cellWords(iso)}, ${countLabel(count)}` : cellWords(iso));

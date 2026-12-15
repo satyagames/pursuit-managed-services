@@ -212,7 +212,7 @@ test.describe('admin', () => {
       await chooseTab(page, 'Content');
       await expect(page.locator('#workspace-heading')).toBeVisible(); // (Prompt 45: Activities inside the client)
       findings.push(...await check(page, `admin ${at}: Content`));
-      for (const [button, label] of [[/Add activity/, 'the Add activity form'], [/Copy from another client/, 'the Copy dialog']] as const) {
+      for (const [button, label] of [[/Add activity/, 'the Add activity form'], [/Copy from existing client/, 'the Copy dialog']] as const) {
         const control = page.getByRole('button', { name: button }).first();
         if (await control.isVisible().catch(() => false)) {
           await control.click();

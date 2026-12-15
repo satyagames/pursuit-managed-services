@@ -8,6 +8,7 @@
   import { PRESETS, parseColour, type Draft, type brandReport } from '../lib/brand/brand-studio.js';
   import { colourInvalid, contrastResult } from '../lib/admin/brand-studio-view.js';
   import Icon from './Icon.svelte';
+  import InfoPopover from './ui/InfoPopover.svelte';
 
   let {
     draft, primaryTyped, accentTyped, report, gradient, custom = true,
@@ -45,7 +46,7 @@
   </span>
   <div class="brand__presets" role="group" aria-label="Preset colours">
     {#each PRESETS as preset (preset.hex)}
-      <button class="brand__preset" type="button" style:background={preset.hex} aria-label="{preset.name} {preset.hex}" title="{preset.name} {preset.hex}" aria-pressed={draft.primary.toUpperCase() === preset.hex} onclick={() => onSetPrimary(preset.hex)}></button>
+      <span class="info-pop-host"><button class="brand__preset" type="button" style:background={preset.hex} aria-label="{preset.name} {preset.hex}" aria-pressed={draft.primary.toUpperCase() === preset.hex} onclick={() => onSetPrimary(preset.hex)}></button><InfoPopover layer="anchor" aria-hidden="true" title={preset.name} lines={[preset.hex]} /></span>
     {/each}
   </div>
 </div>

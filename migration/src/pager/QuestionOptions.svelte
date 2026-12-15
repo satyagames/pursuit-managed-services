@@ -5,12 +5,13 @@
   import { motion } from '../lib/motion/motion.js';
   import { MATRIX_TYPE } from '../lib/participant/aop-answer.js';
   import MatrixRating from './MatrixRating.svelte';
+  import RankList from './RankList.svelte';
   import {
     MAX_TEXT_LENGTH, gradedOptionState, isGraded, letterFor, showsLetters, usesTiles,
     type Answer, type GradedState, type Question,
   } from '../lib/participant/pager-logic.js';
 
-  let { question, labelledby, graded, draft, preview = false, showKey = false, onchoose, ontoggle, onrank, onclearrank, ontext, onmatrix = () => {} }: {
+  let { question, labelledby, graded, draft, preview = false, showKey = false, onchoose, ontoggle, onrank, onorder = () => {}, onclearrank, ontext, onmatrix = () => {} }: {
     question: Question;
     /** Id of the heading that names the group. */
     labelledby: string;
@@ -28,6 +29,8 @@
     onchoose: (optionId: string) => void;
     ontoggle: (optionId: string) => void;
     onrank: (optionId: string) => void;
+    /** A ranked question's whole list after a move, top choice first (Prompt 63, pager/RankList.svelte). */
+    onorder?: (order: string[]) => void;
     onclearrank: () => void;
     ontext: (value: string) => void;
     /** An Art of the Possible question's ratings changed (Prompt 23). */
@@ -42,7 +45,7 @@
   function stateOf(optionId: string): AnswerState {
     if (preview) return showKey && question.options.find((option) => option.id === optionId)?.correct === true ? 'correct' : 'default';
     if (isGradedQuestion) return gradedOptionState(question, graded, optionId);
-    if (question.type === 'multi-select' || question.type === 'ranked-voting') return list.includes(optionId) ? 'selected' : 'default';
+    if (question.type === 'multi-select') return list.includes(optionId) ? 'selected' : 'default';
     return draft === optionId ? 'selected' : 'default';
   }
 
@@ -53,11 +56,9 @@
   function tap(optionId: string) {
     if (preview) return;
     if (question.type === 'multi-select') ontoggle(optionId);
-    else if (question.type === 'ranked-voting') onrank(optionId);
     else onchoose(optionId);
   }
 
-  const rankOf = (optionId: string) => list.indexOf(optionId) + 1;
   const typed = $derived(typeof draft === 'string' ? draft.length : 0);
   const uid = $props.id();
   /** Each answer's part in the screen's motion: what kind of question, and its place among the answers (lib/motion/motion-plan.js decides the rest). */
@@ -85,10 +86,15 @@
       {typed} of {MAX_TEXT_LENGTH} characters{typed >= MAX_TEXT_LENGTH ? '. That is the most an answer can hold.' : ''}
     </p>
   {/if}
+{:else if question.type === 'ranked-voting'}
+  <!-- (Prompt 63) One ordered list: drag a row by its handle, move it with its buttons or the keys, or tap the options in order. A preview keeps its own order. -->
+  {#if !preview}<p class="pms-hint">Tap your choices in order, or drag them: the top one is your first choice.</p>{/if}
+  <RankList {question} {labelledby} ranked={list} {preview} {onrank} {onorder} />
+  {#if !preview && list.length > 0}
+    <div class="pms-clear"><PillButton variant="secondary" size="md" onclick={onclearrank}>Clear ranking</PillButton></div>
+  {/if}
 {:else}
-  {#if question.type === 'ranked-voting' && !preview}
-    <p class="pms-hint">Tap your choices in order: the first you tap is your top choice.</p>
-  {:else if question.type === 'multi-select' && !preview}
+  {#if question.type === 'multi-select' && !preview}
     <p class="pms-hint">Choose all that apply.</p>
   {/if}
   <div class="pms-options" class:pms-grid={tiles} role="group" aria-labelledby={labelledby} inert={preview} use:arrowKeys>
@@ -101,16 +107,6 @@
           state={stateOf(option.id)}
           announce={false}
           aria-disabled={locked ? 'true' : undefined}
-          motion={moveOf(index)}
-          onclick={() => tap(option.id)}
-        />
-      {:else if question.type === 'ranked-voting'}
-        <OptionPill
-          label={option.label}
-          letter={rankOf(option.id) ? String(rankOf(option.id)) : '–'}
-          state={stateOf(option.id)}
-          announce={false}
-          aria-label={rankOf(option.id) ? `${option.label}, rank ${rankOf(option.id)}` : `${option.label}, not ranked`}
           motion={moveOf(index)}
           onclick={() => tap(option.id)}
         />
@@ -127,9 +123,6 @@
       {/if}
     {/each}
   </div>
-  {#if question.type === 'ranked-voting' && !preview && list.length > 0}
-    <div class="pms-clear"><PillButton variant="secondary" size="md" onclick={onclearrank}>Clear ranking</PillButton></div>
-  {/if}
 {/if}
 
 <style>

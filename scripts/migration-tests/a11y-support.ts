@@ -144,7 +144,8 @@ export function describeFindings(findings: Finding[]) {
 
 // ---- The participant walker -----------------------------------------------------------------------------------------------------------
 
-export const choices = (page: Page) => page.locator('.pms-options button');
+// (Prompt 63: a ranked list's rows carry a handle and Move up and Move down besides the option itself; those are the rows' tools, not answers.)
+export const choices = (page: Page) => page.locator('.pms-options button:not([class*="pms-rank__"])');
 export const nextButton = (page: Page) => page.getByRole('button', { name: 'Next', exact: true });
 export const submitButton = (page: Page) => page.getByRole('button', { name: 'Submit', exact: true });
 export const retryButton = (page: Page) => page.getByRole('button', { name: 'Retry', exact: true });
@@ -233,11 +234,13 @@ export async function walkParticipant(page: Page, { pack, clientId }: { pack: Pa
       await choices(page).nth(1).click();
       await stop('confidence, one picked');
     } else if (question.type === 'ranked-voting') {
+      // (Prompt 63: a tapped option moves up among the ranked ones, so the walk picks the unranked by name: the second, then the first, then the last.)
+      const unranked = page.getByRole('button', { name: /, not ranked$/ });
       await stop('ranking, unranked');
-      await choices(page).nth(1).click();
-      await choices(page).nth(0).click();
+      await unranked.nth(1).click();
+      await unranked.nth(0).click();
       await stop('ranking, two of three ranked');
-      await choices(page).nth(2).click();
+      await unranked.nth(0).click();
     } else {
       await stop('written answer, empty');
       await page.getByRole('textbox').fill('A longer look at the supply chain, please.');

@@ -4,6 +4,7 @@
   // icon in the danger red; the icon's own shape says the same, so colour is never the only cue. What it does (a confirmation first, for a
   // removal) is the caller's.
   import Icon, { type IconName } from './Icon.svelte';
+  import InfoPopover from './ui/InfoPopover.svelte';
 
   let { icon, label, tip, danger = false, disabled = false, testid, onclick }: {
     icon: IconName;
@@ -16,11 +17,11 @@
   } = $props();
 </script>
 
-<span class="icon-btn">
+<span class="icon-btn info-pop-host">
   <button class="btn btn--icon icon-btn__button" class:icon-btn__button--danger={danger} type="button" aria-label={label} {disabled} data-testid={testid} {onclick}>
     <Icon name={icon} size={24} />
   </button>
-  <span class="icon-btn__tip" role="tooltip" aria-hidden="true">{tip}</span>
+  <InfoPopover layer="anchor" aria-hidden="true" lines={[tip]} />
 </span>
 
 <style>
@@ -40,34 +41,5 @@
   .icon-btn__button--danger {
     color: var(--danger);
     border-color: var(--adm-bad-line);
-  }
-
-  .icon-btn__tip {
-    position: absolute;
-    inset-block-end: calc(100% + 0.4rem);
-    inset-inline-start: 50%;
-    z-index: 5;
-    transform: translateX(-50%);
-    padding: 0.25rem 0.5rem;
-    border-radius: 0.4rem;
-    background: var(--adm-bar-black);
-    color: var(--adm-on-deep);
-    font-size: 1rem;
-    white-space: nowrap;
-    pointer-events: none;
-    opacity: 0;
-    visibility: hidden;
-  }
-
-  .icon-btn:hover .icon-btn__tip,
-  .icon-btn:focus-within .icon-btn__tip {
-    opacity: 1;
-    visibility: visible;
-  }
-
-  @media (forced-colors: active) {
-    .icon-btn__tip {
-      border: 1px solid CanvasText;
-    }
   }
 </style>
