@@ -196,3 +196,67 @@ describe('the selected session\'s panel words (design pages 3 to 5, 8, 10)', () 
     assert.equal(zoneShort(new Date('2026-12-08T12:00:00Z'), 'Asia/Kolkata'), '');
   });
 });
+
+// Prompt 63, Part C: how many sessions each day of the calendar holds, counted as the Day schedule counts them: the same client filter, the same
+// right to run a session, the same archived clients left out (unless live). Dates are the sessions' own yyyy-mm-dd, so no time zone moves one.
+describe('countSessionsByDate (Prompt 63, Part C)', async () => {
+  const { countSessionsByDate } = await import('../migration/src/lib/admin/today-day.js');
+  const { monthGrid } = await import('../migration/src/lib/admin/field-dates.js');
+  const all = () => true;
+  const scope = (extra = {}) => ({ month: '2026-12', mayRun: all, ...extra });
+
+  it('no sessions: no counts', () => {
+    assert.deepEqual(countSessionsByDate([], scope()), {});
+  });
+
+  it('one session: its day counts 1', () => {
+    assert.deepEqual(countSessionsByDate([s('a', 'k', '2026-12-09', '10:00')], scope()), { '2026-12-09': 1 });
+  });
+
+  it('many: each day its own number, a day with none is absent (never 0)', () => {
+    const sessions = [s('a', 'k', '2026-12-09', '10:00'), s('b', 'd', '2026-12-09', '14:00'), s('c', 'k', '2026-12-09', '16:00'), s('d', 'd', '2026-12-15', '09:00')];
+    const counts = countSessionsByDate(sessions, scope());
+    assert.deepEqual(counts, { '2026-12-09': 3, '2026-12-15': 1 });
+    assert.equal('2026-12-10' in counts, false);
+  });
+
+  it('another month is left out of this month\'s counts; without a month every day counts', () => {
+    const sessions = [s('a', 'k', '2026-11-30', '10:00'), s('b', 'k', '2026-12-01', '10:00'), s('c', 'k', '2027-01-01', '10:00')];
+    assert.deepEqual(countSessionsByDate(sessions, scope()), { '2026-12-01': 1 });
+    assert.deepEqual(countSessionsByDate(sessions, { mayRun: all }), { '2026-11-30': 1, '2026-12-01': 1, '2027-01-01': 1 });
+  });
+
+  it('the time-zone edge: 23:30 CT and 00:30 CT land on their own dates, the keys the calendar\'s cells use (noon UTC)', () => {
+    const late = s('late', 'k', '2026-12-09', '23:30', { timeZone: 'America/Chicago' });
+    const early = s('early', 'k', '2026-12-10', '00:30', { timeZone: 'America/Chicago' });
+    const counts = countSessionsByDate([late, early], scope());
+    assert.deepEqual(counts, { '2026-12-09': 1, '2026-12-10': 1 });
+    const cells = monthGrid('2026-12').flat().map((cell) => cell.iso);
+    for (const day of Object.keys(counts)) assert.ok(cells.includes(day), `${day} is a cell of the grid`);
+  });
+
+  it('a date that is not a day (empty, a time stamp, rubbish) is not counted', () => {
+    const odd = [s('a', 'k', '', '10:00'), s('b', 'k', '2026-12-09T05:30:00Z', '10:00'), s('c', 'k', 'soon', '10:00')];
+    assert.deepEqual(countSessionsByDate(odd, scope()), {});
+  });
+
+  it('left out exactly as the Day schedule leaves it out: an archived client\'s (unless it is live)', () => {
+    const sessions = [s('a', 'arch', '2026-12-09', '10:00'), s('live', 'arch', '2026-12-09', '11:00'), s('b', 'k', '2026-12-09', '12:00')];
+    const archived = (id) => id === 'arch';
+    const counts = countSessionsByDate(sessions, scope({ archived, liveId: 'live' }));
+    assert.deepEqual(counts, { '2026-12-09': 2 });
+    const schedule = daySchedule({ sessions, nameOf, day: '2026-12-09', today: '2026-12-01', liveId: 'live', clientId: '', mayRun: all, archived });
+    assert.equal(counts['2026-12-09'], schedule.counts.total, 'the calendar and the Day schedule agree');
+  });
+
+  it('the role\'s reach: a client the person may not run adds nothing to a day', () => {
+    const sessions = [s('a', 'k', '2026-12-09', '10:00'), s('b', 'd', '2026-12-09', '11:00'), s('c', 'd', '2026-12-10', '11:00')];
+    const onlyKroger = ({ clientId }) => clientId === 'k';
+    assert.deepEqual(countSessionsByDate(sessions, scope({ mayRun: onlyKroger })), { '2026-12-09': 1 });
+  });
+
+  it('the page\'s client filter: only that client\'s sessions count', () => {
+    const sessions = [s('a', 'k', '2026-12-09', '10:00'), s('b', 'd', '2026-12-09', '11:00'), s('c', 'd', '2026-12-10', '11:00')];
+    assert.deepEqual(countSessionsByDate(sessions, scope({ clientId: 'd' })), { '2026-12-09': 1, '2026-12-10': 1 });
+  });
+});

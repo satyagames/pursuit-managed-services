@@ -31,8 +31,11 @@ export const BUDGET = Object.freeze({
    * are); the owner confirmed the raise on 14 Dec 2026; the way size is measured is unchanged.
    * Raised to 886,621 B by the site owner for Prompt 61, 14 Dec 2026, so the activity preview can show the Art of the Possible grid, when the
    * admin page stood at 872,390 B: by what Prompt 61 measured, and no more (PHASE_61 says what the bytes are); the way size is measured is unchanged.
+   * PROPOSED at 891,051 B for Prompt 63 (15 Dec 2026: the Dec 15 design, drag to rank, the calendar's counts), when the admin page stood at
+   * 884,186 B: by what Prompt 63 measured, 4,430 B, and no more (PHASE_63 says what the bytes are); for the owner to confirm. The way size is
+   * measured is unchanged.
    */
-  admin: 886_621,
+  admin: 891_051,
 });
 
 /**
@@ -775,5 +778,20 @@ export const PHASE_61 = Object.freeze({
  */
 export const PHASE_62 = Object.freeze({
   participantBefore: 195_220, adminBefore: 884_011, adminAllowance: 175, adminAfter: 884_186, setupAfter: 946_709,
+  participantUtilities: PHASE_11A.participantUtilities,
+});
+
+/**
+ * Prompt 63 (15 Dec 2026): the Dec 15 design (Copy in the Activities header, the copy and template dialogs' mark and X, the Brand head's
+ * helper line, one popover card, admin/ui/InfoPopover.svelte), Straight Talk as drag to rank (pager/RankList.svelte, lib/participant/drag-rank.js,
+ * motion.ts slideRows) and the Today calendar's counts. The owner's answer 2: the participant page may grow by the measured bytes of the drag
+ * code alone: 195,220 B to 197,408 B gzip, +2,188 B (the ranked list, its rules, the slide; the old ranked branch of QuestionOptions is gone).
+ * Its Tailwind rules are the ones it had. The admin page carries the same list, for the activity preview, and the admin changes: 884,186 B to
+ * 888,616 B, +4,430 B, 1,995 B past the 886,621 B budget, which is raised by what was measured (PROPOSED, for the owner to confirm).
+ * Setup is 947,005 B gzip after it (no budget of its own).
+ */
+export const PHASE_63 = Object.freeze({
+  participantBefore: 195_220, participantAllowance: 2_188, participantAfter: 197_408,
+  adminBefore: 884_186, adminAllowance: 4_430, adminAfter: 888_616, adminBudgetBefore: 886_621, setupAfter: 947_005,
   participantUtilities: PHASE_11A.participantUtilities,
 });

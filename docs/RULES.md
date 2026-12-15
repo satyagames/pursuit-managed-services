@@ -2476,6 +2476,28 @@ The record is [REFACTOR-62.md](REFACTOR-62.md); the decisions are in
 - **No word in a comment or a file under `migration/` may add a Tailwind rule to the participant page** ("table" did, once, in this prompt):
   `npm run test:bundle` after every new file or comment.
 
+## Rules from Prompt 63 (the Dec 15 design, drag to rank, the calendar counts; keep them holding)
+
+The record is [REFACTOR-63.md](REFACTOR-63.md); the decisions are in
+[DECISIONS.md](DECISIONS.md#the-dec-15-design-drag-to-rank-the-calendar-counts-prompt-63).
+
+- **A ranked question is one ordered list** (`pager/RankList.svelte`, its rules in `lib/participant/drag-rank.js`): a handle to drag by (Pointer
+  Events with `setPointerCapture`, never the HTML drag and drop API; `touch-action: none` on the handle only), Move up and Move down buttons of
+  44 px, the handle's keys (Space lifts, the arrows move, Space or Enter drops, Escape puts back) and a polite region that says each step. A tap
+  still ranks. A move saves the whole list, top choice first: the shape a ranked answer always had. Single and multiple choice are never draggable.
+- **The rows slide only through `slideRows`** in `lib/motion/motion.ts` (the quick duration and the standard curve of `TOKENS`), at the full
+  level only: reduced motion, the client's switch and the governor turn it off.
+- **The participant page grew by the drag code alone, 2,188 B** (`PHASE_63` in `scripts/bundle-budget.js`: 195,220 B to 197,408 B gzip), by
+  the owner's answer 2. Nothing else of Prompt 63 is on it.
+- **Straight Talk is ranked voting** in the seed. A site keeps its own question's type; the facilitator changes it in Content (QA-TESTING item 555).
+- **One popover card on the admin page**: `admin/ui/InfoPopover.svelte` (title, lines, an EXAMPLE row; tokens only). A popover keeps its own
+  behaviour and placement; a `title=` that carries information is the card, one that repeats the visible label stays. No other admin file writes
+  `role="tooltip"` (`scripts/test-info-popover.js`).
+- **The date picker's `counts`** (a day's key to a number) and `countLabel` are optional; only Today passes them. The badge shows from 1, "9+"
+  past 9, never "0", nothing while loading; the day's name carries the number and the badge is `aria-hidden`. Today's counts come from the sessions
+  it already holds, with the day list's own rules (`countSessionsByDate`): no request of their own.
+- **"Copy from existing client"** is in the Activities header beside the Session picker; the bar under the cards keeps Save to client template.
+
 ## Architecture (Prompt 44; keep it holding)
 
 A refactor of structure only: the pages were compared with `pms-43`'s, picture by picture and byte by byte, after every step. The record is

@@ -5,10 +5,15 @@
   // starts on the element marked data-autofocus, else on the first button of the actions (never the main one by accident: a screen puts
   // Cancel first), and goes back where it was when the dialog closes. ConfirmDialog keeps its own markup and takes the same look.
   // Prompt 56: `focusTitle` puts the focus on the title instead (History of changes, which opens to be read, not to choose).
+  // Prompt 63 (the 15 Dec design, pages 38 and 39): `mark` draws an icon on a green wash before the title, and `closable` an X at the top right
+  // ("Close <title>", off while busy), as those two dialogs draw them; a dialog with neither is drawn as before.
   import { onMount, type Snippet } from 'svelte';
   import { focusHeading } from '../../lib/common/focus.js';
+  import Icon, { type IconName } from '../Icon.svelte';
 
-  let { eyebrow = '', title, lead = '', busy = false, width = 0, testid = '', focusTitle = false, side, children, actions, onClose }: {
+  let { eyebrow = '', title, lead = '', busy = false, width = 0, testid = '', focusTitle = false, mark, closable = false, side, children, actions, onClose }: {
+    mark?: IconName;
+    closable?: boolean;
     /** (Prompt 58, design page 38) A panel down the dialog's left side (the steps of "Apply an industry template"); above the rest when narrow. */
     side?: Snippet;
     focusTitle?: boolean;
@@ -40,11 +45,21 @@
   });
 </script>
 
-{#snippet main()}
+{#snippet words()}
   {#if eyebrow}<p class="modal__eyebrow">{eyebrow}</p>{/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <h2 id={titleId} class="modal__title" bind:this={heading} tabindex={focusTitle ? -1 : undefined}>{title}</h2>
   {#if lead}<p class="modal__lead">{lead}</p>{/if}
+{/snippet}
+
+{#snippet main()}
+  {#if mark || closable}
+    <div class="modal__head">
+      {#if mark}<span class="modal__mark" aria-hidden="true"><Icon name={mark} /></span>{/if}
+      <div class="modal__words">{@render words()}</div>
+      {#if closable}<button class="modal__close" type="button" tabindex="-1" aria-hidden="true" disabled={busy} onclick={onClose}><Icon name="close" size={20} /></button>{/if}
+    </div>
+  {:else}{@render words()}{/if}
   {#if children}<div class="modal__body">{@render children()}</div>{/if}
   {#if actions}<div class="modal__actions">{@render actions()}</div>{/if}
 {/snippet}
@@ -110,6 +125,53 @@
     line-height: var(--adm-lh-title);
     font-weight: var(--fw-bold);
     letter-spacing: -0.01em;
+  }
+
+  .modal__head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--adm-s3);
+  }
+
+  .modal__words {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .modal__mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid var(--adm-primary-wash-2);
+    border-radius: var(--adm-radius-sm);
+    background: var(--adm-primary-wash);
+    color: var(--adm-primary);
+  }
+
+  .modal__close {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: var(--adm-control-h);
+    height: var(--adm-control-h);
+    margin: calc(-1 * var(--adm-s2)) calc(-1 * var(--adm-s2)) 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--adm-radius-sm);
+    background: transparent;
+    color: var(--adm-ink);
+    cursor: pointer;
+  }
+
+  .modal__close:hover:not(:disabled) {
+    background: var(--adm-surface-2);
+  }
+
+  .modal__close:disabled {
+    color: var(--adm-disabled-text);
+    cursor: not-allowed;
   }
 
   .modal__lead {

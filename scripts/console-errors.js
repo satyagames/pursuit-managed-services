@@ -54,7 +54,7 @@ await visit('index.html', async (page) => {
   await press(page, 'Click here to begin'); // Welcome, then the hub
   await page.getByRole('heading', { level: 1 }).waitFor();
   await page.getByRole('button', { name: /^Straight talk/ }).first().click({ timeout: 8000 }); // an activity
-  await page.locator('.pms-options button').first().click({ timeout: 8000 }); // one answer, saved in the background
+  await page.locator('.pms-options button:not([class*="pms-rank__"])').first().click({ timeout: 8000 }); // one answer, saved in the background (Prompt 63: not a ranked row's handle)
   await page.waitForLoadState('networkidle');
 });
 await visit('admin.html', async () => {});

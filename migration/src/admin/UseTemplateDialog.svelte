@@ -101,7 +101,7 @@
   </div>
 {/snippet}
 
-<Modal title={reviewing && chosen ? `Review ${chosen.name} for ${client.name}` : `Choose an industry template for ${client.name}`} width={1040} testid="use-template" onClose={onCancel} {side}
+<Modal title={reviewing && chosen ? `Review ${chosen.name} for ${client.name}` : `Choose an industry template for ${client.name}`} closable width={1040} testid="use-template" onClose={onCancel} {side}
   lead={reviewing ? `This is ${client.name}'s welcome screen with the look. The logo, the welcome picture and the name stay as they are. Nothing is saved until you press Save brand.` : "Get a head start with a look and feel used across your industry. It fills your colours, logo plate and background. Your current work won't be saved until you apply it."}>
   <div bind:this={body}>
   {#if started}<p class="use__started" data-testid="use-started">{started}</p>{/if}

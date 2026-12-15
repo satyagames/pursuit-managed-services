@@ -22,7 +22,7 @@ import {
   readinessHead, rowGoal, settingUnchanged, upsertSession as upsert, verifiedText, wallAddress,
 } from './today-view.js';
 import { writeSummary } from './session-summaries.js';
-import { daySchedule, firstOfDay, landing, pageLines, readinessChip, readyWords, selectedPhase, settingsState } from './today-day.js';
+import { countSessionsByDate, daySchedule, firstOfDay, landing, pageLines, readinessChip, readyWords, selectedPhase, settingsState } from './today-day.js';
 
 export type Client = { id: string; name: string; status?: string; logoUrl?: string | null; theme?: { assets?: { logo?: string | null; hero?: string | null } } | null };
 export type Session = { id: string; clientId: string; date?: string; startTime?: string; endTime?: string; sequence?: number; title?: string; status?: string; participationMode?: string; activityFlow?: string; confidenceCheck?: boolean | null };
@@ -149,6 +149,8 @@ export function createToday(props: TodayProps) {
   const isArchived = (id: string) => clients.find((entry) => entry.id === id)?.status === 'archived';
   /** Prompt 52: the day's schedule (its groups, Previous sessions and the strip's counts), the selected session's phase, the settings' lock. */
   const schedule = $derived(daySchedule({ sessions: sessions, nameOf: nameOf, day: day, today: today, liveId: liveId, clientId: clientFilter, mayRun: mayRunTarget, archived: isArchived }));
+  /** Prompt 63, Part C: each day's sessions, as the schedule would list them, for the date picker's badges: from what Today read, no request. */
+  const dayCounts = $derived(countSessionsByDate(sessions, { clientId: clientFilter, liveId: liveId, mayRun: mayRunTarget, archived: isArchived }));
   const phase = $derived(selectedPhase({ session: target, liveId: liveId, today: today }));
   const pageView = $derived(pageLines(day, today, schedule.counts.total));
   /** The readiness head before today's session goes live (design pages 4 and 5). */
@@ -554,7 +556,7 @@ export function createToday(props: TodayProps) {
     get rows() { return rows; }, get alreadyLive() { return alreadyLive; }, get busy() { return busy; }, get why() { return why; },
     get canGo() { return canGo; }, get oneLive() { return oneLive; }, get otherSessions() { return otherSessions; },
     get wallUrl() { return wallUrl; }, get head() { return head; }, get endable() { return endable; }, nameOf, reload, recheckInputs, select,
-    get day() { return day; }, get clientFilter() { return clientFilter; }, get schedule() { return schedule; }, get phase() { return phase; },
+    get day() { return day; }, get clientFilter() { return clientFilter; }, get schedule() { return schedule; }, get dayCounts() { return dayCounts; }, get phase() { return phase; },
     get settingsView() { return settingsView; }, get chip() { return chip; }, get filterClients() { return filterClients; }, showDay, filterClient,
     get pageView() { return pageView; }, get ready() { return ready; }, get liveId() { return liveId; }, get counts() { return counts; },
     pickClient, pickSession, goLiveWanted, attempt, execute, setMode, setFlow, setCheck, endIt, reopenIt, sessionWanted, rowAction,

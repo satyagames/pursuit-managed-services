@@ -1,5 +1,6 @@
 <script lang="ts">
-  // "Copy from another client..." (Prompt 58, Phase 5; design page 39; the owner's decisions 2 and 3). Three steps: choose a source client and
+  // "Copy from existing client" (Prompt 58, Phase 5; design page 39; the owner's decisions 2 and 3; the button in the Activities header and the
+  // dialog's layers mark, X and step connectors since Prompt 63, the 15 Dec design). Three steps: choose a source client and
   // tick its activities (its latest session's; its own set when it has no session), review what will be added and what will be updated, copy.
   // The copy goes into what the Activities page shows: the session in its picker, or the client's own set. The rules, the plan, the paced
   // write and the words are lib/admin/copy-into.js; this draws them. A live, started or ended session is refused in words, and so is a role
@@ -153,7 +154,7 @@
   }
 </script>
 
-<Modal title="Copy activities from another client" width={1000} testid="copy-activities" busy={running} {onClose}
+<Modal title="Copy activities from another client" mark="layers" closable width={1000} testid="copy-activities" busy={running} {onClose}
   lead={`Bring in activities from another client to ${target.name}. You can choose what to copy and review before confirming.`}>
   <ol class="copy__steps" aria-label="Steps">
     {#each STEPS as label, at (label)}
@@ -208,9 +209,9 @@
       <aside class="copy__summary" aria-labelledby="copy-sum" data-testid="copy-summary">
         <h3 id="copy-sum">Copy summary</h3>
         <div role="status"><ul class="copy__totals">
-          <li>{plural(plan?.totals.activities ?? 0, 'activity', 'activities')}</li>
-          <li>{plural(plan?.totals.questions ?? 0, 'question', 'questions')}</li>
-          <li>{plural(plan?.totals.options ?? 0, 'option', 'options')}</li>
+          <li><Icon name="grid" size={16} />{plural(plan?.totals.activities ?? 0, 'activity', 'activities')}</li>
+          <li><Icon name="message" size={16} />{plural(plan?.totals.questions ?? 0, 'question', 'questions')}</li>
+          <li><Icon name="list" size={16} />{plural(plan?.totals.options ?? 0, 'option', 'options')}</li>
         </ul></div>
         {#if already}
           <div class="copy__info" role="note" data-testid="copy-update-note"><Icon name="info" size={20} /><div><strong>Activities already in {target.name}</strong><p>{already}</p></div></div>
@@ -290,12 +291,27 @@
     list-style: none;
   }
 
+  /* (Prompt 63, page 39: the steps across the dialog, joined by a rule that is green up to the step reached.) */
   .copy__step {
     display: flex;
+    flex: 1;
     align-items: center;
     gap: var(--adm-s2);
     color: var(--adm-neutral-strong);
   }
+
+  .copy__step:last-child { flex: none; }
+
+  .copy__step:not(:last-child)::after {
+    content: '';
+    flex: 1;
+    min-width: var(--adm-s4);
+    height: 1px;
+    margin-inline-start: var(--adm-s2);
+    background: var(--adm-line);
+  }
+
+  .copy__step[data-done]::after { background: var(--adm-primary); }
 
   .copy__num {
     display: grid;
@@ -429,10 +445,16 @@
 
   .copy__totals {
     display: grid;
-    gap: var(--adm-s2);
+    gap: var(--adm-s3);
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .copy__totals li {
+    display: flex;
+    align-items: center;
+    gap: var(--adm-s3);
   }
 
   .copy__info {

@@ -394,7 +394,7 @@ test("Preview opens the real participant pager in the selected client's colours"
 // reason alone: the writes, their order, the failure rule and "Run it again" are held as they were.)
 const copyOf = (page: Page) => page.getByRole('dialog', { name: 'Copy activities from another client' });
 async function openCopy(page: Page) {
-  await page.getByRole('button', { name: 'Copy from another client...' }).click();
+  await page.getByRole('button', { name: 'Copy from existing client' }).click();
   await expect(copyOf(page).getByRole('heading', { name: 'Copy activities from another client' })).toBeVisible();
   await expect(copyOf(page).getByRole('checkbox', { name: /^Kroger's History/ })).toBeVisible();
 }
@@ -555,7 +555,7 @@ test('the copy goes into the session the page shows, and that session lists it; 
   // Kroger's session has started: it cannot receive a copy, and the dialog says why (a live one is refused the same way: scripts/test-copy-into.js).
   await pickClient(page, 'Kroger');
   await chooseOption(page.getByLabel('Session', { exact: true }), { value: 's-kroger-kickoff' });
-  await page.getByRole('button', { name: 'Copy from another client...' }).click();
+  await page.getByRole('button', { name: 'Copy from existing client' }).click();
   await expect(dialog.getByTestId('copy-refusal')).toHaveText('This session has started. A session that has started keeps its activities as they are.');
   await expect(dialog.getByRole('button', { name: 'Review & copy' })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -568,7 +568,7 @@ test('an archived client is not the first choice, and cannot have activities add
   await pickClient(page, "Domino's");
   await expect(page.getByTestId('ws-state')).toHaveText('Archived');
   await expect(page.getByRole('button', { name: 'Add activity' }).first()).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Copy from another client...' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Copy from existing client' })).toBeDisabled();
 });
 
 // ---- Everything the old Activities tab did is reachable --------------------------------------------------------------
@@ -651,7 +651,7 @@ test('Content fits 390, 820 and 1440 wide, with its dialogs: no sideways scroll,
 
     for (const [name, box, open] of [
       ['add-activity', dialogOf(page), async () => page.getByRole('button', { name: 'Add activity' }).first().click()],
-      ['copy', copyOf(page), async () => { await page.getByRole('button', { name: 'Copy from another client...' }).click(); await expect(copyOf(page).getByRole('checkbox', { name: /^Kroger's History/ })).toBeChecked(); }],
+      ['copy', copyOf(page), async () => { await page.getByRole('button', { name: 'Copy from existing client' }).click(); await expect(copyOf(page).getByRole('checkbox', { name: /^Kroger's History/ })).toBeChecked(); }],
     ] as const) {
       await open();
       await expect(box).toBeVisible();
@@ -675,7 +675,8 @@ test('keyboard: the controls come in reading order and show the green ring, dial
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
   // (Prompt 45: the walk starts at the workspace's Activities tab card, where the client picker and the strip were.)
-  for (let step = 0; step < 15; step += 1) {
+  // (Prompt 63: one stop more, Copy from existing client in the head, so the walk is one step longer and still ends at the Live switch.)
+  for (let step = 0; step < 16; step += 1) {
     const focused = await page.evaluate(() => {
       const element = document.activeElement as HTMLElement;
       const style = getComputedStyle(element);
@@ -692,7 +693,7 @@ test('keyboard: the controls come in reading order and show the green ring, dial
     // (Prompt 45: the walk starts at the Activities tab card, so the client picker's stop is gone; one more at the end, the second row's Move up.)
     // (Prompt 52, design pages 21 and 22: the breadcrumb, the Session picker and Add activity in the head; the check's card; the Activity order card,
     // Reorder and each row (one stop, it selects); then the selected activity's head: Preview, Edit activity, Delete activity, "···", the Live switch.)
-    expect.stringContaining('Activities'), 'Clients', "Domino's", 'acts-session', 'Add activity', 'Mark as confirmed', 'Add confidence check', 'Reorder',
+    expect.stringContaining('Activities'), 'Clients', "Domino's", 'acts-session', 'Copy from existing client', 'Add activity', 'Mark as confirmed', 'Add confidence check', 'Reorder',
     expect.stringContaining("Domino's History"), expect.stringContaining('Guess the Innovation'), "Preview Domino's History", 'Edit activity', 'Delete activity',
     "More actions for Domino's History", "Set Domino's History live",
   ]);
@@ -705,11 +706,11 @@ test('keyboard: the controls come in reading order and show the green ring, dial
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(add).toBeFocused();
-  await page.getByRole('button', { name: 'Copy from another client...' }).focus();
+  await page.getByRole('button', { name: 'Copy from existing client' }).focus();
   await page.keyboard.press('Enter');
   await expect(copyOf(page).getByLabel('Copy from client')).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Copy from another client...' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Copy from existing client' })).toBeFocused();
   // Edit activity by the keyboard (Prompt 52: a button in the selected activity's head): Enter opens the drawer on the name, Escape gives the
   // focus back to the button. The more menu opens on its first item, Duplicate, and Escape gives the focus back to its button.
   const edit = page.locator('.acts__detail').getByRole('button', { name: 'Edit activity', exact: true });

@@ -46,6 +46,8 @@
       "scripts/test-today-view.js",
       "scripts/test-today-day.js",
       "scripts/test-field-rules.js",
+      "scripts/test-dec15-admin.js",
+      "scripts/test-info-popover.js",
       "scripts/test-clients-list.js",
       "scripts/test-session-end.js",
       "scripts/test-team-access.js",
@@ -158,6 +160,7 @@
     "participant": [
       "scripts/test-foundation.js",
       "scripts/test-pager.js",
+      "scripts/test-drag-rank.js",
       "scripts/test-hub-look.js",
       "scripts/test-participant-storage.js",
       "scripts/test-participant-waits.js",

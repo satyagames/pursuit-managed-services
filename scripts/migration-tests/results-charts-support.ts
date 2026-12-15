@@ -270,8 +270,11 @@ export const tipProblems = (page: Page, markId: string) => page.evaluate((id) =>
   }
   const saved = tip.style.pointerEvents;
   tip.style.pointerEvents = 'auto';
-  // Each corner's pixel inside the tooltip's rounded corner (0.4rem: 3px in from each edge is inside the curve).
-  for (const [x, y, corner] of [[rect.left + 3, rect.top + 3, 'top left'], [rect.right - 3, rect.top + 3, 'top right'], [rect.left + 3, rect.bottom - 3, 'bottom left'], [rect.right - 3, rect.bottom - 3, 'bottom right']] as const) {
+  // Each corner's pixel inside the tooltip's rounded corner: in from each edge by what the curve takes, plus one (0.4rem gave 3px; the one popover
+  // card of Prompt 63, 12px, gives 5px).
+  const radius = parseFloat(getComputedStyle(tip).borderTopLeftRadius) || 0;
+  const inset = Math.max(3, Math.ceil(radius * (1 - Math.SQRT1_2)) + 1);
+  for (const [x, y, corner] of [[rect.left + inset, rect.top + inset, 'top left'], [rect.right - inset, rect.top + inset, 'top right'], [rect.left + inset, rect.bottom - inset, 'bottom left'], [rect.right - inset, rect.bottom - inset, 'bottom right']] as const) {
     const hit = document.elementFromPoint(x, y);
     if (!hit || !(hit === tip || tip.contains(hit))) problems.push(`${id}: the tooltip's ${corner} corner is not seen (${hit ? name(hit) : 'nothing'} is there)`);
   }

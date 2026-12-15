@@ -18,10 +18,11 @@
  * Reads sessionStorage and the address's `?motion=off`; writes sessionStorage `pms.motion`. Never fetches, never plays a sound or
  * confetti (lib/effects/effects.ts asks `motionLevel()` whether confetti may show). The Art of Possibility's effects (Prompt 35, lib/motion/aop-motion-plan.js)
  * are played here too, with the Web Animations API: `playEffect`, `flyOff`, `playWave`; and the grand finale's acts (Prompt 36,
- * lib/motion/finale-motion-plan.js): `playFinale`, whose cards count up with requestAnimationFrame for 800 ms and then stop.
+ * lib/motion/finale-motion-plan.js): `playFinale`, whose cards count up with requestAnimationFrame for 800 ms and then stop; and a ranked list's rows
+ * changing places (Prompt 63): `slideRows`.
  */
 import {
-  LONG_LABEL, MAX_CONCURRENT, WATCH_WINDOW, diagnosticOff, governorStep, motionRecipe, readGovernor,
+  LONG_LABEL, MAX_CONCURRENT, TOKENS, WATCH_WINDOW, diagnosticOff, governorStep, motionRecipe, readGovernor,
   resolveLevel, type Direction, type Governor, type Level, type Recipe, type Role, type Verdict,
 } from './motion-plan.js';
 import { aopEffect, flyCount, waveDelay, type Effect as AopEffect, type Where } from './aop-motion-plan.js';
@@ -268,6 +269,22 @@ export function playWave(cells: { node: Element; r: number; c: number }[], rows:
   for (const { node, r, c } of cells) {
     const effect = aopEffect('wave', 'full', { delay: waveDelay(r, c, rows, columns) });
     if (effect && typeof (node as HTMLElement).animate === 'function') play(node, effect);
+  }
+}
+
+// ---- A ranked list's rows changing places (Prompt 63) ------------------------------------------------------------------------------------
+
+/**
+ * The rows of pager/RankList.svelte that changed places slide from where they were (`before`: each row's top, read before the change) to where they are:
+ * transform only, the quick duration and the standard curve. Only at the full level: reduced motion, the client's switch and the governor turn it off.
+ */
+export function slideRows(nodes: HTMLElement[], before: Map<Element, number>): void {
+  if (typeof document === 'undefined' || document.hidden || motionLevel() !== 'full') return;
+  for (const node of nodes) {
+    const by = (before.get(node) ?? 0) - node.getBoundingClientRect().top;
+    if (before.has(node) && by && moving() < MAX_CONCURRENT && typeof node.animate === 'function') {
+      play(node, { keyframes: [{ transform: `translateY(${by}px)` }, { transform: 'none' }], duration: TOKENS.duration.quick, easing: `cubic-bezier(${TOKENS.ease.standard.join(', ')})` });
+    }
   }
 }
 

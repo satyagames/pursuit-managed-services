@@ -76,7 +76,8 @@ for (const latency of ['pcoe', 'slow']) {
       const hubMs = await timeTo(page, page.getByRole('button', { name: /^Straight talk/ }).first());
       await page.getByRole('button', { name: /^Straight talk/ }).first().click();
       const questionMs = await timeTo(page, page.locator('.pms-options button').first());
-      for (let index = 0; index < 5; index += 1) await page.locator('.pms-options button').nth(index).click();
+      // (Prompt 63: the ranking is one list with a handle and Move buttons on each row, and a tapped option moves up: rank the first not ranked, five times.)
+      for (let index = 0; index < 5; index += 1) await page.getByRole('button', { name: /, not ranked$/ }).first().click();
       const started = Date.now();
       await page.getByRole('button', { name: 'Submit', exact: true }).click();
       await page.getByRole('button', { name: 'Back to activities' }).waitFor({ timeout: 90_000 });

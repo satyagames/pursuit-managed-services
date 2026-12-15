@@ -6,15 +6,17 @@
   // nothing (and never reaches the drawer or dialog around it). Days outside `min` and `max` are off and the keys stop at them. The value
   // button is named by its label and described by its date (a button named by a label would otherwise never say its value). The value
   // is yyyy-mm-dd, as a native date field's is; every date is reckoned at noon UTC (lib/admin/field-dates.js), so no time zone moves a day.
+  // Prompt 63, Part C: `counts` (by yyyy-mm-dd) puts a small count at the top right of each day of the month that has one (Today passes it; the
+  // other fields do not), "9+" above nine; the day's name says it in `countLabel`'s words and the badge itself is not read.
   import { tick, type Snippet } from 'svelte';
-  import { WEEKDAYS, cellWords, clampDay, fieldDay, inRange, monthGrid, monthOf, monthWords, moveDay, shiftMonth, validDay } from '../../lib/admin/field-dates.js';
+  import { WEEKDAYS, clampDay, countBadge, countedDayWords, fieldDay, inRange, monthGrid, monthOf, monthWords, moveDay, shiftMonth, validDay } from '../../lib/admin/field-dates.js';
   import Icon, { type IconName } from '../Icon.svelte';
   import FieldButton from './FieldButton.svelte';
   import { floating, labelWords } from './floating.js';
 
   let { id = undefined, value = $bindable(''), min = '', max = '', today = undefined, placeholder = 'Select date', format = fieldDay, clearable = false, disabled = false,
     invalid = false, label = '', describedby = undefined, size = 44, wide = true, icon = undefined, mark = 'calendar', bare = false, testid = undefined, onchange = undefined,
-    class: extra = '', children = undefined }: {
+    class: extra = '', children = undefined, counts = undefined, countLabel = undefined }: {
     id?: string;
     /** yyyy-mm-dd, or '' for none. */
     value: string;
@@ -43,6 +45,10 @@
     class?: string;
     /** The button's words, where a screen writes its own. */
     children?: Snippet;
+    /** How many of something each day holds (Today: its sessions), by yyyy-mm-dd; a day with none is absent. */
+    counts?: Record<string, number>;
+    /** A count in words for the day's name ("2 sessions"). */
+    countLabel?: (count: number) => string;
   } = $props();
 
   const uid = $props.id();
@@ -142,7 +148,7 @@
   {#if open}
     <!-- A press inside never reaches a label that wraps the field. -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <div bind:this={pop} id={popId} class="dp__pop" role="dialog" aria-label="Choose a date" tabindex="-1" use:floating={{ anchor: button }} onkeydown={onKey}
+    <div bind:this={pop} id={popId} class="dp__pop" class:dp__pop--counts={Boolean(counts)} role="dialog" aria-label="Choose a date" tabindex="-1" use:floating={{ anchor: button }} onkeydown={onKey}
       onclick={(event) => event.preventDefault()}>
       <div class="dp__head">
         <button type="button" class="dp__turn" aria-label="Previous month" aria-disabled={!mayBack || undefined} onclick={() => turn(-1)}><Icon name="chevron-left" size={16} /></button>
@@ -158,10 +164,11 @@
           <div class="dp__week" role="row">
             {#each week as cell (cell.iso)}
               {@const allowed = inRange(cell.iso, min, max)}
+              {@const count = cell.inMonth ? counts?.[cell.iso] : undefined}
               <!-- svelte-ignore a11y_click_events_have_key_events -->
               <div class="dp__day" class:is-other={!cell.inMonth} class:is-today={cell.iso === now} role="gridcell" tabindex={cell.iso === cursor ? 0 : -1} data-day={cell.iso}
-                aria-label={cellWords(cell.iso)} aria-selected={cell.iso === value} aria-disabled={!allowed || undefined} aria-current={cell.iso === now ? 'date' : undefined}
-                onclick={() => choose(cell.iso)}>{cell.day}</div>
+                aria-label={countedDayWords(cell.iso, count, countLabel)} aria-selected={cell.iso === value} aria-disabled={!allowed || undefined} aria-current={cell.iso === now ? 'date' : undefined}
+                onclick={() => choose(cell.iso)}><span class="dp__num">{cell.day}</span>{#if countBadge(count)}<span class="dp__count" aria-hidden="true">{countBadge(count)}</span>{/if}</div>
             {/each}
           </div>
         {/each}
@@ -270,10 +277,39 @@
     font-weight: 600;
   }
 
+  /* (Prompt 63: a calendar with counts takes 40 px days, so the count at the top right clears the day's number.) */
+  .dp__pop--counts { --dp-cell: 40px; }
+
   .dp__day {
+    position: relative;
     border-radius: 999px;
     cursor: pointer;
     user-select: none;
+  }
+
+  .dp__num { line-height: 1; }
+
+  .dp__count {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    box-sizing: border-box;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--adm-primary-wash);
+    color: var(--adm-primary);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .dp__day[aria-selected='true'] .dp__count {
+    background: var(--adm-surface);
+    color: var(--adm-primary);
   }
 
   .dp__day.is-other { color: var(--adm-ink-2); }

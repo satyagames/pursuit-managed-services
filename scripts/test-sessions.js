@@ -18,7 +18,7 @@ const ROOT = path.join(import.meta.dirname, '..');
 const PORT = await freePort();
 const SEED_SECTIONS = ['sec-straight-talk', 'sec-confidence', 'sec-trivia', 'sec-open-feedback'];
 const SECTION_IDS = [...SEED_SECTIONS, 'sec-test-rank', 'sec-test-empty'];
-const OBJECTIVE = 'q-straight-talk-objective'; // single-select, in sec-straight-talk
+const OBJECTIVE = 'q-straight-talk-objective'; // single-select here (see before()), in sec-straight-talk
 const CONFIDENCE = 'q-confidence-delivery'; //     confidence-continuum, in sec-confidence
 
 let server;
@@ -42,6 +42,9 @@ before(async () => {
   ds.configure({ baseUrl: `http://localhost:${PORT}/api` });
   ({ readSessionResults } = await import('../migration/src/lib/results/session-results.js'));
 
+  // (Prompt 63) The seed's Straight Talk is ranked-voting now; these tests count single choices on it, so this scratch copy sets it back. The
+  // ranked counting is the ranked question below's.
+  await ds.updateQuestion(OBJECTIVE, { type: 'single-select' });
   // A ranked-voting question and an empty section, which the seed data doesn't have.
   const optionIds = ['o-test-rank-a', 'o-test-rank-b', 'o-test-rank-c'];
   await ds.createSection({ id: 'sec-test-rank', title: 'Rank', order: 5, enabled: true, industryTags: [], questionIds: ['q-test-rank'] });
