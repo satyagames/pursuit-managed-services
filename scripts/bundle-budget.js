@@ -769,11 +769,11 @@ export const PHASE_61 = Object.freeze({
 /**
  * Prompt 62 (15 Dec 2026): the 43 starter looks to the Deloitte brand: the closed palette, the circle-system drawings with an industry or sector
  * glyph, the official sector names, the brand rules as code (lib/brand/deloitte-brand-rules.js), the brand check chip on the Templates tab and in
- * the template editor, and Setup's Refresh starter looks with its frozen PREVIOUS_STARTERS. The admin page grew by 158 B gzip (884,011 B to
- * 884,169 B): the new drawings and rules, less the old looks' colours and scenes they replace. That fits in the room Prompt 61 left, so the budget
- * is not raised. Setup is 949,759 B gzip after it (it has no budget of its own). The participant page did not change, byte for byte.
+ * the template editor and a client's Brand customization, and Setup's Refresh starter looks with its frozen PREVIOUS_STARTERS. The admin page grew by 175 B gzip (884,011 B to
+ * 884,186 B): the new drawings and rules, less the old looks' colours and scenes they replace. That fits in the room Prompt 61 left, so the budget
+ * is not raised. Setup is 946,709 B gzip after it (it has no budget of its own). The participant page did not change, byte for byte.
  */
 export const PHASE_62 = Object.freeze({
-  participantBefore: 195_220, adminBefore: 884_011, adminAllowance: 158, adminAfter: 884_169, setupAfter: 949_759,
+  participantBefore: 195_220, adminBefore: 884_011, adminAllowance: 175, adminAfter: 884_186, setupAfter: 946_709,
   participantUtilities: PHASE_11A.participantUtilities,
 });

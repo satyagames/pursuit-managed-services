@@ -153,9 +153,14 @@ export function brandCheck({ primary, accent = null, plate = 'light', art = null
 
 /**
  * The chip's words for a check: "Matches the Deloitte brand", or "Needs a look:" and the first finding. It informs; it never blocks a save.
- * @param {Finding[]} findings @returns {{ ok: boolean, words: string }}
+ * For a client's own look (`client`; the owner's answer to decision 5, 15 Dec 2026) a look outside the palette is a mixed brand, the client's and
+ * Deloitte's, which changes with each session's deal: "Mixed brand:" and the first finding, as information.
+ * @param {Finding[]} findings @param {{ client?: boolean }} [options] @returns {{ ok: boolean, mixed?: boolean, words: string }}
  */
-export const brandVerdict = (findings) => (findings.length ? { ok: false, words: `Needs a look: ${findings[0].words}` } : { ok: true, words: 'Matches the Deloitte brand' });
+export const brandVerdict = (findings, { client = false } = {}) => {
+  if (!findings.length) return { ok: true, words: 'Matches the Deloitte brand' };
+  return client ? { ok: false, mixed: true, words: `Mixed brand: ${findings[0].words}` } : { ok: false, words: `Needs a look: ${findings[0].words}` };
+};
 
 /**
  * The check of a brand template as stored (a starter, or one a person made): its theme's colours, plate and drawing.

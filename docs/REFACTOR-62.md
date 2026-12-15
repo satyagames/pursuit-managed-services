@@ -2,7 +2,7 @@
 
 Branch `claude/prompt-62-template-brand`, from `claude/prompt-61-aop-preview` at bc4154b. 15 Dec 2026. Not pushed: the owner tests on
 SharePoint. The rules to keep are in [RULES.md](RULES.md#rules-from-prompt-62-the-starter-looks-to-the-deloitte-brand-keep-them-holding), the decisions in
-[DECISIONS.md](DECISIONS.md#the-starter-looks-to-the-deloitte-brand-prompt-62), the by-hand list in QA-TESTING.md (items 541 to 548).
+[DECISIONS.md](DECISIONS.md#the-starter-looks-to-the-deloitte-brand-prompt-62), the by-hand list in QA-TESTING.md (items 541 to 550).
 Schema version 11; no list, column or role changed. The participant page did not change (its code, fonts and `PLATE_COLOURS`).
 
 The two guides are internal. Neither the PDFs nor any page image of them is in the repository; this record quotes only colour values, rule
@@ -222,8 +222,8 @@ No request baseline was re-recorded. No test was loosened that guards live behav
 | Page | Before (Prompt 61) | After | |
 |---|---|---|---|
 | Participant | 195,220 B | 195,220 B | byte for byte; its Tailwind rules unchanged |
-| Admin | 884,011 B | 884,169 B | +158 B, inside the 886,621 B budget, which is not raised (`PHASE_62`) |
-| Setup | not measured | 949,759 B | no budget of its own |
+| Admin | 884,011 B | 884,186 B | +175 B (17 B of it the chip on a client's look), inside the 886,621 B budget, which is not raised (`PHASE_62`) |
+| Setup | not measured | 946,709 B | no budget of its own |
 
 The new drawings, glyphs, rules and chip replace the old colours and scenes, so the admin page grew by little. One trap met on the way: the
 word "table" in a comment of `lib/setup/starter-templates.js` added Tailwind's `table` rule to the participant page (CLAUDE.md rule 3); it was
@@ -235,7 +235,7 @@ Run on this machine, 15 Dec 2026, on the last commit's tree (Node 22):
 
 | Check | Result |
 |---|---|
-| `npm test` | 3,013 of 3,013 pass |
+| `npm test` | 3,013 of 3,013 pass; after the owner's answers (section 13), 3,015 of 3,015 |
 | `npm run check:svelte` | 618 files, 0 errors, 0 warnings |
 | `npm run docs:check` | the documents name only what is there; no unused export outside the baseline |
 | `npm run test:bundle` (after `build:svelte:release`) | 77 of 77 pass, `PHASE_62` among them |
@@ -243,20 +243,53 @@ Run on this machine, 15 Dec 2026, on the last commit's tree (Node 22):
 | `npm run test:refactor` | 8 of 8 pass |
 | `test:a11y`'s specs, Chromium (a11y, keyboard, aria, reflow, contrast, motion, unsupported, client-sessions, role-scoping, leader-dashboard, users, access-email, templates, template-use, setup-starters) | 127 of 127 pass |
 | `template-sectors.spec.ts`, `setup-starters.spec.ts`, `templates.spec.ts`, `template-use.spec.ts`, Chromium | 20 of 20 pass |
+| After the answers, Chromium: template-use, templates, template-sectors, setup-starters, brand-smoke, brand-studio, content-brand, a11y | 82 of 82 pass; `npm run test:bundle` 77 of 77 |
 
 **Not run:** WebKit and Firefox (Firefox does not start on this machine), the full `npm run test:migration` (about 45 minutes), `npm run perf`,
 and anything on the real site, an iPad or a projector (QA-TESTING.md, items 541 to 548).
 
-## 11. Decisions for the owner
+## 11. Decisions for the owner, and the owner's answers (15 Dec 2026)
 
 1. **The tagline lockup.** The guide's logo with its tagline is not used anywhere; the header keeps the wordmark (white with the green dot,
-   `DeloitteWordmark.svelte`). Keep it so, or add the lockup to the welcome screen?
-2. **The dark plate #0B1F3A.** The client-logo plate on dark looks is a navy outside the palette (`PLATE_COLOURS.dark`, the participant
-   page's own constant, which this prompt was told not to touch). The palette's #000000 or #282728 would match the brand; it is a participant-page
-   change, for a later prompt.
-3. **Legal language.** The language guide's rules on legal and regulatory words (the Deloitte name, "member firm", disclaimers) are not
-   checked here: the looks carry no words. Do the welcome and thank-you screens' default words need a review against them?
-4. **The typeface.** The admin page and Setup use Inter (Prompt 52); the participant page uses Open Sans. The brand's typeface is not either.
-   Keep them, or license and embed the brand's own?
-5. **Client colours.** The brand check is for Deloitte's own templates. A client's own brand (its colours, logo and pictures) is not checked and
-   not changed: a client visit wears the client's colours. Should the chip also show, as information only, in a client's Brand customization?
+   `DeloitteWordmark.svelte`). **Answer: no lockup.** Nothing changes.
+2. **The dark plate #0B1F3A.** The client-logo plate on dark looks is a navy outside the palette (`PLATE_COLOURS.dark`, the participant page's
+   own constant, which this prompt was told not to touch). The palette's #000000 or #282728 would match the brand; it is a participant-page change.
+   **Answer: ok**, taken as agreement with the plan: it stays as it is here and goes to a later prompt, which may change the participant page.
+3. **Legal language.** **Answer: check and review.** Done: section 12.
+4. **The typeface.** Inter on the admin page and Setup (Prompt 52), Open Sans on the participant page. **Answer: keep it as it is.**
+5. **Client colours.** **Answer: yes**, the chip shows on a client's Brand customization too: a client visit is a mixed brand, the client's and
+   Deloitte's, and it changes with each session's deal. So a client's look in its own colours reads **"Mixed brand: "** and the first finding,
+   with an (i) in the information colours, and one in the palette "Matches the Deloitte brand". It informs and never stops a save; a client's
+   colours, logo and pictures are never changed by it (`brandVerdict(findings, { client: true })`, `BrandStudio.svelte`). A client on the
+   standard blue look reads "Mixed brand" too: the standard blue (#045BCC) is the app's, not the palette's.
+
+## 12. The legal-language review
+
+The language guide's required legal language (pp. 5 and 6), its table of where each element is required (p. 8), confidentiality (p. 10),
+"partner" and the industry names (pp. 16 to 18), and client names, logos and endorsements (p. 19), read against every word the app shows by
+default: the participant page's screens (welcome, activities, the confidence check, feedback, thank-you, the errors), the new words of this
+prompt on the admin page and Setup, and the files the app makes (the leader report, the summary pack as PDF and PowerPoint, the CSVs).
+
+**What holds.** No default word uses "partner", "partnership" or "partnering"; none speaks for Deloitte Global, the network or a member firm;
+none promises, guarantees or endorses; none names a third party's product. "Deloitte" appears only as the wordmark (its label "Deloitte"); the
+product name is `APP_NAME` ("Pursuit Managed Services"). The industry and sector names are the guide's, capitalized with ampersands (p. 16).
+The default welcome line, "Welcome to the [client] experience.", and the thank-you, "Thank you, [name]!", are plain and claim nothing.
+Nothing was changed for this review.
+
+**What the guide asks that the app does not have**, each for the owner to take to the US firm's Legal, Risk, OGC or Privacy teams. The guide
+says the wording of each comes from them, so this review adds no legal text of its own:
+
+| Finding | The guide | Who decides |
+|---|---|---|
+| The participant page shows no standard legal description. | p. 8: "iPhone/iPad or other mobile apps" need the standard legal description (S); the guide sends app owners to their firm's OGC (its note 1). | The US firm's OGC: whether this in-room tool counts as an app under the table, and the exact line (for example on the welcome screen, or behind a link). |
+| The activities are a survey of the client's people, and the app keeps their names, their answers and, where uploaded, their pictures. | p. 8: surveys need S, D and C, and whether a privacy notice or consent language is needed for surveys is for Privacy to say (its note 4 adds China, Hong Kong SAR and Macau SAR). | The firm's Privacy team: whether a privacy notice or a consent line is needed before a guest's first answer. **The finding most likely to matter.** |
+| The leader report says "Confidential – internal" (`CONFIDENTIAL`, `lib/exports/leader-report-frame.js`) and has no copyright; the summary pack (PDF and PowerPoint) and the CSVs carry neither. | p. 8: internal PowerPoints need S, D and C, external ones S, P, D and C; p. 6: most communications should have a copyright, its wording from the firm's Legal or Risk team. | The firm's Legal or Risk team: the confidentiality and copyright lines for the report and the pack, and whether the pack, which may go to the client, is internal or external. |
+| The participant page, the wall display and the files show the client's name and logo next to the Deloitte wordmark. | p. 19: written permission of the lead client service partner before using a client's name or logo, and the client's permission for its logo; a third party shown with the Deloitte logo can be read as an implicit endorsement. | The engagement team, per client, before the visit (QA item 549). The app cannot check it. |
+
+## 13. After the answers
+
+`scripts/test-deloitte-brand-rules.js` holds the client's words and the chip's colours (two tests, shown failing first);
+`template-use.spec.ts` holds the chip on a client's Brand customization ("Mixed brand: Its page colour, #5B3A99, is not a Deloitte brand
+colour.") and the save going ahead. One more pin moved for it: `scripts/brand-studio-markup.html`, the recorded markup of Brand
+Studio on its own (`scripts/test-brand-studio-embedded.js`), was recorded again; the one difference is the chip under the heading ("Mixed brand:
+Its page colour, #0F6E3A, is not a Deloitte brand colour."), compared before the file was written.

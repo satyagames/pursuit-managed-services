@@ -138,8 +138,8 @@
     plate: 'light', backgroundUrl: null, backgroundFocus: null, motion: true,
   });
   /** (Prompt 54) A starter look's background, drawn in code while the template stores no picture: painted for the preview. */
-  /** (Prompt 62) A template's Deloitte brand check, of the draft as it is now: it informs and never stops the save. */
-  const checked = $derived(template ? brandVerdict(draftBrandCheck(draft, { picture: Boolean(pending.background) })) : null);
+  /** (Prompt 62) The Deloitte brand check of the draft as it is now: a template's, or a client's as a mixed brand (decision 5). It informs and never stops the save. */
+  const checked = $derived(brandVerdict(draftBrandCheck(draft, { picture: Boolean(pending.background) }), { client: !template }));
   const artPicture = $derived(template && draft.art && !draft.assets.background ? artUrl(artLookOf(draft), 768, 1024) : null);
   $effect(() => {
     const shown = artPicture ? { ...draft, assets: { ...draft.assets, background: artPicture } } : draft;
@@ -416,10 +416,11 @@
       {#if template}
         <h2 id="brand-title" class="brand__big" tabindex="-1" bind:this={heading}>{template.fresh ? 'New template' : `Edit ${record.name}`}</h2>
         <p class="muted">Define a reusable look with colours, a logo plate and an optional background. Templates don't store client names, logos or copy.</p>
-        {#if template && checked}<BrandCheck verdict={checked} />{/if}
+        <BrandCheck verdict={checked} />
       {:else}
         <h2 id="brand-title">{embedded ? 'Brand customization' : `Brand Studio · ${record.name}`}</h2>
         <p class="muted">Customize the participant experience and check it at each device size.</p>
+        {#if !template}<BrandCheck verdict={checked} />{/if}
       {/if}
     </div>
     <!-- (Prompt 56, Phase 3; the 11 Dec design, pages 34 and 35: the three buttons in the section's head, outlined, in this order, with one line

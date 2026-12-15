@@ -164,7 +164,27 @@ describe('the brand check chip (Phase 4)', () => {
     const list = readFileSync(new URL('../migration/src/admin/AdminTemplates.svelte', import.meta.url), 'utf8');
     assert.match(list, /<BrandCheck verdict=\{brandVerdict\(templateBrandCheck\(template\)\)\}/);
     const studio = readFileSync(new URL('../migration/src/admin/BrandStudio.svelte', import.meta.url), 'utf8');
-    assert.match(studio, /\{#if template && checked\}<BrandCheck verdict=\{checked\}/);
+    assert.match(studio, /\{#if template\}\s*<h2[\s\S]*?<BrandCheck verdict=\{checked\} \/>\s*\{:else\}/, 'the template editor draws it under its heading');
     assert.doesNotMatch(studio.slice(studio.indexOf('const problems')), /^.*brandCheck|draftBrandCheck.*problems/m, 'the check is not among what stops the save');
+  });
+});
+
+// The owner's answer to decision 5 (15 Dec 2026): a client's Brand customization shows the check too, as information only. A client visit is a
+// mixed brand, the client's and Deloitte's, and changes with the session's deal, so a client's look outside the palette is "Mixed brand", not
+// something to fix.
+describe('the brand check on a client\'s look (decision 5)', () => {
+  it('a client\'s look in its own colours is a mixed brand, said with the first finding; one in the palette matches', () => {
+    const own = brandCheck({ primary: '#B4232C', accent: '#F2A900', plate: 'light', picture: true });
+    assert.deepEqual(brandVerdict(own, { client: true }), { ok: false, mixed: true, words: `Mixed brand: ${own[0].words}` });
+    assert.deepEqual(brandVerdict([], { client: true }), { ok: true, words: 'Matches the Deloitte brand' });
+    assert.deepEqual(brandVerdict(own), { ok: false, words: `Needs a look: ${own[0].words}` }, 'a template\'s words do not change');
+  });
+
+  it('the chip shows a mixed brand as information (an i and the info colours); the client\'s Brand customization draws it, and it stops nothing', () => {
+    const chip = readFileSync(new URL('../migration/src/admin/BrandCheck.svelte', import.meta.url), 'utf8');
+    assert.match(chip, /verdict\.ok \? 'chip--ok' : verdict\.mixed \? 'chip--info' : 'chip--warn'/);
+    const studio = readFileSync(new URL('../migration/src/admin/BrandStudio.svelte', import.meta.url), 'utf8');
+    assert.match(studio, /brandVerdict\(draftBrandCheck\(draft, \{ picture: Boolean\(pending\.background\) \}\), \{ client: !template \}\)/);
+    assert.match(studio, /\{#if !template\}<BrandCheck verdict=\{checked\} \/>\{\/if\}/);
   });
 });

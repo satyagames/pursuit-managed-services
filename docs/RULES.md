@@ -2470,6 +2470,9 @@ The record is [REFACTOR-62.md](REFACTOR-62.md); the decisions are in
 - **A starter's key never changes**; its name, colours and drawing may, and then `PREVIOUS_STARTERS` keeps the old values so Refresh can tell an
   untouched look from an edited one. Its rows are never changed.
 - **The brand check informs and never blocks**; it shows a mark and words, and the card and the editor give the same verdict for the same look.
+  On a client's Brand customization a look outside the palette is "Mixed brand: " (information colours), never "Needs a look": a client visit
+  is a mixed brand. No legal line (a legal description, disclaimer, copyright or privacy notice) is written into the app without its wording
+  from the firm's Legal, Risk, OGC or Privacy team (REFACTOR-62 section 12).
 - **No word in a comment or a file under `migration/` may add a Tailwind rule to the participant page** ("table" did, once, in this prompt):
   `npm run test:bundle` after every new file or comment.
 

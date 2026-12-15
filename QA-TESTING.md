@@ -78,8 +78,8 @@
    more requests than Prompt 59). At the end of this file.
 41. Items **535 to 540** (Prompt 61: the Art of the Possible grid in the activity preview as a Super admin, a Producer and a Designer; scrolling,
    Back and Next, Escape and Close; the boxes answer and nothing is written; Go live; an iPad; the editor's names whole). At the end of this file.
-42. Items **541 to 548** (Prompt 62: the starter looks to the Deloitte brand: Refresh on a copy of the site, the looks on an iPad and a projector,
-   the chip, a client that used an old look, the TMT spelling, the names). At the end of this file.
+42. Items **541 to 550** (Prompt 62: the starter looks to the Deloitte brand: Refresh on a copy of the site, the looks on an iPad and a projector,
+   the chip, a client that used an old look, the TMT spelling, the names, the chip on a client's look, the legal lines). At the end of this file.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2432,3 +2432,11 @@ only was run. Use a test copy of the site that installed the starter looks befor
      ("Infrastructure, Transport & Regional Government: Long span"), nothing cut or sideways.
 548. **The guides, page by page.** *(Still to see.)* The owner checks each rule of REFACTOR-62 section 1 against its page in the two guides, and
      answers the five decisions in section 11.
+549. **The client's name and logo, and the legal lines.** *(Still to do, not by the app.)* Before a visit: the lead client service partner's
+     written permission for the client's name and logo, and the client's for its logo (language guide p. 19). Once: take REFACTOR-62 section
+     12 to the firm's OGC, Privacy, Legal and Risk teams (a legal description on the participant page, a privacy notice or consent line before a
+     guest's first answer, the confidentiality and copyright lines of the leader report and the summary pack). **Expect** their wording, for a
+     later prompt to put in.
+550. **The chip on a client's look.** *(Still to see.)* Clients > a client > Brand: **expect** "Mixed brand: ..." with an (i) for a client in its
+     own colours or the standard blue, and "Matches the Deloitte brand" with a tick for one in a palette look (apply a starter template);
+     change a colour by hand and **expect** the chip to follow at once and Save brand to work. A screen reader reads its words.

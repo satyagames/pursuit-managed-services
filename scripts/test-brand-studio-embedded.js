@@ -3,7 +3,8 @@
 // the old way) its markup must be what it was before Phase 18. The screen is rendered on the server (Svelte's own `render`, through Vite, so the
 // .svelte and .ts files compile as they do for the page) and compared with brand-studio-markup.html, recorded from BrandStudio.svelte as
 // Phase 17 left it (8e156b6), and recorded again in Prompt 52 Phase 6 for the v2 design (Assets and Appearance, the preview card; embedded,
-// the heading is the design's level 2 "Brand customization", as Guests & QR's is). Two things are set aside: Svelte's scoping class (svelte-<hash of the file's styles>), which changes with any edit
+// the heading is the design's level 2 "Brand customization", as Guests & QR's is), and recorded again in Prompt 62 for the owner's decision 5 (the
+// Deloitte brand check chip under the heading, and nothing else: "Mixed brand: Its page colour, #0F6E3A, is not a Deloitte brand colour."). Two things are set aside: Svelte's scoping class (svelte-<hash of the file's styles>), which changes with any edit
 // to the styles, and the comments its server render marks blocks with, which a page never shows. Run alone: node --test scripts/test-brand-studio-embedded.js; PMS_RECORD_MARKUP=1 writes the file again (only for a deliberate change).
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';

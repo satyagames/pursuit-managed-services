@@ -190,6 +190,8 @@ test.describe('using an industry template', () => {
     await page.getByLabel('Primary', { exact: true }).fill('#5B3A99');
     await page.getByLabel('Primary', { exact: true }).press('Tab');
     await expect(page.getByTestId('started-from')).toHaveText('Started from: Harbour (Financial Services), customised since');
+    // (Prompt 62, decision 5) The client's own colour: the Deloitte brand check says a mixed brand, as information, and the save goes ahead.
+    await expect(page.getByTestId('brand-check')).toHaveText('Mixed brand: Its page colour, #5B3A99, is not a Deloitte brand colour.');
     await page.getByRole('button', { name: 'Save brand' }).click();
     await expect(page.getByTestId('brand-status')).toHaveText('All changes saved');
     await onSite(fake, async (ds) => { await ds.deleteBrandTemplate((await ds.listBrandTemplates())[0].id); });
