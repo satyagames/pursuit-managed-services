@@ -3,10 +3,10 @@
 // (scripts/test-template-use.js). What a look brings is lib/brand/brand-studio.js `applyLookFrom`; the sections are lib/admin/templates-list.js.
 
 import { colourWords, draftFromTemplate } from '../brand/brand-studio.js';
-import { INDUSTRIES } from '../schema/industries.js';
+import { INDUSTRIES, officialIndustry } from '../schema/industries.js';
 
 /** The industry the dialog opens on: the client's own when it is one of the six, else the first. @param {string | undefined} industry */
-export const openingIndustry = (industry) => (INDUSTRIES.includes(industry) ? industry : INDUSTRIES[0]);
+export const openingIndustry = (industry) => (INDUSTRIES.includes(officialIndustry(industry)) ? officialIndustry(industry) : INDUSTRIES[0]);
 
 /** Is this the look the client started from? @param {{ id: string }} template @param {{ templateId: string } | null | undefined} source */
 export const isCurrent = (template, source) => Boolean(source) && source.templateId === template.id;

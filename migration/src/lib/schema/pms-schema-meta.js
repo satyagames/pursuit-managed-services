@@ -300,7 +300,7 @@ export const META = {
     columns: {
       AppId: id('tpl-<starter key> for a starter look Setup installs, tpl-<10 random characters> for one made on the Templates tab'),
       Title: text('The look\'s name, as its card shows it ("Fresh Green"): the built-in Title.', { max: 60 }),
-      Industry: words('The industry the look is filed under, one of Deloitte\'s six (lib/schema/industries.js).', ['Consumer', 'Energy, Resources & Industrials', 'Financial Services', 'Government & Public Services', 'Life Sciences & Health Care', 'Technology, Media & Telecommunications']),
+      Industry: words('The industry the look is filed under, one of Deloitte\'s six (lib/schema/industries.js).', ['Consumer', 'Energy, Resources & Industrials', 'Financial Services', 'Government & Public Services', 'Life Sciences & Health Care', 'Technology, Media & Telecom']),
       SortOrder: column('Number', 'The look\'s place among its industry\'s looks, lowest first.'),
       Status: words('Whether the look is offered in Brand customization: a hidden one is kept, and shown on the Templates tab only.', ['Active', 'Hidden'], { default: 'empty reads as Active' }),
       ThemeJson: note('The look as JSON: { primary, accent, plate?, assets: { background, backgroundFocus? }, art? }. No words, no logo and no hero: those are a client\'s own. `art` names a background drawn in code (lib/brand/template-starters.js), used while the look has no picture of its own.', { default: '{}' }),

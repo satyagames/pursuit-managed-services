@@ -51,7 +51,7 @@ describe('schema version 10 (Prompt 52, Phase 3)', () => {
     const { INDUSTRIES } = await import('../migration/src/lib/schema/industries.js');
     assert.deepEqual([...INDUSTRIES], [
       'Consumer', 'Energy, Resources & Industrials', 'Financial Services', 'Government & Public Services', 'Life Sciences & Health Care',
-      'Technology, Media & Telecommunications',
+      'Technology, Media & Telecom',
     ]);
     assert.ok(Object.isFrozen(INDUSTRIES));
     const tags = await import('../migration/src/lib/admin/client-tags.js');

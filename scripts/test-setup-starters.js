@@ -110,7 +110,7 @@ describe('Setup: Starter templates (Prompt 54, Phase 5)', () => {
     assert.equal(done.words, '43 looks, 25 new: 25 starter looks added.');
     assert.deepEqual(fake.writes().map((entry) => `${entry.method} ${entry.list}`), Array.from({ length: 25 }, () => 'POST brandtemplates'), 'one write a new look, and none to a look that was there');
     assert.equal(JSON.stringify(rows(fake).slice(0, 18)), before, 'the eighteen, the edited one among them, are as they were');
-    assert.equal(fake.item('brandtemplates', 'tpl-consumer-automotive').Title, 'Automotive: Open Road');
+    assert.equal(fake.item('brandtemplates', 'tpl-consumer-automotive').Title, 'Automotive: Open road');
     assert.equal(fake.item('brandtemplates', 'tpl-consumer-automotive').SortOrder, 4, 'after the three its industry had');
     fake.reset();
     const again = await installStarters(ds);

@@ -11,7 +11,7 @@ const row = (id, name, extra = {}, flags = {}) => ({ client: { id, name, slug: i
 
 describe('the six industries (the owner, 9 Dec 2026)', () => {
   it('are Deloitte\'s, in their order', () => {
-    assert.deepEqual([...INDUSTRIES], ['Consumer', 'Energy, Resources & Industrials', 'Financial Services', 'Government & Public Services', 'Life Sciences & Health Care', 'Technology, Media & Telecommunications']);
+    assert.deepEqual([...INDUSTRIES], ['Consumer', 'Energy, Resources & Industrials', 'Financial Services', 'Government & Public Services', 'Life Sciences & Health Care', 'Technology, Media & Telecom']);
     assert.ok(Object.isFrozen(INDUSTRIES));
   });
 

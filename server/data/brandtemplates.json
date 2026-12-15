@@ -9,8 +9,8 @@
     "starterKey": "consumer-bold-retail",
     "themeVersion": 1,
     "theme": {
-      "primary": "#B4232C",
-      "accent": "#F2A900",
+      "primary": "#282728",
+      "accent": "#86EB22",
       "assets": {
         "background": null
       },
@@ -27,8 +27,8 @@
     "starterKey": "consumer-fresh-green",
     "themeVersion": 1,
     "theme": {
-      "primary": "#1B6F47",
-      "accent": "#F5C242",
+      "primary": "#046A38",
+      "accent": "#86EB22",
       "assets": {
         "background": null
       },
@@ -45,8 +45,8 @@
     "starterKey": "consumer-midnight-drive",
     "themeVersion": 1,
     "theme": {
-      "primary": "#1F2A44",
-      "accent": "#E85D2F",
+      "primary": "#000000",
+      "accent": "#86BC25",
       "plate": "dark",
       "assets": {
         "background": null
@@ -64,8 +64,8 @@
     "starterKey": "eri-industrial-steel",
     "themeVersion": 1,
     "theme": {
-      "primary": "#2F4B63",
-      "accent": "#F59E0B",
+      "primary": "#282728",
+      "accent": "#00A3E0",
       "assets": {
         "background": null
       },
@@ -82,8 +82,8 @@
     "starterKey": "eri-clean-energy",
     "themeVersion": 1,
     "theme": {
-      "primary": "#0B6D7C",
-      "accent": "#92C755",
+      "primary": "#046A38",
+      "accent": "#A0DCFF",
       "assets": {
         "background": null
       },
@@ -100,8 +100,8 @@
     "starterKey": "eri-deep-earth",
     "themeVersion": 1,
     "theme": {
-      "primary": "#3B3A36",
-      "accent": "#D98E04",
+      "primary": "#282728",
+      "accent": "#86BC25",
       "plate": "dark",
       "assets": {
         "background": null
@@ -119,8 +119,8 @@
     "starterKey": "fs-trust-navy",
     "themeVersion": 1,
     "theme": {
-      "primary": "#0B3A6F",
-      "accent": "#2E9E8F",
+      "primary": "#005587",
+      "accent": "#A0DCFF",
       "assets": {
         "background": null
       },
@@ -137,8 +137,8 @@
     "starterKey": "fs-ledger-green",
     "themeVersion": 1,
     "theme": {
-      "primary": "#14634A",
-      "accent": "#CBA427",
+      "primary": "#046A38",
+      "accent": "#E6E6E6",
       "assets": {
         "background": null
       },
@@ -155,8 +155,8 @@
     "starterKey": "fs-slate-capital",
     "themeVersion": 1,
     "theme": {
-      "primary": "#1E2430",
-      "accent": "#4FA3E0",
+      "primary": "#282728",
+      "accent": "#A0DCFF",
       "plate": "dark",
       "assets": {
         "background": null
@@ -174,8 +174,8 @@
     "starterKey": "gps-civic-blue",
     "themeVersion": 1,
     "theme": {
-      "primary": "#1F4E8C",
-      "accent": "#D6A31B",
+      "primary": "#005587",
+      "accent": "#86BC25",
       "assets": {
         "background": null
       },
@@ -192,8 +192,8 @@
     "starterKey": "gps-public-teal",
     "themeVersion": 1,
     "theme": {
-      "primary": "#136D71",
-      "accent": "#EBA97D",
+      "primary": "#005587",
+      "accent": "#A0DCFF",
       "assets": {
         "background": null
       },
@@ -210,8 +210,8 @@
     "starterKey": "gps-charcoal-service",
     "themeVersion": 1,
     "theme": {
-      "primary": "#2B323B",
-      "accent": "#6BA3D6",
+      "primary": "#282728",
+      "accent": "#A0DCFF",
       "plate": "dark",
       "assets": {
         "background": null
@@ -229,8 +229,8 @@
     "starterKey": "lshc-care-blue",
     "themeVersion": 1,
     "theme": {
-      "primary": "#0A67A3",
-      "accent": "#31CCB9",
+      "primary": "#005587",
+      "accent": "#A0DCFF",
       "assets": {
         "background": null
       },
@@ -247,8 +247,8 @@
     "starterKey": "lshc-clinical-green",
     "themeVersion": 1,
     "theme": {
-      "primary": "#176E50",
-      "accent": "#85C652",
+      "primary": "#046A38",
+      "accent": "#A0DCFF",
       "assets": {
         "background": null
       },
@@ -265,8 +265,8 @@
     "starterKey": "lshc-deep-science",
     "themeVersion": 1,
     "theme": {
-      "primary": "#2A2F6B",
-      "accent": "#9B7BE0",
+      "primary": "#000000",
+      "accent": "#00A3E0",
       "plate": "dark",
       "assets": {
         "background": null
@@ -277,15 +277,15 @@
   {
     "id": "tpl-tmt-signal-violet",
     "name": "Signal Violet",
-    "industry": "Technology, Media & Telecommunications",
+    "industry": "Technology, Media & Telecom",
     "status": "Active",
     "order": 1,
     "kind": "Starter",
     "starterKey": "tmt-signal-violet",
     "themeVersion": 1,
     "theme": {
-      "primary": "#5B3FD0",
-      "accent": "#1ABDD2",
+      "primary": "#000000",
+      "accent": "#86EB22",
       "assets": {
         "background": null
       },
@@ -295,15 +295,15 @@
   {
     "id": "tpl-tmt-electric-blue",
     "name": "Electric Blue",
-    "industry": "Technology, Media & Telecommunications",
+    "industry": "Technology, Media & Telecom",
     "status": "Active",
     "order": 2,
     "kind": "Starter",
     "starterKey": "tmt-electric-blue",
     "themeVersion": 1,
     "theme": {
-      "primary": "#1457E0",
-      "accent": "#F69BC6",
+      "primary": "#005587",
+      "accent": "#86EB22",
       "assets": {
         "background": null
       },
@@ -313,15 +313,15 @@
   {
     "id": "tpl-tmt-night-network",
     "name": "Night Network",
-    "industry": "Technology, Media & Telecommunications",
+    "industry": "Technology, Media & Telecom",
     "status": "Active",
     "order": 3,
     "kind": "Starter",
     "starterKey": "tmt-night-network",
     "themeVersion": 1,
     "theme": {
-      "primary": "#12182B",
-      "accent": "#2ED3B7",
+      "primary": "#000000",
+      "accent": "#00A3E0",
       "plate": "dark",
       "assets": {
         "background": null
@@ -331,7 +331,7 @@
   },
   {
     "id": "tpl-consumer-automotive",
-    "name": "Automotive: Open Road",
+    "name": "Automotive: Open road",
     "industry": "Consumer",
     "status": "Active",
     "order": 4,
@@ -339,8 +339,8 @@
     "starterKey": "consumer-automotive",
     "themeVersion": 1,
     "theme": {
-      "primary": "#1D2B3A",
-      "accent": "#E4572E",
+      "primary": "#000000",
+      "accent": "#86EB22",
       "plate": "dark",
       "assets": {
         "background": null
@@ -350,7 +350,7 @@
   },
   {
     "id": "tpl-consumer-retail",
-    "name": "Retail: High Street",
+    "name": "Retail, Wholesale & Distribution: High street",
     "industry": "Consumer",
     "status": "Active",
     "order": 5,
@@ -358,8 +358,8 @@
     "starterKey": "consumer-retail",
     "themeVersion": 1,
     "theme": {
-      "primary": "#A62639",
-      "accent": "#F2B134",
+      "primary": "#282728",
+      "accent": "#86BC25",
       "assets": {
         "background": null
       },
@@ -368,7 +368,7 @@
   },
   {
     "id": "tpl-consumer-hospitality",
-    "name": "Hospitality: Evening Lobby",
+    "name": "Transportation, Hospitality & Services: Evening lobby",
     "industry": "Consumer",
     "status": "Active",
     "order": 6,
@@ -376,8 +376,8 @@
     "starterKey": "consumer-hospitality",
     "themeVersion": 1,
     "theme": {
-      "primary": "#5A3E36",
-      "accent": "#D9A441",
+      "primary": "#000000",
+      "accent": "#A0DCFF",
       "plate": "dark",
       "assets": {
         "background": null
@@ -387,7 +387,7 @@
   },
   {
     "id": "tpl-consumer-transport",
-    "name": "Transport: Route Map",
+    "name": "Transportation, Hospitality & Services: Route map",
     "industry": "Consumer",
     "status": "Active",
     "order": 7,
@@ -395,8 +395,8 @@
     "starterKey": "consumer-transport",
     "themeVersion": 1,
     "theme": {
-      "primary": "#0F5E7A",
-      "accent": "#F28F3B",
+      "primary": "#005587",
+      "accent": "#86EB22",
       "assets": {
         "background": null
       },
@@ -405,7 +405,7 @@
   },
   {
     "id": "tpl-consumer-products",
-    "name": "Consumer products: Shelf Line",
+    "name": "Consumer Products: Shelf line",
     "industry": "Consumer",
     "status": "Active",
     "order": 8,
@@ -413,8 +413,8 @@
     "starterKey": "consumer-products",
     "themeVersion": 1,
     "theme": {
-      "primary": "#2E6D4E",
-      "accent": "#F4A45D",
+      "primary": "#046A38",
+      "accent": "#A0DCFF",
       "assets": {
         "background": null
       },
@@ -423,7 +423,7 @@
   },
   {
     "id": "tpl-eri-energy",
-    "name": "Energy: Wind and Sun",
+    "name": "Power, Utilities & Renewables: Wind and sun",
     "industry": "Energy, Resources & Industrials",
     "status": "Active",
     "order": 4,
@@ -431,8 +431,8 @@
     "starterKey": "eri-energy",
     "themeVersion": 1,
     "theme": {
-      "primary": "#0B6E6E",
-      "accent": "#E8B923",
+      "primary": "#046A38",
+      "accent": "#86EB22",
       "assets": {
         "background": null
       },
@@ -441,7 +441,7 @@
   },
   {
     "id": "tpl-eri-manufacturing",
-    "name": "Manufacturing: Shop Floor",
+    "name": "Industrial Products & Construction: Shop floor",
     "industry": "Energy, Resources & Industrials",
     "status": "Active",
     "order": 5,
@@ -449,8 +449,8 @@
     "starterKey": "eri-manufacturing",
     "themeVersion": 1,
     "theme": {
-      "primary": "#35495E",
-      "accent": "#F28C28",
+      "primary": "#282728",
+      "accent": "#86BC25",
       "assets": {
         "background": null
       },
@@ -459,7 +459,7 @@
   },
   {
     "id": "tpl-eri-mining",
-    "name": "Mining: Deep Seam",
+    "name": "Mining & Metals: Deep seam",
     "industry": "Energy, Resources & Industrials",
     "status": "Active",
     "order": 6,
@@ -467,8 +467,8 @@
     "starterKey": "eri-mining",
     "themeVersion": 1,
     "theme": {
-      "primary": "#3E3A35",
-      "accent": "#C98A2B",
+      "primary": "#000000",
+      "accent": "#86BC25",
       "plate": "dark",
       "assets": {
         "background": null
@@ -478,7 +478,7 @@
   },
   {
     "id": "tpl-eri-utilities",
-    "name": "Utilities: Grid and Water",
+    "name": "Power, Utilities & Renewables: Grid and water",
     "industry": "Energy, Resources & Industrials",
     "status": "Active",
     "order": 7,
@@ -486,8 +486,8 @@
     "starterKey": "eri-utilities",
     "themeVersion": 1,
     "theme": {
-      "primary": "#1B5E8A",
-      "accent": "#61B8B7",
+      "primary": "#005587",
+      "accent": "#A0DCFF",
       "assets": {
         "background": null
       },
@@ -496,7 +496,7 @@
   },
   {
     "id": "tpl-eri-chemicals",
-    "name": "Chemicals: Lab Bench",
+    "name": "Energy & Chemicals: Lab bench",
     "industry": "Energy, Resources & Industrials",
     "status": "Active",
     "order": 8,
@@ -504,8 +504,8 @@
     "starterKey": "eri-chemicals",
     "themeVersion": 1,
     "theme": {
-      "primary": "#4B2E83",
-      "accent": "#5BC0BE",
+      "primary": "#282728",
+      "accent": "#00A3E0",
       "plate": "dark",
       "assets": {
         "background": null
@@ -515,7 +515,7 @@
   },
   {
     "id": "tpl-fs-banking",
-    "name": "Banking: Stone Columns",
+    "name": "Banking & Capital Markets: Stone columns",
     "industry": "Financial Services",
     "status": "Active",
     "order": 4,
@@ -523,8 +523,8 @@
     "starterKey": "fs-banking",
     "themeVersion": 1,
     "theme": {
-      "primary": "#12355B",
-      "accent": "#C9A227",
+      "primary": "#005587",
+      "accent": "#E6E6E6",
       "assets": {
         "background": null
       },
@@ -533,7 +533,7 @@
   },
   {
     "id": "tpl-fs-insurance",
-    "name": "Insurance: Safe Harbour",
+    "name": "Insurance: Safe harbour",
     "industry": "Financial Services",
     "status": "Active",
     "order": 5,
@@ -541,8 +541,8 @@
     "starterKey": "fs-insurance",
     "themeVersion": 1,
     "theme": {
-      "primary": "#1F4D4A",
-      "accent": "#E2A03F",
+      "primary": "#005587",
+      "accent": "#86BC25",
       "assets": {
         "background": null
       },
@@ -551,7 +551,7 @@
   },
   {
     "id": "tpl-fs-investment-management",
-    "name": "Investment management: Rising Line",
+    "name": "Investment Management: Rising line",
     "industry": "Financial Services",
     "status": "Active",
     "order": 6,
@@ -559,8 +559,8 @@
     "starterKey": "fs-investment-management",
     "themeVersion": 1,
     "theme": {
-      "primary": "#17202E",
-      "accent": "#3FB68B",
+      "primary": "#000000",
+      "accent": "#86EB22",
       "plate": "dark",
       "assets": {
         "background": null
@@ -570,7 +570,7 @@
   },
   {
     "id": "tpl-fs-real-estate",
-    "name": "Real estate: City Skyline",
+    "name": "Real Estate: City skyline",
     "industry": "Financial Services",
     "status": "Active",
     "order": 7,
@@ -578,8 +578,8 @@
     "starterKey": "fs-real-estate",
     "themeVersion": 1,
     "theme": {
-      "primary": "#7A3B2E",
-      "accent": "#E0B15C",
+      "primary": "#000000",
+      "accent": "#A0DCFF",
       "assets": {
         "background": null
       },
@@ -588,7 +588,7 @@
   },
   {
     "id": "tpl-gps-defence",
-    "name": "Defence: Radar Watch",
+    "name": "Defense, Security & Justice: Radar watch",
     "industry": "Government & Public Services",
     "status": "Active",
     "order": 4,
@@ -596,8 +596,8 @@
     "starterKey": "gps-defence",
     "themeVersion": 1,
     "theme": {
-      "primary": "#2B3A2F",
-      "accent": "#B9A05A",
+      "primary": "#000000",
+      "accent": "#86BC25",
       "plate": "dark",
       "assets": {
         "background": null
@@ -607,7 +607,7 @@
   },
   {
     "id": "tpl-gps-justice",
-    "name": "Justice: Fair Scales",
+    "name": "Defense, Security & Justice: Fair scales",
     "industry": "Government & Public Services",
     "status": "Active",
     "order": 5,
@@ -615,8 +615,8 @@
     "starterKey": "gps-justice",
     "themeVersion": 1,
     "theme": {
-      "primary": "#3B2F4A",
-      "accent": "#C7A44C",
+      "primary": "#282728",
+      "accent": "#E6E6E6",
       "plate": "dark",
       "assets": {
         "background": null
@@ -626,7 +626,7 @@
   },
   {
     "id": "tpl-gps-healthcare-services",
-    "name": "Healthcare services: Steady Pulse",
+    "name": "Health & Human Services: Steady pulse",
     "industry": "Government & Public Services",
     "status": "Active",
     "order": 6,
@@ -634,8 +634,8 @@
     "starterKey": "gps-healthcare-services",
     "themeVersion": 1,
     "theme": {
-      "primary": "#0F6B73",
-      "accent": "#EE9FA2",
+      "primary": "#046A38",
+      "accent": "#A0DCFF",
       "assets": {
         "background": null
       },
@@ -644,7 +644,7 @@
   },
   {
     "id": "tpl-gps-public-infrastructure",
-    "name": "Public infrastructure: Long Span",
+    "name": "Infrastructure, Transport & Regional Government: Long span",
     "industry": "Government & Public Services",
     "status": "Active",
     "order": 7,
@@ -652,8 +652,8 @@
     "starterKey": "gps-public-infrastructure",
     "themeVersion": 1,
     "theme": {
-      "primary": "#2D4F73",
-      "accent": "#E9A23B",
+      "primary": "#005587",
+      "accent": "#E6E6E6",
       "assets": {
         "background": null
       },
@@ -662,7 +662,7 @@
   },
   {
     "id": "tpl-lshc-pharmaceuticals",
-    "name": "Pharmaceuticals: Helix",
+    "name": "Life Sciences: Helix",
     "industry": "Life Sciences & Health Care",
     "status": "Active",
     "order": 4,
@@ -670,8 +670,8 @@
     "starterKey": "lshc-pharmaceuticals",
     "themeVersion": 1,
     "theme": {
-      "primary": "#5B2A86",
-      "accent": "#3DBE9E",
+      "primary": "#282728",
+      "accent": "#00A3E0",
       "plate": "dark",
       "assets": {
         "background": null
@@ -681,7 +681,7 @@
   },
   {
     "id": "tpl-lshc-medical-technology",
-    "name": "Medical technology: Clear Signal",
+    "name": "Life Sciences: Clear signal",
     "industry": "Life Sciences & Health Care",
     "status": "Active",
     "order": 5,
@@ -689,8 +689,8 @@
     "starterKey": "lshc-medical-technology",
     "themeVersion": 1,
     "theme": {
-      "primary": "#0A4F8F",
-      "accent": "#2EC4B6",
+      "primary": "#005587",
+      "accent": "#86BC25",
       "assets": {
         "background": null
       },
@@ -699,7 +699,7 @@
   },
   {
     "id": "tpl-lshc-healthcare-providers",
-    "name": "Healthcare providers: Care Ward",
+    "name": "Health Care: Care ward",
     "industry": "Life Sciences & Health Care",
     "status": "Active",
     "order": 6,
@@ -707,8 +707,8 @@
     "starterKey": "lshc-healthcare-providers",
     "themeVersion": 1,
     "theme": {
-      "primary": "#0C6E6D",
-      "accent": "#F2A75B",
+      "primary": "#046A38",
+      "accent": "#E6E6E6",
       "assets": {
         "background": null
       },
@@ -717,16 +717,16 @@
   },
   {
     "id": "tpl-tmt-tech",
-    "name": "Tech: Circuit Board",
-    "industry": "Technology, Media & Telecommunications",
+    "name": "Technology: Circuit board",
+    "industry": "Technology, Media & Telecom",
     "status": "Active",
     "order": 4,
     "kind": "Starter",
     "starterKey": "tmt-tech",
     "themeVersion": 1,
     "theme": {
-      "primary": "#1F2A5A",
-      "accent": "#38D5E6",
+      "primary": "#000000",
+      "accent": "#86EB22",
       "plate": "dark",
       "assets": {
         "background": null
@@ -736,16 +736,16 @@
   },
   {
     "id": "tpl-tmt-entertainment",
-    "name": "Entertainment: Spotlight",
-    "industry": "Technology, Media & Telecommunications",
+    "name": "Telecom, Media & Entertainment: Spotlight",
+    "industry": "Technology, Media & Telecom",
     "status": "Active",
     "order": 5,
     "kind": "Starter",
     "starterKey": "tmt-entertainment",
     "themeVersion": 1,
     "theme": {
-      "primary": "#4A1F5E",
-      "accent": "#F25C54",
+      "primary": "#282728",
+      "accent": "#86EB22",
       "plate": "dark",
       "assets": {
         "background": null
@@ -755,16 +755,16 @@
   },
   {
     "id": "tpl-tmt-telecom",
-    "name": "Telecom: Open Signal",
-    "industry": "Technology, Media & Telecommunications",
+    "name": "Telecom, Media & Entertainment: Open signal",
+    "industry": "Technology, Media & Telecom",
     "status": "Active",
     "order": 6,
     "kind": "Starter",
     "starterKey": "tmt-telecom",
     "themeVersion": 1,
     "theme": {
-      "primary": "#0B4F9C",
-      "accent": "#1ED0C0",
+      "primary": "#000000",
+      "accent": "#A0DCFF",
       "assets": {
         "background": null
       },
@@ -773,16 +773,16 @@
   },
   {
     "id": "tpl-tmt-digital-media",
-    "name": "Digital media: Play Screen",
-    "industry": "Technology, Media & Telecommunications",
+    "name": "Telecom, Media & Entertainment: Play screen",
+    "industry": "Technology, Media & Telecom",
     "status": "Active",
     "order": 7,
     "kind": "Starter",
     "starterKey": "tmt-digital-media",
     "themeVersion": 1,
     "theme": {
-      "primary": "#14213D",
-      "accent": "#FCA311",
+      "primary": "#282728",
+      "accent": "#00A3E0",
       "plate": "dark",
       "assets": {
         "background": null

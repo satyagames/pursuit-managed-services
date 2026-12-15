@@ -3,8 +3,11 @@
 // The looks are the owner's (three for each of Deloitte's six industries), with the shades this work moved so that the page's own checks pass;
 // every move is listed in docs/REFACTOR-54.md and pinned here. No client's colours, logo or name is in any of them. A background is drawn in
 // code from the look's own tones (no picture file, nothing fetched), the same every time.
-// Prompt 57 (the owner's decision: keep the 18, add 25): one look for each sub-sector of an industry, after the 18, which do not move. The count
-// this file pins went from 18 to 43 for that reason alone. Each new look's colours are the brief's, four moved as docs/REFACTOR-57.md lists.
+// Prompt 57 (the owner's decision: keep the 18, add 25): one look for each sub-sector of an industry, after the 18. The count this file pins went
+// from 18 to 43 for that reason alone.
+// Prompt 62 (the owner: "make the 43 templates compliant with the Deloitte brand guidelines", overriding Prompt 57's "the 18 do not move"): every
+// look's colours, every sector look's name and every drawing moved; keys, kinds, plates and the order did not. docs/REFACTOR-62.md lists each
+// pin that moved (old, new, why). Colours come from the closed palette only (scripts/test-deloitte-brand-rules.js checks the rules).
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -14,38 +17,36 @@ import { brandReport, draftFromTemplate, tonesOf } from '../migration/src/lib/br
 import { sectionsOf } from '../migration/src/lib/admin/templates-list.js';
 import { INDUSTRIES } from '../migration/src/lib/schema/industries.js';
 
-/** The brief's table: name, primary, accent, plate. Where a shade was moved, the brief's is in the comment. */
+/** Prompt 62's table of the eighteen: name, primary, accent, plate (the plates are the brief's; the colours the closed palette's). */
 const TABLE = {
-  Consumer: [['Bold Retail', '#B4232C', '#F2A900', 'light'], ['Fresh Green', '#1B6F47' /* #1E7B4F */, '#F5C242', 'light'], ['Midnight Drive', '#1F2A44', '#E85D2F', 'dark']],
-  'Energy, Resources & Industrials': [['Industrial Steel', '#2F4B63', '#F59E0B', 'light'], ['Clean Energy', '#0B6D7C' /* #0C7C8C */, '#92C755' /* #8BC34A */, 'light'], ['Deep Earth', '#3B3A36', '#D98E04', 'dark']],
-  'Financial Services': [['Trust Navy', '#0B3A6F', '#2E9E8F', 'light'], ['Ledger Green', '#14634A', '#CBA427' /* #C9A227 */, 'light'], ['Slate Capital', '#1E2430', '#4FA3E0', 'dark']],
-  'Government & Public Services': [['Civic Blue', '#1F4E8C', '#D6A31B', 'light'], ['Public Teal', '#136D71' /* #136F73 */, '#EBA97D' /* #E07B39 */, 'light'], ['Charcoal Service', '#2B323B', '#6BA3D6', 'dark']],
-  'Life Sciences & Health Care': [['Care Blue', '#0A67A3' /* #0A6AA8 */, '#31CCB9' /* #2BB3A3 */, 'light'], ['Clinical Green', '#176E50' /* #1B7F5C */, '#85C652' /* #7AC143 */, 'light'], ['Deep Science', '#2A2F6B', '#9B7BE0', 'dark']],
-  'Technology, Media & Telecommunications': [['Signal Violet', '#5B3FD0', '#1ABDD2' /* #19B5C9 */, 'light'], ['Electric Blue', '#1457E0', '#F69BC6' /* #F0529C */, 'light'], ['Night Network', '#12182B', '#2ED3B7', 'dark']],
+  Consumer: [['Bold Retail', '#282728', '#86EB22', 'light'], ['Fresh Green', '#046A38', '#86EB22', 'light'], ['Midnight Drive', '#000000', '#86BC25', 'dark']],
+  'Energy, Resources & Industrials': [['Industrial Steel', '#282728', '#00A3E0', 'light'], ['Clean Energy', '#046A38', '#A0DCFF', 'light'], ['Deep Earth', '#282728', '#86BC25', 'dark']],
+  'Financial Services': [['Trust Navy', '#005587', '#A0DCFF', 'light'], ['Ledger Green', '#046A38', '#E6E6E6', 'light'], ['Slate Capital', '#282728', '#A0DCFF', 'dark']],
+  'Government & Public Services': [['Civic Blue', '#005587', '#86BC25', 'light'], ['Public Teal', '#005587', '#A0DCFF', 'light'], ['Charcoal Service', '#282728', '#A0DCFF', 'dark']],
+  'Life Sciences & Health Care': [['Care Blue', '#005587', '#A0DCFF', 'light'], ['Clinical Green', '#046A38', '#A0DCFF', 'light'], ['Deep Science', '#000000', '#00A3E0', 'dark']],
+  'Technology, Media & Telecom': [['Signal Violet', '#000000', '#86EB22', 'light'], ['Electric Blue', '#005587', '#86EB22', 'light'], ['Night Network', '#000000', '#00A3E0', 'dark']],
 };
 
-/** Prompt 57's table: the sector, the rest of the name, the key, primary, accent, plate. Where a shade was moved, the brief's is in the comment. */
+/** Prompt 62's table of the twenty-five: the official sector (language guide p. 16), the title, the key and kind (Prompt 57's), primary, accent, plate. */
 const SECTORS = {
-  Consumer: [['Automotive', 'Open Road', 'consumer-automotive', '#1D2B3A', '#E4572E', 'dark'], ['Retail', 'High Street', 'consumer-retail', '#A62639', '#F2B134', 'light'],
-    ['Hospitality', 'Evening Lobby', 'consumer-hospitality', '#5A3E36', '#D9A441', 'dark'], ['Transport', 'Route Map', 'consumer-transport', '#0F5E7A', '#F28F3B', 'light'],
-    ['Consumer products', 'Shelf Line', 'consumer-products', '#2E6D4E' /* #2F6F4F */, '#F4A45D' /* #F4A259 */, 'light']],
-  'Energy, Resources & Industrials': [['Energy', 'Wind and Sun', 'eri-energy', '#0B6E6E', '#E8B923', 'light'], ['Manufacturing', 'Shop Floor', 'eri-manufacturing', '#35495E', '#F28C28', 'light'],
-    ['Mining', 'Deep Seam', 'eri-mining', '#3E3A35', '#C98A2B', 'dark'], ['Utilities', 'Grid and Water', 'eri-utilities', '#1B5E8A', '#61B8B7' /* #4FB0AE */, 'light'],
-    ['Chemicals', 'Lab Bench', 'eri-chemicals', '#4B2E83', '#5BC0BE', 'dark']],
-  'Financial Services': [['Banking', 'Stone Columns', 'fs-banking', '#12355B', '#C9A227', 'light'], ['Insurance', 'Safe Harbour', 'fs-insurance', '#1F4D4A', '#E2A03F', 'light'],
-    ['Investment management', 'Rising Line', 'fs-investment-management', '#17202E', '#3FB68B', 'dark'], ['Real estate', 'City Skyline', 'fs-real-estate', '#7A3B2E', '#E0B15C', 'light']],
-  'Government & Public Services': [['Defence', 'Radar Watch', 'gps-defence', '#2B3A2F', '#B9A05A', 'dark'], ['Justice', 'Fair Scales', 'gps-justice', '#3B2F4A', '#C7A44C', 'dark'],
-    ['Healthcare services', 'Steady Pulse', 'gps-healthcare-services', '#0F6B73', '#EE9FA2' /* #E56B6F */, 'light'], ['Public infrastructure', 'Long Span', 'gps-public-infrastructure', '#2D4F73', '#E9A23B', 'light']],
-  'Life Sciences & Health Care': [['Pharmaceuticals', 'Helix', 'lshc-pharmaceuticals', '#5B2A86', '#3DBE9E', 'dark'], ['Medical technology', 'Clear Signal', 'lshc-medical-technology', '#0A4F8F', '#2EC4B6', 'light'],
-    ['Healthcare providers', 'Care Ward', 'lshc-healthcare-providers', '#0C6E6D' /* #0E7C7B */, '#F2A75B' /* #F2A65A */, 'light']],
-  'Technology, Media & Telecommunications': [['Tech', 'Circuit Board', 'tmt-tech', '#1F2A5A', '#38D5E6', 'dark'], ['Entertainment', 'Spotlight', 'tmt-entertainment', '#4A1F5E', '#F25C54', 'dark'],
-    ['Telecom', 'Open Signal', 'tmt-telecom', '#0B4F9C', '#1ED0C0', 'light'], ['Digital media', 'Play Screen', 'tmt-digital-media', '#14213D', '#FCA311', 'dark']],
+  Consumer: [['Automotive', 'Open road', 'consumer-automotive', 'automotive', '#000000', '#86EB22', 'dark'], ['Retail, Wholesale & Distribution', 'High street', 'consumer-retail', 'retail', '#282728', '#86BC25', 'light'],
+    ['Transportation, Hospitality & Services', 'Evening lobby', 'consumer-hospitality', 'hospitality', '#000000', '#A0DCFF', 'dark'], ['Transportation, Hospitality & Services', 'Route map', 'consumer-transport', 'transport', '#005587', '#86EB22', 'light'],
+    ['Consumer Products', 'Shelf line', 'consumer-products', 'consumer-products', '#046A38', '#A0DCFF', 'light']],
+  'Energy, Resources & Industrials': [['Power, Utilities & Renewables', 'Wind and sun', 'eri-energy', 'energy', '#046A38', '#86EB22', 'light'], ['Industrial Products & Construction', 'Shop floor', 'eri-manufacturing', 'manufacturing', '#282728', '#86BC25', 'light'],
+    ['Mining & Metals', 'Deep seam', 'eri-mining', 'mining', '#000000', '#86BC25', 'dark'], ['Power, Utilities & Renewables', 'Grid and water', 'eri-utilities', 'utilities', '#005587', '#A0DCFF', 'light'],
+    ['Energy & Chemicals', 'Lab bench', 'eri-chemicals', 'chemicals', '#282728', '#00A3E0', 'dark']],
+  'Financial Services': [['Banking & Capital Markets', 'Stone columns', 'fs-banking', 'banking', '#005587', '#E6E6E6', 'light'], ['Insurance', 'Safe harbour', 'fs-insurance', 'insurance', '#005587', '#86BC25', 'light'],
+    ['Investment Management', 'Rising line', 'fs-investment-management', 'investment-management', '#000000', '#86EB22', 'dark'], ['Real Estate', 'City skyline', 'fs-real-estate', 'real-estate', '#000000', '#A0DCFF', 'light']],
+  'Government & Public Services': [['Defense, Security & Justice', 'Radar watch', 'gps-defence', 'defence', '#000000', '#86BC25', 'dark'], ['Defense, Security & Justice', 'Fair scales', 'gps-justice', 'justice', '#282728', '#E6E6E6', 'dark'],
+    ['Health & Human Services', 'Steady pulse', 'gps-healthcare-services', 'healthcare-services', '#046A38', '#A0DCFF', 'light'], ['Infrastructure, Transport & Regional Government', 'Long span', 'gps-public-infrastructure', 'public-infrastructure', '#005587', '#E6E6E6', 'light']],
+  'Life Sciences & Health Care': [['Life Sciences', 'Helix', 'lshc-pharmaceuticals', 'pharmaceuticals', '#282728', '#00A3E0', 'dark'], ['Life Sciences', 'Clear signal', 'lshc-medical-technology', 'medical-technology', '#005587', '#86BC25', 'light'],
+    ['Health Care', 'Care ward', 'lshc-healthcare-providers', 'healthcare-providers', '#046A38', '#E6E6E6', 'light']],
+  'Technology, Media & Telecom': [['Technology', 'Circuit board', 'tmt-tech', 'tech', '#000000', '#86EB22', 'dark'], ['Telecom, Media & Entertainment', 'Spotlight', 'tmt-entertainment', 'entertainment', '#282728', '#86EB22', 'dark'],
+    ['Telecom, Media & Entertainment', 'Open signal', 'tmt-telecom', 'telecom', '#000000', '#A0DCFF', 'light'], ['Telecom, Media & Entertainment', 'Play screen', 'tmt-digital-media', 'digital-media', '#282728', '#00A3E0', 'dark']],
 };
 /** The eighteen of Prompt 54, first and unmoved; the twenty-five of Prompt 57 after them. */
 const GENERIC = STARTERS.slice(0, 18);
 const SECTOR = STARTERS.slice(18);
-/** A sector look's kind of drawing: its sector's name, in lower case with hyphens. */
-const kindOf = (sector) => sector.toLowerCase().replaceAll(' ', '-');
 
 /** A canvas context that only writes down what it is asked to draw. */
 function recorder() {
@@ -57,7 +58,9 @@ function recorder() {
     createLinearGradient: (...at) => { const stops = []; return { id: `gradient(${at.join(',')})`, stops, addColorStop: (offset, colour) => stops.push([offset, colour]) }; },
     save() {}, restore() {}, beginPath() {}, closePath() {},
   };
-  for (const name of ['fillRect', 'arc', 'moveTo', 'lineTo', 'quadraticCurveTo', 'fill', 'stroke', 'rect', 'translate', 'rotate']) ctx[name] = note(name);
+  ctx.createRadialGradient = (...at) => { const stops = []; return { id: `radial(${at.map(Math.round).join(',')})`, stops, addColorStop: (offset, colour) => stops.push([offset, colour]) }; };
+  for (const name of ['fillRect', 'arc', 'moveTo', 'lineTo', 'quadraticCurveTo', 'fill', 'stroke', 'translate', 'rotate']) ctx[name] = note(name);
+  ctx.rect = () => {}; // (Prompt 62: the grain's specks, thousands of them, are not written down one by one; the fill that paints them is.)
   for (const key of Object.keys(state)) Object.defineProperty(ctx, key, { get: () => state[key], set: (value) => { state[key] = value; } });
   return ctx;
 }
@@ -76,15 +79,24 @@ describe('the starter looks', () => {
     }
   });
 
-  it('Prompt 57: then one look for each sub-sector, 5, 5, 4, 4, 3 and 4, named "Sector: title", with the brief\'s colours and plates', () => {
+  it('Prompt 57: then one look for each sub-sector, 5, 5, 4, 4, 3 and 4; Prompt 62: named "Official sector: title", with the palette\'s colours', () => {
     assert.equal(SECTOR.length, 25);
     assert.deepEqual(INDUSTRIES.map((industry) => SECTOR.filter((starter) => starter.industry === industry).length), [5, 5, 4, 4, 3, 4]);
     assert.deepEqual([...new Set(SECTOR.map((starter) => starter.industry))], [...INDUSTRIES], 'in the order of the industries');
     for (const industry of INDUSTRIES) {
       assert.deepEqual(SECTOR.filter((starter) => starter.industry === industry).map(({ name, key, primary, accent, plate }) => [name, key, primary, accent, plate]),
-        SECTORS[industry].map(([sector, title, key, primary, accent, plate]) => [`${sector}: ${title}`, key, primary, accent, plate]), industry);
+        SECTORS[industry].map(([sector, title, key, , primary, accent, plate]) => [`${sector}: ${title}`, key, primary, accent, plate]), industry);
     }
+    // (60: the Title column's limit. The longest, "Infrastructure, Transport & Regional Government: Long span", is 58.)
     for (const starter of SECTOR) assert.ok(starter.name.length <= 60, `${starter.name}: a name the cards can hold`);
+    assert.equal(Math.max(...SECTOR.map((starter) => starter.name.length)), 58);
+    // (Language guide p. 16: the six industries' 21 sectors, by their exact names; Central Government has no look.)
+    const OFFICIAL = ['Telecom, Media & Entertainment', 'Technology', 'Consumer Products', 'Retail, Wholesale & Distribution', 'Automotive', 'Transportation, Hospitality & Services',
+      'Industrial Products & Construction', 'Mining & Metals', 'Energy & Chemicals', 'Power, Utilities & Renewables', 'Banking & Capital Markets', 'Insurance', 'Investment Management',
+      'Real Estate', 'Health Care', 'Life Sciences', 'Central Government', 'Defense, Security & Justice', 'Health & Human Services', 'Infrastructure, Transport & Regional Government'];
+    for (const starter of SECTOR) assert.ok(OFFICIAL.includes(starter.name.split(': ')[0]), starter.name);
+    assert.deepEqual(OFFICIAL.filter((name) => !SECTOR.some((starter) => starter.name.startsWith(`${name}: `))), ['Central Government']);
+    for (const starter of SECTOR) assert.match(starter.name.split(': ')[1], /^[A-Z][a-z]+( [a-z]+)*$/, `${starter.name}: the title in sentence case`);
   });
 
   it('each has a key of its own, made of its industry and its name, that Setup tells it by', () => {
@@ -108,10 +120,10 @@ describe('the starter looks', () => {
       assert.ok(report.rows.find((row) => row.id === 'accent-rule').pass, `${starter.name}: the accent shows`);
     }
     assert.deepEqual(STARTERS.filter((starter) => brandReport(draftFromTemplate(starterTemplate(starter, 1))).rows.every((row) => row.pass)).map((starter) => starter.name),
-      ['Midnight Drive', 'Deep Earth', 'Trust Navy', 'Slate Capital', 'Charcoal Service', 'Deep Science', 'Night Network',
-        // (Prompt 57: the eleven sector looks on a dark plate.)
-        'Automotive: Open Road', 'Hospitality: Evening Lobby', 'Mining: Deep Seam', 'Chemicals: Lab Bench', 'Investment management: Rising Line', 'Defence: Radar Watch',
-        'Justice: Fair Scales', 'Pharmaceuticals: Helix', 'Tech: Circuit Board', 'Entertainment: Spotlight', 'Digital media: Play Screen']);
+      // (Prompt 62: every look on the dark plate, whose accents all show on it, and no look on the light plate: no palette accent shows on white
+      // at 3:1 and on these dark pages too. Trust Navy left this list: its accent is a light blue now.)
+      STARTERS.filter((starter) => starter.plate === 'dark').map((starter) => starter.name));
+    assert.equal(STARTERS.filter((starter) => starter.plate === 'dark').length, 17, 'six generic looks and eleven sector looks, as the briefs set the plates');
   });
 });
 
@@ -123,16 +135,20 @@ describe('a starter\'s background, drawn in code', () => {
 
   it('Prompt 57: each sector look has a kind of its own, named for its sector, after the six generic kinds', () => {
     assert.deepEqual(ART_KINDS.slice(0, 6), ['bands', 'rings', 'lattice', 'dunes', 'arcs', 'dots']);
-    assert.deepEqual(SECTOR.map((starter) => starter.art), INDUSTRIES.flatMap((industry) => SECTORS[industry].map(([sector]) => kindOf(sector))));
+    assert.deepEqual(SECTOR.map((starter) => starter.art), INDUSTRIES.flatMap((industry) => SECTORS[industry].map((row) => row[3])));
     assert.deepEqual(ART_KINDS.slice(6), SECTOR.map((starter) => starter.art));
     assert.equal(new Set(ART_KINDS).size, 31);
   });
 
-  it('fills the whole picture with the page\'s own three tones first, then draws shapes over it: never an empty picture', () => {
+  it('fills the whole picture with the page\'s own three tones first, then the official gradient\'s glow and grain, then the drawing', () => {
     for (const starter of STARTERS) {
       const calls = drawn(starter);
       assert.deepEqual(calls[0].slice(0, 5), ['fillRect', 0, 0, 1536, 2048], starter.name);
       assert.match(calls[0][5], /^fill=gradient\(0,0,0,2048\)$/, starter.name);
+      // (Prompt 62: the glow, a radial gradient over the whole picture, then the grain: light specks and dark ones, two fills.)
+      assert.deepEqual(calls[1].slice(0, 5), ['fillRect', 0, 0, 1536, 2048], starter.name);
+      assert.match(calls[1][5], /^fill=radial\(/, starter.name);
+      assert.deepEqual(calls.slice(2, 4).map((call) => [call[0], call.at(-3), call.at(-1)]), [['fill', 'fill=#FFFFFF', 'alpha=0.07'], ['fill', 'fill=#000000', 'alpha=0.1']], starter.name);
     }
     for (const starter of STARTERS) assert.ok(drawn(starter).length >= 12, `${starter.name}: ${drawn(starter).length} strokes`);
   });
@@ -146,13 +162,14 @@ describe('a starter\'s background, drawn in code', () => {
     }
   });
 
-  it('draws only in white and the look\'s accent, faintly, so the words over it stay as readable as on the plain page', () => {
+  // (Prompt 62: Deloitte Green, white, the look's accent and the official gradients, where until then only white and the accent, faintly. The page's
+  // dark layer over a background is what keeps the words readable: lib/brand/scrim.js works it out over a pure white picture.)
+  it('draws only in Deloitte Green, white, the accent and the official gradient, over grain in black and white', () => {
     for (const starter of STARTERS) {
-      for (const call of drawn(starter).slice(1)) {
+      for (const call of drawn(starter).slice(2)) {
         const alpha = Number(call.at(-1).slice('alpha='.length));
-        // (A generic look's marks stay at 16% or less. A sector look's are three times as strong since the owner asked for it: see its own test below.)
-        assert.ok(alpha > 0 && alpha <= (SECTOR.includes(starter) ? 0.48 : 0.16), `${starter.name}: ${call}`);
-        for (const ink of [call.at(-3).slice(5), call.at(-2).slice(7)]) assert.ok(['', '#FFFFFF', starter.accent].includes(ink) || ink.startsWith('gradient'), `${starter.name}: ${ink}`);
+        assert.ok(alpha > 0 && alpha <= 1, `${starter.name}: ${call}`);
+        for (const ink of [call.at(-3).slice(5), call.at(-2).slice(7)]) assert.ok(['', '#FFFFFF', '#000000', '#86BC25', starter.accent].includes(ink) || ink.startsWith('gradient'), `${starter.name}: ${ink}`);
       }
     }
   });
@@ -165,19 +182,20 @@ describe('a starter\'s background, drawn in code', () => {
 });
 
 // Prompt 57, Phase 2: a sector look's background is a scene of things from its sector (lib/brand/template-scenes.js), over the same three tones.
+// Prompt 62: the scene is one expression of the Deloitte circle system, with its sector's cue in the same inks.
 describe('a sector look\'s scene (Prompt 57)', () => {
   /** The sizes a guest's screen takes, and the size the picture is saved at (the background's own, 3:4). */
   const SIZES = [[390, 844], [820, 1180], [1180, 820], [1920, 1080], [1536, 2048]];
   const shape = (calls) => JSON.stringify(calls.map((call) => call.slice(0, -3)));
 
-  it('draws a real scene at every size: far more than the page\'s tones, with filled shapes, outlines and both inks', () => {
+  it('draws a real scene at every size: far more than the page\'s tones, with outlines, a filled or gradient full circle, and Deloitte Green', () => {
     for (const starter of SECTOR) {
       for (const [width, height] of SIZES) {
         const calls = drawn(starter, width, height);
-        assert.ok(calls.filter((call) => call[0] === 'stroke').length >= 12, `${starter.name} at ${width}x${height}: outlines and fine lines`);
+        assert.ok(calls.filter((call) => call[0] === 'stroke').length >= 2, `${starter.name} at ${width}x${height}: outlines and fine lines`);
         assert.ok(calls.filter((call) => call[0] === 'fill').length >= 3, `${starter.name} at ${width}x${height}: filled shapes`);
-        const inks = new Set(calls.slice(1).filter((call) => call[0] === 'stroke' || call[0] === 'fill').map((call) => call.at(-2)));
-        assert.deepEqual([...inks].sort(), [`stroke=${starter.accent}`, 'stroke=#FFFFFF'].sort(), `${starter.name}: white and its accent`);
+        const inks = new Set(calls.slice(4).filter((call) => call[0] === 'stroke' || call[0] === 'fill').flatMap((call) => [call.at(-3), call.at(-2)]));
+        assert.ok(inks.has('fill=#86BC25') || inks.has('stroke=#86BC25'), `${starter.name}: Deloitte Green`);
       }
     }
   });
@@ -195,21 +213,23 @@ describe('a sector look\'s scene (Prompt 57)', () => {
     assert.doesNotMatch(source, /fetch\(|import\(|new Image|\.src\b|fillText|strokeText|font\b/, 'no picture, no font, no words and nothing fetched');
   });
 
-  // (4% to 16% in Phase 2. The owner, on the contact sheets: "yes stronger on guest page". Three times that, 12% to 48%; the page's dark layer
-  // over the picture is what keeps the words readable, and the browser test checks them over each picture's brightest point.)
-  it('every mark is between 12% and 48%: strong enough to show under the page\'s dark layer, and never solid', () => {
+  // (4% to 16% in Phase 2; 12% to 48% after the owner's "yes stronger on guest page". Prompt 62: the Deloitte Green circle at full strength,
+  // since green "should never be low contrast or dull" (visual guide p. 42), and the rest from 12%; the page's dark layer over the picture is what
+  // keeps the words readable, and the browser test checks them over each picture's brightest point.)
+  it('every mark is at least 12%, and the Deloitte Green circle is at full strength', () => {
     for (const starter of SECTOR) {
-      for (const call of drawn(starter).slice(1)) {
-        const alpha = Number(call.at(-1).slice('alpha='.length));
-        assert.ok(alpha >= 0.12 - 1e-9 && alpha <= 0.48 + 1e-9, `${starter.name}: ${call}`);
-      }
+      const calls = drawn(starter).slice(4);
+      for (const call of calls) assert.ok(Number(call.at(-1).slice('alpha='.length)) >= 0.12 - 1e-9, `${starter.name}: ${call}`);
+      const green = calls.filter((call) => (call[0] === 'stroke' && call.at(-2) === 'stroke=#86BC25') || (call[0] === 'fill' && call.at(-3) === 'fill=#86BC25'));
+      // (A look whose accent is Deloitte Green draws its accent marks lighter; the full circle is the one at full strength.)
+      assert.ok(green.some((call) => call.at(-1) === 'alpha=1') && (starter.accent === '#86BC25' || green.every((call) => call.at(-1) === 'alpha=1')), starter.name);
     }
   });
 
   it('leaves the middle calm: no filled shape has a corner in the box where the welcome words and the button are', () => {
     const [width, height] = [1536, 2048];
     const inside = ([x, y]) => x > width * 0.25 && x < width * 0.75 && y > height * 0.4 && y < height * 0.56;
-    for (const starter of SECTOR) {
+    for (const starter of STARTERS) {
       const ctx = recorder();
       let corners = [];
       const found = [];
@@ -222,7 +242,8 @@ describe('a sector look\'s scene (Prompt 57)', () => {
       const fill = ctx.fill;
       ctx.fill = (...args) => { if (corners.some(inside)) found.push(corners.find(inside).map(Math.round).join(',')); return fill(...args); };
       const fillRect = ctx.fillRect;
-      ctx.fillRect = (x, y, w, h) => { if (ctx.calls.length && [[x, y], [x + w, y + h], [x + w / 2, y + h / 2]].some(inside)) found.push(`rect ${x},${y}`); return fillRect(x, y, w, h); };
+      // (The page's tones and the gradient's glow cover the whole picture: they are the ground, not a shape.)
+      ctx.fillRect = (x, y, w, h) => { if (!(x === 0 && y === 0 && w === width && h === height) && [[x, y], [x + w, y + h], [x + w / 2, y + h / 2]].some(inside)) found.push(`rect ${x},${y}`); return fillRect(x, y, w, h); };
       paintArt(ctx, width, height, { art: starter.art, tones: tonesOf(draftFromTemplate(starterTemplate(starter, 1))), accent: starter.accent });
       assert.deepEqual(found, [], `${starter.name}: a filled shape in the middle`);
     }
@@ -233,7 +254,7 @@ describe('a starter as a template, and what Setup installs', () => {
   it('is an Active Starter option with its key, its look and the key of its drawing; no picture, logo, welcome picture or words', () => {
     assert.deepEqual(starterTemplate(STARTERS[1], 2), {
       id: 'tpl-consumer-fresh-green', name: 'Fresh Green', industry: 'Consumer', status: 'Active', order: 2, kind: 'Starter', starterKey: 'consumer-fresh-green', themeVersion: 1,
-      theme: { primary: '#1B6F47', accent: '#F5C242', assets: { background: null }, art: STARTERS[1].art },
+      theme: { primary: '#046A38', accent: '#86EB22', assets: { background: null }, art: STARTERS[1].art },
     });
     assert.equal(starterTemplate(STARTERS[2], 3).theme.plate, 'dark');
     assert.equal(draftFromTemplate(starterTemplate(STARTERS[1], 2)).art, STARTERS[1].art);
@@ -255,10 +276,10 @@ describe('a starter as a template, and what Setup installs', () => {
     assert.equal(present, 18);
     assert.deepEqual(add.map((record) => record.starterKey), SECTOR.map((starter) => starter.key));
     assert.deepEqual(add.filter((record) => record.industry === 'Life Sciences & Health Care').map((record) => [record.name, record.order]),
-      [['Pharmaceuticals: Helix', 4], ['Medical technology: Clear Signal', 5], ['Healthcare providers: Care Ward', 6]]);
+      [['Life Sciences: Helix', 4], ['Life Sciences: Clear signal', 5], ['Health Care: Care ward', 6]]);
     assert.deepEqual(add[0], {
-      id: 'tpl-consumer-automotive', name: 'Automotive: Open Road', industry: 'Consumer', status: 'Active', order: 4, kind: 'Starter', starterKey: 'consumer-automotive', themeVersion: 1,
-      theme: { primary: '#1D2B3A', accent: '#E4572E', plate: 'dark', assets: { background: null }, art: 'automotive' },
+      id: 'tpl-consumer-automotive', name: 'Automotive: Open road', industry: 'Consumer', status: 'Active', order: 4, kind: 'Starter', starterKey: 'consumer-automotive', themeVersion: 1,
+      theme: { primary: '#000000', accent: '#86EB22', plate: 'dark', assets: { background: null }, art: 'automotive' },
     });
   });
 
