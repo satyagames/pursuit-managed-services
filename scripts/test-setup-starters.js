@@ -10,12 +10,12 @@ import './fresh-page.js';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { STARTERS, startersToInstall } from '../migration/src/lib/brand/template-starters.js';
+import { STARTERS, starterTemplate, startersToInstall } from '../migration/src/lib/brand/template-starters.js';
 import { areaStatuses, AREAS } from '../migration/src/lib/setup/overview.js';
 import { VERSION } from '../migration/src/lib/schema/pms-schema.js';
 import { create, markReady, showPlan, siteApi } from '../migration/src/lib/setup/provision.js';
 import { schemaSpecs } from '../migration/src/lib/setup/setup-checks.js';
-import { STARTER_TEMPLATES, installStarters, installsWithCreate, readStarters, templatesLine } from '../migration/src/lib/setup/starter-templates.js';
+import { PREVIOUS_STARTERS, STARTER_TEMPLATES, installStarters, installsWithCreate, readStarters, refreshStarters, templatesLine } from '../migration/src/lib/setup/starter-templates.js';
 import { BACKUP_LISTS } from '../migration/src/lib/setup/backup.js';
 import { takeBackup } from '../migration/src/lib/setup/backup-tools.js';
 import { importSeed } from '../migration/src/lib/setup/setup-import.js';
@@ -110,7 +110,7 @@ describe('Setup: Starter templates (Prompt 54, Phase 5)', () => {
     assert.equal(done.words, '43 looks, 25 new: 25 starter looks added.');
     assert.deepEqual(fake.writes().map((entry) => `${entry.method} ${entry.list}`), Array.from({ length: 25 }, () => 'POST brandtemplates'), 'one write a new look, and none to a look that was there');
     assert.equal(JSON.stringify(rows(fake).slice(0, 18)), before, 'the eighteen, the edited one among them, are as they were');
-    assert.equal(fake.item('brandtemplates', 'tpl-consumer-automotive').Title, 'Automotive: Open Road');
+    assert.equal(fake.item('brandtemplates', 'tpl-consumer-automotive').Title, 'Automotive: Open road');
     assert.equal(fake.item('brandtemplates', 'tpl-consumer-automotive').SortOrder, 4, 'after the three its industry had');
     fake.reset();
     const again = await installStarters(ds);
@@ -144,6 +144,114 @@ describe('Setup: Starter templates (Prompt 54, Phase 5)', () => {
     assert.equal(templatesLine({ state: 'read', present: 18, custom: 3 }), '18 of 43 starter looks present, 3 custom');
     assert.equal(templatesLine({ state: 'no-list', present: 0, custom: 0 }), 'The templates list is not made yet: Show the plan, then Create (Lists).');
     assert.equal(STARTER_TEMPLATES.title, 'Starter templates');
+  });
+});
+
+// Prompt 62, Phase 3: Refresh starter looks. A site that installed the looks before Prompt 62 has them in the old colours; Refresh rewrites each one
+// nobody edited (the record still equals PREVIOUS_STARTERS, its definition until Prompt 62) to the new look, keeps each one someone edited and names
+// it, adds each one that is missing, and never touches an admin's own looks or a client. A second press writes nothing.
+const oldSite = async () => {
+  const site = await siteWith();
+  const order = new Map();
+  for (const previous of PREVIOUS_STARTERS) {
+    order.set(previous.industry, (order.get(previous.industry) ?? 0) + 1);
+    await site.ds.createBrandTemplate(starterTemplate(previous, order.get(previous.industry)));
+  }
+  return site;
+};
+const look = (row) => ({ name: row.Title, industry: row.Industry, theme: JSON.parse(row.ThemeJson) });
+
+describe('Setup: Refresh starter looks (Prompt 62, Phase 3)', () => {
+  it('PREVIOUS_STARTERS holds the 43 looks as they were before Prompt 62, under the same keys, frozen', () => {
+    assert.equal(PREVIOUS_STARTERS.length, 43);
+    assert.deepEqual(PREVIOUS_STARTERS.map((previous) => previous.key), STARTERS.map((starter) => starter.key));
+    assert.ok(Object.isFrozen(PREVIOUS_STARTERS) && PREVIOUS_STARTERS.every(Object.isFrozen));
+    assert.deepEqual(PREVIOUS_STARTERS[0], { key: 'consumer-bold-retail', name: 'Bold Retail', industry: 'Consumer', primary: '#B4232C', accent: '#F2A900', plate: 'light', art: 'bands' });
+    assert.equal(PREVIOUS_STARTERS.find((previous) => previous.key === 'tmt-tech').industry, 'Technology, Media & Telecommunications', 'the spelling stored then');
+  });
+
+  it('a site with the 43 old looks, none edited: one read, 43 writes, each record the new look with its status and place kept', async () => {
+    const { fake, ds } = await oldSite();
+    await ds.updateBrandTemplate('tpl-consumer-bold-retail', { status: 'Hidden' });
+    const places = new Map(rows(fake).map((row) => [row.AppId, row.SortOrder]));
+    fake.reset();
+    const done = await refreshStarters(ds);
+    assert.deepEqual([done.state, done.refreshed, done.kept, done.added, done.current], ['done', 43, [], 0, 0]);
+    assert.equal(done.words, '43 starter looks: 43 refreshed. Custom templates and clients were not touched.');
+    assert.deepEqual([fake.count() - fake.writes().length, fake.writes().length], [1 + 43, 43], 'one read of the list; then a look, the data layer finding its item (one read) and writing it (one write)');
+    assert.ok(fake.writes().every((entry) => entry.list === 'brandtemplates' && entry.method !== 'POST' && entry.method !== 'DELETE'));
+    for (const [at, starter] of STARTERS.entries()) {
+      const row = fake.item('brandtemplates', `tpl-${starter.key}`);
+      const fresh = starterTemplate(starter, at);
+      assert.deepEqual(look(row), { name: fresh.name, industry: fresh.industry, theme: fresh.theme }, starter.key);
+      assert.equal(row.Kind, 'Starter');
+      assert.equal(row.ThemeVersion, 2, 'the version moves, so a client that used the look can tell');
+      assert.equal(row.SortOrder, places.get(row.AppId), 'its place is kept');
+    }
+    assert.equal(fake.item('brandtemplates', 'tpl-consumer-bold-retail').Status, 'Hidden', 'a hidden look stays hidden');
+    assert.equal(fake.item('brandtemplates', 'tpl-tmt-tech').Industry, 'Technology, Media & Telecom', 'the official spelling');
+  });
+
+  it('an edited look is kept and named; a deleted one is added; an admin\'s own look is never touched; a second press writes nothing', async () => {
+    const { fake, ds } = await oldSite();
+    await ds.updateBrandTemplate('tpl-consumer-fresh-green', { name: 'Our Green' });
+    await ds.updateBrandTemplate('tpl-fs-ledger-green', { theme: { ...starterTemplate(PREVIOUS_STARTERS[7], 2).theme, accent: '#FFFFFF' } });
+    await ds.deleteBrandTemplate('tpl-fs-trust-navy');
+    await ds.createBrandTemplate({ id: 'tpl-mine', name: 'Mine', industry: 'Consumer', status: 'Active', order: 9, kind: 'Custom', starterKey: '', themeVersion: 1, theme: { primary: '#B4232C', accent: '#F2A900', assets: { background: null }, art: 'bands' } });
+    const mine = JSON.stringify(fake.item('brandtemplates', 'tpl-mine'));
+    const edited = JSON.stringify(fake.item('brandtemplates', 'tpl-consumer-fresh-green'));
+    fake.reset();
+    const done = await refreshStarters(ds);
+    assert.deepEqual([done.refreshed, done.kept, done.added, done.current], [40, ['Our Green', 'Ledger Green'], 1, 0]);
+    assert.equal(done.words, '43 starter looks: 40 refreshed, one added, two kept because someone edited them (Our Green, Ledger Green). Custom templates and clients were not touched.');
+    assert.deepEqual([fake.count() - fake.writes().length, fake.writes().length], [1 + 40, 41], 'one read; 40 rewrites (a find and a write each) and one add');
+    assert.equal(JSON.stringify(fake.item('brandtemplates', 'tpl-consumer-fresh-green')), edited);
+    assert.equal(JSON.stringify(fake.item('brandtemplates', 'tpl-mine')), mine);
+    assert.equal(fake.item('brandtemplates', 'tpl-fs-trust-navy').Title, 'Trust Navy');
+    assert.equal(rows(fake).length, 44, 'no duplicate');
+
+    const before = JSON.stringify(rows(fake));
+    fake.reset();
+    const again = await refreshStarters(ds);
+    assert.deepEqual([again.refreshed, again.kept.length, again.added, again.current], [0, 2, 0, 41]);
+    assert.equal(again.words, '43 starter looks: 41 already current, two kept because someone edited them (Our Green, Ledger Green). Nothing was changed.');
+    assert.deepEqual([fake.count(), fake.writes().length], [1, 0], 'one read, no write');
+    assert.equal(JSON.stringify(rows(fake)), before);
+  });
+
+  it('a site installed after Prompt 62 is current already: one read, nothing written', async () => {
+    const { fake, ds } = await siteWith();
+    await installStarters(ds);
+    fake.reset();
+    const done = await refreshStarters(ds);
+    assert.equal(done.words, '43 starter looks: 43 already current. Nothing was changed.');
+    assert.deepEqual([fake.count(), fake.writes().length], [1, 0]);
+  });
+
+  it('one kept look is said in the singular', async () => {
+    const { ds } = await oldSite();
+    await ds.updateBrandTemplate('tpl-consumer-fresh-green', { name: 'Our Green' });
+    const done = await refreshStarters(ds);
+    assert.equal(done.words, '43 starter looks: 42 refreshed, one kept because someone edited it (Our Green). Custom templates and clients were not touched.');
+  });
+
+  it('a site whose templates list is not made yet is said so, and nothing is written', async () => {
+    const { fake, ds, titles } = await siteWith({ without: ['brandtemplates'], schemaVersion: 10 });
+    fake.reset();
+    const done = await refreshStarters(ds);
+    assert.deepEqual([done.state, done.words], ['no-list', `${titles.brandtemplates} is not made yet: Show the plan, then Create (Lists). Nothing was changed.`]);
+    assert.equal(fake.writes().length, 0);
+  });
+
+  it('a write that fails stops the run and says how far it got; pressing it again carries on', async () => {
+    const { fake, ds } = await oldSite();
+    fake.failWrite({ at: 4, status: 500 });
+    const stopped = await refreshStarters(ds);
+    assert.equal(stopped.state, 'stopped');
+    assert.match(stopped.words, /^Stopped after 3 of 43 starter looks: .+ Pressing Refresh again carries on from there\.$/);
+    const again = await refreshStarters(ds);
+    assert.deepEqual([again.state, again.refreshed, again.current], ['done', 40, 3]);
+    assert.ok(rows(fake).every((row) => row.ThemeVersion === 2));
   });
 });
 

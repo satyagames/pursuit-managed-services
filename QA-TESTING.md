@@ -74,6 +74,12 @@
    Chart and Numbers switch; the Leadership dashboard's charts; how long Results takes on the real site, measured as
    [docs/perf/RESULTS-HOWTO.md](docs/perf/RESULTS-HOWTO.md) says; a return to Results; a long session on an iPad; the deep-green wall
    on the projector; the dashboard's Art of the Possible list). At the end of this file.
+40. Items **530 to 534** (Prompt 60: the head of Results, the live note, the dashboard's head and figures, the wall headed by its session, no
+   more requests than Prompt 59). At the end of this file.
+41. Items **535 to 540** (Prompt 61: the Art of the Possible grid in the activity preview as a Super admin, a Producer and a Designer; scrolling,
+   Back and Next, Escape and Close; the boxes answer and nothing is written; Go live; an iPad; the editor's names whole). At the end of this file.
+42. Items **541 to 550** (Prompt 62: the starter looks to the Deloitte brand: Refresh on a copy of the site, the looks on an iPad and a projector,
+   the chip, a client that used an old look, the TMT spelling, the names, the chip on a client's look, the legal lines). At the end of this file.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2373,3 +2379,64 @@ Chromium only was run. How to look: [docs/perf/RESULTS-HOWTO.md](docs/perf/RESUL
      nothing to scroll; the names line clear of the controls; no guest's name anywhere.
 534. **No more requests than Prompt 59.** *(Still to see.)* Measure journeys (a) to (f) on the site, first open and return visit.
      **Expect** each count no higher than Prompt 59's on the same site.
+
+### Prompt 61: the Art of the Possible preview
+
+None of these has been seen on the real site or an iPad. The automated record is [docs/REFACTOR-61.md](docs/REFACTOR-61.md); Chromium only
+was run. Use a client with an Art of the Possible activity (Domino's has one: 13 sub-processes, 5 criteria, 106 people in scope).
+
+535. **The grid in the preview, by role.** *(Still to see.)* Clients > Domino's > Activities, select the Art of the Possible activity, Preview:
+     as a Super admin, as a Producer and as a Designer (each on its own sign-in). **Expect** the blue intro, then the white card with "Tap a box
+     and choose Low, Medium or High.", the Low / Medium / High legend, All at once and One at a time, the progress strip, and every sub-process
+     down and every criterion across, each box a +; the dialog wider than for other activities; for a role that may not preview, what it saw
+     before Prompt 61.
+536. **Scroll, walk and close.** *(Still to see.)* In the same preview, on a laptop at about 1280 x 720 and 1440 x 900. **Expect** the grid to
+     scroll inside the dialog with the progress strip and the criteria row staying at its top; Close and Go live always on screen; Back and
+     Next at the foot of the grid, Next to the next question and Back to the grid; Escape with a box's levels open closes the levels only, the
+     next Escape the preview; Close closes it.
+537. **The boxes answer and nothing is written.** *(Still to see.)* Tap a box, choose High; open a criterion's (i) note; open "..." (More
+     choices). **Expect** the box green with its H and up mark, the note and the menu to open and close; then Close, open Preview again:
+     **expect** every box empty. In Results, nothing new for the activity; no guest's answers changed. No sound, unless audio was started in this visit
+     in Brand customization's preview (its Sound switch, or "Click here to begin" with Sound on).
+538. **Go live from the preview.** *(Still to see.)* Press Go live in the preview, then Take offline. **Expect** the activity's switch to follow,
+     as for any activity.
+539. **On an iPad.** *(Still to see.)* The admin page on an iPad in landscape and in portrait: Preview the activity. **Expect** the grid (or One
+     at a time, in portrait, as a guest's iPad starts), the dialog scrolls with a finger, and the boxes open their levels with a tap.
+540. **The editor's names.** *(Still to see.)* Edit question on the Art of the Possible question. **Expect** the panel wider than for other
+     questions, each criterion's name ("Outsourcing suitability", "Volume / repeatability") and each sub-process's name whole beside the
+     direction or the People field, the hints whole, and a long name's whole text as a tip when the pointer rests on it. Save changes
+     nothing that was not edited.
+
+### Prompt 62: the starter looks to the Deloitte brand
+
+None of these has been seen on the real site, an iPad or a projector. The automated record is [docs/REFACTOR-62.md](docs/REFACTOR-62.md); Chromium
+only was run. Use a test copy of the site that installed the starter looks before Prompt 62.
+
+541. **Refresh on a copy of the site.** *(Still to see.)* Rename one starter look and change the colour of another in Templates first. Then Setup,
+     Set up, Starter templates, **Refresh starter looks**. **Expect** "43 starter looks: 41 refreshed, two kept because someone edited them (...)",
+     the two named; in Templates every other look in the new colours, the two as they were, hidden looks still hidden, the order unchanged.
+     Press it again: **expect** "... 41 already current ... Nothing was changed."
+542. **A client that used an old look.** *(Still to see.)* A client whose brand was taken from a starter look before the refresh. **Expect** the
+     client's page and Brand screen unchanged (the client keeps its own copy of the old colours); "Use industry template" now offers the new looks.
+543. **The looks on an iPad.** *(Still to see.)* Apply four looks (one generic, one sector, one on a dark plate, one Technology) to a test client
+     and open the participant page on an iPad in both orientations. **Expect** the green circle and the glyph clear of the welcome words, the
+     words readable, the logo plate as before.
+544. **The looks on a projector.** *(Still to see.)* The same four on the wall display. **Expect** the colours true to the Deloitte palette (no
+     washed-out green), and the drawing calm behind the results.
+545. **The chip.** *(Still to see.)* Templates: **expect** "Matches the Deloitte brand" with a tick under every starter card. Edit a look, set the
+     primary colour to #B4232C: **expect** "Needs a look: ..." with an (i), and Save still works. A screen reader reads the chip's words.
+546. **The Technology, Media & Telecom spelling.** *(Still to see.)* A client and a guest saved with "Technology, Media & Telecommunications".
+     **Expect** the Clients filter to find the client under "Technology, Media & Telecom", the Templates section to show its looks, and an old
+     link `#templates/industry/technology-media-telecommunications` to open the section.
+547. **The sector names, whole.** *(Still to see.)* Templates on a laptop at 1280 px and on an iPad: every name whole, wrapped where long
+     ("Infrastructure, Transport & Regional Government: Long span"), nothing cut or sideways.
+548. **The guides, page by page.** *(Still to see.)* The owner checks each rule of REFACTOR-62 section 1 against its page in the two guides, and
+     answers the five decisions in section 11.
+549. **The client's name and logo, and the legal lines.** *(Still to do, not by the app.)* Before a visit: the lead client service partner's
+     written permission for the client's name and logo, and the client's for its logo (language guide p. 19). Once: take REFACTOR-62 section
+     12 to the firm's OGC, Privacy, Legal and Risk teams (a legal description on the participant page, a privacy notice or consent line before a
+     guest's first answer, the confidentiality and copyright lines of the leader report and the summary pack). **Expect** their wording, for a
+     later prompt to put in.
+550. **The chip on a client's look.** *(Still to see.)* Clients > a client > Brand: **expect** "Mixed brand: ..." with an (i) for a client in its
+     own colours or the standard blue, and "Matches the Deloitte brand" with a tick for one in a palette look (apply a starter template);
+     change a colour by hand and **expect** the chip to follow at once and Save brand to work. A screen reader reads its words.

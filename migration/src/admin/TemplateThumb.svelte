@@ -16,8 +16,9 @@
   const tones = $derived(art.tones);
   const picture = $derived.by(() => {
     if (look.assets.background || !art.art) return look.assets.background;
-    const key = JSON.stringify(art);
-    if (!drawn.has(key)) drawn.set(key, artUrl(art));
+    const key = JSON.stringify([art, band]);
+    // (Prompt 62: painted at the card's own shape, so the drawing is laid out for it: its full circle and its sector's cue both show.)
+    if (!drawn.has(key)) drawn.set(key, band ? artUrl(art, 780, 200) : artUrl(art, 640, 360));
     return drawn.get(key)!;
   });
 </script>

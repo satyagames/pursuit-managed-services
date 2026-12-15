@@ -68,34 +68,34 @@
 {#if notice}<p class="notice small" role="note" data-testid="matrix-answered">{notice}</p>{/if}
 {#if mixed}<p class="muted small" data-testid="matrix-mixed">This activity has other questions too. Art of the Possible reads best as an activity of its own.</p>{/if}
 
-<fieldset class="field">
+<fieldset class="field matrix-fields">
   <legend class="field__label">Criteria</legend>
   <p class="muted small">Low, Medium and High are the same for every criterion. Say what High means, and whether a High counts for handing the work over.</p>
   <ul class="opts" data-testid="matrix-criteria">
     {#each criteria as criterion, index (criterion.id)}
       <li class="opt matrix-criterion">
         <div class="opt__line">
-          <input class="input" aria-label={`Criterion ${index + 1} name`} placeholder="Criterion name" bind:value={criterion.label} maxlength={AOP_LIMITS.maxLabel} disabled={busy} />
+          <input class="input matrix-name" aria-label={`Criterion ${index + 1} name`} placeholder="Criterion name" title={criterion.label || undefined} bind:value={criterion.label} maxlength={AOP_LIMITS.maxLabel} disabled={busy} />
           <Select label={`Criterion ${index + 1} direction`} wide={false} bind:value={criterion.direction} options={DIRECTIONS.map((direction) => ({ value: direction, label: DIRECTION_WORDS[direction] }))} disabled={busy} />
           <button class="btn btn--small btn--icon" type="button" aria-label={`Move criterion ${index + 1} up`} title="Move up" onclick={() => { criteria = move(criteria, index, -1); }} disabled={busy || index === 0}><Icon name="arrow-up" /></button>
           <button class="btn btn--small btn--icon" type="button" aria-label={`Move criterion ${index + 1} down`} title="Move down" onclick={() => { criteria = move(criteria, index, 1); }} disabled={busy || index === criteria.length - 1}><Icon name="arrow-down" /></button>
           <button class="btn btn--small btn--icon btn--danger" type="button" aria-label={`Remove criterion ${index + 1}`} title="Remove" onclick={() => askRemove('criterion', criterion.id, criterion.label)} disabled={busy}><Icon name="close" /></button>
         </div>
-        <input class="input" aria-label={`Criterion ${index + 1}: what High means`} placeholder="What High means" bind:value={criterion.hint} maxlength={AOP_LIMITS.maxHint} disabled={busy} />
+        <input class="input" aria-label={`Criterion ${index + 1}: what High means`} placeholder="What High means" title={criterion.hint || undefined} bind:value={criterion.hint} maxlength={AOP_LIMITS.maxHint} disabled={busy} />
       </li>
     {/each}
   </ul>
   <button class="btn btn--small" type="button" onclick={() => { criteria = [...criteria, newCriterion(usedIds)]; }} disabled={busy || criteria.length >= AOP_LIMITS.maxCriteria}>+ Add criterion</button>
 </fieldset>
 
-<fieldset class="field">
+<fieldset class="field matrix-fields">
   <legend class="field__label">Sub-processes</legend>
   <p class="muted small" data-testid="matrix-line">{line}</p>
   <ul class="opts" data-testid="matrix-rows">
     {#each rows as row, index (row.key)}
       <li class="opt">
         <div class="opt__line">
-          <input class="input" aria-label={`Sub-process ${index + 1} name`} placeholder="Sub-process" bind:value={row.label} maxlength={AOP_LIMITS.maxRowName} disabled={busy} />
+          <input class="input matrix-name" aria-label={`Sub-process ${index + 1} name`} placeholder="Sub-process" title={row.label || undefined} bind:value={row.label} maxlength={AOP_LIMITS.maxRowName} disabled={busy} />
           <input class="input matrix-people" aria-label={`Sub-process ${index + 1}: people (FTE)`} placeholder="People (FTE)" inputmode="decimal" bind:value={row.people} disabled={busy} />
           <button class="btn btn--small btn--icon" type="button" aria-label={`Move sub-process ${index + 1} up`} title="Move up" onclick={() => { rows = move(rows, index, -1); }} disabled={busy || index === 0}><Icon name="arrow-up" /></button>
           <button class="btn btn--small btn--icon" type="button" aria-label={`Move sub-process ${index + 1} down`} title="Move down" onclick={() => { rows = move(rows, index, 1); }} disabled={busy || index === rows.length - 1}><Icon name="arrow-down" /></button>
@@ -143,9 +143,20 @@
     gap: 0.4rem;
   }
 
-  .matrix-people {
-    flex: 0 0 8rem;
-    width: 8rem;
+  /* (Prompt 61) The names have the room: the panel is 640 px while it holds this editor (the design's 490 px showed about 12 characters of a
+     name), a name takes what the People field and the buttons leave, and the People field is as wide as its placeholder, not an equal share. */
+  :global(dialog.drawer:has(.matrix-fields)) {
+    --adm-drawer-w: 640px;
+  }
+
+  .opt__line > .input.matrix-name {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .opt__line > .input.matrix-people {
+    flex: 0 0 6.5rem;
+    width: 6.5rem;
   }
 
   .matrix-tools {

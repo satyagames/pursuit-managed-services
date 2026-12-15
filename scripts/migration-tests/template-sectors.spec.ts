@@ -8,7 +8,7 @@ import { STARTERS, startersToInstall } from '../../migration/src/lib/brand/templ
 import { INDUSTRIES } from '../../migration/src/lib/schema/industries.js';
 
 // Prompt 57, Phase 3: the Templates tab and the "Use an industry template" dialog with the whole library of 43 (six to eight looks an
-// industry, and names as long as "Investment management: Rising Line"), in the BUILT admin page against the mocked SharePoint REST. Every
+// industry, and names as long as "Infrastructure, Transport & Regional Government: Long span" since Prompt 62), in the BUILT admin page against the mocked SharePoint REST. Every
 // name is shown whole, nothing scrolls sideways, the keyboard goes through the looks in the order they are shown, and axe finds nothing.
 
 const mail = (name: string) => `${name}@deloitte.com`;
@@ -84,6 +84,8 @@ test.describe('the 43 looks on the Templates tab and in the dialog (Prompt 57)',
         await expect(cards.locator('.tpl__name')).toHaveText(byIndustry(industry));
         expect(await cut(cards.locator('.tpl__name')), `${industry}: a name cut short`).toEqual([]);
         expect(await astray(cards), industry).toEqual([]);
+        // (Prompt 62, Phase 4) Each card carries the Deloitte brand check, a mark and words; every starter look matches.
+        await expect(cards.getByTestId('brand-check')).toHaveText(byIndustry(industry).map(() => 'Matches the Deloitte brand'));
         longest ||= await page.getByText(LONGEST, { exact: true }).isVisible();
         expect(await sideways(page.locator('html')), `${industry}: the page scrolls sideways`).toBe(false);
         if (industry === INDUSTRIES[0]) {
@@ -131,7 +133,7 @@ test.describe('the 43 looks on the Templates tab and in the dialog (Prompt 57)',
       const order = [await held()];
       for (let at = 1; at < 8; at += 1) { await page.keyboard.press('ArrowRight'); order.push(await held()); }
       expect(order).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-      await expect(dialog.getByRole('radio', { name: 'Consumer products: Shelf Line' })).toBeChecked();
+      await expect(dialog.getByRole('radio', { name: 'Consumer Products: Shelf line' })).toBeChecked();
       await noSideways();
       const use = dialog.getByRole('button', { name: 'Use this template' });
       await use.scrollIntoViewIfNeeded();
@@ -140,7 +142,7 @@ test.describe('the 43 looks on the Templates tab and in the dialog (Prompt 57)',
       await axe(page, `the dialog at ${width}`);
       if (process.env.PMS_SHOOT) await page.screenshot({ path: `${process.env.PMS_SHOOT}/dialog-${width}.png` });
       await use.click();
-      await expect(dialog.getByTestId('use-preview')).toContainText('Consumer products: Shelf Line');
+      await expect(dialog.getByTestId('use-preview')).toContainText('Consumer Products: Shelf line');
       await noSideways();
       const applyButton = dialog.getByRole('button', { name: 'Apply template' });
       await applyButton.scrollIntoViewIfNeeded();

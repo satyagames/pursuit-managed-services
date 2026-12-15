@@ -4,6 +4,7 @@
 // (what Clients already reads: nothing here reads or writes). Plain JS, no DOM (scripts/test-clients-list.js).
 import { dayWords } from '../access/people.js';
 import { INDUSTRIES, cleanTag } from './client-tags.js';
+import { officialIndustry } from '../schema/industries.js';
 
 /** A row's status: Live now, Archived or Active. @param {{ liveNow: boolean, archived: boolean }} row */
 export function clientStatus(row) {
@@ -36,7 +37,7 @@ export function filterRows(rows, { query, industry, status }) {
   const words = String(query ?? '').trim().toLowerCase();
   return rows.filter((row) => {
     const { client } = row;
-    if (industry && cleanTag(client.industry) !== industry) return false;
+    if (industry && officialIndustry(cleanTag(client.industry)) !== industry) return false;
     if (status === 'live' && !row.liveNow) return false;
     if (status === 'archived' && !row.archived) return false;
     if (status === 'active' && row.archived) return false;

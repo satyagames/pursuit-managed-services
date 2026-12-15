@@ -12,7 +12,7 @@ import { addAdmin, adminRows, changeAdminPin, previewAdminRemoval, removeAdmin }
 import { applyPermissions, permissionPlan, readPermissionState, removalPlan, removeSiteGroups, setSiteGroupsSync } from './list-permissions.js';
 import { adminsInSeed, importSeed } from './setup-import.js';
 import { evidenceLine } from '../data/session.js';
-import { installStarters, readStarters } from './starter-templates.js';
+import { installStarters, readStarters, refreshStarters } from './starter-templates.js';
 
 type SetupListCheck = { list: string; status: string };
 export type SetupImportResult = { list: string; id: string; status: string };
@@ -143,3 +143,5 @@ export const removeAnAdmin = (preview: Awaited<ReturnType<typeof previewAdminRem
 export type StartersFound = Awaited<ReturnType<typeof readStarters>>;
 export const checkStarterTemplates = () => readStarters(dataService);
 export const installStarterTemplates = (found: StartersFound | null, onProgress: (step: { done: number; total: number }) => void) => installStarters(dataService, { found, onProgress });
+/** (Prompt 62) Refresh starter looks: rewrites each starter look nobody edited to the current look; keeps and names the edited ones; adds the missing. */
+export const refreshStarterTemplates = (onProgress: (step: { done: number; total: number }) => void) => refreshStarters(dataService, { onProgress });

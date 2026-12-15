@@ -2,6 +2,8 @@
 // is and as a guest sees it (covered by the page's dark layer, with sample words over it). For looking at, not for a test: the owner judges
 // from these whether a scene reads as its sector and how strong the drawings should be. Run: npm run look:templates
 //   (writes docs/design/REFACTOR-57-looks/: one sheet for each industry, and one of the 25 sector looks alone).
+// Prompt 62: `npm run look:templates -- --contact <file.png>` writes one contact sheet of all 43 instead, one row for each industry: each look's
+//   picture as a card shows it (16:9) over the guest's view under the page's dark layer (docs/design/REFACTOR-62/before-43.png and after-43.png).
 // The guest's view here is a mock of the page, drawn by this script: the same picture, cut the way the page cuts it (it covers the screen from
 // its middle), under the page's own dark layer (lib/brand/scrim.js). The words are samples in the computer's own font.
 
@@ -24,7 +26,7 @@ export async function painterSource() {
   const starters = await readFile(path.join(BRAND, 'template-starters.js'), 'utf8');
   return starters
     .replace(/^import \{ INDUSTRIES \}.*$/m, `const INDUSTRIES = ${JSON.stringify(INDUSTRIES)};`)
-    .replace(/^import \{ paintScene \}.*$/m, `import { paintScene } from ${JSON.stringify(`data:text/javascript;charset=utf-8,${encodeURIComponent(scenes)}`)};`);
+    .replace(/^import \{ compositionOf \}.*$/m, `import { compositionOf } from ${JSON.stringify(`data:text/javascript;charset=utf-8,${encodeURIComponent(scenes)}`)};`);
 }
 
 const looks = STARTERS.map((starter, at) => ({ name: starter.name, industry: starter.industry, plate: starter.plate, sector: at >= 18, ...artLookOf(draftFromTemplate(starterTemplate(starter, 1))) }));
@@ -47,8 +49,19 @@ const guest = (width, height, caption) => (look) => `<figure><div class="guest" 
 const plain = (width) => (look) => `<figure><div class="pic" data-look="${look.name}" style="width:${width}px;height:${(width * 4) / 3}px"></div><figcaption>the picture</figcaption></figure>`;
 const cell = (look, parts) => `<div class="look"><h2>${look.name} <small>${look.plate} plate</small></h2><div class="row">${parts.map((part) => part(look)).join('')}</div></div>`;
 
+/** Prompt 62: one row for each industry, every look as a card picture and as a guest's iPad sees it. */
+const contact = () => {
+  const card = (look) => `<figure><div class="pic" data-look="${look.name}" data-size="704x396" style="width:176px;height:99px"></div></figure>`;
+  const rows = INDUSTRIES.map((industry) => `<h2 class="industry">${industry}</h2><div class="strip">${looks.filter((look) => look.industry === industry)
+    .map((look) => `<div class="look"><h3>${look.name} <small>${look.plate} plate</small></h3>${card(look)}${guest(176, 132, '')(look)}</div>`).join('')}</div>`).join('');
+  return page('The 43 starter looks', 'One row for each industry. Each look: its card picture, then a guest\'s iPad on its side, under the page\'s dark layer.', rows, 1)
+    .replace('</style>', '.industry { margin: 18px 0 8px; font-size: 16px; } .strip { display: flex; gap: 14px; } .strip .look { width: 176px; } .strip h3 { margin: 0 0 4px; font-size: 11px; height: 30px; } figure { margin-bottom: 6px; }</style>');
+};
+
 async function main() {
-  await mkdir(OUT, { recursive: true });
+  const at = process.argv.indexOf('--contact');
+  const target = at > 0 ? path.resolve(ROOT, process.argv[at + 1]) : null;
+  await mkdir(target ? path.dirname(target) : OUT, { recursive: true });
   const browser = await chromium.launch();
   const tab = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
   const source = await painterSource();
@@ -59,20 +72,24 @@ async function main() {
       const urls = new Map();
       for (const element of document.querySelectorAll('[data-look]')) {
         const look = looks.find((one) => one.name === element.dataset.look);
-        if (!urls.has(look.name)) {
-          const canvas = Object.assign(document.createElement('canvas'), { width: 768, height: 1024 });
-          paintArt(canvas.getContext('2d'), 768, 1024, look);
-          urls.set(look.name, canvas.toDataURL('image/png'));
+        // (Prompt 62: a card is painted at its own shape, as TemplateThumb paints it; everything else as the saved 3:4 picture.)
+        const [width, height] = (element.dataset.size ?? '768x1024').split('x').map(Number);
+        const key = `${look.name} ${width}x${height}`;
+        if (!urls.has(key)) {
+          const canvas = Object.assign(document.createElement('canvas'), { width, height });
+          paintArt(canvas.getContext('2d'), width, height, look);
+          urls.set(key, canvas.toDataURL('image/png'));
         }
-        element.style.backgroundImage = `url(${urls.get(look.name)})`;
+        element.style.backgroundImage = `url(${urls.get(key)})`;
       }
     }, { source, looks });
     const box = await tab.locator('body').boundingBox();
     await tab.setViewportSize({ width: Math.ceil(box.width), height: Math.ceil(box.height) });
-    await tab.screenshot({ path: path.join(OUT, file), fullPage: true, type: 'jpeg', quality: 88 });
+    await tab.screenshot({ path: path.isAbsolute(file) ? file : path.join(OUT, file), fullPage: true, ...(file.endsWith('.png') ? {} : { type: 'jpeg', quality: 88 }) });
     await tab.setViewportSize({ width: 1600, height: 1000 });
     console.log(`  ${file}`);
   };
+  if (target) { await shoot(target, contact()); await browser.close(); return; }
   const parts = [plain(210), guest(210, 280, 'a guest, iPad upright'), guest(300, 225, 'a guest, iPad on its side'), guest(130, 280, 'a guest, phone')];
   for (const [at, industry] of INDUSTRIES.entries()) {
     const own = looks.filter((look) => look.industry === industry);

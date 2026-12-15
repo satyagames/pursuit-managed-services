@@ -483,10 +483,12 @@ describe('no control is filled with the accent, or with anything near the wrong-
     assert.deepEqual(readers.sort(), ['migration/src/components/Divider.svelte', 'migration/src/components/HeroPlate.svelte']);
     // The stored accent is turned into tokens in one place (client-theme.js, through deriveTheme); the styleguide shows presets.
     // Brand Studio (the admin's editor of a client's look) and its libraries read the accent too: it is what they edit. No
-    // participant screen or component does.
+    // participant screen or component does. (Prompt 62: the Deloitte brand rules, which check a look's accent against the palette, and Setup's
+    // Refresh starter looks, which compares a stored look's accent with its old definition: both the admin's or Setup's, and neither paints it.)
     assert.deepEqual(accentReaders.sort(), [
       'migration/src/admin/BrandColours.svelte', 'migration/src/admin/BrandStudio.svelte', 'migration/src/admin/CopyBrandDialog.svelte', 'migration/src/dev/Styleguide.svelte',
-      'migration/src/lib/brand/brand-studio.js', 'migration/src/lib/brand/client-theme.js', 'migration/src/lib/brand/legacy-colours.js',
+      'migration/src/lib/brand/brand-studio.js', 'migration/src/lib/brand/client-theme.js', 'migration/src/lib/brand/deloitte-brand-rules.js', 'migration/src/lib/brand/legacy-colours.js',
+      'migration/src/lib/setup/starter-templates.js',
     ]);
     assert.deepEqual(accentReaders.filter((file) => /^migration\/src\/(components|routes|pager)\//.test(file)), [], 'no participant screen or component reads an accent');
     for (const control of ['PillButton', 'HomeButton', 'OptionPill', 'LogoTile', 'ActivityPill', 'SoundToggle', 'ActionBar']) {

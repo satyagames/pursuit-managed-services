@@ -76,5 +76,5 @@ export const MEANING = Object.freeze({
   'ind-finance': 'the Financial Services industry',
   'ind-public': 'the Government & Public Services industry',
   'ind-health': 'the Life Sciences & Health Care industry',
-  'ind-tech': 'the Technology, Media & Telecommunications industry',
+  'ind-tech': 'the Technology, Media & Telecom industry',
 });

@@ -1876,8 +1876,9 @@ against them at 1366 by 650, 1920 by 950 and 683 by 700, and `admin-explains.spe
   Sound switch, started only inside a tap; the cues are data in `sound-cues.js`, in C major pentatonic, and the rating cues share one 60 ms gate.
 - **"Your ratings at a glance" and the thank-you's count are the guest's own** (Prompt 42 took out the hub's mosaic), made on the device (`highestRated`, `glanceOf`;
   `lib/participant/aop-glance.svelte.ts` holds this visit's, in memory): nothing new is stored or sent and no one else sees them.
-- **The admin page does not carry the rating grid**: `migration/vite.admin.config.ts` puts `MatrixRating.admin.svelte` in its place (Brand Studio's
-  sample has no such question). The participant page may grow by 12,288 B gzip for this prompt (`PHASE_35`).
+- **The admin page carries the participant's own rating grid** (Prompt 61; Prompt 35 had put an empty stand-in in its place, and the activity
+  preview showed an Art of the Possible activity with nothing in it): `ActivityPreview.svelte` shows it as a guest sees it. No admin build alias
+  stands in for a participant component (`scripts/test-boundaries.js`). The participant page may grow by 12,288 B gzip for this prompt (`PHASE_35`).
 
 ## Rules from Prompt 36 (the grand finale; keep them holding)
 
@@ -2437,6 +2438,43 @@ The record is [REFACTOR-59.md](REFACTOR-59.md); the decisions are in
   reads. The tool looks for a mark every 15 ms: do not time a journey with Playwright's own `waitFor`, which looks every half second.
 - **The role word "ta" + "ble" in `ConfidenceShift.svelte` is spelt in two parts** on purpose: whole, Tailwind adds a rule to the
   participant page.
+
+## Rules from Prompt 61 (the Art of the Possible preview; keep them holding)
+
+The record is [REFACTOR-61.md](REFACTOR-61.md); the decision on the budget is in
+[DECISIONS.md](DECISIONS.md#the-art-of-the-possible-preview-prompt-61).
+
+- **The admin shows a guest's screen with the guest's own components**, through `src/preview/index.ts`: never a stand-in, a lookalike or a build
+  alias in a component's place. What the admin page cannot afford is a question for the owner, not a quiet swap.
+- **A preview's fixes are the admin's own code** (`ActivityPreview.svelte`, `styles/admin/panels.css`), so the participant page stays byte for byte
+  what it was: the shell takes the stage a guest's page would give (`stageRequest`, AppShell's `data-stage`); the frame, not the framed shell,
+  is the scroller, so what a guest's screen pins pins to it; a press inside what the grid spares stops at the shadow root (past it the press's
+  target is the frame, which the grid's "a press outside closes it" would take for outside); Escape closes what is open inside first.
+- **The preview writes nothing and keeps no draft**: `ActivityPager`'s `preview` holds; `aop-preview.spec.ts` counts the requests (no POST,
+  PATCH, PUT or DELETE). Its sound plays only if audio was started in this admin page (Brand customization's preview: its Sound switch, or "Click here to begin" with Sound on; the engine has no audio otherwise), and its confetti
+  draws under the modal dialog: the 92 B that would keep both out were not worth a second module swap.
+- **The Art of the Possible editor's names have the room**: while the drawer holds it, the drawer is 640 px (`--adm-drawer-w`, set by
+  `MatrixEditor.svelte`); a name takes what the People field (6.5 rem) and the 54 px buttons leave, and every name and hint carries its whole
+  text as a title tip. A 25-character name reads whole (`aop-preview.spec.ts`).
+
+## Rules from Prompt 62 (the starter looks to the Deloitte brand; keep them holding)
+
+The record is [REFACTOR-62.md](REFACTOR-62.md); the decisions are in
+[DECISIONS.md](DECISIONS.md#the-starter-looks-to-the-deloitte-brand-prompt-62).
+
+- **A starter look uses the palette only**: its page colour one of `GROUNDS`, its accent one of `ACCENTS` (`lib/brand/deloitte-brand-rules.js`),
+  and every one of the 43 matches `brandCheck`. A new colour is added to the palette module with its page in the guide, or not at all.
+- **A drawing is data** (`compositionOf` in `lib/brand/template-scenes.js`), checked as data: one full Deloitte Green circle on the right, at full
+  strength; no circle overlaps another; no cut circle to its right; at most three inks; the portrait's middle calm for the words. A glyph is
+  lines and simple shapes, never a person, likeness or insignia.
+- **A starter's key never changes**; its name, colours and drawing may, and then `PREVIOUS_STARTERS` keeps the old values so Refresh can tell an
+  untouched look from an edited one. Its rows are never changed.
+- **The brand check informs and never blocks**; it shows a mark and words, and the card and the editor give the same verdict for the same look.
+  On a client's Brand customization a look outside the palette is "Mixed brand: " (information colours), never "Needs a look": a client visit
+  is a mixed brand. No legal line (a legal description, disclaimer, copyright or privacy notice) is written into the app without its wording
+  from the firm's Legal, Risk, OGC or Privacy team (REFACTOR-62 section 12).
+- **No word in a comment or a file under `migration/` may add a Tailwind rule to the participant page** ("table" did, once, in this prompt):
+  `npm run test:bundle` after every new file or comment.
 
 ## Architecture (Prompt 44; keep it holding)
 

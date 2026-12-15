@@ -2,7 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { axeCheck, describeFindings } from './a11y-support.js';
 import { VERSION } from '../../migration/src/lib/schema/pms-schema.js';
 import { newFake, pageUrl, serveSharePoint, type Fake } from './sharepoint.js';
-import { startersToInstall } from '../../migration/src/lib/brand/template-starters.js';
+import { starterTemplate, startersToInstall } from '../../migration/src/lib/brand/template-starters.js';
+import { PREVIOUS_STARTERS } from '../../migration/src/lib/setup/starter-templates.js';
 import { answerSetup } from './setup-ask.js'; // (Prompt 56, Phase 6: Setup asks on the page's own dialog, not the browser's)
 
 // Prompt 54, Phase 5: Setup's Starter templates, in the built page on the mocked SharePoint. Check reads and lists what Install would add; Install
@@ -61,14 +62,37 @@ test('Prompt 57: a site that has the 18 looks: Check says 25 are new and lists t
   await expect(card(page).getByTestId('starters-status')).toHaveText('43 looks, 25 new: Install would add 25 starter looks. Nothing was changed.');
   const missing = card(page).getByTestId('starters-missing').getByRole('listitem');
   await expect(missing).toHaveCount(25);
-  await expect(missing.first()).toContainText('Automotive: Open Road');
-  await expect(missing.last()).toContainText('Digital media: Play Screen');
+  await expect(missing.first()).toContainText('Automotive: Open road');
+  await expect(missing.last()).toContainText('Telecom, Media & Entertainment: Play screen');
   fake.reset();
   await card(page).getByTestId('starters-install').click();
   await expect(card(page).getByTestId('starters-status')).toHaveText('43 looks, 25 new: 25 starter looks added.');
   expect(fake.writes().map((entry: { method: string; list: string | null }) => `${entry.method} ${entry.list}`)).toEqual(Array.from({ length: 25 }, () => 'POST brandtemplates'));
   expect(fake.item('brandtemplates', 'tpl-consumer-bold-retail').Title, 'a look that was here keeps the name an admin gave it').toBe('Our own name for it');
   await expect(page.getByTestId('overview-templates')).toHaveText('43 starter looks present, 0 custom');
+});
+
+// (Prompt 62, Phase 3) A site with the looks of before Prompt 62, one renamed by an admin: Refresh starter looks rewrites the 42 nobody edited,
+// keeps the renamed one and names it; a second press writes nothing; axe finds nothing on the card.
+test('Refresh starter looks: the old looks to the new, an edited one kept and named, a second press writes nothing', async ({ page }) => {
+  const fake = withAdmin(newFake());
+  for (const [at, previous] of PREVIOUS_STARTERS.entries()) {
+    const template = starterTemplate(previous, at + 1);
+    fake.add('brandtemplates', { AppId: template.id, Title: at === 0 ? 'Our own name for it' : template.name, Industry: template.industry, SortOrder: template.order, Status: 'Active', Kind: 'Starter', StarterKey: template.starterKey, ThemeVersion: 1, ThemeJson: JSON.stringify(template.theme) });
+  }
+  await openSetup(page, fake);
+  fake.reset();
+  await card(page).getByTestId('starters-refresh').click();
+  await expect(card(page).getByTestId('starters-status')).toHaveText('43 starter looks: 42 refreshed, one kept because someone edited it (Our own name for it). Custom templates and clients were not touched.');
+  expect(templateWrites(fake)).toBe(42);
+  expect(JSON.parse(fake.item('brandtemplates', 'tpl-consumer-fresh-green').ThemeJson).primary).toBe('#046A38');
+  expect(fake.item('brandtemplates', 'tpl-consumer-bold-retail').Title).toBe('Our own name for it');
+  await expect(page.getByTestId('overview-templates')).toHaveText('43 starter looks present, 0 custom');
+  expect(describeFindings((await axeCheck(page, 'setup refresh starter looks')).findings)).toBe('');
+  fake.reset();
+  await card(page).getByTestId('starters-refresh').click();
+  await expect(card(page).getByTestId('starters-status')).toHaveText('43 starter looks: 42 already current, one kept because someone edited it (Our own name for it). Nothing was changed.');
+  expect(templateWrites(fake)).toBe(0);
 });
 
 for (const ticked of [true, false]) {

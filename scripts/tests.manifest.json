@@ -112,6 +112,7 @@
       "scripts/test-brand-look.js",
       "scripts/test-templates-list.js",
       "scripts/test-template-starters.js",
+      "scripts/test-deloitte-brand-rules.js",
       "scripts/test-template-use.js",
       "scripts/test-brand-studio-view.js",
       "scripts/test-brand-studio-embedded.js",
@@ -231,6 +232,7 @@
       "scripts/test-brand-look.js",
       "scripts/test-templates-list.js",
       "scripts/test-template-starters.js",
+      "scripts/test-deloitte-brand-rules.js",
       "scripts/test-template-use.js",
       "scripts/test-brand-studio-view.js",
       "scripts/test-brand-storage.js"

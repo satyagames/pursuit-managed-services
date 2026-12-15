@@ -6,7 +6,7 @@
 
 import { copyTitle } from '../data/dataService.js';
 import { themeOfTemplate } from '../brand/brand-studio.js';
-import { INDUSTRIES } from '../schema/industries.js';
+import { INDUSTRIES, RETIRED_INDUSTRY_NAMES, officialIndustry } from '../schema/industries.js';
 
 export { INDUSTRIES };
 
@@ -17,7 +17,8 @@ export const MAX_TEMPLATE_NAME = 80;
 
 const placeOf = (template) => (Number.isFinite(template?.order) ? template.order : 0);
 const byPlace = (a, b) => placeOf(a) - placeOf(b) || String(a.name ?? '').localeCompare(String(b.name ?? '')) || String(a.id).localeCompare(String(b.id));
-const within = (templates, industry) => templates.filter((template) => template.industry === industry).sort(byPlace);
+// (Prompt 62: a template stored under a retired spelling of an industry is filed under the name it became.)
+const within = (templates, industry) => templates.filter((template) => officialIndustry(template.industry) === industry).sort(byPlace);
 
 /**
  * The sections of the list: the six industries in their order, each with its options in theirs, and a last one, Other, only when a template
@@ -30,7 +31,7 @@ export function sectionsOf(templates, { activeOnly = false } = {}) {
   const section = (industry, options) => ({
     industry, options, note: options.length > SOFT_LIMIT ? `${options.length} options. A shorter list is easier to choose from.` : '',
   });
-  const other = shown.filter((template) => !INDUSTRIES.includes(template.industry)).sort(byPlace);
+  const other = shown.filter((template) => !INDUSTRIES.includes(officialIndustry(template.industry))).sort(byPlace);
   return [...INDUSTRIES.map((industry) => section(industry, within(shown, industry))), ...(other.length ? [section('Other', other)] : [])];
 }
 
@@ -152,7 +153,8 @@ export function templateOfHash(hash) {
   if (path !== '#templates' && !path.startsWith('#templates/')) return null;
   const rest = path.slice('#templates/'.length);
   if (rest.startsWith('industry/')) {
-    const named = INDUSTRIES.find((each) => industrySlug(each) === rest.slice('industry/'.length));
+    const slug = rest.slice('industry/'.length);
+    const named = INDUSTRIES.find((each) => industrySlug(each) === slug) ?? Object.entries(RETIRED_INDUSTRY_NAMES).find(([old]) => industrySlug(old) === slug)?.[1];
     return named ? { id: null, industry: named, page: 'industry' } : { id: null, industry: '' };
   }
   const id = decodeURIComponent(rest) || null;
