@@ -15,7 +15,7 @@ const THEN = ['Consumer', 'Energy, Resources & Industrials', 'Financial Services
 
 /**
  * (Prompt 62) The 43 starter looks as they were from Prompt 57 until Prompt 62, frozen: the one thing Refresh compares a site's record with, to tell a
- * look nobody edited from one somebody did. Never change a row: a later retune adds its own table and Refresh learns both.
+ * look nobody edited from one somebody did. Never change a row: a later retune adds its own list of rows and Refresh learns both.
  * Each row: key, industry (its place in THEN), name, primary, accent, plate, art.
  */
 export const PREVIOUS_STARTERS = Object.freeze(/** @type {[string, number, string, string, string, string, string][]} */ ([

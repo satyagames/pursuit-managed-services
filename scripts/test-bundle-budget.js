@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { PAGES, ROOT, analyzePage } from './analyze-bundle.js';
-import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, PHASE_57, PHASE_58, PHASE_61, checkBudgets, utilityClasses } from './bundle-budget.js';
+import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, PHASE_57, PHASE_58, PHASE_61, PHASE_62, checkBudgets, utilityClasses } from './bundle-budget.js';
 import { SAMPLE_PICTURE_NAMES } from '../migration/src/lib/setup/sample-pictures.js';
 import { pageProblems } from './release-proofs.js';
 
@@ -677,6 +677,20 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.equal(BUDGET.admin, PHASE_61.adminBudgetBefore + PHASE_61.adminAllowance, 'raised by the site owner for Prompt 61 by what it measured, and no more');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     assert.match(built.admin.html, /matrix-cell/, "the admin page carries the participant's own rating grid, for the activity preview");
+  });
+
+  it('Prompt 62 (the starter looks to the Deloitte brand) left the participant page byte for byte as it was, and grew the admin page by what it measured, inside its budget', () => {
+    console.log(`  Prompt 62: the participant page ${bytes(PHASE_62.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip; the admin page ${bytes(PHASE_62.adminBefore)} -> ${bytes(built.admin.htmlGzip)} (${bytes(PHASE_62.adminAfter)} when it ended); Setup ${bytes(built.setup.htmlGzip)}`);
+    assert.equal(PHASE_62.participantBefore, PHASE_61.participantBefore);
+    assert.equal(PHASE_62.adminBefore, PHASE_61.adminAfter, 'it starts where Prompt 61 ended');
+    assert.ok(built.participant.htmlGzip <= PHASE_62.participantBefore, `the participant page grew by ${built.participant.htmlGzip - PHASE_62.participantBefore} B: nothing of Prompt 62 belongs on it`);
+    assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_62.participantUtilities], "the participant page's Tailwind rules are the ones it had");
+    assert.equal(PHASE_62.adminAllowance, PHASE_62.adminAfter - PHASE_62.adminBefore, 'the allowance is the measured growth');
+    assert.ok(built.admin.htmlGzip <= PHASE_62.adminAfter, `the admin page grew past what Prompt 62 measured, by ${built.admin.htmlGzip - PHASE_62.adminAfter} B`);
+    assert.equal(BUDGET.admin, PHASE_61.adminBudgetBefore + PHASE_61.adminAllowance, 'the budget is not raised: the growth fits in the room Prompt 61 left');
+    assert.doesNotMatch(built.participant.html, /Matches the Deloitte brand|Refresh starter looks|PREVIOUS_STARTERS|consumer-bold-retail/, 'the brand check and the refresh are the admin page\'s and Setup\'s');
+    assert.match(built.admin.html, /Matches the Deloitte brand/, 'the admin page carries the brand check');
+    assert.match(built.setup.html, /Refresh starter looks/, 'Setup carries the refresh');
   });
 
   it('the Tailwind rules check can fail: a rule added to the participant page, or one taken away, is found', () => {

@@ -25,11 +25,11 @@ export const GROUNDS = Object.freeze([PALETTE.black, PALETTE.charcoal, PALETTE.d
 /** The accents: the palette colours that show as the thin rule on every ground (3:1). Blue gives the cooler industries their voice. */
 export const ACCENTS = Object.freeze([PALETTE.green, PALETTE.neon, PALETTE.blue, PALETTE.sky, PALETTE.midGreen, PALETTE.grey]);
 /** At most this many colours in a drawing's motif ("avoid using too many colors", p. 64; "no more than 3 elements per frame", p. 67). */
-export const MOTIF_COLOURS = 3;
+const MOTIF_COLOURS = 3;
 /** The Deloitte Green circle is drawn at least this strong: green "should never be low contrast or dull" (p. 42). */
-export const GREEN_STRENGTH = 0.85;
+const GREEN_STRENGTH = 0.85;
 /** A circle cut into more pieces than this is cut up "in an extensive manner" (p. 71). */
-export const MOST_PIECES = 3;
+const MOST_PIECES = 3;
 /** How far a colour's hue may sit from a palette colour's and still be that colour made lighter or darker. */
 const HUE_MARGIN = 8;
 

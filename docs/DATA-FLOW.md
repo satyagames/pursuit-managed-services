@@ -282,6 +282,9 @@ The dashboard reads totals, never answers ([RULES.md](RULES.md) has the rules):
    columns alone, after the write guard) for one who may only apply; then one line in `PMSAuditLog`. The participant page reads the client's theme as it always did, and never a template.
 4. **Setup's Starter templates:** Check is one read of the list; Install is that read and one create for each missing look. Backup reads the
    list with the content lists in the same request.
+5. **Setup's Refresh starter looks** (Prompt 62): one read of the list; then, for each starter look nobody edited, the data layer's update (a
+   find and a write); for each missing look, one create. An edited look, an admin's own look and every client are not written. A second press is
+   the one read.
 
 ## Copy activities from another client (Prompt 58)
 

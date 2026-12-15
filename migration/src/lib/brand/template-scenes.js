@@ -301,8 +301,6 @@ const KINDS = {
   } },
 };
 
-/** The kinds that have a drawing, in the order above. */
-export const DRAWN_KINDS = Object.freeze(Object.keys(KINDS));
 
 /**
  * A drawing as data, for a picture of `width` by `height`: its official gradient, and its elements in the order they are painted (the full circle

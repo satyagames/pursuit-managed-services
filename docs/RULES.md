@@ -2457,6 +2457,22 @@ The record is [REFACTOR-61.md](REFACTOR-61.md); the decision on the budget is in
   `MatrixEditor.svelte`); a name takes what the People field (6.5 rem) and the 54 px buttons leave, and every name and hint carries its whole
   text as a title tip. A 25-character name reads whole (`aop-preview.spec.ts`).
 
+## Rules from Prompt 62 (the starter looks to the Deloitte brand; keep them holding)
+
+The record is [REFACTOR-62.md](REFACTOR-62.md); the decisions are in
+[DECISIONS.md](DECISIONS.md#the-starter-looks-to-the-deloitte-brand-prompt-62).
+
+- **A starter look uses the palette only**: its page colour one of `GROUNDS`, its accent one of `ACCENTS` (`lib/brand/deloitte-brand-rules.js`),
+  and every one of the 43 matches `brandCheck`. A new colour is added to the palette module with its page in the guide, or not at all.
+- **A drawing is data** (`compositionOf` in `lib/brand/template-scenes.js`), checked as data: one full Deloitte Green circle on the right, at full
+  strength; no circle overlaps another; no cut circle to its right; at most three inks; the portrait's middle calm for the words. A glyph is
+  lines and simple shapes, never a person, likeness or insignia.
+- **A starter's key never changes**; its name, colours and drawing may, and then `PREVIOUS_STARTERS` keeps the old values so Refresh can tell an
+  untouched look from an edited one. Its rows are never changed.
+- **The brand check informs and never blocks**; it shows a mark and words, and the card and the editor give the same verdict for the same look.
+- **No word in a comment or a file under `migration/` may add a Tailwind rule to the participant page** ("table" did, once, in this prompt):
+  `npm run test:bundle` after every new file or comment.
+
 ## Architecture (Prompt 44; keep it holding)
 
 A refactor of structure only: the pages were compared with `pms-43`'s, picture by picture and byte by byte, after every step. The record is

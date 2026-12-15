@@ -78,6 +78,8 @@
    more requests than Prompt 59). At the end of this file.
 41. Items **535 to 540** (Prompt 61: the Art of the Possible grid in the activity preview as a Super admin, a Producer and a Designer; scrolling,
    Back and Next, Escape and Close; the boxes answer and nothing is written; Go live; an iPad; the editor's names whole). At the end of this file.
+42. Items **541 to 548** (Prompt 62: the starter looks to the Deloitte brand: Refresh on a copy of the site, the looks on an iPad and a projector,
+   the chip, a client that used an old look, the TMT spelling, the names). At the end of this file.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2405,3 +2407,28 @@ was run. Use a client with an Art of the Possible activity (Domino's has one: 13
      direction or the People field, the hints whole, and a long name's whole text as a tip when the pointer rests on it. Save changes
      nothing that was not edited.
 
+### Prompt 62: the starter looks to the Deloitte brand
+
+None of these has been seen on the real site, an iPad or a projector. The automated record is [docs/REFACTOR-62.md](docs/REFACTOR-62.md); Chromium
+only was run. Use a test copy of the site that installed the starter looks before Prompt 62.
+
+541. **Refresh on a copy of the site.** *(Still to see.)* Rename one starter look and change the colour of another in Templates first. Then Setup,
+     Set up, Starter templates, **Refresh starter looks**. **Expect** "43 starter looks: 41 refreshed, two kept because someone edited them (...)",
+     the two named; in Templates every other look in the new colours, the two as they were, hidden looks still hidden, the order unchanged.
+     Press it again: **expect** "... 41 already current ... Nothing was changed."
+542. **A client that used an old look.** *(Still to see.)* A client whose brand was taken from a starter look before the refresh. **Expect** the
+     client's page and Brand screen unchanged (the client keeps its own copy of the old colours); "Use industry template" now offers the new looks.
+543. **The looks on an iPad.** *(Still to see.)* Apply four looks (one generic, one sector, one on a dark plate, one Technology) to a test client
+     and open the participant page on an iPad in both orientations. **Expect** the green circle and the glyph clear of the welcome words, the
+     words readable, the logo plate as before.
+544. **The looks on a projector.** *(Still to see.)* The same four on the wall display. **Expect** the colours true to the Deloitte palette (no
+     washed-out green), and the drawing calm behind the results.
+545. **The chip.** *(Still to see.)* Templates: **expect** "Matches the Deloitte brand" with a tick under every starter card. Edit a look, set the
+     primary colour to #B4232C: **expect** "Needs a look: ..." with an (i), and Save still works. A screen reader reads the chip's words.
+546. **The Technology, Media & Telecom spelling.** *(Still to see.)* A client and a guest saved with "Technology, Media & Telecommunications".
+     **Expect** the Clients filter to find the client under "Technology, Media & Telecom", the Templates section to show its looks, and an old
+     link `#templates/industry/technology-media-telecommunications` to open the section.
+547. **The sector names, whole.** *(Still to see.)* Templates on a laptop at 1280 px and on an iPad: every name whole, wrapped where long
+     ("Infrastructure, Transport & Regional Government: Long span"), nothing cut or sideways.
+548. **The guides, page by page.** *(Still to see.)* The owner checks each rule of REFACTOR-62 section 1 against its page in the two guides, and
+     answers the five decisions in section 11.
