@@ -148,10 +148,13 @@ describe('Part 2: Reporting settings', () => {
     assert.deepEqual(periodsToMove(SESSIONS, SUMMARIES, 6), { sessions: [], summaries: [] });
   });
   it('the confirmation says in plain words what changes at once and what keeps the old quarters', () => {
+    // (Prompt 67, "Also check" 1: the trend by quarter, each client's change and the comparisons with the quarter before and the same quarter last year
+    // now put each session in the quarter of its day, as the window does, so they follow the new month at once; only the Fiscal year list and a
+    // Leadership period's reads keep the stored quarters. The words said the old behaviour and changed with it.)
     assert.equal(fiscalChangeWords({ from: null, to: 7, sessions: 2, summaries: 1 }),
-      'Start the fiscal year in July instead of June? At once, the dashboard\'s year and quarter choices, the days each one covers, and the quarter of every '
-      + 'session planned from now on follow July. 2 sessions and 1 summary keep the quarter they were given under June, so the trend by quarter, each '
-      + 'client\'s change since the quarter before, the comparisons with the quarter before and the same quarter last year, and the quarters a Leadership '
+      'Start the fiscal year in July instead of June? At once, the dashboard\'s year and quarter choices, the days each one covers, its trend by quarter, '
+      + 'each client\'s change and the comparisons with the quarter before and the same quarter last year, and the quarter of every session planned from '
+      + 'now on follow July. 2 sessions and 1 summary keep the quarter they were given under June, so the Fiscal year list and the quarters a Leadership '
       + 'period reads still use June\'s quarters until you move them. After saving you can move them.');
     assert.match(fiscalChangeWords({ from: 6, to: 7, sessions: 0, summaries: 0 }), /Nothing stored needs to move: every session and summary already has July's quarter\.$/);
     assert.equal(moveQuestion({ sessions: 2, summaries: 1, month: 7 }), 'Move the stored quarters of 2 sessions and 1 summary to a year that starts in July? It writes 3 items, reads no answers and changes nothing else.');

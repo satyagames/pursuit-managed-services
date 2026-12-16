@@ -95,6 +95,7 @@
       "scripts/test-index-math.js",
       "scripts/test-session-summary.js",
       "scripts/test-leader-dashboard.js",
+      "scripts/test-dashboard-calculations.js",
       "scripts/test-aop-math.js",
       "scripts/test-aop-results.js",
       "scripts/test-participant-names.js",

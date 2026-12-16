@@ -243,7 +243,11 @@ describe('Part 6: the confidence shift by client and by session (Prompt 22, the 
   const D1 = row('d1', 'dominos', '2026-10-01', { guests: 32, afterCount: 30, meanAfter: 3, pairedCount: 30, beforeCount: 30 }, { pairedBefore: 2, pairedAfter: 3, moved: { started: 10, moved: 6 } });
   const D2 = row('d2', 'dominos', '2026-10-08', { guests: 12, afterCount: 10, meanAfter: 3, pairedCount: 10, beforeCount: 10 }, { pairedBefore: 3, pairedAfter: 3, moved: { started: 2, moved: 0 } });
   const D3 = row('d3', 'dominos', '2026-10-15', { guests: 8, beforeCount: 8 }, { moved: { started: 0, moved: 0 } });
-  const A1 = row('a1', 'acme', '2026-10-02', { guests: 20, afterCount: 20, meanAfter: 3 }, { moved: null, scaleMax: null });
+  // (Prompt 67: A1 had scaleMax null beside a mean After of 3, a summary summaryOf never writes, since a mean After needs the scale's steps. The index
+  // now takes each mean as a share of its scale, and a summary with no scale keeps its raw mean, so A1's 3 stood against Domino's 3 of 5 (0.6): 214.
+  // A1 is given the 5-point scale its mean was on; every expectation below is as it was. The no-scale rule has its own test in
+  // scripts/test-dashboard-calculations.js.)
+  const A1 = row('a1', 'acme', '2026-10-02', { guests: 20, afterCount: 20, meanAfter: 3 }, { moved: null, scaleMax: 5 });
   const CLIENTS = [{ id: 'dominos', name: 'Domino\'s' }, { id: 'acme', name: 'Acme' }];
   const view = (summaries = [D1, D2, D3, A1], filters = {}, minSample = 10) => dashboardOf({ summaries, clients: CLIENTS, filters: { ...defaultFilters({ period: 'FY27-Q2' }), ...filters }, startMonth: 6, minSample });
   const client = (board, id) => board.byClient.find((each) => each.clientId === id);

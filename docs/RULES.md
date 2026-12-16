@@ -1529,8 +1529,10 @@ has met SharePoint Online**: QA-TESTING.md items 229 to 236. Boards 5 and 6 of t
   exports group by the session's id and only make a file name safe with it. An id is up to 58 characters now (51 before), so a read by many session
   ids takes 15 to an address (`NAME_SOURCE_SESSIONS` in `lib/admin/admin-results.js`, `SESSIONS_TO_A_READ` in `admin-clients.js`; 20 of the longer
   ids made 2,013 characters on the real site's address).
-- **The period** of a session is worked out from its date and `PMSAppSettings.FiscalYearStartMonth` (empty reads as June, ASSUMED) when it is
-  planned (`periodOf`): the fiscal year is named by the year it ends in (ASSUMED), a quarter is three months from the start month. A session made
+- **The period** of a session is worked out from its date and `PMSAppSettings.FiscalYearStartMonth` (empty reads as June) when it is
+  planned (`periodOf`): the fiscal year is named by the year it ends in, a quarter is three months from the start month (June: Deloitte's fiscal year
+  runs 1 June to 31 May and is named by the year it ends in, FY27 = June 2026 to May 2027; confirmed from Deloitte's published FY2026 results, year
+  ended 31 May 2026, on 16 Dec 2026, Prompt 67). A session made
   before version 6 shows its date's period.
 - **A client's page** (`admin/ClientWorkspace.svelte`, opened by **Sessions and team** on Clients) has the client's **Sessions**
   (`ClientSessions.svelte`: date and time, title, period, label, team; the latest day first, a day by start time, "1 of 2 today"), **New session** (a
@@ -1610,14 +1612,17 @@ Results is a leader's view as well (boards 9 and 12): `admin/LeaderDashboard.sve
 `lib/results/index-math.js`, the figures `lib/results/dashboard-model.js`, their words `lib/results/metric-words.js`, the summary `lib/results/session-summary.js`.
 
 1. **An index is a ratio.** `indexOf(segment, baseline)` = segment / baseline x 100, null (never Infinity) when the baseline is zero, missing or not a number
-   (ASSUMED, open item 3: a ratio, not a difference). The **confidence index** is a group's mean After (every After score, each session weighed by its
-   Afters) over the baseline's; the **session index** is a session's mean After over its client's mean in view; the **priority index** is an option's share
+   (ASSUMED, open item 3: a ratio, not a difference). The **confidence index** is a group's mean After over the baseline's, with each session's mean
+   After taken as a share of its own scale (`meanAfter / scaleMax`, each session weighed by its Afters: `shareAfterOf`; Prompt 67), so sessions on scales
+   of different lengths compare by how far up their own scale guests ended, and with one scale in view the scale cancels; the **session index** is a
+   session's share over its client's in view; the trend and the change take the same shares; the **priority index** is an option's share
    of first choices (polls with no correct answer, and the option a ranking puts first; options grouped by label, case and spaces aside) over its share in
-   the baseline; **change** is now minus the quarter before, in points; the **pooled shift** is every paired guest's (After - Before) as a share of their
+   the baseline; **change** is now minus the period before (Prompt 67: as many quarters as the window, just before it), in points; the **pooled shift** is every paired guest's (After - Before) as a share of their
    session's scale (`confidence-shift.js`'s divisor); **moved to confident** adds the sessions' counts. **Low sample** is under `PMSAppSettings.MinSample`
    (10 when empty, ASSUMED); a low figure is shown and marked, never hidden (the manager's choice, QA item 278).
-2. **The baselines.** All-client average (the default: every summary the person may read, in the same days), the quarter before, the same quarter last
-   year (each quarter in view moved back), one chosen client. Quarters come from `FiscalYearStartMonth` (June when empty, ASSUMED) through `periodOf`,
+2. **The baselines.** All-client average (the default: every summary the person may read, in the same days), the quarter before (Prompt 67: the period
+   before, the window moved back by as many quarters as it covers: `baselinePeriods`), the same quarter last year (each quarter in view moved back four),
+   one chosen client; a session is in the quarter of its day (`periodFor`). Quarters come from `FiscalYearStartMonth` (June when empty) through `periodOf`,
    `periodRange` and `periodsBetween`. A person who holds one client sees its index against itself, 100 (ASSUMED: the baseline is what they may read).
 3. **The dashboard reads summaries.** `PMSSessionSummary` (schema version 8) holds one item for each session, keyed by the session's id: its totals, the
    check's counts and means, and SummaryJson (title, time, writer, the paired means and scale, moved, the Before and After steps, first choices, kinds of
@@ -1724,9 +1729,10 @@ Results is a leader's view as well (boards 9 and 12): `admin/LeaderDashboard.sve
    a Designer). The write guard asks it, and `lib/access/field-values.js`'s value rules, before anything is sent: another role is `AccessDenied`, a value
    out of range is refused in plain words (`invalid-value`). The participant page and Setup install no guard and write none of these columns.
 8. **What a new fiscal start month moves.** At once: the dashboard's year and quarter chips and the days each covers, which sessions are in view (by
-   date), the all-client and one-client baselines, the tiles, the index and shift by client, and the quarter of every session planned after. Kept: the
-   `Period` stored on each session when it was planned and copied into its summary, so the trend by quarter, a client's change since the quarter before,
-   the quarter-before and same-quarter-last-year baselines, the Fiscal year list and a Leadership period's reads keep the old quarters. The confirmation
+   date), the all-client and one-client baselines, the tiles, the index and shift by client, and the quarter of every session planned after; since
+   Prompt 67 also the trend by quarter, a client's change and the quarter-before and same-quarter-last-year baselines (each session in the quarter of
+   its day, `periodFor`). Kept: the `Period` stored on each session when it was planned and copied into its summary, so the Fiscal year list and a
+   Leadership period's reads keep the old quarters. The confirmation
    says both; the dashboard's Rebuild cannot move them (it writes only missing summaries and keeps a session's stored Period), so the screen offers
    **Move stored quarters** (`moveStoredPeriods`: each session's Period, each summary written again whole), only on the person's second yes.
 9. **The participant page does not change**, to the byte (`PHASE_22`: +0 B, the same Tailwind rules); the admin page within its allowance.
@@ -2547,6 +2553,31 @@ The decisions are in [DECISIONS.md](DECISIONS.md#go-live-guests-before-live-sett
   code, a visit or an answer: Staff sign-in expires the codes nobody scanned, and switching back does not bring them back.
 - **A switch is 32 px tall on a touch screen** (`.adm-switch` under `pointer: coarse`, `styles/admin/look-surfaces.css`): Today's switches
   show while live on the iPad that runs the day, and `devices.spec.ts` measures them there.
+
+## Rules from Prompt 67 (the dashboard's calculations; keep them holding)
+
+The decisions are in [DECISIONS.md](DECISIONS.md#the-dashboards-calculations-prompt-67). No schema change, no request, no counting rule changed.
+
+- **Every index of confidence takes each session's mean After as a share of its scale** (`shareAfterOf` in `lib/results/index-math.js`:
+  `meanAfter / summary.scaleMax`, each session weighed by its Afters): the confidence index, a client's, a session's, the trend and the change.
+  A 5-point session at 4 and a 10-point one at 8 are alike (100 and 100). With one scale in view and in the baseline the scale cancels and every
+  figure is the ratio of the raw means, as before. A summary with no scale keeps its raw mean, as a scale of its own (`summaryOf` has written the
+  scale beside every mean After since summaries began: none is expected). `meanAfterOf` is the raw mean and gives the low-sample `n` (the Afters).
+- **"The quarter before" is the period before** (`baselinePeriods`): the window moved back by as many quarters as it covers, as long as it, just
+  before it, never overlapping: a quarter, or a month or days inside one, against the quarter before; FY27 against FY26; days over three quarters
+  against the three before them. A client's **change** is against the same period. "Same quarter last year" moves each quarter back four (FY27
+  against FY26); a custom range of more than four quarters would overlap its year-earlier window by the quarters past the fourth. The headline says
+  "the period before" when the window covers more than one quarter, "the quarter before" otherwise.
+- **A session is in the quarter of its day** for the moving baselines, the change and the trend (`periodFor`), as the window keeps it by day, so a new
+  fiscal start month moves them at once; only the Fiscal year list and a Leadership period's reads keep the stored `Period`. With one start month
+  the stored quarter is the day's (planning and Edit a session write both), so nothing moved.
+- **Today is the person's own calendar day** (`localDay` in `lib/results/fiscal-period.js`), never the UTC date: the dashboard's default quarter and
+  month and Export report's file name. (The leader report's and the summary pack's file names keep their UTC day: not part of the dashboard.)
+- **June is Deloitte's fiscal start**, no longer an assumption: the year runs 1 June to 31 May and is named by the year it ends in (FY27 = June 2026 to
+  May 2027), confirmed from Deloitte's published FY2026 results on 16 Dec 2026. The default and the setting did not change.
+- **The oracle recounts both rules by its own code** (`scripts/oracle-results.js`: scales of 3, 4, 5, 6, 7 and 10 points side by side, every score in
+  420ths of its scale; windows of a quarter, a year and two quarters, with each client's change), and `scripts/test-dashboard-calculations.js`
+  shows it catching a raw-mean index and an overlapping baseline.
 
 ## Architecture (Prompt 44; keep it holding)
 

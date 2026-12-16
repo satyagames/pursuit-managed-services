@@ -826,3 +826,15 @@ export const PHASE_66 = Object.freeze({
   adminBefore: 890_338, adminAllowance: 1_809, adminAfter: 892_147, adminBudgetBefore: 891_051, setupAfter: 955_788,
   participantUtilities: PHASE_11A.participantUtilities,
 });
+
+/**
+ * Prompt 67 (16 Dec 2026): the dashboard's calculations. Each session's mean After as a share of its scale in every index of confidence; "The quarter
+ * before" as the period before, as long as the window (a client's change likewise, and "the period before" in the headline); the baselines, the
+ * change and the trend by each session's day; the person's own calendar day; the i words and the fiscal start's confirmation that say so.
+ * The admin page: 892,147 B to 892,577 B gzip, +430 B, inside the 892,860 B budget, which is not raised. The participant page is byte for byte what
+ * Prompt 66 left (197,397 B gzip, `participantSha256`). Setup is 955,862 B gzip after it (the fiscal start column's words; no budget of its own).
+ */
+export const PHASE_67 = Object.freeze({
+  participantBefore: 197_397, participantAfter: 197_397, participantSha256: 'a51bd1dba43b077434d48fdd963db74e591fd7d80cb42d929bc1e5b24313901f',
+  adminBefore: 892_147, adminAllowance: 430, adminAfter: 892_577, setupAfter: 955_862,
+});

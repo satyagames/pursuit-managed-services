@@ -2527,3 +2527,25 @@ None of these has been seen on the real site. The automated record is `scripts/t
 572. **A Producer given Kroger.** *(Still to see.)* As a Producer given Kroger only: Go live, the settings (not Animations, which is the brand),
      Guests & QR for an upcoming Kroger session. **Expect** all to work for Kroger, and no other client's session offered.
 
+### Prompt 67: the dashboard's calculations
+
+None of these has been seen on the real site. The automated record is `scripts/test-dashboard-calculations.js` (each defect's test shown failing
+first) and the oracle (`npm run oracle -- --seeds 500`); the decision is
+[docs/DECISIONS.md](docs/DECISIONS.md#the-dashboards-calculations-prompt-67).
+
+573. **The three tiles by hand.** *(Still to see.)* Open Results, Dashboard with FY27 Q3 in view and Export report. From the sessions' summaries
+     (`PMSSessionSummary`: Guests, Completed, AfterCount, MeanAfter and SummaryJson's scaleMax, pairedBefore and pairedAfter) work out Completion
+     (completed / guests), the Confidence index (each session's MeanAfter / scaleMax, weighed by AfterCount, over the same for the baseline, x 100)
+     and the Confidence shift (each session's (pairedAfter - pairedBefore) / scaleMax x 100, weighed by PairedCount). **Expect** the screen, the CSV
+     and the hand figures to agree, rounded to whole numbers.
+574. **Two scales, one client index.** *(Still to see.)* If two sessions in view used confidence scales of different lengths (QA item 278), compare
+     their clients. **Expect** a client whose guests ended as far up their own scale as the other's at the same index (100 and 100 for the same share
+     of the scale), not one far above and one far below.
+575. **FY27 against the period before.** *(Still to see.)* Choose FY, FY27, Compare with: The quarter before. **Expect** the headline to say "the
+     period before" and the index to be FY27's against FY26's sessions alone (none of FY27's in the baseline); each client's Change against its FY26
+     index. With one quarter in view the headline still says "the quarter before".
+576. **1 December before 05:30 in India.** *(Still to see.)* Open the dashboard between 00:00 and 05:30 on 1 Dec (or with the browser's clock or
+     time zone set so). **Expect** it to open on FY27 Q3 and the month December 2026, and Export report's file to end "-2026-12-01.csv".
+577. **A new fiscal start month.** *(Still to see; on a test copy only.)* On Reporting settings change the start month from June to July and read
+     the confirmation. **Expect** it to say the trend by quarter, each client's change and the comparisons follow July at once, and that only the
+     Fiscal year list and a Leadership period's reads keep June's quarters until they are moved. Put it back to June afterwards.
