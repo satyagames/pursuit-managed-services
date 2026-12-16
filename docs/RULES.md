@@ -2610,6 +2610,26 @@ The decisions are in [DECISIONS.md](DECISIONS.md#planning-a-session-prompt-68). 
 - **Give access.** The end date (`validUntil`) starts at today; one in the past is refused by the form and by `grants.js`. A Leadership period's
   first and last day may be past. Results', the Audit's and Today's date pickers look back by design and keep every day.
 
+## Rules from Prompt 69 (the access email and the mail outbox; keep them holding)
+
+The decisions are in [DECISIONS.md](DECISIONS.md#the-access-email-is-sent-through-a-mail-outbox-and-one-flow-prompt-69); the flow and Setup's card
+in [MAIL-FLOW.md](MAIL-FLOW.md). Schema version 13: one list, `PMSMailOutbox`; no access cell, counting rule or names rule changed.
+
+- **No page sends mail.** Send adds one row to the outbox through the data layer (`addAccessRecord`); the flow sends it. Never
+  `SP.Utilities.Utility.SendEmail`, Microsoft Graph or any other address.
+- **One module holds the rules** (`lib/access/mail-queue.js`, handed the data service, so the participant page carries none of it): who may queue
+  (`team.assign`), the recipient (a person in PMSUsers at that stored address; a test only to the sender), the copy (the sender or no one), the
+  lengths (subject 200, body 8,000), one row a RequestId, and the two-minute duplicate net. The admin page's write guard (`checkMail` in
+  `lib/access/guard.js`) refuses an outbox row that is not Queued, a copy to anyone else, a long message, and any update or delete.
+- **The flow's checks are the boundary**, and its recipe (`flowRecipe`, MAIL-FLOW.md) keeps them: the PMSUsers lookup by AppId with the
+  apostrophe doubled, Created By for a test and for the copy, the claim (Queued to Sending) before sending, Failed then Terminate (Cancelled) on a
+  refusal, and the error from `result('Try')`.
+- **Never claim more than the row says.** "Sent" only for a Sent row; after 3 minutes without it, "Not confirmed yet"; Send again after 2 minutes
+  (Sent), 10 (Queued, Sending) or at once (Failed). The panel's reads go through `lib/access/mail-watch.ts` and the page's one timer rule.
+- **No PIN, QR code, participant link or another person's data in a message**: the access email names only the person's own role, places and dates.
+- **The participant page does not carry the list**: the schema adds it on the staff pages only (`STAFF`), and the data layer's access lists are a
+  choice of two whole arrays (`access-reads.js`), so the participant build folds to what it was.
+
 ## Architecture (Prompt 44; keep it holding)
 
 A refactor of structure only: the pages were compared with `pms-43`'s, picture by picture and byte by byte, after every step. The record is

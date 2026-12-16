@@ -159,7 +159,7 @@
     }
   ],
   "sharePoint": {
-    "schemaVersion": 12,
+    "schemaVersion": 13,
     "lists": [
       {
         "key": "clients",
@@ -245,6 +245,11 @@
         "key": "brandtemplates",
         "title": "PMSBrandTemplates",
         "purpose": "One item for each brand template (Prompt 54): an industry look, colours and a background, that a Producer copies onto a client in Brand customization. A copy is a copy: changing or deleting a template never changes a client that used it."
+      },
+      {
+        "key": "mailoutbox",
+        "title": "PMSMailOutbox",
+        "purpose": "One row for each access email a Super admin or Admin sends with Send (Prompt 69), and each test Setup sends: the admin page adds it Queued, and one Power Automate flow, the site owner's, claims it (Sending), checks the recipient and sends it from the flow owner's mailbox, then marks it Sent or Failed (docs/MAIL-FLOW.md). The app never changes or deletes a row; Setup's tidy-up deletes sent mail older than 30 days."
       }
     ],
     "library": "PMSClientImages",
@@ -358,6 +363,7 @@
     "docs/DATA-FLOW.md": "data flow",
     "docs/SHAREPOINT.md": "SharePoint and deployment",
     "docs/ONBOARDING.md": "adding a person to the site",
+    "docs/MAIL-FLOW.md": "sending the access email (the mail outbox and its flow)",
     "docs/DECISIONS.md": "binding decisions",
     "docs/RULES.md": "rule book",
     "docs/TESTING.md": "gates",

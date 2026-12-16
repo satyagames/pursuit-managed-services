@@ -184,8 +184,9 @@ describe('the admin page link', () => {
 });
 
 describe('the audit line', () => {
-  it('says the sender prepared it, not that it was delivered', () => {
-    assert.deepEqual(Object.values(ACCESS_EMAIL_DETAIL), ['Draft opened', 'Message copied']);
+  it('says the sender prepared it or queued it (Prompt 69), never that it was delivered: only the outbox row says Sent', () => {
+    assert.deepEqual(Object.values(ACCESS_EMAIL_DETAIL), ['Draft opened', 'Message copied', 'Queued to send']);
+    assert.equal(auditWords({ action: 'access-email', detail: 'Queued to send' }), 'Email queued to send');
     assert.equal(auditWords({ action: 'access-email', detail: 'Draft opened' }), 'Email draft opened');
     assert.equal(auditWords({ action: 'access-email', detail: 'Message copied' }), 'Email message copied');
   });

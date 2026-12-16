@@ -14,6 +14,7 @@
       "scripts/test-schema-upgrade.js",
       "scripts/test-schema-10.js",
       "scripts/test-schema-11.js",
+      "scripts/test-schema-13.js",
       "scripts/test-list-namespace.js"
     ],
     "data": [
@@ -23,6 +24,7 @@
       "scripts/test-sign-in-again.js",
       "scripts/test-sessions.js",
       "scripts/test-store.js",
+      "scripts/test-mail-flow-standin.js",
       "scripts/test-sharepoint.js",
       "scripts/test-session.js",
       "scripts/test-data-surface.js",
@@ -79,6 +81,7 @@
       "scripts/test-aop-editor.js",
       "scripts/test-guest-picture.js",
       "scripts/test-access-message.js",
+      "scripts/test-mail-queue.js",
       "scripts/test-admin-router.js",
       "scripts/test-admin-workspace.js",
       "scripts/test-admin-clients-read.js",

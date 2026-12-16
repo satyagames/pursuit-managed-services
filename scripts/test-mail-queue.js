@@ -52,6 +52,15 @@ function apiWith({ users = { 'sam@deloitte.com': { id: 'sam@deloitte.com', email
 }
 const input = (more = {}) => ({ requestId: 'r-1', kind: 'given', person: PERSON, cc: 'admin@deloitte.com', subject: 'Your access to Pursuit Managed Services', bodyHtml: 'Hello Sam,<br>…', ...more });
 
+describe('the limits and times, as Prompt 69 sets them', () => {
+  it('a subject of 200 characters and a body of 8,000; a duplicate within 2 minutes; Send again after 2 (Sent) or 10 (pending); not confirmed after 3; proof for 30 days', () => {
+    assert.deepEqual([mail.SUBJECT_MAX, mail.BODY_MAX], [200, 8_000]);
+    assert.equal(mail.DUPLICATE_MS, 2 * 60_000);
+    assert.deepEqual([mail.AGAIN_AFTER_SENT_MS, mail.AGAIN_AFTER_PENDING_MS, mail.WATCH_MS], [2 * 60_000, 10 * 60_000, 3 * 60_000]);
+    assert.equal(mail.PROOF_DAYS, 30);
+  });
+});
+
 describe('queueMail: one Queued row for a known person (Prompt 69)', () => {
   it('makes one row, Queued, to the stored address in lower case, the sender copied, keyed by the press', async () => {
     const api = apiWith();

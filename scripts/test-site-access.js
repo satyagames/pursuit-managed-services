@@ -56,17 +56,20 @@ describe('desiredGroups: what the app wants of a person', () => {
 });
 
 describe('the list matrix', () => {
-  it('covers the seventeen lists (sixteen until Prompt 54), the picture library and the pages', async () => {
+  it('covers the eighteen lists (sixteen until Prompt 54, seventeen until Prompt 69), the picture library and the pages', async () => {
     const { LISTS } = await import('../migration/src/lib/schema/pms-schema.js');
-    assert.equal(Object.keys(GROUP_MATRIX).length, 19);
+    assert.equal(Object.keys(GROUP_MATRIX).length, 20);
     assert.ok(GROUP_MATRIX.pages && GROUP_MATRIX.logoLibrary);
     assert.deepEqual(Object.keys(LISTS).filter((key) => !GROUP_MATRIX[key]), [], 'no list of the schema is left out of the matrix');
   });
   it('the brand templates (Prompt 54): staff Contribute, and nobody else: the participant page and Leadership never read them', () => {
     assert.deepEqual(GROUP_MATRIX.brandtemplates, { staff: 'contribute' });
   });
-  it('the five secret lists are closed to participants', () => {
-    assert.deepEqual([...SECRET_LISTS].sort(), ['adminusers', 'auditlog', 'roleassignments', 'sessionsummary', 'users']);
+  it('the mail outbox (Prompt 69): the access managers add rows, and no other group has anything (the flow runs as an owner)', () => {
+    assert.deepEqual(GROUP_MATRIX.mailoutbox, { managers: 'add-only' });
+  });
+  it('the six secret lists (five until Prompt 69) are closed to participants', () => {
+    assert.deepEqual([...SECRET_LISTS].sort(), ['adminusers', 'auditlog', 'mailoutbox', 'roleassignments', 'sessionsummary', 'users']);
     for (const key of SECRET_LISTS) assert.equal(GROUP_MATRIX[key].participants, undefined, key);
   });
   it('the audit list: staff add only, everyone else nothing', () => {
@@ -81,7 +84,7 @@ describe('the list matrix', () => {
   });
   it('prints as a table, one row each', () => {
     const table = matrixTable({ users: 'PMSUsers' });
-    assert.equal(table.rows.length, 19); // (18 until Prompt 54: the brand templates)
+    assert.equal(table.rows.length, 20); // (18 until Prompt 54: the brand templates; 19 until Prompt 69: the mail outbox)
     assert.deepEqual(table.rows.find((row) => row[0] === 'PMSUsers').slice(1), ['None', 'Read', 'Contribute', 'Read']);
   });
 });
@@ -312,7 +315,7 @@ describe('Remove the site\'s groups: a separate step', () => {
     const s = await applied();
     await removeSiteGroups(s.api, await stateOf(s), s.titles);
     const state = await stateOf(s);
-    const read = Object.fromEntries(['users', 'roleassignments', 'auditlog'].map((key) => [key, { unique: state.targets[key].unique, bindings: state.targets[key].raw }]));
+    const read = Object.fromEntries(['users', 'roleassignments', 'auditlog', 'mailoutbox'].map((key) => [key, { unique: state.targets[key].unique, bindings: state.targets[key].raw }])); // (mailoutbox: Prompt 69)
     const found = permissionFindings(read, s.titles);
     assert.ok(found.every((each) => each.ok), JSON.stringify(found));
   });

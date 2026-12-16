@@ -58,7 +58,7 @@ describe('every column must exist', () => {
       `${TITLE.responses}.ClientId | Single line of text | Missing.`,
     ]);
     assert.deepEqual(report.find((list) => list.list === TITLE.visitorroster).problems, [{ column: null, type: null, problem: `The list "${TITLE.visitorroster}" does not exist.` }]);
-    assert.equal(report.filter((list) => list.ready).map((list) => list.list).join(), `${TITLE.qrtokens},${TITLE.uservisitlogs},${TITLE.adminusers},${TITLE.users},${TITLE.roleassignments},${TITLE.auditlog},${TITLE.sessionsummary},${TITLE.brandtemplates}`);
+    assert.equal(report.filter((list) => list.ready).map((list) => list.list).join(), `${TITLE.qrtokens},${TITLE.uservisitlogs},${TITLE.adminusers},${TITLE.users},${TITLE.roleassignments},${TITLE.auditlog},${TITLE.sessionsummary},${TITLE.brandtemplates},${TITLE.mailoutbox}`); // (mailoutbox: Prompt 69)
     assert.equal(fake.count((entry) => entry.method !== 'GET'), 0, 'the check only reads');
     const today = plainTitles(await ds.checkSharePointSchema()).flatMap((list) => list.problems.map((problem) => `${list.list}.${problem.column} | ${problem.type} | ${problem.problem}`));
     assert.deepEqual(today, flat.map((line) => line.replace(/ \| [^|]+ \| Missing\.$/, ' | null | Missing.')));

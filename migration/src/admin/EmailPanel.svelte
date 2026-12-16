@@ -9,8 +9,8 @@
   import { can } from '../lib/access/can.js';
   import { writeAudit } from '../lib/access/audit.js';
   import { ACCESS_EMAIL_DETAIL, accessMessage, adminLink, htmlOf, mailtoOf } from '../lib/access/access-message.js';
-  import { AGAIN_AFTER_PENDING_MS, MAIL_WORDS, WATCH_MS, mailView, newRequestId, nextMailWait, queueMail, readMailStatus, refusalWords } from '../lib/access/mail-queue.js';
-  import { createPageWatcher, type PageWatcher } from '../lib/common/page-watch.js';
+  import { MAIL_WORDS, mailView, newRequestId, queueMail, refusalWords } from '../lib/access/mail-queue.js';
+  import { watchMailRow } from '../lib/access/mail-watch.js';
   import { onDestroy } from 'svelte';
   import Icon from './Icon.svelte';
 
@@ -34,27 +34,13 @@
   let queuedAt = 0;
   let now = $state(Date.now());
   let refusal = $state('');
-  let watcher: PageWatcher | null = null;
+  let stopWatching = () => {};
   const view = $derived(row ? mailView(row, { now: new Date(now), queuedAt }) : null);
-  const stopWatching = () => { watcher?.stop(); watcher = null; };
-  onDestroy(stopWatching);
+  onDestroy(() => stopWatching());
 
   function watch() {
     stopWatching();
-    watcher = createPageWatcher({
-      wait: () => nextMailWait(Date.now() - queuedAt) ?? 30_000,
-      check: async () => {
-        now = Date.now();
-        const elapsed = now - queuedAt;
-        if (row && (row.status === 'Sent' || row.status === 'Failed')) { stopWatching(); return { requests: 0 }; }
-        if (elapsed >= AGAIN_AFTER_PENDING_MS) { stopWatching(); return { requests: 0 }; }
-        if (elapsed >= WATCH_MS) return { requests: 0 };
-        const read = await readMailStatus(dataService, row.id);
-        if (read) row = { ...row, ...read };
-        return { requests: 1 };
-      },
-    });
-    watcher.start();
+    stopWatching = watchMailRow({ api: dataService, row, queuedAt, onRow: (next) => { row = next; }, onTick: (at) => { now = at; } });
   }
 
   async function send() {

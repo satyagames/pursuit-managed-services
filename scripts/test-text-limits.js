@@ -96,7 +96,7 @@ describe('the data layer refuses a single line SharePoint would refuse, before a
     assert.equal(fake.item('sections', 's-long').Description.length, 400);
     const several = Object.entries(LISTS).flatMap(([key, list]) => Object.values(list.fields).filter((field) => field.long).map((field) => `${key}.${field.column}`));
     // (Prompt 65: and the access grid's stored changes, PMSAppSettings.AccessOverrides, JSON text up to 60,000 characters.)
-    assert.deepEqual(several, ['sections.Description', 'questions.Prompt', 'appsettings.AccessOverrides'], 'the schema file marks them');
+    assert.deepEqual(several, ['sections.Description', 'questions.Prompt', 'appsettings.AccessOverrides', 'mailoutbox.BodyHtml', 'mailoutbox.Error'], 'the schema file marks them (the outbox\'s two: Prompt 69)');
     for (const key of Object.keys(LISTS)) {
       for (const column of columnsOf(key)) {
         if (column.kind !== 'text') continue;

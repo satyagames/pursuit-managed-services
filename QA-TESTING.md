@@ -88,6 +88,9 @@
    At the end of this file. Item 559 first: it is a change on the site.
 45. Items **567 to 572** (Prompt 66: a Super admin goes live, ends and changes settings; Kroger's Guests & QR before anything is live; a printed
    code scanned before live; going live keeps the codes; mode and order changed while live; a Producer given Kroger). At the end of this file.
+46. Items **586 to 594** (Prompt 69: schema version 13 on a copy of the site first, the flow built and a test sent, Send from People, the flow off,
+   the flow refusing a row made by hand, each Admin reading their own rows, a data-loss-prevention policy, the tidy-up, a keyboard and a screen
+   reader). At the end of this file. Items 586 and 587 first: they change the site.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2576,3 +2579,37 @@ decision is [docs/DECISIONS.md](docs/DECISIONS.md#planning-a-session-prompt-68).
      session. **Expect** "Dates and times are in your time zone (IST)." under the date, and the limits by the browser's own day.
 585. **A greyed day with a screen reader.** *(Still to see.)* With NVDA or VoiceOver, open Add session's calendar and move onto yesterday. **Expect**
      its name, then "not available, before" today's name; on Give access's end date the same.
+
+### Prompt 69: the access email's Send, the mail outbox and its flow
+
+Schema version 13 on a copy of the site first (item 586), then the flow (587), then the rest. How to build the flow: [docs/MAIL-FLOW.md](docs/MAIL-FLOW.md).
+
+586. **Schema version 13 on a copy of the site first.** *(Still to do.)* Upload the new pages and open Setup on the copy as its owner: Show the
+     plan, Create, Mark the site as ready. **Expect** one new list, `PMSMailOutbox`, with its 13 columns and the indexes on AppId, RequestId and
+     ToEmail, and "Raised the lists from version 12 to version 13". Then Site groups and permissions, Apply, and Remove the site's groups.
+     **Expect** "PMS access managers" with "PMS add only" on the list and only the owners beside them. Open the list's Advanced settings:
+     **Expect** Read access "Read items that were created by the user". This is ASSUMED: if Setup could not set it, note the error and set it by
+     hand. **Expect** too that `Subject` was made with that internal name (not `Subject0`): it is a common SharePoint name; if Setup stopped on it,
+     note the words.
+587. **Build the flow and send a test.** *(Still to do.)* As the site owner, follow Setup's Email sending card step by step (or MAIL-FLOW.md), turn
+     the flow on, add a co-owner, then press Read the state and Send a test email. **Expect** "Queued. It should arrive within a minute.", then "Sent to *you* at *the
+     time*." within a minute, the message in your Inbox with the footer "Sent by the Pursuit Managed Services app for *you*", and the card's state
+     Ready. Picture for the owner: the card at Ready, and the message.
+588. **Send from People.** *(Still to see.)* As an Admin, Give access to a test person who is in People, tick Email them about this, save, then
+     Send. **Expect** Sent within a minute; the person receives it from the flow owner's mailbox with a copy to you; Reply goes to you; the
+     person's history says "Email queued to send". Press Send again at once: **Expect** it not offered until 2 minutes after Sent, then "Send again
+     sends a second copy."
+589. **The flow off.** *(Still to see; on a test copy.)* Turn the flow off and press Send. **Expect** "Queued", then after 3 minutes "Not confirmed
+     yet ..." and no Send again until 10 minutes. Turn it on again and note whether the queued row is then sent (a
+     trigger may or may not catch up on rows made while the flow was off); if not, Send again after 10 minutes sends it.
+590. **The flow refuses.** *(Still to see; on a test copy.)* With a second account that holds PMS add only, add a row by hand in the list to an
+     address that is not in People (or with Cc another person). **Expect** the row Failed with "Not a known person." and no mail sent: the flow's
+     check is the boundary. Try to edit the row by hand as that account: **Expect** SharePoint to refuse.
+591. **Each reads their own.** *(Still to see.)* As a second Admin, open the list in SharePoint. **Expect** only the rows they made (if item 586's
+     Read access was set). Setup as the owner lists every row.
+592. **A data-loss-prevention policy.** *(Still to see.)* If the tenant blocks the Office 365 Outlook connector in the environment, note the
+     message Power Automate gives. **Expect** the card to stay on Waiting for the flow and Open email draft and Copy message to still work.
+593. **Tidy up.** *(Still to see, after 30 days of use.)* On the Email sending card press Show what would go. **Expect** only Sent rows older than 30
+     days, never the newest Sent one, then Delete and the count.
+594. **A keyboard and a screen reader.** *(Still to see.)* Reach Send with Tab; press it. **Expect** the state line read out ("Queued ...", then
+     "Sent ..."), each with an icon and words, never colour alone.

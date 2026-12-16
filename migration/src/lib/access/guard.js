@@ -14,6 +14,7 @@ import { fieldProblem, invalidValue } from './field-values.js';
 import { disableProblem, revokeProblem } from './grants.js';
 import { UNKNOWN_OWNER, mayRead, newOwners } from './owners.js';
 import { knownGroupIds } from './site-access.js';
+import { BODY_MAX, SUBJECT_MAX } from './mail-queue.js';
 
 /** The local server's file names that are not a list's key. */
 const LOCAL_NAMES = Object.freeze({ participantresponses: 'responses', uploads: 'library' });
@@ -120,7 +121,7 @@ function checkMail(access, body) {
   if (field('status', 'Status') !== 'Queued') refuse('A message is added Queued; only the mail flow marks it.', 'status');
   const cc = field('ccEmail', 'CcEmail').trim().toLowerCase();
   if (cc && cc !== String(access?.person?.email ?? '').trim().toLowerCase()) refuse('The copy goes to you or to no one.', 'cc');
-  if (field('subject', 'Subject').length > 200 || field('bodyHtml', 'BodyHtml').length > 8000) refuse('This message is too long to send. Shorten it, or use Open email draft.', 'too-long');
+  if (field('subject', 'Subject').length > SUBJECT_MAX || field('bodyHtml', 'BodyHtml').length > BODY_MAX) refuse('This message is too long to send. Shorten it, or use Open email draft.', 'too-long');
 }
 
 /** (Prompt 68) plan-limits.js's PLAN_AHEAD_YEARS, which this layer may not import; scripts/test-plan-limits.js holds the words equal. */

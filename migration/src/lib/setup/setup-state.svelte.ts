@@ -42,6 +42,8 @@ export const page = $state({
   templates: null as { state: string; present: number; custom: number } | null,
   /** Access management's state once read (Prompt 65, lib/setup/access-grid.js accessGridState), or null. */
   accessGrid: null as 'ready' | 'ignored' | 'missing' | null,
+  /** Email sending's state once read (Prompt 69, lib/access/mail-queue.js emailSendingState's area): the rail's word, or null. */
+  mail: null as 'ready' | 'attention' | 'optional' | null,
   /** What this page did in this visit, newest first (lib/setup/activity.js). */
   activity: [] as Entry[],
 });

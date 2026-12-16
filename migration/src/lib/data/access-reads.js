@@ -7,8 +7,12 @@
 import { createItem, getItem, listItems, queryItems, sharePoint, spByAppId, spDecode, spHttp, spItems, spReadTogether } from './core.js';
 import { rowsIn, spLiteral } from './encoding.js';
 
-/** The lists of section 12; and (Prompt 69) the mail outbox on the admin page and Setup, which queue access emails: the participant page's build leaves it out. */
-const ACCESS_LISTS = Object.freeze(['users', 'roleassignments', 'auditlog', ...(typeof __PMS_PARTICIPANT__ === 'undefined' ? ['mailoutbox'] : [])]);
+/**
+ * The lists of section 12; and (Prompt 69) the mail outbox on the admin page and Setup, which queue access emails. The participant page's build
+ * defines __PMS_PARTICIPANT__, so the choice folds to the second array there and the page carries what it carried before (two whole arrays, not a
+ * spread, so nothing of the choice is left behind).
+ */
+const ACCESS_LISTS = Object.freeze(typeof __PMS_PARTICIPANT__ === 'undefined' ? ['users', 'roleassignments', 'auditlog', 'mailoutbox'] : ['users', 'roleassignments', 'auditlog']);
 const accessList = (key) => {
   if (!ACCESS_LISTS.includes(key)) throw new Error(`Not an access list: ${key}.`);
   return key;

@@ -28,7 +28,7 @@ describe('on SharePoint (mocked)', () => {
     const idle = await loadToday(page, { date: DAY });
     assert.deepEqual(fake.requests.map(shape), [
       'POST /contextinfo',
-      'POST /$batch [clients, sessions, sections, questions, options, tracks, qrtokens, appsettings, visitorroster, uservisitlogs, adminusers, responses, users, roleassignments, auditlog, sessionsummary, brandtemplates]',
+      'POST /$batch [clients, sessions, sections, questions, options, tracks, qrtokens, appsettings, visitorroster, uservisitlogs, adminusers, responses, users, roleassignments, auditlog, sessionsummary, brandtemplates, mailoutbox]', // (mailoutbox: Prompt 69, schema 13)
       'POST /$batch [appsettings, clients, sessions, sections]',
       'POST /$batch [questions, options]',
     ], 'the lists beside the column check, then the picked client\'s questions and options');
@@ -254,7 +254,7 @@ describe('on SharePoint (mocked)', () => {
     fake.reset();
     const batched = await page.checkSharePointSchema({ batch: true });
     assert.deepEqual(fake.requests.map(shape).filter((entry) => !/contextinfo/.test(entry)), [
-      'POST /$batch [clients, sessions, sections, questions, options, tracks, qrtokens, appsettings, visitorroster, uservisitlogs, adminusers, responses, users, roleassignments, auditlog, sessionsummary, brandtemplates]',
+      'POST /$batch [clients, sessions, sections, questions, options, tracks, qrtokens, appsettings, visitorroster, uservisitlogs, adminusers, responses, users, roleassignments, auditlog, sessionsummary, brandtemplates, mailoutbox]', // (mailoutbox: Prompt 69, schema 13)
       'GET uservisitlogs', // the one list that is missing: its part failed, so it is asked for alone to learn why
     ], 'one request carries every list\'s columns');
     fake.reset();

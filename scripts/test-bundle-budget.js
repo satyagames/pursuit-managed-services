@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { PAGES, ROOT, analyzePage } from './analyze-bundle.js';
-import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, PHASE_57, PHASE_58, PHASE_61, PHASE_62, PHASE_63, PHASE_65, PHASE_66, PHASE_67, PHASE_68, checkBudgets, utilityClasses } from './bundle-budget.js';
+import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, PHASE_57, PHASE_58, PHASE_61, PHASE_62, PHASE_63, PHASE_65, PHASE_66, PHASE_67, PHASE_68, PHASE_69, checkBudgets, utilityClasses } from './bundle-budget.js';
 import { SAMPLE_PICTURE_NAMES } from '../migration/src/lib/setup/sample-pictures.js';
 import { pageProblems } from './release-proofs.js';
 
@@ -28,6 +28,21 @@ after(async () => { await rm(outRoot, { recursive: true, force: true }); });
 /** "23.4%": how far under `limit` a size is, as a share of the limit. */
 const headroom = (size, limit) => `${(((limit - size) / limit) * 100).toFixed(1)}%`;
 const bytes = (value) => `${value.toLocaleString('en-US')} B`;
+/** Prompt 69's admin growth once the owner has measured it; 0 until then, so the older checks say by how much the page grew. */
+const GROWTH_69 = PHASE_69.adminAllowance ?? 0;
+/**
+ * (Prompt 69) The participant page with the schema version put back where it stands (PHASE_69.versionPlaces, each exactly once): what Prompt 68
+ * left, if nothing else changed. Throws when a place is not found once, so a build that moved it says so.
+ */
+function beforeVersion13(html) {
+  let out = html;
+  for (const [pattern, to] of PHASE_69.versionPlaces) {
+    const found = (out.match(pattern) ?? []).length;
+    if (found !== 1) throw new Error(`the schema version was expected once at ${pattern}, and was found ${found} times`);
+    out = out.replace(pattern, to);
+  }
+  return out;
+}
 
 const measured = () => ({
   participantGzip: built.participant.htmlGzip,
@@ -693,7 +708,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_62.participantUtilities], "the participant page's Tailwind rules are the ones it had");
     assert.equal(PHASE_62.adminAllowance, PHASE_62.adminAfter - PHASE_62.adminBefore, 'the allowance is the measured growth');
     // (Measured when the prompt ended: Prompt 63 grew the admin page again, and Prompt 65 after it, each held to its own allowance below.)
-    assert.ok(built.admin.htmlGzip - PHASE_63.adminAllowance - PHASE_65.adminAllowance - PHASE_66.adminAllowance - PHASE_67.adminAllowance - PHASE_68.adminAllowance <= PHASE_62.adminAfter, `the admin page grew past what Prompts 62, 63, 65, 66, 67 and 68 measured, by ${built.admin.htmlGzip - PHASE_63.adminAllowance - PHASE_65.adminAllowance - PHASE_66.adminAllowance - PHASE_67.adminAllowance - PHASE_68.adminAllowance - PHASE_62.adminAfter} B`);
+    assert.ok(built.admin.htmlGzip - PHASE_63.adminAllowance - PHASE_65.adminAllowance - PHASE_66.adminAllowance - PHASE_67.adminAllowance - PHASE_68.adminAllowance - GROWTH_69 <= PHASE_62.adminAfter, `the admin page grew past what Prompts 62, 63, 65, 66, 67 and 68 measured, by ${built.admin.htmlGzip - PHASE_63.adminAllowance - PHASE_65.adminAllowance - PHASE_66.adminAllowance - PHASE_67.adminAllowance - PHASE_68.adminAllowance - GROWTH_69 - PHASE_62.adminAfter} B`);
     assert.equal(PHASE_63.adminBudgetBefore, PHASE_61.adminBudgetBefore + PHASE_61.adminAllowance, 'the budget is not raised for Prompt 62: the growth fits in the room Prompt 61 left');
     assert.doesNotMatch(built.participant.html, /Matches the Deloitte brand|Refresh starter looks|PREVIOUS_STARTERS|consumer-bold-retail/, 'the brand check and the refresh are the admin page\'s and Setup\'s');
     assert.match(built.admin.html, /Matches the Deloitte brand/, 'the admin page carries the brand check');
@@ -726,7 +741,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_65.participantUtilities], "the participant page's Tailwind rules are the ones it had");
     assert.equal(PHASE_65.adminAllowance, PHASE_65.adminAfter - PHASE_65.adminBefore, 'the admin allowance is the measured growth');
     // (Measured when the prompt ended: Prompts 66 and 67 grew the admin page again, each held to its own allowance below.)
-    assert.ok(built.admin.htmlGzip - PHASE_66.adminAllowance - PHASE_67.adminAllowance - PHASE_68.adminAllowance <= PHASE_65.adminAfter, `the admin page grew past what Prompts 65, 66, 67 and 68 measured, by ${built.admin.htmlGzip - PHASE_66.adminAllowance - PHASE_67.adminAllowance - PHASE_68.adminAllowance - PHASE_65.adminAfter} B`);
+    assert.ok(built.admin.htmlGzip - PHASE_66.adminAllowance - PHASE_67.adminAllowance - PHASE_68.adminAllowance - GROWTH_69 <= PHASE_65.adminAfter, `the admin page grew past what Prompts 65, 66, 67 and 68 measured, by ${built.admin.htmlGzip - PHASE_66.adminAllowance - PHASE_67.adminAllowance - PHASE_68.adminAllowance - GROWTH_69 - PHASE_65.adminAfter} B`);
     assert.equal(PHASE_66.adminBudgetBefore, PHASE_63.adminBudgetBefore + PHASE_63.adminAllowance, 'the budget is not raised for Prompt 65: the growth fits in the room Prompt 63 left');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     const ids = (page) => built[page].modules.map((module) => module.id.replaceAll('\\', '/'));
@@ -746,7 +761,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_66.participantUtilities], "the participant page's Tailwind rules are the ones it had");
     assert.equal(PHASE_66.adminAllowance, PHASE_66.adminAfter - PHASE_66.adminBefore, 'the admin allowance is the measured growth');
     // (Measured when the prompt ended: Prompt 67 grew the admin page again, held to its own allowance below.)
-    assert.ok(built.admin.htmlGzip - PHASE_67.adminAllowance - PHASE_68.adminAllowance <= PHASE_66.adminAfter, `the admin page grew past what Prompts 66, 67 and 68 measured, by ${built.admin.htmlGzip - PHASE_67.adminAllowance - PHASE_68.adminAllowance - PHASE_66.adminAfter} B`);
+    assert.ok(built.admin.htmlGzip - PHASE_67.adminAllowance - PHASE_68.adminAllowance - GROWTH_69 <= PHASE_66.adminAfter, `the admin page grew past what Prompts 66, 67 and 68 measured, by ${built.admin.htmlGzip - PHASE_67.adminAllowance - PHASE_68.adminAllowance - GROWTH_69 - PHASE_66.adminAfter} B`);
     assert.equal(PHASE_68.adminBudgetBefore, PHASE_66.adminBudgetBefore + PHASE_66.adminAllowance, 'raised by what Prompt 66 measured, and no more (the owner confirmed it on 16 Dec 2026; and again for Prompt 68, below)');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     const ids = (page) => built[page].modules.map((module) => module.id.replaceAll('\\', '/'));
@@ -760,9 +775,9 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     console.log(`  Prompt 67: the participant page ${bytes(PHASE_67.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip; the admin page ${bytes(PHASE_67.adminBefore)} -> ${bytes(built.admin.htmlGzip)} (${bytes(PHASE_67.adminAfter)} when it ended; the budget is ${bytes(BUDGET.admin)}); Setup ${bytes(built.setup.htmlGzip)}`);
     assert.equal(PHASE_67.participantBefore, PHASE_66.participantAfter, 'it starts where Prompt 66 left the participant page');
     assert.equal(PHASE_67.adminBefore, PHASE_66.adminAfter, 'and the admin page');
-    assert.equal(createHash('sha256').update(built.participant.html).digest('hex'), PHASE_67.participantSha256, 'the participant page is byte for byte what Prompt 66 left');
+    assert.equal(createHash('sha256').update(beforeVersion13(built.participant.html)).digest('hex'), PHASE_67.participantSha256, 'the participant page is byte for byte what Prompt 66 left (Prompt 69\'s schema version put back)');
     assert.equal(PHASE_67.adminAllowance, PHASE_67.adminAfter - PHASE_67.adminBefore, 'the admin allowance is the measured growth');
-    assert.ok(built.admin.htmlGzip - PHASE_68.adminAllowance <= PHASE_67.adminAfter, `the admin page grew past what Prompts 67 and 68 measured, by ${built.admin.htmlGzip - PHASE_68.adminAllowance - PHASE_67.adminAfter} B`);
+    assert.ok(built.admin.htmlGzip - PHASE_68.adminAllowance - GROWTH_69 <= PHASE_67.adminAfter, `the admin page grew past what Prompts 67 and 68 measured, by ${built.admin.htmlGzip - PHASE_68.adminAllowance - GROWTH_69 - PHASE_67.adminAfter} B`);
     assert.equal(PHASE_68.adminBudgetBefore, PHASE_66.adminBudgetBefore + PHASE_66.adminAllowance, 'the budget is not raised for Prompt 67: the growth fits in the room Prompt 66 left (it is for Prompt 68, below)');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     assert.doesNotMatch(built.participant.html, /the period before|each session\'s mean as a share of its scale/, "the dashboard's words are the admin page's");
@@ -774,14 +789,34 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.equal(PHASE_68.participantBefore, PHASE_67.participantAfter, 'it starts where Prompt 67 left the participant page');
     assert.equal(PHASE_68.participantAfter, PHASE_68.participantBefore, 'and leaves it there');
     assert.equal(PHASE_68.adminBefore, PHASE_67.adminAfter, 'and the admin page');
-    assert.equal(createHash('sha256').update(built.participant.html).digest('hex'), PHASE_67.participantSha256, 'the participant page is byte for byte what Prompt 67 left: the backstop is the admin page\'s write guard');
+    assert.equal(createHash('sha256').update(beforeVersion13(built.participant.html)).digest('hex'), PHASE_67.participantSha256, 'the participant page is byte for byte what Prompt 67 left: the backstop is the admin page\'s write guard (Prompt 69\'s schema version put back)');
     assert.equal(PHASE_68.adminAllowance, PHASE_68.adminAfter - PHASE_68.adminBefore, 'the admin allowance is the measured growth');
-    assert.ok(built.admin.htmlGzip <= PHASE_68.adminAfter, `the admin page grew past what Prompt 68 measured, by ${built.admin.htmlGzip - PHASE_68.adminAfter} B`);
+    assert.ok(built.admin.htmlGzip - GROWTH_69 <= PHASE_68.adminAfter, `the admin page grew past what Prompts 68 and 69 measured, by ${built.admin.htmlGzip - GROWTH_69 - PHASE_68.adminAfter} B`);
     assert.equal(BUDGET.admin, PHASE_68.adminBudgetBefore + PHASE_68.adminAllowance, 'raised by what Prompt 68 measured, and no more (the owner, 16 Dec 2026)');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     assert.doesNotMatch(built.participant.html, /Choose today or a later date|Go live, keep the planned date|Not held|just added at that time/, 'the planning words are the admin page\'s');
     assert.match(built.admin.html, /Go live, keep the planned date/, 'the admin page carries the Go live question');
     assert.match(built.admin.html, /Another session was just added at that time/, 'and the guard\'s race words');
+  });
+
+  it('Prompt 69 (Send on the access email) left the participant page as Prompt 68 left it but for the schema version, and says what the admin page and Setup measure', () => {
+    console.log(`  Prompt 69: the participant page ${bytes(PHASE_69.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip; the admin page ${bytes(PHASE_69.adminBefore)} -> ${bytes(built.admin.htmlGzip)} (+${bytes(built.admin.htmlGzip - PHASE_69.adminBefore)}; the budget is ${bytes(BUDGET.admin)}); Setup ${bytes(built.setup.htmlGzip)}`);
+    assert.equal(PHASE_69.participantBefore, PHASE_68.participantAfter, 'it starts where Prompt 68 left the participant page');
+    assert.equal(PHASE_69.adminBefore, PHASE_68.adminAfter, 'and the admin page');
+    assert.equal(PHASE_69.adminBudgetBefore, BUDGET.admin, 'and the budget is the one Prompt 68 left, until the owner decides');
+    assert.equal(createHash('sha256').update(beforeVersion13(built.participant.html)).digest('hex'), PHASE_67.participantSha256, 'the participant page is Prompt 68\'s, byte for byte, with the schema version put back');
+    assert.ok(built.participant.htmlGzip <= PHASE_69.participantBefore, `the participant page may not grow: it is ${bytes(built.participant.htmlGzip)} gzip, ${bytes(PHASE_69.participantBefore)} before`);
+    assert.doesNotMatch(built.participant.html, /PMSMailOutbox|mailoutbox|Queued to send|Send again|Email sending/, 'nothing of the outbox is on the participant page');
+    assert.match(built.admin.html, /PMSMailOutbox/, 'the admin page carries the outbox');
+    assert.match(built.admin.html, /Queued to send/, 'and the audit words of a queued email');
+    assert.match(built.setup.html, /Email sending/, 'Setup carries its card');
+    assert.doesNotMatch(built.admin.html, /Find_the_failure|Terminate/, 'the flow recipe is Setup\'s alone');
+    // (Left for the owner's measurement: the session that wrote Prompt 69 did not build. Record the printed numbers in PHASE_69.)
+    assert.ok(PHASE_69.adminAfter !== null && PHASE_69.adminAllowance !== null && PHASE_69.participantAfter !== null && PHASE_69.setupAfter !== null,
+      `Prompt 69 is not measured yet: record in PHASE_69 participantAfter ${built.participant.htmlGzip}, adminAfter ${built.admin.htmlGzip}, adminAllowance ${built.admin.htmlGzip - PHASE_69.adminBefore}, setupAfter ${built.setup.htmlGzip}`);
+    assert.equal(PHASE_69.adminAllowance, PHASE_69.adminAfter - PHASE_69.adminBefore, 'the admin allowance is the measured growth');
+    assert.ok(built.admin.htmlGzip <= PHASE_69.adminAfter, `the admin page grew past what Prompt 69 measured, by ${built.admin.htmlGzip - PHASE_69.adminAfter} B`);
+    assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
   });
 
   it('the Tailwind rules check can fail: a rule added to the participant page, or one taken away, is found', () => {

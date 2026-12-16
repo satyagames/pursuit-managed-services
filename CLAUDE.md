@@ -3,7 +3,7 @@
 Pursuit Managed Services (PMS): an interactive session app for Deloitte client visits. Participants answer short activities on iPads; a facilitator
 runs the day from an admin page and shows live results on a projector; leaders get a PDF report, a summary pack and CSVs. It is three single-file
 HTML pages (participant `index.html`, admin `admin.html`, `setup.html`), built with Svelte 5 from `migration/`, that run from one SharePoint document
-folder and keep everything in seventeen SharePoint lists, through the browser's own sign-in. No server, no CDN. A local Express + JSON server
+folder and keep everything in eighteen SharePoint lists, through the browser's own sign-in. No server, no CDN. A local Express + JSON server
 (`server/`) stands in for SharePoint in development and in the tests.
 
 `AGENTS.md` points here. The detail: [docs/RULES.md](docs/RULES.md) (the rule book, by part and phase), [docs/DECISIONS.md](docs/DECISIONS.md) (what

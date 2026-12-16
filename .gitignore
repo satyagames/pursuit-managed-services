@@ -22,3 +22,5 @@ ux-review/
 
 # Dummy data of `npm run dev` (a copy of server/data): never committed.
 .local-data/
+# (Prompt 69) the local mail flow stand-in appends what it "sends" here when the server runs on server/data itself
+server/data/mail-sent.jsonl

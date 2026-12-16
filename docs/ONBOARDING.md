@@ -1,7 +1,7 @@
 # Adding a person: the app's role and the SharePoint site are two steps
 
 A role in **People** (Producer, Designer, Admin, Leadership, Super admin) decides what a person may do **inside** the app. It does not give them access to the
-PCOE SharePoint site, where the pages (`index.html`, `admin.html`, `setup.html`) and the seventeen lists live. A person needs both. The app does not do the
+PCOE SharePoint site, where the pages (`index.html`, `admin.html`, `setup.html`) and the eighteen lists live. A person needs both. The app does not do the
 second step: a Super admin does, in the app's own SharePoint groups (Prompt 27). Those groups are made once, by a site owner, with **Apply** on the Setup page.
 The site also holds other, unrelated content, so nobody belongs in the site's built-in Members or Visitors for the sake of this app.
 
@@ -44,11 +44,15 @@ client's Add to team and Remove) offers one box: **Email them about this**. It i
 a Super admin or an Admin sees it. Nobody types an address: the line under the box shows the person's (from People) and says a copy comes to you
 (your sign-in's).
 
-Ticked, the message appears under the change once it has saved, never before, in a box you may edit. **Open email draft** opens it in your own mail
-program, to the person with a copy to you: you press Send, so it comes from your own address under your own name. **Copy message** puts it on the
-clipboard for Teams or anywhere else. The app does not send it, and SharePoint does not either: on PCOE only a site owner may send mail through
-SharePoint (tested 4 Nov 2026), so every message goes from the sender's own mail. Each press writes one line in the person's history ("Email draft opened", "Email
-message copied"), which says you prepared it, not that it arrived.
+Ticked, the message appears under the change once it has saved, never before, in a box you may edit. **Send** (Prompt 69) puts it in the mail
+queue: one Power Automate flow, which a site owner builds once ([MAIL-FLOW.md](MAIL-FLOW.md)), sends it from the flow owner's mailbox to the
+person, with a copy to you and a line saying it was sent for you. The line under the buttons says "Queued. It should arrive within a minute.", then
+"Sent to *address* at *10:42*." or "Not sent: *the reason*."; after 3 minutes with no answer, "Not confirmed yet", and Send again only after 10
+minutes, so a slow flow does not mail the person twice. Until the flow is built, Send says "Email sending is not set up on this site yet." and the
+other two buttons still work. **Open email draft** opens it in your own mail program, to the person with a copy to you: you press Send, so it comes
+from your own address under your own name. **Copy message** puts it on the clipboard for Teams or anywhere else. The page never sends mail itself:
+on PCOE only a site owner may send mail through SharePoint (tested 4 Nov 2026). Each press writes one line in the person's history ("Email queued
+to send", "Email draft opened", "Email message copied"); only the row's Sent says a message went.
 
 | Change | What the message says |
 |---|---|

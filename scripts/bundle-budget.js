@@ -855,3 +855,24 @@ export const PHASE_68 = Object.freeze({
   participantBefore: 197_397, participantAfter: 197_397,
   adminBefore: 892_577, adminAllowance: 2_145, adminAfter: 894_722, adminBudgetBefore: 892_860, setupAfter: 956_107,
 });
+
+/**
+ * Prompt 69 (16 Dec 2026): Send on the access email, through a SharePoint mail outbox (PMSMailOutbox, schema version 13) and one Power Automate
+ * flow. The admin page gains Send and its state line (admin/EmailPanel.svelte, lib/access/mail-queue.js, lib/access/mail-watch.ts) and the write
+ * guard's backstop for the outbox; Setup gains the Email sending card (the recipe, the test email, the tidy-up). The participant page is Prompt 68's,
+ * byte for byte, but for the schema version, which it checks against its lists: four places, 12 to 13 (test-bundle-budget.js puts them back and
+ * compares the result with PHASE_67.participantSha256). The new list and its columns are left out of its build (__PMS_PARTICIPANT__).
+ * NOT MEASURED in the prompt's session, whose agreement leaves the builds to the owner: participantAfter, adminAllowance, adminAfter and
+ * setupAfter are null until the owner's npm run test:bundle prints them. If the admin page then stands past the 895,005 B budget, raising it by
+ * what was measured is the owner's decision, as for every raise.
+ */
+export const PHASE_69 = Object.freeze({
+  participantBefore: 197_397, participantAfter: null,
+  adminBefore: 894_722, adminAllowance: null, adminAfter: null, adminBudgetBefore: 895_005, setupAfter: null,
+  /** Where the schema version stands in the participant page's build (its lists check and the settings item's version), and what it was. */
+  versionPlaces: Object.freeze([
+    [/wanted:13\}/g, 'wanted:12}'],
+    [/(\w+)!==13\)throw (\w+)\(\1<13\?`PMS-LST-011`/g, '$1!==12)throw $2($1<12?`PMS-LST-011`'],
+    [/\]<13&&(\w+)\(\{schemaVersion:/g, ']<12&&$1({schemaVersion:'],
+  ]),
+});

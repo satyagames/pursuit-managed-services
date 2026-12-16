@@ -12,6 +12,7 @@ import { describe, it } from 'node:test';
 import { LISTS, VERSION } from '../migration/src/lib/schema/pms-schema.js';
 import { META, columnsOf } from '../migration/src/lib/schema/pms-schema-meta.js';
 import { KINDS } from '../migration/src/lib/access/access-message.js';
+import { MAIL_KINDS, MAIL_STATUS } from '../migration/src/lib/access/mail-queue.js';
 import { GROUP_MATRIX, PERMISSION_LISTS, SECRET_LISTS } from '../migration/src/lib/setup/list-permissions.js';
 import { listSettings } from '../migration/src/lib/setup/provision-plan.js';
 
@@ -61,13 +62,15 @@ describe('schema version 13 (Prompt 69)', () => {
   it('Status is Queued, Sending, Sent or Failed; Kind is an access message\'s kind or test', () => {
     assert.deepEqual(META.mailoutbox.columns.Status.values, ['Queued', 'Sending', 'Sent', 'Failed']);
     assert.deepEqual(META.mailoutbox.columns.Kind.values, [...KINDS, 'test']);
+    assert.deepEqual(META.mailoutbox.columns.Status.values, [...MAIL_STATUS], 'the words the queue knows are the list\'s');
+    assert.deepEqual(META.mailoutbox.columns.Kind.values, [...MAIL_KINDS]);
   });
 
   it('the participant page\'s build leaves the list out (it never reads or writes it), as it does Prompt 65\'s column', async () => {
     const source = await readFile(path.join(ROOT, 'migration/src/lib/schema/pms-schema.js'), 'utf8');
     assert.match(source, /\.\.\.\(STAFF && \{\s*\/\/[^\n]*\n\s*mailoutbox: list\('PMSMailOutbox'/);
     const reads = await readFile(path.join(ROOT, 'migration/src/lib/data/access-reads.js'), 'utf8');
-    assert.match(reads, /typeof __PMS_PARTICIPANT__ === 'undefined' \? \['mailoutbox'\] : \[\]/, 'the data layer\'s access lists gain it on the staff pages alone');
+    assert.match(reads, /typeof __PMS_PARTICIPANT__ === 'undefined' \? \['users', 'roleassignments', 'auditlog', 'mailoutbox'\] : \['users', 'roleassignments', 'auditlog'\]/, 'the data layer\'s access lists gain it on the staff pages alone, as a choice of two whole arrays');
   });
 
   it('Setup makes it so that each person reads only the rows they made (ReadSecurity 2, ASSUMED); the other lists are as they were', () => {
