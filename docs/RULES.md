@@ -2592,8 +2592,9 @@ The decisions are in [DECISIONS.md](DECISIONS.md#planning-a-session-prompt-68). 
   again with the clock of the moment Save is pressed.
 - **Edit session.** An Upcoming or Not held session keeps to the limits only when its date or time changes (it may be renamed where it is, or moved
   to a later day); an Ended session may still be corrected to any day, with its confirmation; a Live or In progress one keeps its date and time.
-- **The data layer's backstop.** `planSession` and `updateSessionPlan` refuse a day before today or past the limit for a session that has not ended
-  (`date-in-past`, the form's words).
+- **The backstop is the write guard** (`lib/access/guard.js`, admin page only): `planSession`'s create and `updateSessionPlan`'s move of a session
+  that has not ended are refused for a day before today or past the limit (`date-in-past`, the form's words). The data layer itself holds no date
+  limit, so the participant page does not carry one.
 - **One session of a client at one date and time**, on Add as on Edit (`SAME_TIME`, beside Start time). Two people adding the same at once: the
   second is told "Another session was just added at that time. Choose another start time." (`session-time-taken`); the -2, -3 ids remain for an
   id that a moved session holds.

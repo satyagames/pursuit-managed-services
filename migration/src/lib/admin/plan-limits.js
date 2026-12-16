@@ -1,7 +1,7 @@
 // Prompt 68 (the owner, 16 Dec 2026): when a session may be planned. Nobody plans a visit in the past, so the Add and Edit session form
 // (admin/ClientSessions.svelte, through lib/admin/session-plan.js's planProblems and editProblems) offers days from today (the browser's own
-// calendar day, localDate(), never the UTC one) to two years ahead, and on today start times from the current quarter hour on. The data layer
-// (lib/data/planning.js) refuses the same dates in the same words, as a backstop. Plain JS with no DOM (scripts/test-plan-limits.js).
+// calendar day, localDate(), never the UTC one) to two years ahead, and on today start times from the current quarter hour on. The admin page's
+// write guard (lib/access/guard.js) refuses the same dates in the same words, as a backstop. Plain JS with no DOM (scripts/test-plan-limits.js).
 
 // (fiscal-period.js's localDay is the same day as admin-today.js's localDate, without a cycle of imports through session-plan.js.)
 import { localDay as localDate } from '../results/fiscal-period.js';

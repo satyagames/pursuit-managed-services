@@ -29,7 +29,6 @@ let mustConfigure = false; // requireConfiguration() was called and configure() 
 let columnChecks = true; // false: this page writes without reading a list's columns first (the participant page, skipColumnChecks())
 let onStop = null; // what the page does when the site's lists are not this build's (lib/settings/start.ts: its stop screen); none for Setup or a test
 let accessGuard = null; // Prompt 21: the page's write guard (lib/access/guard.js), asked before every write; none on the participant page or Setup
-let clock = () => new Date(); // Prompt 68: the time a session's plan is checked against (planning.js); a test gives its own (configure({ now }))
 // The ladder's state (Prompt 19, lib/data/session.js): refusals seen, the recovery under way, the cooldown, lists refused, the page's renewer and listeners.
 let session = newSessionState();
 
@@ -37,7 +36,7 @@ let session = newSessionState();
  * Points the service at the API. Only needed when the page isn't served by the
  * Express server itself, e.g. configure({ baseUrl: 'http://192.168.1.20:3000/api' }).
  */
-export function configure({ baseUrl: url, sharePoint: settings, onStop: stop, now } = {}) {
+export function configure({ baseUrl: url, sharePoint: settings, onStop: stop } = {}) {
   if (url !== undefined) {
     baseUrl = url.replace(/\/+$/, '');
     sharePoint = null;
@@ -51,11 +50,8 @@ export function configure({ baseUrl: url, sharePoint: settings, onStop: stop, no
   mustConfigure = false;
   onStop = stop ?? null;
   accessGuard = null;
-  clock = now ?? (() => new Date());
   session = newSessionState(session);
 }
-
-export const timeNow = () => clock(); // (Prompt 68) now, by this page's clock: the browser's, or the one a test configured
 
 /**
  * Opt-in, for a page that works out its settings as it starts (Phase 10b; the three Svelte entries call it before anything else):

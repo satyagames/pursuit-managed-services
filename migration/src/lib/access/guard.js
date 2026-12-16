@@ -3,6 +3,8 @@
 // method and path), finds the list's row of LIST_WRITES in the role matrix, and throws AccessDenied unless can() allows one of its actions for the
 // client or session the written item names. Nothing refused is sent. A change it cannot name is refused too (a guardrail allows only what it
 // knows). Plain JS with no DOM; the admin page installs it after sign-in. The participant page and Setup install none.
+// Prompt 68: it is also the backstop of the planning limits (lib/admin/plan-limits.js): a session that has not ended is written for a day from today,
+// the browser's own, to two years ahead (planSession's create, updateSessionPlan's record), in the form's words; here, so the participant page carries none of it.
 import { LISTS } from '../schema/pms-schema.js';
 import { FIELD_WRITES, LIST_WRITES, LOOK_FIELDS } from './access-matrix.js';
 import { AccessDenied } from './access-denied.js';
@@ -106,6 +108,22 @@ function checkFields(access, { key, op }, body, target, now) {
   }
 }
 
+/** (Prompt 68) plan-limits.js's PLAN_AHEAD_YEARS, which this layer may not import; scripts/test-plan-limits.js holds the words equal. */
+const AHEAD_YEARS = 2;
+const pad = (value) => String(value).padStart(2, '0');
+const localDayOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+/**
+ * (Prompt 68) Refuses a day before today or past the limit for a session that has not ended (an ended one's date is a correction); its code is
+ * the data layer's kind, 'date-in-past'. @param {string} date yyyy-mm-dd @param {string | undefined} status @param {Date} now
+ */
+function checkPlanDay(date, status, now) {
+  if (!date || status === 'completed') return;
+  const last = new Date(now.getFullYear() + AHEAD_YEARS, now.getMonth(), now.getDate(), 12);
+  const words = date < localDayOf(now) ? 'Choose today or a later date.' : date > localDayOf(last) ? `Choose a date within ${AHEAD_YEARS} years.` : '';
+  if (words) throw Object.assign(new Error(words), { code: 'date-in-past' });
+}
+
 /** What an allowed write tells the page about owners: a session's, an activity's and a question's, so that what it makes next is held to them. */
 function noteWrite(owners, { key, op }, body) {
   if (op !== 'create' || !body || typeof body !== 'object') return;
@@ -139,6 +157,9 @@ export function writeGuard(access, titles, { now = () => new Date() } = {}) {
       // (Only the three managed groups whose ids the page read from Setup's row: never the owners, PMS super admins or PMS participants.)
       if (change.key === 'sitegroup' && change.group !== null && !knownGroupIds().has(change.group)) throw new AccessDenied('roles.global', 'This group is not one the app may change.');
       checkFields(access, change, body, target, now());
+      if (change.key === 'sessions' && change.op === 'create' && body && typeof body === 'object') {
+        checkPlanDay(body.date ?? String(body.SessionDate ?? '').slice(0, 10), body.status ?? body.Status, now());
+      }
       noteWrite(owners, change, body);
       return;
     }
@@ -174,6 +195,7 @@ export function writeGuard(access, titles, { now = () => new Date() } = {}) {
     // (Prompt 49: a session's plan is changed by those who plan it. Asked here, by updateSessionPlan: the list's rule lets a Producer write a
     // session to run it (its status and settings), so who plans is asked here, where the row is known.)
     if (key === 'sessions' && !can(access, 'clients.manage', { clientId: row.clientId, sessionId: row.id }, options)) throw new AccessDenied('clients.manage');
+    if (key === 'sessions' && changes && ('date' in changes || 'startTime' in changes)) checkPlanDay(changes.date ?? row.date, row.status, options.now);
     let words = null;
     if (key === 'roleassignments') words = revokeProblem(access, row, assignments, options);
     else if (key === 'users' && op === 'update' && changes?.status === 'Disabled') words = disableProblem(access, row.id, assignments, users, options);

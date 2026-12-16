@@ -2,8 +2,8 @@
 // audit. Run: node --test scripts/test-plan-limits.js (part of `npm test`).
 //
 // What this holds, in plain JS and on the mocked SharePoint REST: the limits of the Add and Edit session form (lib/admin/plan-limits.js: the local
-// day, two years ahead, the current quarter hour on today), checked again at save with a fresh clock; the same date limits in the data layer
-// (planSession, updateSessionPlan) as a backstop; a second session of a client at the same date and time refused on Add, and the race of two
+// day, two years ahead, the current quarter hour on today), checked again at save with a fresh clock; the same date limits in the admin page's write
+// guard (planSession's create, updateSessionPlan's move) as a backstop, none in the data layer the participant page carries; a second session of a client at the same date and time refused on Add, and the race of two
 // people adding at once said plainly; "Not held" for a session planned on an earlier day that nobody ran (display only); Go live on a session
 // planned for another day asks first; and Give access refuses an end date that would end the access at once. Every clock here is a local time
 // (new Date(y, m, d, h, min)), so the local day is the same in every time zone this runs in.
@@ -11,7 +11,7 @@ import './fresh-page.js';
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import { spawn } from 'node:child_process';
-import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { freePort } from './free-port.js';
@@ -37,11 +37,11 @@ const TODAY = '2026-12-16';
 const of = (id, date, startTime, more = {}) => ({ id, clientId: 'c-kroger', date, startTime, sequence: 1, title: id, status: 'not-started', ...more });
 
 let pages = 0;
-async function siteWith(now = NOW) {
+async function siteWith() {
   const fake = createSharePointFake();
   fake.install();
   const ds = await import(`../migration/src/lib/data/dataService.js?plan-limits=${pages += 1}`);
-  ds.configure({ sharePoint: fake.settings, now: () => now });
+  ds.configure({ sharePoint: fake.settings });
   await seedPack(ds, samplePack());
   return { fake, ds };
 }
@@ -211,7 +211,15 @@ describe('Go live on a session planned for another day asks first (gap 6)', () =
   });
 });
 
-describe('the data layer\'s backstop: the same date limits on every write of a plan', () => {
+describe('the backstop: the admin page\'s write guard refuses the same dates on every write of a plan (lib/access/guard.js)', () => {
+  it('the participant page carries none of it: the data layer\'s planning part names no date limit', async () => {
+    const source = await readFile(path.join(import.meta.dirname, '..', 'migration', 'src', 'lib', 'data', 'planning.js'), 'utf8');
+    assert.doesNotMatch(source, /Choose today|within \d+ years|date-in-past/);
+  });
+  it('without a guard (a page that installs none) the data layer writes what it is given, as before', async () => {
+    const { ds } = await siteWith();
+    assert.equal((await plan(ds, '2026-12-15', '09:00')).date, '2026-12-15');
+  });
   it('planSession refuses a day before today and one more than two years ahead, in the form\'s words', async () => {
     const { ds } = await siteWith();
     guarded(ds, SUPER);
@@ -260,7 +268,8 @@ describe('the backstop on the local server (server/, the development stand-in)',
       server.stdout.on('data', (chunk) => String(chunk).includes('running') && resolve());
     });
     const ds = await import(`../migration/src/lib/data/dataService.js?plan-limits-local=${pages += 1}`);
-    ds.configure({ baseUrl: `http://localhost:${port}/api`, now: () => NOW });
+    ds.configure({ baseUrl: `http://localhost:${port}/api` });
+    guarded(ds, SUPER);
     await assert.rejects(plan(ds, '2026-12-15', '09:00'), (error) => error.code === 'date-in-past' && error.message === PAST_DATE);
     await plan(ds, '2026-12-21', '10:45', 'First');
     await assert.rejects(plan(ds, '2026-12-21', '10:45', 'Second'), (error) => error.code === 'session-time-taken' && error.message === TIME_TAKEN);

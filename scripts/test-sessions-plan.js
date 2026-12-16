@@ -27,8 +27,8 @@ import { seedPack } from '../migration/src/lib/setup/seed.js';
 import { samplePack } from '../migration/src/lib/setup/sample-clients.js';
 import { createSharePointFake } from './sharepoint-fake.js';
 
-// (Prompt 68) The page's clock: the form and the data layer check a plan against it (no day before today, none more than two years ahead).
-// It stands before every date planned here, which were fixed days that have since passed.
+// (Prompt 68) The form's clock: it checks a plan against it (no day before today, none more than two years ahead). It stands before every date
+// planned here, which were fixed days that have since passed. (The write guard's own clock, where a test installs one, is its `now`.)
 const PLANNED = new Date(2026, 9, 1, 9, 0);
 
 const NOW = new Date('2026-10-29T09:00:00Z');
@@ -39,7 +39,7 @@ async function siteWith(options = {}) {
   const fake = createSharePointFake(options);
   fake.install();
   const ds = await import(`../migration/src/lib/data/dataService.js?sessions-plan=${pages += 1}`);
-  ds.configure({ sharePoint: fake.settings, now: () => PLANNED });
+  ds.configure({ sharePoint: fake.settings });
   await seedPack(ds, samplePack());
   return { fake, ds };
 }
@@ -75,7 +75,7 @@ describe('schema version 6: a session\'s time, title, order in its day, period a
     fake.install();
     const ds = await import(`../migration/src/lib/data/dataService.js?sessions-plan=${pages += 1}`);
     const stops = [];
-    ds.configure({ sharePoint: fake.settings, now: () => PLANNED, onStop: (code) => stops.push(code) });
+    ds.configure({ sharePoint: fake.settings, onStop: (code) => stops.push(code) });
     await assert.rejects(ds.getAppSettings(), (error) => error.code === 'PMS-LST-011');
     await assert.rejects(ds.readLists([{ list: 'appsettings' }, { list: 'sessions' }]), (error) => error.code === 'PMS-LST-011');
     assert.ok(stops.every((code) => code === 'PMS-LST-011') && stops.length >= 1);

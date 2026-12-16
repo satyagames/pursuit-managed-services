@@ -12,8 +12,8 @@ import { seedPack } from '../migration/src/lib/setup/seed.js';
 import { samplePack } from '../migration/src/lib/setup/sample-clients.js';
 import { createSharePointFake } from './sharepoint-fake.js';
 
-// (Prompt 68) The page's clock: the form and the data layer check a plan against it (no day before today, none more than two years ahead).
-// It stands before every date planned here, which were fixed days that have since passed.
+// (Prompt 68) The form's clock: it checks a plan against it (no day before today, none more than two years ahead). It stands before every date
+// planned here, which were fixed days that have since passed. (The write guard's own clock, where a test installs one, is its `now`.)
 const PLANNED = new Date(2026, 9, 1, 9, 0);
 
 const NOW = new Date('2026-10-29T09:00:00Z');
@@ -99,7 +99,7 @@ describe('on the mocked SharePoint', () => {
     const fake = createSharePointFake();
     fake.install();
     const ds = await import('../migration/src/lib/data/dataService.js?session-end=1');
-    ds.configure({ sharePoint: fake.settings, now: () => PLANNED });
+    ds.configure({ sharePoint: fake.settings });
     await seedPack(ds, samplePack());
     const client = await ds.getClient('c-kroger');
     const made = await ds.planSession(planSessionFor(ds, client, { date: DAY, startTime: '09:30', endTime: '10:30', title: 'Morning' }, { sessions: [], now: NOW }));

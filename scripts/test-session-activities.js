@@ -9,10 +9,6 @@ import { afterEach, describe, it } from 'node:test';
 import { createSharePointFake } from './sharepoint-fake.js';
 import { addSessionActivity, copyTemplateToSession, saveSessionAsTemplate } from '../migration/src/lib/admin/session-activities.js';
 
-// (Prompt 68) The page's clock: the form and the data layer check a plan against it (no day before today, none more than two years ahead).
-// It stands before every date planned here, which were fixed days that have since passed.
-const PLANNED = new Date(2026, 9, 1, 9, 0);
-
 const realFetch = globalThis.fetch;
 const DAY = '2026-12-09';
 let copies = 0;
@@ -22,7 +18,7 @@ async function site() {
   const fake = createSharePointFake();
   fake.install();
   const ds = await import(`../migration/src/lib/data/dataService.js?session-activities=${copies += 1}`);
-  ds.configure({ sharePoint: fake.settings, now: () => PLANNED });
+  ds.configure({ sharePoint: fake.settings });
   return { fake, ds };
 }
 afterEach(() => { globalThis.fetch = realFetch; });
