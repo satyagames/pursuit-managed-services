@@ -427,7 +427,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.ok(participant <= PHASE_24.participantAllowance, `the participant page is ${participant} B larger than where Prompt 23 left it`);
     assert.ok(built.participant.htmlGzip <= BUDGET.participantCeiling, 'and under its ceiling, which is not raised');
     assert.equal(BUDGET.participantCeiling, 450_000, 'the ceiling is not raised');
-    assert.equal(BUDGET.admin, 892_837, 'the admin budget is not raised (beyond the 830,000 B the site owner set for Prompt 52)'); // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
+    assert.equal(BUDGET.admin, 892_860, 'the admin budget is not raised (beyond the 830,000 B the site owner set for Prompt 52)'); // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_24.participantUtilities], "the participant page's Tailwind rules are the ones it had");
     assert.ok(!/aop-math|whereToStart|criterionProfile|poolAop|MatrixChart|aop-editor|parsePastedRows|defaultCriteria|DEFAULT_CRITERIA|Take photo|Only add a picture|Paste from a spreadsheet/.test(built.participant.html), 'the participant page carries none of the numbers, the editor or the picture dialog');
     assert.ok(admin <= PHASE_24.adminAllowance, `the admin page is ${admin} B larger than where Prompt 23 left it`);
@@ -441,7 +441,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.ok(PHASE_26.participantAfter - PHASE_26.participantBefore <= PHASE_26.participantAllowance, 'the participant page, as measured when Prompt 26 ended');
     assert.ok(PHASE_26.adminAfter - PHASE_26.adminBefore <= PHASE_26.adminAllowance, 'the admin page, as measured when Prompt 26 ended');
     assert.equal(BUDGET.participantCeiling, 450_000);
-    assert.equal(BUDGET.admin, 892_837); // (700,000 B until Prompt 34, 710,000 B until Prompt 38, 720,000 B until Prompt 47, 730,000 B until the site owner raised it for Prompt 52) // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
+    assert.equal(BUDGET.admin, 892_860); // (700,000 B until Prompt 34, 710,000 B until Prompt 38, 720,000 B until Prompt 47, 730,000 B until the site owner raised it for Prompt 52) // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_26.participantUtilities], "the participant page's Tailwind rules are the ones it had");
     assert.ok(!/Pager|pager__button/.test(built.participant.html), 'the Pager is the admin page\'s');
     assert.ok(PHASE_26.participantAfter <= PHASE_26.participantBefore);
@@ -455,7 +455,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.ok(PHASE_32.adminAfter - PHASE_32.adminBefore <= PHASE_32.adminAllowance, 'the admin page, as measured when Prompt 32 ended');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     assert.ok(!/identityOf|welcome-strip|your-access/.test(built.participant.html), "the chip and the welcome strip are the admin page's");
-    assert.equal(BUDGET.admin, 892_837); // (700,000 B until Prompt 34, 710,000 B until Prompt 38, 720,000 B until Prompt 47, 730,000 B until the site owner raised it for Prompt 52) // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
+    assert.equal(BUDGET.admin, 892_860); // (700,000 B until Prompt 34, 710,000 B until Prompt 38, 720,000 B until Prompt 47, 730,000 B until the site owner raised it for Prompt 52) // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
   });
 
   it('Prompt 33 (the admin page explains itself) left the participant page exactly as it was and kept the admin page within its allowance and its budget', () => {
@@ -466,7 +466,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.ok(PHASE_33.adminAfter - PHASE_33.adminBefore <= PHASE_33.adminAllowance, 'the admin page, as measured when Prompt 33 ended');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     assert.ok(!/fold__button|role-switch|icon-btn__tip|crumbs__link|Participant details|Recent app entries/.test(built.participant.html), "the fold, the switches, the icon buttons and the breadcrumb are the admin page's");
-    assert.equal(BUDGET.admin, 892_837); // (700,000 B until Prompt 34, 710,000 B until Prompt 38, 720,000 B until Prompt 47, 730,000 B until the site owner raised it for Prompt 52) // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
+    assert.equal(BUDGET.admin, 892_860); // (700,000 B until Prompt 34, 710,000 B until Prompt 38, 720,000 B until Prompt 47, 730,000 B until the site owner raised it for Prompt 52) // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
   });
 
   it('Prompt 34 (Live results and the files in one look) left the participant page exactly as it was and kept the admin page under its budget', () => {
@@ -577,7 +577,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     // (Measured when the prompt ended: Prompt 49's change is held to its own allowance below.)
     assert.equal(PHASE_47.participantAfter - PHASE_47.participantBefore, PHASE_47.participantAllowance, 'as measured when Prompt 47 ended');
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_47.participantUtilities], "the participant page's Tailwind rules are the ones it had");
-    assert.equal(BUDGET.admin, 892_837, 'the owner raised the admin budget to 730,000 B for Prompt 47 (7 Dec 2026), and to 830,000 B for Prompt 52 (9 Dec 2026), and no further'); // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
+    assert.equal(BUDGET.admin, 892_860, 'the owner raised the admin budget to 730,000 B for Prompt 47 (7 Dec 2026), and to 830,000 B for Prompt 52 (9 Dec 2026), and no further'); // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
     assert.ok(PHASE_47.adminAfter < 730_000, 'Prompt 47 ended under the budget it had then');
     assert.ok(PHASE_47.adminAfter > PHASE_47.adminBefore && PHASE_47.adminAfter < BUDGET.admin, 'the admin page, as measured when Prompt 47 ended');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
@@ -595,7 +595,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.ok(grown <= PHASE_49.participantAllowance + PHASE_52.participantAllowance + PHASE_54.participantAllowance + PHASE_63.participantAllowance, `the participant page grew ${grown} B, over Prompt 49's ${PHASE_49.participantAllowance} B, Prompt 52's ${PHASE_52.participantAllowance} B, Prompt 54's ${PHASE_54.participantAllowance} B and Prompt 63's ${PHASE_63.participantAllowance} B`);
     assert.ok(PHASE_49.participantAfter - PHASE_49.participantBefore <= PHASE_49.participantAllowance, 'as measured when Prompt 49 ended');
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_49.participantUtilities], "the participant page's Tailwind rules are the ones it had");
-    assert.equal(BUDGET.admin, 892_837, "the admin budget is not raised beyond Prompt 52's"); // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
+    assert.equal(BUDGET.admin, 892_860, "the admin budget is not raised beyond Prompt 52's"); // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
     assert.ok(PHASE_49.adminAfter < 730_000, 'Prompt 49 ended under the budget it had then');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     assert.doesNotMatch(built.participant.html, /Edit session for|Change an ended session|Results for this session will count in/, "the Edit form is the admin page's");
@@ -609,7 +609,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.ok(grown <= PHASE_52.participantAllowance + PHASE_54.participantAllowance + PHASE_63.participantAllowance, `the participant page grew ${grown} B, over Prompt 52's ${PHASE_52.participantAllowance} B, Prompt 54's ${PHASE_54.participantAllowance} B and Prompt 63's ${PHASE_63.participantAllowance} B`);
     assert.ok(PHASE_52.participantAfter - PHASE_52.participantBefore <= PHASE_52.participantAllowance, 'as measured when Prompt 52 ended');
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_52.participantUtilities], "the participant page's Tailwind rules are the ones it had");
-    assert.equal(BUDGET.admin, 892_837, 'the owner raised the admin budget to 830,000 B for Prompt 52 (9 Dec 2026)'); // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
+    assert.equal(BUDGET.admin, 892_860, 'the owner raised the admin budget to 830,000 B for Prompt 52 (9 Dec 2026)'); // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     assert.doesNotMatch(built.participant.html, /font-family:s*['"]?Inter/, "Inter is the admin's and Setup's face, never the participant page's");
     assert.match(built.admin.html, /font-family:\s*['"]?Inter['"]?;/, 'the admin page embeds Inter');
@@ -623,7 +623,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     // (Measured when the prompt ended: Prompt 63 grew the page again, the drag to rank code, and is held to its own allowance below.)
     assert.ok(grown <= PHASE_54.participantAllowance + PHASE_63.participantAllowance, `the participant page grew ${grown} B, over Prompt 54's ${PHASE_54.participantAllowance} B and Prompt 63's ${PHASE_63.participantAllowance} B`);
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_54.participantUtilities], "the participant page's Tailwind rules are the ones it had");
-    assert.equal(BUDGET.admin, 892_837, "the admin budget is not raised beyond Prompt 52's"); // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
+    assert.equal(BUDGET.admin, 892_860, "the admin budget is not raised beyond Prompt 52's"); // (830,000 B until Prompt 54, which proposes 840,000 B for the Templates tab: for the owner to confirm)
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     const theirs = /lib\/admin\/templates-|lib\/brand\/(template-|brand-studio)|\/admin\/(AdminTemplates|TemplateEditor|UseTemplate)/;
     assert.deepEqual(built.participant.modules.map((module) => module.id.replaceAll('\\', '/')).filter((id) => theirs.test(id)), [], 'no module of the templates is in the participant page');
@@ -635,13 +635,13 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
   // (And 886,621 B since Prompt 61: its test below says why.)
   // (And 891,051 B since Prompt 63, proposed for the owner to confirm: its test below says why. Prompt 63 also grew the participant page by the
   // drag code alone, PHASE_63.participantAllowance, so the checks below that hold the live page to an earlier size take that allowance off first.)
-  // (And 892,837 B since Prompt 66, proposed for the owner to confirm: its test below says why.)
+  // (And 892,860 B since Prompt 66, proposed for the owner to confirm: its test below says why.)
   it('Prompt 56 (the Figma Dec 11 update) left the participant page no larger than it found it, with its Tailwind rules, and kept the admin page under the 860,000 B the owner allowed', () => {
     console.log(`  Prompt 56: the participant page ${bytes(PHASE_56.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip; the admin page ${bytes(PHASE_56.adminBefore)} -> ${bytes(built.admin.htmlGzip)} (the budget is ${bytes(BUDGET.admin)})`);
     assert.ok(built.participant.htmlGzip - PHASE_63.participantAllowance <= PHASE_56.participantBefore, `the participant page grew by ${built.participant.htmlGzip - PHASE_63.participantAllowance - PHASE_56.participantBefore} B past Prompt 63's drag code: nothing of Prompt 56 belongs on it`);
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_56.participantUtilities], "the participant page's Tailwind rules are the ones it had");
     assert.equal(PHASE_56.adminBudgetBefore, 840_000);
-    assert.equal(BUDGET.admin, 892_837, 'raised once for Prompt 56, with the owner\'s leave (docs/REFACTOR-56.md, Q13), and no further');
+    assert.equal(BUDGET.admin, 892_860, 'raised once for Prompt 56, with the owner\'s leave (docs/REFACTOR-56.md, Q13), and no further');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     assert.doesNotMatch(built.participant.html, /Download session results|Reporting settings|Names are never shown on the room display/, "Results' new words are the admin page's");
   });
@@ -651,7 +651,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.equal(PHASE_57.participantBefore, PHASE_56.participantBefore, 'Prompt 56 left the participant page where it found it, and Prompt 57 is measured from there');
     assert.ok(built.participant.htmlGzip - PHASE_63.participantAllowance <= PHASE_57.participantBefore, `the participant page grew by ${built.participant.htmlGzip - PHASE_63.participantAllowance - PHASE_57.participantBefore} B past Prompt 63's drag code: nothing of Prompt 57 belongs on it`);
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_57.participantUtilities], "the participant page's Tailwind rules are the ones it had");
-    assert.equal(BUDGET.admin, 892_837, 'Prompt 57 did not raise the admin budget');
+    assert.equal(BUDGET.admin, 892_860, 'Prompt 57 did not raise the admin budget');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     assert.deepEqual(built.participant.modules.map((module) => module.id.replaceAll('\\', '/')).filter((id) => /lib\/brand\/template-/.test(id)), [], 'neither the looks nor their scenes are in the participant page');
     assert.doesNotMatch(built.participant.html, /Open road|Stone columns|Radar watch/, "the sector looks' names are the admin page's and Setup's");
@@ -664,7 +664,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.ok(built.participant.htmlGzip - PHASE_63.participantAllowance <= PHASE_58.participantBefore, `the participant page grew by ${built.participant.htmlGzip - PHASE_63.participantAllowance - PHASE_58.participantBefore} B past Prompt 63's drag code: nothing of Prompt 58 belongs on it`);
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_58.participantUtilities], "the participant page's Tailwind rules are the ones it had");
     assert.equal(PHASE_58.adminBudgetBefore, 860_000);
-    assert.equal(BUDGET.admin, 892_837, 'raised once for Prompt 58 (docs/REFACTOR-58.md, question 8), and no further');
+    assert.equal(BUDGET.admin, 892_860, 'raised once for Prompt 58 (docs/REFACTOR-58.md, question 8), and no further');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     assert.deepEqual(built.participant.modules.map((module) => module.id.replaceAll('\\', '/')).filter((id) => /admin\/ui\/(Select|DatePicker|TimeSelect|FieldButton)|lib\/admin\/(field-dates|field-times|listbox|popover-place)/.test(id)), [], 'the shared fields are the admin page\'s and Setup\'s');
     assert.doesNotMatch(built.participant.html, /Available in Brand customization|Search templates/, "the Templates tab's words are the admin page's");

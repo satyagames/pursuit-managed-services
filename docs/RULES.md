@@ -2545,6 +2545,8 @@ The decisions are in [DECISIONS.md](DECISIONS.md#go-live-guests-before-live-sett
   for a person with `events.run`; an ended or missed session's are read only. Each write names only its own column. A switch to Staff
   sign-in, and a switch to personal codes while live, asks first (`STAFF_SWITCH_CONFIRM`, `QR_SWITCH_CONFIRM`); neither deletes a guest, a
   code, a visit or an answer: Staff sign-in expires the codes nobody scanned, and switching back does not bring them back.
+- **A switch is 32 px tall on a touch screen** (`.adm-switch` under `pointer: coarse`, `styles/admin/look-surfaces.css`): Today's switches
+  show while live on the iPad that runs the day, and `devices.spec.ts` measures them there.
 
 ## Architecture (Prompt 44; keep it holding)
 

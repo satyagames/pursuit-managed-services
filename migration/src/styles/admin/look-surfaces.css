@@ -381,6 +381,15 @@ body.admin a:not(.btn) {
   opacity: 0.6;
 }
 
+/* On a touch screen a switch is the admin page's floor for a finger, 32 px (D7). Prompt 66 shows Today's switches while live, on the iPad
+   that runs the day, so they are measured there now (devices.spec.ts). */
+@media (pointer: coarse) {
+  .adm-switch {
+    min-width: 56px;
+    height: 32px;
+  }
+}
+
 /* A setting read, not changed (a locked or another day's session): its word in a small grey pill. */
 .adm-state {
   display: inline-flex;

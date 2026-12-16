@@ -87,8 +87,8 @@ The pinned tests changed are listed in the commit; each says what it was. The br
 | Page | Before (Prompt 65) | After | Change |
 |---|---|---|---|
 | Participant | 197,408 B | 197,397 B | −11 B |
-| Admin | 890,338 B | 892,124 B | +1,786 B; 1,073 B past the 891,051 B budget, **proposed at 892,837 B** for the owner to confirm (`PHASE_66`) |
-| Setup | 955,758 B | 955,766 B | +8 B (no budget) |
+| Admin | 890,338 B | 892,147 B | +1,809 B; 1,096 B past the 891,051 B budget, **proposed at 892,860 B** for the owner to confirm (`PHASE_66`) |
+| Setup | 955,758 B | 955,788 B | +30 B (no budget) |
 
 ## Requests
 
@@ -116,7 +116,16 @@ The pinned tests changed are listed in the commit; each says what it was. The br
 `npm run build`, Chromium specs `today-settings`, `admin-today`, `admin-guests`, `admin-wide`, `today-pickers`, `today-calendar-counts`,
 `access-management`, `role-scoping`, `access-email` (all pass). `npm run test:refactor`: Today's three pictures differ on purpose (a live session's
 settings are now controls, so the page is taller); Setup at 1440 fails the same way on the base build (its height varies between runs).
-`npm run test:a11y` and `npm run test:migration`: see the final message of the session.
+`npm run test:a11y`: Firefox does not start on this machine (its tests all fail to launch); Chromium and WebKit: 227 pass, 5 fail, all in WebKit (`keyboard.spec.ts` "PIN, the tab row, and Today -> Go live", three `template-use.spec.ts` tests, one `templates.spec.ts` test), and the same 5 fail on the base commit 9ce7f05. `npm run test:migration` (1.6 h): 1,544 passed, 43 skipped; Firefox does not start here (814 of its tests fail to launch). Of the Chromium and
+WebKit failures, two were this change's and are fixed: `participant.spec.ts` "Admin Today and Guests and QR" still expected the settings locked
+after Go live (now expects the controls), and `devices.spec.ts` found Today's switches 48 by 24 px on a touch screen once they show while live
+(now 32 px under `pointer: coarse`; that spec passes for four profiles in Chromium and WebKit). The others fail the same way on the base commit
+9ce7f05 when run on their own: `devices.spec.ts` iPhone landscape (Clients' buttons in the right safe area), `identity-chip.spec.ts` (5),
+`line-endings.spec.ts` "Clients and the client's four tabs", `participant.spec.ts` "end/reopen failures" and "ignores action completions",
+`performance.spec.ts`, `results-design.spec.ts` "People: a guest a row", `sharepoint.spec.ts` (2), and the refactor pictures, which
+`test:migration` runs without their files (expected). `results-speed.spec.ts` "coming back to Results" failed in the full run and passed alone on
+both. The WebKit list (103) is the known Windows WebKit faults (effects-audio, clients-empty-read, admin-related, brand-smoke and others in
+`docs/TESTING.md`) and the same specs as above; it was not rerun test by test on the base commit.
 
 ## Pictures
 
@@ -126,5 +135,5 @@ settings are now controls, so the page is taller); Setup at 1440 fails the same 
 
 ## Open items
 
-- The owner: confirm the admin budget (892,837 B).
+- The owner: confirm the admin budget (892,860 B).
 - QA items 567 to 572 on the real site.

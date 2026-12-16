@@ -34,11 +34,11 @@ export const BUDGET = Object.freeze({
    * PROPOSED at 891,051 B for Prompt 63 (15 Dec 2026: the Dec 15 design, drag to rank, the calendar's counts), when the admin page stood at
    * 884,186 B: by what Prompt 63 measured, 4,430 B, and no more (PHASE_63 says what the bytes are); for the owner to confirm. The way size is
    * measured is unchanged.
-   * PROPOSED at 892,837 B for Prompt 66 (16 Dec 2026: a Super admin can always Go live; guests and QR codes before going live, with Guests &
-   * QR's session picker; settings editable while live), when the admin page stood at 892,124 B: by what Prompt 66 measured, 1,786 B, and no
+   * PROPOSED at 892,860 B for Prompt 66 (16 Dec 2026: a Super admin can always Go live; guests and QR codes before going live, with Guests &
+   * QR's session picker; settings editable while live), when the admin page stood at 892,147 B: by what Prompt 66 measured, 1,809 B, and no
    * more (PHASE_66 says what the bytes are); for the owner to confirm. The way size is measured is unchanged.
    */
-  admin: 892_837,
+  admin: 892_860,
 });
 
 /**
@@ -816,13 +816,13 @@ export const PHASE_65 = Object.freeze({
 /**
  * Prompt 66 (16 Dec 2026): a Super admin can always Go live (core.js's MERGE names only what changed, the guard lets the grid's stored value
  * through unchanged); guests and personal QR codes for any upcoming or live session (Guests & QR's session picker and its address, the head's
- * stage, the data layer's guestSession check); the four session settings editable while upcoming and live (Today's lines and two confirmations).
- * The admin page: 890,338 B to 892,124 B gzip, +1,786 B, 1,073 B past the 891,051 B budget, which is raised by what was measured (PROPOSED, for
+ * stage, the data layer's guestSession check); the four session settings editable while upcoming and live (Today's lines and two confirmations, a 32 px switch on a touch screen).
+ * The admin page: 890,338 B to 892,147 B gzip, +1,809 B, 1,096 B past the 891,051 B budget, which is raised by what was measured (PROPOSED, for
  * the owner to confirm). The participant page did not grow: 197,408 B to 197,397 B gzip, -11 B (the refusal it no longer makes, the shorter
- * MERGE, the scan's new words). Its Tailwind rules are the ones it had. Setup is 955,766 B gzip after it (no budget of its own).
+ * MERGE, the scan's new words). Its Tailwind rules are the ones it had. Setup is 955,788 B gzip after it (no budget of its own).
  */
 export const PHASE_66 = Object.freeze({
   participantBefore: 197_408, participantAfter: 197_397,
-  adminBefore: 890_338, adminAllowance: 1_786, adminAfter: 892_124, adminBudgetBefore: 891_051, setupAfter: 955_766,
+  adminBefore: 890_338, adminAllowance: 1_809, adminAfter: 892_147, adminBudgetBefore: 891_051, setupAfter: 955_788,
   participantUtilities: PHASE_11A.participantUtilities,
 });
