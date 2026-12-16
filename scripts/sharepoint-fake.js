@@ -184,7 +184,7 @@ export const ALL_TRAPS = Object.freeze({ richText: 'default', uniqueNeedsIndex: 
 /** SharePoint's settings of a list made by hand or through REST: attachments on, content approval off, version history on. */
 const NEW_LIST = Object.freeze({ EnableAttachments: true, EnableModeration: false, EnableVersioning: true, Description: '' });
 /** The settings of a list a request may change (a MERGE on the list, or the body that creates it). */
-const LIST_SETTINGS = ['EnableAttachments', 'EnableModeration', 'EnableVersioning', 'Description'];
+const LIST_SETTINGS = ['EnableAttachments', 'EnableModeration', 'EnableVersioning', 'Description', 'ReadSecurity'];
 /** What a MERGE on a column may change: Setup only ever adds an index or uniqueness (and a test may make a column required). */
 const FIELD_SETTINGS = ['Indexed', 'EnforceUniqueValues', 'Required'];
 const XML_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
@@ -209,6 +209,8 @@ export const PHASE_65_COLUMNS = Object.freeze(['appsettings.AccessOverrides']);
 export const PHASE_21E_LISTS = Object.freeze(Object.keys(LISTS).filter((key) => META[key].since === 8));
 /** The list schema version 11 added (Prompt 54), by key: PMSBrandTemplates. A site Setup made for version 10 lacks it. */
 export const PHASE_54_LISTS = Object.freeze(Object.keys(LISTS).filter((key) => META[key].since === 11));
+/** The list schema version 13 added (Prompt 69), by key: PMSMailOutbox. A site Setup made for version 12 lacks it. */
+export const PHASE_69_LISTS = Object.freeze(Object.keys(LISTS).filter((key) => META[key].since === 13));
 /** The columns schema version 4 added (Phase 20), as 'key.Column': what a site Setup made for an earlier version lacks. */
 export const PHASE_20_COLUMNS = Object.freeze(['sections.Kind', 'sessions.ConfidenceCheck']);
 

@@ -14,7 +14,7 @@
 {#if may}
   <div class="email-box" data-testid="email-box">
     <label class="email-box__check"><input type="checkbox" bind:checked {disabled} aria-describedby={id} /> Email them about this</label>
-    <span id={id} class="muted small">Optional. Preview the message after saving a change. {email ? `To: ${email}.${mine ? ' A copy comes to you.' : ''}` : 'To: the person you choose.'}</span>
+    <span id={id} class="muted small">Optional. Preview the message after saving a change. You can send it from there. {email ? `To: ${email}.${mine ? ' A copy comes to you.' : ''}` : 'To: the person you choose.'}</span>
   </div>
 {/if}
 

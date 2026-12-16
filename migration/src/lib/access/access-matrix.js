@@ -150,6 +150,9 @@ export const LIST_WRITES = Object.freeze({
   sitegroup: ops(['roles.global'], [], ['roles.global']),
   // (Prompt 54: the brand templates, a Super admin's and an Admin's. Setup, which installs the starter looks, has no guard.)
   brandtemplates: ops(['templates.manage']),
+  // (Prompt 69: the mail outbox. Whoever may give access queues the email about it; no one changes or deletes a row through the app: the flow marks
+  // it, and Setup, which has no guard, tidies sent mail. No new action and no cell changed.)
+  mailoutbox: ops(['team.assign'], [], []),
 });
 
 /**

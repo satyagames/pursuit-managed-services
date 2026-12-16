@@ -51,6 +51,11 @@
 // settings item name it, so those pages stop there (PMS-LST-011) until Setup has added it. The participant page never reads it: its build leaves the
 // column out of this file (`__PMS_PARTICIPANT__`, migration/vite.config.ts), so its reads name what they named before, and it stops on the version alone.
 //
+// Schema version 13 (Prompt 69): the mail outbox. One list, PMSMailOutbox: the access emails the admin page queues (Send, People > Give access) and
+// one Power Automate flow, the site owner's, sends from its owner's mailbox and marks Sent or Failed (docs/MAIL-FLOW.md). Indexed on RequestId (one row
+// a press of Send, however often it is sent) and ToEmail (the second net, the same message within two minutes). A site of version 12 lacks it; the
+// admin page and Setup stop there (PMS-LST-011) until Setup has made it. The participant page never reads it: its build leaves the list out.
+//
 // A list is its title before any prefix (the settings may put one in front, or name the list outright) and its fields: the
 // property of a record, then the internal name of the column that holds it, then its kind when it is not text: `number`,
 // `yesno`, `date`, `array` (a JSON list kept as plain text) or `object` (a JSON object kept as plain text); then `indexed` for a
@@ -61,11 +66,11 @@
 /** The column every list is keyed by: the app's own id of a record, never SharePoint's numeric ID. Indexed and unique. */
 export const ID = 'AppId';
 /**
- * The version of the lists this build is made for (Phase 10c-2b: schema v2; Phase 10i: 3; Phase 20: 4; Prompt 21: 5; Prompt 21, Phase 3: 6; Phase 4: 7; Phase 5: 8; Prompt 23: 9; Prompt 52, Phase 3: 10; Prompt 54: 11; Prompt 65: 12). The site says its own in PMSAppSettings.SchemaVersion,
+ * The version of the lists this build is made for (Phase 10c-2b: schema v2; Phase 10i: 3; Phase 20: 4; Prompt 21: 5; Prompt 21, Phase 3: 6; Phase 4: 7; Phase 5: 8; Prompt 23: 9; Prompt 52, Phase 3: 10; Prompt 54: 11; Prompt 65: 12; Prompt 69: 13). The site says its own in PMSAppSettings.SchemaVersion,
  * which Setup writes when it makes the lists, and raises once it has added what a newer version needs; a page on lists of another version stops
  * (dataService, PMS-LST-010 to 012).
  */
-export const VERSION = 12;
+export const VERSION = 13;
 /** The picture library's title before any prefix. */
 export const LIBRARY = 'PMSClientImages';
 
@@ -146,6 +151,13 @@ export const LISTS = {
   brandtemplates: list('PMSBrandTemplates', {
     id: ID, name: 'Title', industry: 'Industry', order: 'SortOrder number', status: 'Status', theme: 'ThemeJson object', themeVersion: 'ThemeVersion number',
     kind: 'Kind', starterKey: 'StarterKey',
+  }),
+  ...(STAFF && {
+    // Prompt 69: the access emails Send queues, one row a press; the flow claims a Queued row (Sending), then marks it Sent or Failed.
+    mailoutbox: list('PMSMailOutbox', {
+      id: ID, requestId: 'RequestId indexed', toEmail: 'ToEmail indexed', ccEmail: 'CcEmail', subject: 'Subject', bodyHtml: 'BodyHtml long', kind: 'Kind',
+      targetUser: 'TargetUser', requestedBy: 'RequestedBy', requestedAt: 'RequestedAt date', status: 'Status', sentAt: 'SentAt date', error: 'Error long',
+    }),
   }),
 };
 

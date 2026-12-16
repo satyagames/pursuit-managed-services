@@ -8,6 +8,7 @@ import cors from 'cors';
 import express from 'express';
 import { api, ASSET_NAME, LOGO_DIR } from './api.js';
 import { DATA_DIR } from './store.js';
+import { mailFlowMode, startMailFlow } from './mail-flow.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(import.meta.dirname, '..', 'public');
@@ -68,5 +69,7 @@ app.listen(PORT, (error) => {
     ...lanUrls().map((url) => `  LAN:   ${url}/api`),
     `  data:  ${DATA_DIR}`,
     '  pages: none are served here. Run npm run dev to start the server and the pages together.',
+    `  mail:  the mail flow stand-in is ${mailFlowMode()} (PMS_MAIL_FLOW: send, fail or off); nothing leaves this machine`,
   ].join('\n'));
+  startMailFlow();
 });

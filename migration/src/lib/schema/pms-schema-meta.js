@@ -310,6 +310,26 @@ export const META = {
       StarterKey: text('A starter look\'s key (consumer-fresh-green): how Install starter templates knows it is there. Empty for a look a person made.', { default: 'empty: not a starter', max: 80 }),
     },
   },
+  mailoutbox: {
+    purpose: 'One row for each access email a Super admin or Admin sends with Send (Prompt 69), and each test Setup sends: the admin page adds it Queued, and one Power Automate flow, the site owner\'s, claims it (Sending), checks the recipient and sends it from the flow owner\'s mailbox, then marks it Sent or Failed (docs/MAIL-FLOW.md). The app never changes or deletes a row; Setup\'s tidy-up deletes sent mail older than 30 days.',
+    reads: [ADMIN, SETUP], writes: [ADMIN, SETUP], since: 13,
+    growth: { perEvent: '0 to 5', perYear: 'hundreds (Setup deletes sent mail older than 30 days)' },
+    columns: {
+      AppId: id('mail-<RequestId>'),
+      RequestId: text('A UUID the page makes once for each press of Send: a second write of the same press finds this row and makes no other.', { max: 64 }),
+      ToEmail: text('The recipient: the stored email of a person in PMSUsers, in lower case (for a test, the sender\'s own). The flow sends to no one else.', { max: 254, personal: true }),
+      CcEmail: text('The copy: empty, or the sender\'s own email. The flow also sets Reply To to it.', { default: 'empty: no copy', max: 254, personal: true }),
+      Subject: text('The subject as the message was made.', { max: 200 }),
+      BodyHtml: note('The message as the sender left it, as HTML: every character escaped, new lines as <br>, the admin page\'s link as an <a>. Never a PIN, a QR code, a participant link or anyone else\'s data.', { max: 8_000, personal: true }),
+      Kind: words('What the message is about: an access message\'s kind (lib/access/access-message.js), or test (Setup\'s Send a test email).', ['given', 'changed', 'removed', 'off', 'on', 'team-added', 'test']),
+      TargetUser: text('The PMSUsers AppId of the person it is about (the sender\'s own for a test).', { personal: true }),
+      RequestedBy: text('The sender\'s person key. A record only: the flow trusts the row\'s Created By instead.', { personal: true }),
+      RequestedAt: when('When Send was pressed, by the browser\'s clock. A record only: the flow trusts nothing in it.'),
+      Status: words('Queued (the app writes only this), Sending (the flow has claimed it), Sent or Failed (the flow\'s result).', ['Queued', 'Sending', 'Sent', 'Failed']),
+      SentAt: when('When the flow sent it (utcNow()). Empty until Sent.', { default: 'empty: not sent' }),
+      Error: note('Why the flow did not send it, cut to 500 characters ("Not a known person." when the recipient check refused it). Empty unless Failed.', { default: 'empty', max: 500 }),
+    },
+  },
 };
 
 /**

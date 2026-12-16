@@ -109,6 +109,20 @@ function checkFields(access, { key, op }, body, target, now) {
   }
 }
 
+/**
+ * (Prompt 69) The backstop of a mail outbox row the app makes (lib/access/mail-queue.js checks the same first, and the flow is the real boundary): it
+ * is Queued, its copy is empty or the sender's own, its subject and body within the limits. Throws in the queue's words.
+ */
+function checkMail(access, body) {
+  if (!body || typeof body !== 'object') return;
+  const field = (name, column) => String(body[name] ?? body[column] ?? '');
+  const refuse = (words, code) => { throw Object.assign(new Error(words), { code }); };
+  if (field('status', 'Status') !== 'Queued') refuse('A message is added Queued; only the mail flow marks it.', 'status');
+  const cc = field('ccEmail', 'CcEmail').trim().toLowerCase();
+  if (cc && cc !== String(access?.person?.email ?? '').trim().toLowerCase()) refuse('The copy goes to you or to no one.', 'cc');
+  if (field('subject', 'Subject').length > 200 || field('bodyHtml', 'BodyHtml').length > 8000) refuse('This message is too long to send. Shorten it, or use Open email draft.', 'too-long');
+}
+
 /** (Prompt 68) plan-limits.js's PLAN_AHEAD_YEARS, which this layer may not import; scripts/test-plan-limits.js holds the words equal. */
 const AHEAD_YEARS = 2;
 const pad = (value) => String(value).padStart(2, '0');
@@ -163,6 +177,7 @@ export function writeGuard(access, titles, { now = () => new Date() } = {}) {
       // (Only the three managed groups whose ids the page read from Setup's row: never the owners, PMS super admins or PMS participants.)
       if (change.key === 'sitegroup' && change.group !== null && !knownGroupIds().has(change.group)) throw new AccessDenied('roles.global', 'This group is not one the app may change.');
       checkFields(access, change, body, target, now());
+      if (change.key === 'mailoutbox' && change.op === 'create') checkMail(access, body);
       if (change.key === 'sessions' && change.op === 'create' && body && typeof body === 'object') {
         checkPlanDay(body.date ?? String(body.SessionDate ?? '').slice(0, 10), body.status ?? body.Status, now());
         // (Prompt 68: planSession tries <id>-2 only after SharePoint refused <id>. If this page knew <id> as another day or time, a moved session

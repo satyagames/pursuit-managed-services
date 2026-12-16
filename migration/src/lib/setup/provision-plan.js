@@ -30,15 +30,19 @@ export function definition(column) {
   }
 }
 
-/** The settings a list Setup makes is given: attachments off, content approval off, and version history off when asked for (a busy list only). */
+/**
+ * The settings a list Setup makes is given: attachments off, content approval off, and version history off when asked for (a busy list only); and
+ * (Prompt 69) on the mail outbox, Read access: each person reads only the items they made (SharePoint's item-level permission, ReadSecurity 2;
+ * ASSUMED until tried on the PCOE site, QA-TESTING.md), so a sender reads their own row's status and no one else's.
+ */
 export function listSettings(key, { versioning = false } = {}) {
-  return { EnableAttachments: false, EnableModeration: false, ...(versioning && BUSY_LISTS.includes(key) ? { EnableVersioning: false } : {}) };
+  return { EnableAttachments: false, EnableModeration: false, ...(versioning && BUSY_LISTS.includes(key) ? { EnableVersioning: false } : {}), ...(key === 'mailoutbox' ? { ReadSecurity: 2 } : {}) };
 }
 
 /** A list's description: what it is for, then that Setup made it (and, until its settings are made, that they are still to come). */
 export const descriptionOf = (key, pending = true) => `${key === LIBRARY_KEY ? LIBRARY_META.purpose : META[key].purpose} ${pending && key !== LIBRARY_KEY ? SETTINGS_PENDING : MADE_BY}`;
 
-const SETTING_WORDS = { EnableAttachments: 'attachments off', EnableModeration: 'content approval off', EnableVersioning: 'version history off' };
+const SETTING_WORDS = { EnableAttachments: 'attachments off', EnableModeration: 'content approval off', EnableVersioning: 'version history off', ReadSecurity: 'each person reads only the items they made' };
 export const count = (number, one, many = `${one}s`) => `${number} ${number === 1 ? one : many}`;
 /** A name as a person compares two: no case, no spaces or other signs, and SharePoint's `_x0020_` read as the space it stands for. */
 const plain = (name) => lower(String(name ?? '').replace(/_x([0-9a-f]{4})_/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))).replace(/[^a-z0-9]/g, '');
