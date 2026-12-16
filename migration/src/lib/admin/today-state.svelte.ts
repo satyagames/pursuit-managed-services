@@ -11,7 +11,9 @@ import {
   POLL_MS, blockedReason, evaluateReadiness, goLive, liveStatus, loadReadinessInputs, heldSchemaOf, holdSchema, loadToday, localDate, makeSessionLive,
   needsSwitchConfirmation, pollToday, startPlannedSession, switchDialog,
 } from './admin-today.js';
-import { oneLiveWords } from './session-plan.js';
+import { oneLiveWords, otherDayDialog } from './session-plan.js';
+import { saveSessionEdit } from './session-edit.js';
+import { sessionTitle } from '../access/people.js';
 import { clientGroups, clientSessionDefault, linkPick, recallPick, rememberPick, sessionOptions, sessionStatus, todayParams } from './today-sessions.js';
 import { pageStorage, prefsKeyOf } from './admin-defaults.js';
 import { clientKey } from './workspace.js';
@@ -33,6 +35,8 @@ type Wanted = {
   sessionId: string;
   client: Client;
   date: string;
+  /** (Prompt 68) The question of a session planned for another day has been answered. */
+  dayAsked?: boolean;
   run: () => Promise<{ session: Session; client: Client; settings: Settings | null; verified: boolean }>;
 };
 
@@ -79,7 +83,7 @@ export function createToday(props: TodayProps) {
   let controlsBusy = $state(false);
   let verified = $state('');
   let problem = $state('');
-  let confirmation = $state<{ dialog: ReturnType<typeof switchDialog>; wanted: Wanted } | null>(null);
+  let confirmation = $state<{ dialog: ReturnType<typeof switchDialog> & { keep?: string; move?: boolean }; wanted: Wanted; otherDay?: boolean } | null>(null);
   let pollError = $state('');
   let shareUrl = $state('');
   let shareQr = $state('');
@@ -113,7 +117,7 @@ export function createToday(props: TodayProps) {
   const pickInput = $derived({ clients: clients, sessions: sessions, liveId: liveId, today: today, mayRun: maySee });
   const groups = $derived(clientGroups({ ...pickInput, keepClientId: clientId }));
   const options = $derived(client ? sessionOptions({ ...pickInput, clientId: clientId, participants: participants, selectedId: sessionId }) : []);
-  const pillKind = $derived(sessionStatus(target, liveId));
+  const pillKind = $derived(sessionStatus(target, liveId, today));
   const mayRun = $derived(!target || mayRunTarget({ clientId: target.clientId, sessionId: target.id, date: target.date }));
   const mayPlan = $derived(!access() || can(access(), 'clients.manage', { clientId: client?.id }));
   const controlSession = $derived(sessions.find((session) => session.id === settings?.activeSessionId) ?? null);
@@ -341,6 +345,13 @@ export function createToday(props: TodayProps) {
 
   async function attempt(wanted: Wanted | null) {
     if (!wanted || busy) return;
+    // (Prompt 68: results, the period and the day's counts go by the planned date, so going live on another day asks first: move it to today, or keep it.)
+    const planned = wanted.dayAsked ? null : sessions.find((session) => session.id === wanted.sessionId);
+    const asked = planned && otherDayDialog({
+      session: planned, sessions: sessions.filter((session) => session.clientId === planned.clientId), today,
+      fiscalStartMonth: (settings as { fiscalYearStartMonth?: number } | null)?.fiscalYearStartMonth, mayPlan: !access() || can(access(), 'clients.manage', { clientId: planned.clientId, sessionId: planned.id }),
+    });
+    if (asked) { confirmation = { dialog: asked, wanted, otherDay: true }; return; }
     epoch += 1;
     problem = '';
     verified = '';
@@ -363,6 +374,35 @@ export function createToday(props: TodayProps) {
       checking = false;
     }
     await execute(wanted);
+  }
+
+  /**
+   * (Prompt 68) The answer to a session planned for another day: `move` sets its date to today first, as Edit session would (its period and the
+   * order of both days; a running session's date is fixed, so before it goes live), then goes live as asked; else it goes live on its planned date.
+   */
+  async function goLiveOnDay(move: boolean) {
+    const asked = confirmation;
+    if (!asked?.otherDay || busy) return;
+    confirmation = null;
+    let wanted: Wanted = { ...asked.wanted, dayAsked: true };
+    const session = sessions.find((each) => each.id === wanted.sessionId);
+    if (move && session) {
+      goingLive = true;
+      problem = '';
+      try {
+        const own = sessions.filter((each) => each.clientId === session.clientId);
+        const form = { date: today, startTime: session.startTime ?? '', endTime: session.endTime ?? '', title: sessionTitle(session) };
+        const saved = await saveSessionEdit(dataService, { session, stage: 'Upcoming', form, sessions: own, fiscalStartMonth: (settings as { fiscalYearStartMonth?: number } | null)?.fiscalYearStartMonth });
+        sessions = upsert(sessions, saved.session as Session);
+        wanted = { ...wanted, date: today, run: () => startPlannedSession(dataService, session.id) as ReturnType<Wanted['run']> };
+      } catch (cause) {
+        problem = failed(cause, 'Could not set the session\'s date to today.');
+        return;
+      } finally {
+        goingLive = false;
+      }
+    }
+    await attempt(wanted);
   }
 
   async function applyPoll() {
@@ -564,6 +604,6 @@ export function createToday(props: TodayProps) {
     get day() { return day; }, get clientFilter() { return clientFilter; }, get schedule() { return schedule; }, get dayCounts() { return dayCounts; }, get phase() { return phase; },
     get settingsView() { return settingsView; }, get chip() { return chip; }, get filterClients() { return filterClients; }, showDay, filterClient,
     get pageView() { return pageView; }, get ready() { return ready; }, get liveId() { return liveId; }, get counts() { return counts; },
-    pickClient, pickSession, goLiveWanted, attempt, execute, setMode, setFlow, setCheck, endIt, reopenIt, sessionWanted, rowAction,
+    pickClient, pickSession, goLiveWanted, attempt, goLiveOnDay, execute, setMode, setFlow, setCheck, endIt, reopenIt, sessionWanted, rowAction,
   };
 }

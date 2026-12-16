@@ -12,6 +12,10 @@ import { seedPack } from '../migration/src/lib/setup/seed.js';
 import { samplePack } from '../migration/src/lib/setup/sample-clients.js';
 import { createSharePointFake } from './sharepoint-fake.js';
 
+// (Prompt 68) The page's clock: the form and the data layer check a plan against it (no day before today, none more than two years ahead).
+// It stands before every date planned here, which were fixed days that have since passed.
+const PLANNED = new Date(2026, 9, 1, 9, 0);
+
 const NOW = new Date('2026-10-29T09:00:00Z');
 const DAY = '2026-10-29';
 const api = { slugify: (words) => String(words).toLowerCase().replace(/[^a-z0-9]+/g, '-') };
@@ -20,17 +24,17 @@ const of = (id, date, startTime, more = {}) => ({ id, clientId: 'c-kroger', date
 
 describe('the end time on the Add session form', () => {
   it('is optional', () => {
-    assert.deepEqual(planProblems({ date: DAY, startTime: '09:30', endTime: '', title: '' }, { sessions: [], clientId: 'c-kroger' }), {});
-    assert.deepEqual(planProblems({ date: DAY, startTime: '09:30', title: '' }, { sessions: [], clientId: 'c-kroger' }), {}, 'a form without the field');
+    assert.deepEqual(planProblems({ date: DAY, startTime: '09:30', endTime: '', title: '' }, { sessions: [], clientId: 'c-kroger', now: PLANNED }), {});
+    assert.deepEqual(planProblems({ date: DAY, startTime: '09:30', title: '' }, { sessions: [], clientId: 'c-kroger', now: PLANNED }), {}, 'a form without the field');
   });
   it('must come after the start, in the data layer\'s words', () => {
     assert.equal(END_BEFORE_START, 'The end time must be after the start time.');
-    assert.deepEqual(planProblems({ date: DAY, startTime: '09:30', endTime: '09:30', title: '' }, { sessions: [], clientId: 'c-kroger' }), { endTime: END_BEFORE_START });
-    assert.deepEqual(planProblems({ date: DAY, startTime: '09:30', endTime: '08:00', title: '' }, { sessions: [], clientId: 'c-kroger' }), { endTime: END_BEFORE_START });
-    assert.deepEqual(planProblems({ date: DAY, startTime: '09:30', endTime: '10:00', title: '' }, { sessions: [], clientId: 'c-kroger' }), {});
+    assert.deepEqual(planProblems({ date: DAY, startTime: '09:30', endTime: '09:30', title: '' }, { sessions: [], clientId: 'c-kroger', now: PLANNED }), { endTime: END_BEFORE_START });
+    assert.deepEqual(planProblems({ date: DAY, startTime: '09:30', endTime: '08:00', title: '' }, { sessions: [], clientId: 'c-kroger', now: PLANNED }), { endTime: END_BEFORE_START });
+    assert.deepEqual(planProblems({ date: DAY, startTime: '09:30', endTime: '10:00', title: '' }, { sessions: [], clientId: 'c-kroger', now: PLANNED }), {});
   });
   it('says nothing of the end until there is a start to compare it with', () => {
-    assert.deepEqual(planProblems({ date: DAY, startTime: '', endTime: '10:00', title: '' }, { sessions: [], clientId: 'c-kroger' }), { startTime: 'Choose the start time.' });
+    assert.deepEqual(planProblems({ date: DAY, startTime: '', endTime: '10:00', title: '' }, { sessions: [], clientId: 'c-kroger', now: PLANNED }), { startTime: 'Choose the start time.' });
   });
   it('is planned when given, and not sent when empty', () => {
     const fields = planSessionFor(api, kroger, { date: DAY, startTime: '09:30', endTime: '10:00', title: '' }, { sessions: [], now: NOW });
@@ -42,7 +46,7 @@ describe('the end time on the Add session form', () => {
 
 describe('the end time on the Edit session form', () => {
   const session = of('a', DAY, '09:00', { endTime: '10:00', sequence: 1 });
-  const check = (form) => editProblems(form, { sessions: [session], session, clientId: 'c-kroger' });
+  const check = (form) => editProblems(form, { sessions: [session], session, clientId: 'c-kroger', now: PLANNED });
   it('a session may keep its own end, or have none', () => {
     assert.deepEqual(check({ date: DAY, startTime: '09:00', endTime: '10:00', title: '' }), {});
     assert.deepEqual(check({ date: DAY, startTime: '09:00', endTime: '', title: '' }), {});
@@ -95,7 +99,7 @@ describe('on the mocked SharePoint', () => {
     const fake = createSharePointFake();
     fake.install();
     const ds = await import('../migration/src/lib/data/dataService.js?session-end=1');
-    ds.configure({ sharePoint: fake.settings });
+    ds.configure({ sharePoint: fake.settings, now: () => PLANNED });
     await seedPack(ds, samplePack());
     const client = await ds.getClient('c-kroger');
     const made = await ds.planSession(planSessionFor(ds, client, { date: DAY, startTime: '09:30', endTime: '10:30', title: 'Morning' }, { sessions: [], now: NOW }));

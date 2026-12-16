@@ -27,6 +27,10 @@ import { seedPack } from '../migration/src/lib/setup/seed.js';
 import { samplePack } from '../migration/src/lib/setup/sample-clients.js';
 import { createSharePointFake } from './sharepoint-fake.js';
 
+// (Prompt 68) The page's clock: the form and the data layer check a plan against it (no day before today, none more than two years ahead).
+// It stands before every date planned here, which were fixed days that have since passed.
+const PLANNED = new Date(2026, 9, 1, 9, 0);
+
 const NOW = new Date('2026-10-29T09:00:00Z');
 const DAY = '2026-10-29';
 let pages = 0;
@@ -35,7 +39,7 @@ async function siteWith(options = {}) {
   const fake = createSharePointFake(options);
   fake.install();
   const ds = await import(`../migration/src/lib/data/dataService.js?sessions-plan=${pages += 1}`);
-  ds.configure({ sharePoint: fake.settings });
+  ds.configure({ sharePoint: fake.settings, now: () => PLANNED });
   await seedPack(ds, samplePack());
   return { fake, ds };
 }
@@ -71,7 +75,7 @@ describe('schema version 6: a session\'s time, title, order in its day, period a
     fake.install();
     const ds = await import(`../migration/src/lib/data/dataService.js?sessions-plan=${pages += 1}`);
     const stops = [];
-    ds.configure({ sharePoint: fake.settings, onStop: (code) => stops.push(code) });
+    ds.configure({ sharePoint: fake.settings, now: () => PLANNED, onStop: (code) => stops.push(code) });
     await assert.rejects(ds.getAppSettings(), (error) => error.code === 'PMS-LST-011');
     await assert.rejects(ds.readLists([{ list: 'appsettings' }, { list: 'sessions' }]), (error) => error.code === 'PMS-LST-011');
     assert.ok(stops.every((code) => code === 'PMS-LST-011') && stops.length >= 1);
@@ -107,13 +111,18 @@ describe('a session\'s id: existing ids keep working, a new one is <slug>-<yyyy-
     assert.equal(plannedSessionId(api, { id: 'c-old', name: 'Older Co.' }, '2026-10-29', '14:05'), 'older-co-2026-10-29-1405');
   });
 
+  // (Prompt 68 changed this pinned test: it planned the same client, date and time three times and expected -2 and -3, the twin sessions the
+  // owner's audit found (gap 4). The same time twice is now refused (scripts/test-plan-limits.js); an id is still taken by a session that was moved
+  // since (Edit keeps its id), and then the next try is -2, then -3, as before.)
   it('planning writes the id, and when SharePoint refuses it as a duplicate the next try is -2, then -3', async () => {
     const { fake, ds } = await siteWith();
     guarded(ds, SUPER);
     const client = await ds.getClient('c-kroger');
     const fields = planSessionFor(ds, client, { date: DAY, startTime: '09:30', title: 'Morning' }, { sessions: [], fiscalStartMonth: 6, now: NOW });
     const first = await ds.planSession(fields);
+    await ds.updateSessionPlan(first.id, { startTime: '08:00' });
     const second = await ds.planSession(fields);
+    await ds.updateSessionPlan(second.id, { startTime: '08:15' });
     const third = await ds.planSession(fields);
     assert.deepEqual([first.id, second.id, third.id], ['kroger-2026-10-29-0930', 'kroger-2026-10-29-0930-2', 'kroger-2026-10-29-0930-3']);
     assert.equal(fake.lists.get('sessions').filter((row) => row.ClientId === 'c-kroger').length, 3);
@@ -196,13 +205,13 @@ describe('two sessions on one day', () => {
 describe('the New session form', () => {
   const sessions = [{ id: 'kroger-2026-10-29-0900', clientId: 'c-kroger', date: DAY, startTime: '09:00', title: 'Morning' }];
   it('a date and a start time are needed; a title only when the client has another session that day', () => {
-    assert.deepEqual(planProblems({ date: '', startTime: '', title: '' }, { sessions, clientId: 'c-kroger' }), { date: 'Choose the date.', startTime: 'Choose the start time.' });
-    assert.deepEqual(planProblems({ date: '2026-10-30', startTime: '09:00', title: '' }, { sessions, clientId: 'c-kroger' }), {});
-    assert.deepEqual(planProblems({ date: DAY, startTime: '14:00', title: ' ' }, { sessions, clientId: 'c-kroger' }), { title: 'Give this session a title: the client has another session that day.' });
-    assert.deepEqual(planProblems({ date: DAY, startTime: '14:00', title: 'Afternoon' }, { sessions, clientId: 'c-kroger' }), {});
-    assert.deepEqual(planProblems({ date: DAY, startTime: '14:00', title: '' }, { sessions, clientId: 'c-dominos' }), {}, 'another client\'s session is not this one\'s day');
-    assert.equal(planProblems({ date: '2026-02-30', startTime: '25:00', title: '' }, { sessions, clientId: 'c-kroger' }).date, 'Choose the date.');
-    assert.equal(planProblems({ date: DAY, startTime: '25:00', title: 'x' }, { sessions, clientId: 'c-kroger' }).startTime, 'Choose the start time.');
+    assert.deepEqual(planProblems({ date: '', startTime: '', title: '' }, { sessions, clientId: 'c-kroger', now: PLANNED }), { date: 'Choose the date.', startTime: 'Choose the start time.' });
+    assert.deepEqual(planProblems({ date: '2026-10-30', startTime: '09:00', title: '' }, { sessions, clientId: 'c-kroger', now: PLANNED }), {});
+    assert.deepEqual(planProblems({ date: DAY, startTime: '14:00', title: ' ' }, { sessions, clientId: 'c-kroger', now: PLANNED }), { title: 'Give this session a title: the client has another session that day.' });
+    assert.deepEqual(planProblems({ date: DAY, startTime: '14:00', title: 'Afternoon' }, { sessions, clientId: 'c-kroger', now: PLANNED }), {});
+    assert.deepEqual(planProblems({ date: DAY, startTime: '14:00', title: '' }, { sessions, clientId: 'c-dominos', now: PLANNED }), {}, 'another client\'s session is not this one\'s day');
+    assert.equal(planProblems({ date: '2026-02-30', startTime: '25:00', title: '' }, { sessions, clientId: 'c-kroger', now: PLANNED }).date, 'Choose the date.');
+    assert.equal(planProblems({ date: DAY, startTime: '25:00', title: 'x' }, { sessions, clientId: 'c-kroger', now: PLANNED }).startTime, 'Choose the start time.');
   });
   it('what is planned: the id, the period from the setting, the order in the day, when it was planned', () => {
     const api = { slugify: (text) => String(text ?? '').toLowerCase() };
@@ -233,7 +242,8 @@ describe('Upcoming, Live, In progress and Ended: labels of the existing Status v
       { id: 'newer', clientId: 'c', date: '2026-11-01', status: 'completed' },
       { id: 'other', clientId: 'x', date: '2026-12-10', status: 'not-started' },
     ];
-    const rows = sessionRows(list, { clientId: 'c', settings: { activeSessionId: 'live' } });
+    // (Prompt 68: the list is read on 8 Dec, before 'soon'; from 10 Dec on an unrun 'soon' is Not held, scripts/test-plan-limits.js.)
+    const rows = sessionRows(list, { clientId: 'c', settings: { activeSessionId: 'live' }, today: '2026-12-08' });
     assert.deepEqual(rows.map((row) => [row.session.id, row.stage]), [['live', 'Live'], ['soon', 'Upcoming'], ['later', 'Upcoming'], ['newer', 'Ended'], ['old', 'Ended']]);
   });
 });

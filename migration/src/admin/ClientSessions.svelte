@@ -14,6 +14,9 @@
   // column of its own, the owner's answer 6), and Add and Edit session are its drawer (admin/ui/Drawer.svelte), with the end time (optional,
   // after the start), the period the date falls in, and the team.
   // Prompt 56, Phase 2 (the 11 Dec design, page 18): View activities and Edit share one column, headed Actions; Edit is the word alone.
+  // Prompt 68 (the owner, 16 Dec 2026): the date from today (the browser's day) to two years ahead, on today a start from the current quarter
+  // hour (lib/admin/plan-limits.js), and no second session at the same date and time; checked again with the clock of the moment Save is pressed.
+  // An Ended session keeps its freedom to correct its date; a planned one that was never run is Not held, and Edit moves it to a later day.
   import { onMount, tick } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { focusHeading } from '../lib/common/focus.js';
@@ -22,6 +25,8 @@
   import { dayWords, sessionLabel, sessionTitle } from '../lib/access/people.js';
   import { errorText } from '../lib/admin/session-notice.js';
   import { localDate } from '../lib/admin/admin-today.js';
+  import { earliestDate, earliestTime, latestDate } from '../lib/admin/plan-limits.js';
+  import { zoneShort } from '../lib/admin/today-day.js';
   import { editProblems, editableFields, needsConfirm, periodChange, periodOf, planProblems, planSessionFor, sessionRows, stageOf } from '../lib/admin/session-plan.js';
   import { saveSessionEdit, sessionChanges } from '../lib/admin/session-edit.js';
   import { mayLeave, setLeaveGuard } from '../lib/admin/unsaved.js';
@@ -83,9 +88,17 @@
   let formError = $state('');
   /** The form as it was opened: Save, and the question before leaving, go by what differs from it. */
   let initial = $state({ date: '', startTime: '', endTime: '', title: '', clientTeam: true });
+  /** (Prompt 68) The clock the form is checked against: read when it opens, and again when it is saved. */
+  let clock = $state(new Date());
+  /** The start time was cleared because a new date refuses it: its words show before Save. */
+  let cleared = $state(false);
+  const limited = $derived(stage !== 'Ended');
   const problems = $derived(editing
-    ? editProblems({ date, startTime, endTime, title }, { sessions, session: editing, clientId: client.id })
-    : planProblems({ date, startTime, endTime, title }, { sessions, clientId: client.id }));
+    ? editProblems({ date, startTime, endTime, title }, { sessions, session: editing, clientId: client.id, now: clock, stage })
+    : planProblems({ date, startTime, endTime, title }, { sessions, clientId: client.id, now: clock }));
+  /** The first start time the list offers on `day`: from the current quarter hour on today, else any. */
+  const fromTime = (day: string) => (limited && day === earliestDate(clock) ? earliestTime(day, clock) : '');
+  const zone = zoneShort();
   const dirty = $derived(formOpen && (date !== initial.date || startTime !== initial.startTime || endTime !== initial.endTime || title.trim() !== initial.title || clientTeam !== initial.clientTeam));
   /** The team Add session offers: the client's team as the Team column counts it. */
   const clientTeamWords = $derived(sessionTeamWords(assignments, users, { id: '', clientId: client.id }));
@@ -103,6 +116,8 @@
     ({ date, startTime, endTime, title } = values);
     clientTeam = true;
     initial = { ...values, clientTeam: true };
+    clock = new Date();
+    cleared = false;
     submitted = false;
     formError = '';
   }
@@ -156,6 +171,7 @@
     event.preventDefault();
     if (busy || !editing) return;
     if (Object.keys(sessionChanges({ session: editing, form: { date, startTime, endTime, title }, sessions, fiscalStartMonth })).length === 0) return;
+    clock = new Date();
     submitted = true;
     const first = problems.date ?? problems.startTime ?? problems.endTime ?? problems.title;
     if (first) { formError = first; return; }
@@ -199,6 +215,7 @@
   async function plan(event: SubmitEvent) {
     event.preventDefault();
     if (busy) return;
+    clock = new Date();
     submitted = true;
     const first = problems.date ?? problems.startTime ?? problems.endTime ?? problems.title;
     if (first) { formError = first; return; }
@@ -245,7 +262,7 @@
               <td><span class="sessions__day">{row.day || row.when}</span>{#if row.time}<span class="sessions__time">{row.time}</span>{/if}{#if mark}<span class="sessions__new">{mark}</span>{/if}{#if row.sequence}<span class="muted small sessions__order">{row.sequence}</span>{/if}</td>
               <td>{row.title || '—'}</td>
               <td class="sessions__period">{row.period || '—'}</td>
-              <td><span class="chip" data-kind={row.stage === 'Live' ? 'live' : row.stage === 'Upcoming' ? 'upcoming' : row.stage === 'Ended' ? 'ended' : undefined}>{row.stage}</span></td>
+              <td><span class="chip" data-kind={row.stage === 'Live' ? 'live' : row.stage === 'Upcoming' ? 'upcoming' : row.stage === 'Ended' || row.stage === 'Not held' ? 'ended' : undefined}>{row.stage}</span></td>
               <td>{sessionTeamWords(assignments, users, row.session)}</td>
               <!-- (Prompt 56, design page 18: one Actions cell, View activities then Edit, the word alone.) -->
               {#if onActivities || mayEdit}<td><div class="sessions__actions">
@@ -279,12 +296,13 @@
       {:else}
         <div class="plan__pair">
           <div class="field"><label class="field__label" for="plan-date">Visit date <span class="field__star" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
-            <DatePicker id="plan-date" bind:value={date} disabled={busy} invalid={submitted && Boolean(problems.date)} describedby={submitted && problems.date ? 'plan-date-problem' : undefined} />
-            {#if submitted && problems.date}<span id="plan-date-problem" class="error small">{problems.date}</span>{/if}
+            <DatePicker id="plan-date" bind:value={date} min={limited ? earliestDate(clock) : ''} max={limited ? latestDate(clock) : ''} disabled={busy} invalid={submitted && Boolean(problems.date)} describedby={submitted && problems.date ? 'plan-date-problem' : zone ? 'plan-zone' : undefined}
+              onchange={(day) => { if (startTime && startTime < fromTime(day)) { startTime = ''; cleared = true; } }} />
+            {#if submitted && problems.date}<span id="plan-date-problem" class="error small">{problems.date}</span>{:else if zone}<span id="plan-zone" class="muted small">Dates and times are in your time zone ({zone}).</span>{/if}
           </div>
           <div class="field"><label class="field__label" for="plan-time">Start time <span class="field__star" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
-            <TimeSelect id="plan-time" bind:value={startTime} disabled={busy} required invalid={submitted && Boolean(problems.startTime)} describedby={submitted && problems.startTime ? 'plan-time-problem' : undefined} />
-            {#if submitted && problems.startTime}<span id="plan-time-problem" class="error small">{problems.startTime}</span>{/if}
+            <TimeSelect id="plan-time" bind:value={startTime} notBefore={fromTime(date)} disabled={busy} required invalid={(submitted || cleared) && Boolean(problems.startTime)} describedby={(submitted || cleared) && problems.startTime ? 'plan-time-problem' : undefined} />
+            {#if (submitted || cleared) && problems.startTime}<span id="plan-time-problem" class="error small">{problems.startTime}</span>{/if}
           </div>
         </div>
         <div class="plan__pair">

@@ -2,7 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { ME, PEOPLE, open, settled, site } from './explain-support.js';
-import { pickTime } from './fields.js';
+import { pickDate, pickTime } from './fields.js';
 
 // Prompt 33: the admin page explains itself. (Prompt 45 redrew it from the designer's pages: the tests of the steps, Content's two parts and the
 // title icons now hold the client workspace's tab cards, Guests & QR's figures and plain titles.) Each tab's title line (icon, title, one sentence, at most one green main action), names on
@@ -224,6 +224,9 @@ test('Clients: a client\'s three sections, and panels that name the verb and the
     await expect(form.getByLabel(/Start time.*\(required\)/)).toBeVisible();
     expect(await form.locator('.drawer__foot button').allTextContents(), 'Cancel, then the one main action, in the foot').toEqual(['Cancel', 'Add session']);
     await shoot(page, 'clients-add-session');
+    // (Prompt 68: the form opens on the next free day, which may be today, where a time already past is refused; the spec plans tomorrow.)
+    const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+    await pickDate(form.getByLabel(/^Visit date/), tomorrow.toLocaleDateString('en-CA'));
     await pickTime(form.getByLabel(/^Start time/), '14:30');
     await form.getByLabel(/^Session title/).fill('Afternoon');
     await page.getByTestId('create-session').click();

@@ -98,7 +98,8 @@ test('an empty day: No sessions scheduled and the link to Clients; a session add
   const drawer = page.getByTestId('session-drawer');
   await expect(drawer.getByLabel('Session title')).toHaveValue('');
   await expectFieldValue(drawer.getByLabel(/^Visit date/), today);
-  await pickTime(drawer.getByLabel('Start time'), '15:30');
+  // (Prompt 68: on today the list starts at the current quarter hour, so the spec takes the day's last one, which any run before 11:45 PM offers.)
+  await pickTime(drawer.getByLabel('Start time'), '23:45');
   await page.getByTestId('create-session').click();
   const rows = page.getByTestId('client-sessions').locator('tbody tr');
   await expect(rows).toHaveCount(1);
@@ -109,7 +110,7 @@ test('an empty day: No sessions scheduled and the link to Clients; a session add
   await chooseTab(page, 'Today');
   await pickTodaySession(page, made.id);
   await expect(selectedRow(page)).toContainText('Acme Foods session');
-  await expect(selectedRow(page)).toContainText('3:30');
+  await expect(selectedRow(page)).toContainText('11:45');
   await expect(goLive(page)).toBeEnabled();
   await goLive(page).click();
   await expect(page.getByText('Verified: participants now see Acme Foods')).toBeVisible();

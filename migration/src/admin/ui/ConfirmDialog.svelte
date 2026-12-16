@@ -8,7 +8,9 @@
   // and `children`, shown under the points (Results puts the leader report's buttons there). `confirmText`, when given, must be typed
   // before the confirming button works: more friction for an action with no undo, off unless a screen asks for it (DECISIONS.md).
   // Prompt 56, Phase 5: `eyebrow`, the design's small capitals over the title ("People", and "Danger" in the danger colour).
-  let { eyebrow = '', title, lead, points = [], confirmLabel, cancelLabel = 'Cancel', busy = false, tone = 'primary', status = '', error = '', confirmText = '', children, onConfirm, onCancel }: {
+  // Prompt 68: `otherLabel` and `onOther`, a second way to confirm, drawn between Cancel and the confirming button (Today's "Go live, keep the
+  // planned date"); off unless a screen gives both.
+  let { eyebrow = '', title, lead, points = [], confirmLabel, cancelLabel = 'Cancel', busy = false, tone = 'primary', status = '', error = '', confirmText = '', otherLabel = '', onOther, children, onConfirm, onCancel }: {
     eyebrow?: string;
     title: string;
     lead: string;
@@ -21,6 +23,8 @@
     error?: string;
     children?: Snippet;
     confirmText?: string;
+    otherLabel?: string;
+    onOther?: () => void;
     onConfirm: () => void;
     onCancel: () => void;
   } = $props();
@@ -53,6 +57,7 @@
     {#if status}<p class="confirm__status" role="status">{status}</p>{/if}
     <div class="confirm__actions">
       <button bind:this={cancel} class="btn" type="button" onclick={onCancel} disabled={busy}>{cancelLabel}</button>
+      {#if otherLabel && onOther}<button class="btn" type="button" onclick={onOther} disabled={busy}>{otherLabel}</button>{/if}
       <button class={tone === 'danger' ? 'btn btn--danger-solid' : 'btn btn--primary'} type="button" onclick={onConfirm} disabled={busy || !typedOk}>{busy ? 'Working...' : confirmLabel}</button>
     </div>
   </div>

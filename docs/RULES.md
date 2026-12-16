@@ -2579,6 +2579,33 @@ The decisions are in [DECISIONS.md](DECISIONS.md#the-dashboards-calculations-pro
   420ths of its scale; windows of a quarter, a year and two quarters, with each client's change), and `scripts/test-dashboard-calculations.js`
   shows it catching a raw-mean index and an overlapping baseline.
 
+## Rules from Prompt 68 (planning a session; keep them holding)
+
+The decisions are in [DECISIONS.md](DECISIONS.md#planning-a-session-prompt-68). No schema change, no counting rule, no access cell changed.
+
+- **The day rule.** Planning uses the browser's own calendar day (`localDay` / `localDate`), never the UTC date; times are stored as planned,
+  with no zone, and never converted. The Add and Edit session drawer says so under the date: "Dates and times are in your time zone (IST)."
+- **Planning limits** (`lib/admin/plan-limits.js`). A session is planned from today to `PLAN_AHEAD_YEARS` (2) years ahead: the calendar greys
+  the other days (`min`, `max`; the previous-month arrow is off when that month is wholly past), and the form says "Choose today or a later
+  date." or "Choose a date within 2 years.". On today the start time list begins at the current quarter hour, floored, and an earlier time is
+  refused: "Choose a start time from 4:15 PM on, or another date.". A new date that refuses the chosen start time clears it. The form is checked
+  again with the clock of the moment Save is pressed.
+- **Edit session.** An Upcoming or Not held session keeps to the limits only when its date or time changes (it may be renamed where it is, or moved
+  to a later day); an Ended session may still be corrected to any day, with its confirmation; a Live or In progress one keeps its date and time.
+- **The data layer's backstop.** `planSession` and `updateSessionPlan` refuse a day before today or past the limit for a session that has not ended
+  (`date-in-past`, the form's words).
+- **One session of a client at one date and time**, on Add as on Edit (`SAME_TIME`, beside Start time). Two people adding the same at once: the
+  second is told "Another session was just added at that time. Choose another start time." (`session-time-taken`); the -2, -3 ids remain for an
+  id that a moved session holds.
+- **Not held.** A session planned on a day before today that nobody ran (not ended, live or in progress) is "Not held" on the screen
+  (`sessionStatus(session, liveId, today)`): in the client's Sessions list and in Today's schedule of a past day, with the ended look, in the Ended
+  group, never above Upcoming, never counted or picked as upcoming. Nothing is written; Edit and delete stay.
+- **Go live on another day.** When the selected session's date is not today, Go live asks first: "Go live and set its date to today" (written as
+  Edit session writes it, before it goes live) or "Go live, keep the planned date"; Cancel does nothing. Moving needs `clients.manage`; where it
+  cannot be done the dialog says why and offers only to keep the date.
+- **Give access.** The end date (`validUntil`) starts at today; one in the past is refused by the form and by `grants.js`. A Leadership period's
+  first and last day may be past. Results', the Audit's and Today's date pickers look back by design and keep every day.
+
 ## Architecture (Prompt 44; keep it holding)
 
 A refactor of structure only: the pages were compared with `pms-43`'s, picture by picture and byte by byte, after every step. The record is

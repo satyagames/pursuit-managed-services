@@ -10,6 +10,9 @@ import { writeAudit } from './audit.js';
 
 const GLOBAL_ROLES = Object.freeze(['Super admin', 'Admin']);
 const dayOf = (value) => String(value ?? '').slice(0, 10);
+const pad = (value) => String(value).padStart(2, '0');
+/** The calendar day where the browser is (lib/results/fiscal-period.js's localDay, which this layer may not import). @param {Date} date */
+const localDayOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
 /** The place of an assignment as its id spells it: empty when global, the client, the session, or the period's first and last day. */
 export const placeOf = ({ scopeType, clientId, sessionId, periodFrom, periodTo }) => (
@@ -29,6 +32,10 @@ function problemOf(access, wanted, now) {
   if (scopeType === 'client' && !wanted.clientId) return no('Pick the client.');
   if (scopeType === 'session' && !wanted.sessionId) return no('Pick the session.');
   if (scopeType === 'period' && !(wanted.periodFrom && wanted.periodTo)) return no('Pick the first and the last day of the period.');
+  // (Prompt 68: an end date before today, the browser's own day, would give a role that has already ended, which can.js's current() ignores at
+  // once; so would today's after it has ended by can.js's reckoning, the UTC day. A period's own days may be past, as before.)
+  const until = dayOf(wanted.validUntil);
+  if (until && (until < localDayOf(now) || now.getTime() >= Date.parse(until) + 86_400_000)) return no('An end date in the past would end the access at once. Choose today or later.');
   for (const extra of extrasOf(wanted.extras)) if (EXTRAS[extra]?.role !== role) return no(`That extra is not for a ${role}.`);
   // (Decision I: the site owner may give themself a Super admin row, which ends the owner's banner.)
   const ownSuperAdmin = access?.owner && role === 'Super admin';

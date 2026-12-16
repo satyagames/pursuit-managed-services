@@ -1,10 +1,11 @@
 // Section 14 (Prompt 21, Phase 3): sessions planned ahead, several a day. planSession() writes a session an Admin planned on the client's page,
 // under the id the page gives it (`<slug>-<yyyy-mm-dd>-<hhmm>`), and when SharePoint refuses that id as a duplicate tries it again with -2, then -3,
-// and so on; updateSessionPlan() changes a planned session's day, time and title (Prompt 49); startSession() is the Producer's Start, the only thing that makes a planned session live. The rules (the id, the period, the order in
+// and so on, unless the taken one is the client's at that very date and time (Prompt 68: two people adding at once, said plainly); both refuse a day
+// before today or past two years ahead for a session that has not ended (the form's limits, lib/admin/plan-limits.js, as a backstop); updateSessionPlan() changes a planned session's day, time and title (Prompt 49); startSession() is the Producer's Start, the only thing that makes a planned session live. The rules (the id, the period, the order in
 // the day) are lib/admin/session-plan.js's, which only the admin page imports: every page carries this part, so it holds the requests. Built on the
 // generic calls of core.js and today.js's; keeps nothing. A session's id is opaque here: nothing reads a date or a time out of it.
 
-import { createItem, currentAccessGuard, getItem, getItemWithVersion, queryItems, updateItem, updateItemIfUnchanged } from './core.js';
+import { createItem, currentAccessGuard, getItem, getItemWithVersion, queryItems, timeNow, updateItem, updateItemIfUnchanged } from './core.js';
 import { failure, getAppSettings, unscanned, updateAppSettings } from './records.js';
 import { fillNewSession } from './today.js';
 
@@ -14,6 +15,23 @@ import { fillNewSession } from './today.js';
  */
 function checkEnd(startTime, endTime) {
   if (endTime && endTime <= (startTime ?? '')) throw failure('end-before-start', 'The end time must be after the start time.');
+}
+
+/** (Prompt 68) How many years ahead a session may be planned: lib/admin/plan-limits.js's PLAN_AHEAD_YEARS (scripts/test-plan-limits.js holds them equal). */
+const AHEAD_YEARS = 2;
+const pad = (value) => String(value).padStart(2, '0');
+/** The calendar day where the browser is, never the UTC one. @param {Date} date */
+const dayOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+/**
+ * (Prompt 68) The backstop of the form's date limits (lib/admin/plan-limits.js, in its words): a session that has not ended is planned from today
+ * (the local day) to two years ahead, so that a stale tab or a direct call cannot write one in the past. An ended session's date is a correction.
+ */
+function checkDay(date, status) {
+  if (status === 'completed' || !date) return;
+  const now = timeNow();
+  if (date < dayOf(now)) throw failure('date-in-past', 'Choose today or a later date.');
+  if (date > dayOf(new Date(now.getFullYear() + AHEAD_YEARS, now.getMonth(), now.getDate(), 12))) throw failure('date-in-past', `Choose a date within ${AHEAD_YEARS} years.`);
 }
 
 /** The tries of one id: itself, then -2 to -9 (ten sessions of one client at one time of one day is past any plan). */
@@ -30,6 +48,7 @@ const TRIES = 9;
  */
 export async function planSession(fields, pace = {}) {
   checkEnd(fields.startTime, fields.endTime);
+  checkDay(fields.date, 'not-started');
   const record = {
     ...fields, title: fields.title ?? '', sectionIds: [], activeSectionId: null, status: 'not-started', endedAt: null,
     participationMode: 'staff', activityFlow: 'sequential', confidenceCheck: false,
@@ -40,6 +59,12 @@ export async function planSession(fields, pace = {}) {
       session = await createItem('sessions', { ...record, id: attempt === 1 ? fields.id : `${fields.id}-${attempt}` });
     } catch (error) {
       if (/** @type {{ status?: number }} */ (error)?.status !== 409) throw error;
+      // (Prompt 68: the id is taken. A session moved since keeps its old id, so the next suffix is right for it; but one of this client at this
+      // date and time means two people added it at once: say so, rather than make a twin. The form refuses a clash it knows of: SAME_TIME.)
+      const taken = await getItem('sessions', attempt === 1 ? fields.id : `${fields.id}-${attempt}`).catch(() => null);
+      if (taken && taken.clientId === fields.clientId && taken.date === fields.date && (taken.startTime ?? '') === (fields.startTime ?? '')) {
+        throw failure('session-time-taken', 'Another session was just added at that time. Choose another start time.');
+      }
       continue;
     }
     return fillNewSession(session, pace);
@@ -62,6 +87,7 @@ export async function updateSessionPlan(sessionId, { date, startTime, endTime, t
     .filter(([key, value]) => value !== undefined && value !== (session[key] ?? '')));
   if (!Object.keys(changes).length) return session;
   if ('endTime' in changes || 'startTime' in changes) checkEnd(changes.startTime ?? session.startTime, changes.endTime ?? session.endTime);
+  if ('date' in changes || 'startTime' in changes) checkDay(changes.date ?? session.date, session.status);
   currentAccessGuard()?.record?.({ key: 'sessions', op: 'update', row: session, changes, users: [], assignments: [] });
   if (('date' in changes || 'startTime' in changes) && session.status !== 'completed'
     && (session.status === 'in-progress' || (await getAppSettings())?.activeSessionId === sessionId)) {

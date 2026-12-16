@@ -1,6 +1,7 @@
 // What the client's page decides about its sessions (Prompt 21, Phase 3; wireframe board 5): the fiscal period of a date (lib/results/fiscal-period.js's, passed on),
 // a planned session's id, the New session form's rules and what it plans, the day's sessions in order ("1 of 2 today"), the words Upcoming, Live,
-// In progress and Ended for the existing Status values, and the one-live-session limit in plain words. Plain JS with JSDoc and no DOM (scripts/test-sessions-plan.js);
+// In progress and Ended for the existing Status values (Prompt 68: Not held), the planning limits (lib/admin/plan-limits.js) and what Go live on
+// another day asks, and the one-live-session limit in plain words. Plain JS with JSDoc and no DOM (scripts/test-sessions-plan.js);
 // the Clients workspace and Today import it. Reads nothing and writes nothing: the data layer's planSession() and startSession() do.
 //
 // A session's id is opaque everywhere: it is built here, once, and nothing reads a date or a time out of it.
@@ -10,7 +11,8 @@ import { dayWords, sessionLabel, sessionTitle } from '../access/people.js';
 import { TEAM_ROLES } from '../access/team.js';
 import { timeRange } from './today-day.js';
 import { sessionStatus, statusWords } from './today-sessions.js';
-import { DEFAULT_FISCAL_START, periodLabel, periodOf, safeDay, text } from '../results/fiscal-period.js';
+import { DEFAULT_FISCAL_START, localDay, periodLabel, periodOf, safeDay, text } from '../results/fiscal-period.js';
+import { limitProblems } from './plan-limits.js';
 
 // The fiscal period moved to lib/results/fiscal-period.js (Prompt 51, Phase B), the lowest layer that needs it; it is passed on from here.
 export { DEFAULT_FISCAL_START, periodOf, periodLabel } from '../results/fiscal-period.js';
@@ -52,12 +54,12 @@ export function sequenceWords(session, sessions) {
 
 /**
  * Upcoming, Live, In progress or Ended (Prompt 47: the words of Today's pills, lib/admin/today-sessions.js), labels only for the existing Status
- * values. Live is the session PMSAppSettings names (one at a time).
- * @param {{ id: string, status?: string }} session @param {{ activeSessionId?: string | null } | null} settings
+ * values. Live is the session PMSAppSettings names (one at a time). (Prompt 68) Not held: planned on a day before `today` and never run.
+ * @param {{ id: string, status?: string, date?: string }} session @param {{ activeSessionId?: string | null } | null} settings @param {string} [today] the local day
  * @returns {string}
  */
-export const stageOf = (session, settings) => {
-  const kind = sessionStatus(session, settings?.activeSessionId);
+export const stageOf = (session, settings, today = localDay()) => {
+  const kind = sessionStatus(session, settings?.activeSessionId, today);
   return kind === 'live' ? 'Live' : statusWords(kind);
 };
 
@@ -75,15 +77,20 @@ export function oneLiveWords(status, target) {
 
 /**
  * What is wrong with the New session form, by field; {} when it can be planned. A title is needed when the client has another session that day.
- * (Prompt 52, Phase 4) The end time is optional, and after the start when it is given.
- * @param {{ date: string, startTime: string, endTime?: string, title: string }} form @param {{ sessions: any[], clientId: string }} context
+ * (Prompt 52, Phase 4) The end time is optional, and after the start when it is given. (Prompt 68) `now` is the clock, read again at save: the
+ * date from today to two years ahead, on today a start from the current quarter hour (lib/admin/plan-limits.js), unless `limits` is false (an
+ * ended session's correction); and no second session of the client at the same date and time (SAME_TIME, as Edit always said).
+ * @param {{ date: string, startTime: string, endTime?: string, title: string }} form
+ * @param {{ sessions: any[], clientId: string, now?: Date, limits?: boolean }} context
  * @returns {{ date?: string, startTime?: string, endTime?: string, title?: string }}
  */
-export function planProblems(form, { sessions, clientId }) {
+export function planProblems(form, { sessions, clientId, now = new Date(), limits = true }) {
   /** @type {{ date?: string, startTime?: string, endTime?: string, title?: string }} */
   const problems = {};
   if (!safeDay(form.date)) problems.date = 'Choose the date.';
   if (!TIME_PATTERN.test(form.startTime ?? '')) problems.startTime = 'Choose the start time.';
+  if (limits && !problems.date) Object.assign(problems, { ...limitProblems(form, now), ...problems });
+  if (!problems.date && !problems.startTime && daySessionsOf(sessions, clientId, form.date).some((each) => each.startTime === form.startTime)) problems.startTime = SAME_TIME;
   if (endProblem(form)) problems.endTime = END_BEFORE_START;
   if (!problems.date && !text(form.title) && daySessionsOf(sessions, clientId, form.date).length > 0) {
     problems.title = 'Give this session a title: the client has another session that day.';
@@ -107,8 +114,10 @@ export function planSessionFor(api, client, form, { sessions, fiscalStartMonth =
 
 // (Prompt 49: editing a session. Its id never changes: every list of the session's data points at it.)
 
-/** Why another date and time is refused when the client already has a session then. */
+/** Why another date and time is refused when the client already has a session then (Prompt 68: on Add as well as on Edit). */
 export const SAME_TIME = 'The client already has a session at that date and time.';
+/** (Prompt 68) The data layer's words when two people add a session of one client at the same date and time at once (lib/data/planning.js). */
+export const TIME_TAKEN = 'Another session was just added at that time. Choose another start time.';
 
 /** The fields a stage lets a person change: a session that is running keeps its date and time. @param {string} stage stageOf() */
 export const editableFields = (stage) => (stage === 'Live' || stage === 'In progress' ? ['title'] : ['date', 'startTime', 'title']);
@@ -122,18 +131,18 @@ export const needsConfirm = (stage, session, form) => stage === 'Ended' && moved
 /**
  * What is wrong with the Edit session form: New session's rules with the session itself left out, and no other session of the client at a new date
  * and time. A date and time left as they are raise nothing (a session made before there were start times has none). (Prompt 52, Phase 4) An end
- * time is checked against the start when either changes.
- * @param {{ date: string, startTime: string, endTime?: string, title: string }} form @param {{ sessions: any[], session: any, clientId: string }} context
+ * time is checked against the start when either changes. (Prompt 68) A new date or time keeps to the limits (plan-limits.js), but an Ended
+ * session's: it is in the past by nature, and its correction is confirmed instead (needsConfirm). `stage` is stageOf()'s.
+ * @param {{ date: string, startTime: string, endTime?: string, title: string }} form
+ * @param {{ sessions: any[], session: any, clientId: string, now?: Date, stage?: string, limits?: boolean }} context
  * @returns {{ date?: string, startTime?: string, endTime?: string, title?: string }}
  */
-export function editProblems(form, { sessions, session, clientId }) {
+export function editProblems(form, { sessions, session, clientId, now = new Date(), stage = '', limits = stage !== 'Ended' }) {
   const others = sessions.filter((each) => each.id !== session.id);
-  const problems = planProblems(form, { sessions: others, clientId });
+  const problems = planProblems(form, { sessions: others, clientId, now, limits });
   if (!moved(session, form)) {
     delete problems.date;
     delete problems.startTime;
-  } else if (!problems.date && !problems.startTime && daySessionsOf(others, clientId, form.date).some((each) => each.startTime === form.startTime)) {
-    problems.startTime = SAME_TIME;
   }
   if (problems.endTime && form.startTime === (session.startTime ?? '') && (form.endTime ?? '') === (session.endTime ?? '')) delete problems.endTime;
   return problems;
@@ -163,20 +172,43 @@ export function periodChange(oldDate, newDate, fiscalStartMonth = DEFAULT_FISCAL
 }
 
 /**
+ * (Prompt 68) What Today asks before going live with a session planned for another day; null when it is today's (or has no date). Results, the
+ * period and the day's counts go by the planned date, so the choice is said: move the date to today (as Edit session would: its period, the order
+ * of both days, the clash and title rules, but no earliest time, since it starts now) or keep it. Moving needs who plans sessions
+ * (clients.manage, `mayPlan`); when it cannot be done the dialog says why and offers only to keep the date. { title, lead, points, confirm, keep, move }.
+ * @param {{ session: any, sessions: any[], today: string, fiscalStartMonth?: unknown, mayPlan: boolean }} input
+ */
+export function otherDayDialog({ session, sessions, today, fiscalStartMonth = DEFAULT_FISCAL_START, mayPlan }) {
+  if (!session?.date || session.date === today) return null;
+  const keep = 'Go live, keep the planned date';
+  const form = { date: today, startTime: session.startTime ?? '', endTime: session.endTime ?? '', title: sessionTitle(session) };
+  const problem = Object.values(editProblems(form, { sessions, session, clientId: session.clientId, limits: false }))[0] ?? '';
+  const why = !mayPlan ? 'Only someone who plans sessions can change its date.' : problem ? `Its date cannot be set to today: ${problem}` : '';
+  const period = why ? '' : periodChange(session.date, today, fiscalStartMonth, session.period ?? '');
+  return {
+    title: 'Planned for another day', lead: `This session is planned for ${dayWords(session.date)}. Go live now?`,
+    points: [why || period, `Kept, its results count on ${dayWords(session.date)}.`].filter(Boolean),
+    confirm: why ? keep : 'Go live and set its date to today', keep, move: !why,
+  };
+}
+
+/**
  * The rows of a client's Sessions list (Prompt 47): the live one, then the upcoming ones soonest first, then the rest the latest day first; a day's
  * sessions by start time. Each: { session, when, day, time, sequence, title, period, stage } (Prompt 52, Phase 4: the day and the time range apart,
  * "29 Oct 2026" and "9:30–10:00 AM", for the two lines of the design's Date & time).
- * @param {any[]} sessions @param {{ clientId: string, settings: any, fiscalStartMonth?: unknown }} context
+ * (Prompt 68) A session planned on an earlier day that nobody ran is Not held, and sorts with the ended ones, never above Upcoming.
+ * @param {any[]} sessions @param {{ clientId: string, settings: any, fiscalStartMonth?: unknown, today?: string }} context
  */
-export function sessionRows(sessions, { clientId, settings, fiscalStartMonth = DEFAULT_FISCAL_START }) {
+export function sessionRows(sessions, { clientId, settings, fiscalStartMonth = DEFAULT_FISCAL_START, today = localDay() }) {
   const own = sessions.filter((session) => session.clientId === clientId);
-  const rank = (session) => ['Live', 'Upcoming'].indexOf(stageOf(session, settings)) + 1 || 3;
+  const stage = (session) => stageOf(session, settings, today);
+  const rank = (session) => ['Live', 'Upcoming'].indexOf(stage(session)) + 1 || 3;
   const when = (session) => `${session.date ?? ''}T${session.startTime ?? ''}`;
   return [...own].sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? when(a).localeCompare(when(b)) : String(b.date ?? '').localeCompare(String(a.date ?? ''))
     || String(a.startTime ?? '').localeCompare(String(b.startTime ?? ''))) || String(a.id).localeCompare(String(b.id)))
     .map((session) => ({
       session, when: sessionLabel({ date: session.date, startTime: session.startTime, id: session.id }), day: dayWords(session.date), time: timeRange(session), sequence: sequenceWords(session, own),
-      title: sessionTitle(session), period: periodLabel(session, fiscalStartMonth), stage: stageOf(session, settings),
+      title: sessionTitle(session), period: periodLabel(session, fiscalStartMonth), stage: stage(session),
     }));
 }
 

@@ -98,11 +98,12 @@ export function daySchedule({ sessions, nameOf, day, today, liveId, clientId, ma
     .filter((session) => session.date === day && shown(session))
     .sort(byTime)
     .map((session) => {
-      const status = sessionStatus(session, liveId);
-      const stage = status === 'live' ? 'live' : status === 'ended' || day < today ? 'ended' : 'upcoming';
+      const status = sessionStatus(session, liveId, today);
+      const stage = status === 'live' || status === 'not-held' ? status : status === 'ended' || day < today ? 'ended' : 'upcoming';
       return { session, clientName: nameOf(session.clientId), stage };
     });
-  const of = (stage) => items.filter((item) => item.stage === stage);
+  // (Prompt 68: a Not held session, planned on an earlier day and never run, is in the Ended group with its own pill; it is never upcoming.)
+  const of = (stage) => items.filter((item) => item.stage === stage || (stage === 'ended' && item.stage === 'not-held'));
   const counts = { total: items.length, live: of('live').length, upcoming: of('upcoming').length, ended: of('ended').length };
   const groups = [
     { id: 'live', label: 'Live now', items: of('live') },

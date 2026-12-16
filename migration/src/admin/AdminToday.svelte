@@ -33,10 +33,11 @@
 
   const zone = zoneShort();
   const zoneName = zoneWords();
-  const STAGE: Record<string, string> = { live: 'Live', upcoming: 'Upcoming', ended: 'Ended' };
+  // (Prompt 68: Not held, a session planned on an earlier day that nobody ran, in the Ended group with the ended look and its own word.)
+  const STAGE: Record<string, string> = { live: 'Live', upcoming: 'Upcoming', ended: 'Ended', 'not-held': 'Not held' };
   const PHASE_CHIP: Record<string, { kind: string; word: string }> = {
     live: { kind: 'live', word: 'Live' }, future: { kind: 'upcoming', word: 'Upcoming' }, ended: { kind: 'ended', word: 'Ended' },
-    missed: { kind: 'ended', word: 'Not run' },
+    missed: { kind: 'ended', word: 'Not held' },
   };
   const kind = $derived(dayKind(t.day, t.today));
   const scheduleItems = $derived(t.schedule.groups.flatMap((group) => group.items));
@@ -130,7 +131,7 @@
                 <ul class="slots__list" aria-labelledby="slots-{group.id}">
                   {#each group.items as item (item.session.id)}
                     {@const selected = item.session.id === t.sessionId}
-                    {@const chip = selected && t.chip ? t.chip : { kind: item.stage, word: STAGE[item.stage] }}
+                    {@const chip = selected && t.chip ? t.chip : { kind: item.stage === 'not-held' ? 'ended' : item.stage, word: STAGE[item.stage] }}
                     <li>
                       <button class="slot" class:slot--selected={selected} type="button" aria-current={selected ? 'true' : undefined} data-session={item.session.id} data-stage={item.stage}
                         onclick={() => { if (!selected) void t.select(item.session.clientId, item.session.id); }}>
@@ -258,9 +259,11 @@
     lead={t.confirmation.dialog.lead}
     points={t.confirmation.dialog.points}
     confirmLabel={t.confirmation.dialog.confirm}
+    otherLabel={t.confirmation.otherDay && t.confirmation.dialog.move ? t.confirmation.dialog.keep : ''}
+    onOther={() => void t.goLiveOnDay(false)}
     busy={t.goingLive}
     onCancel={() => { t.confirmation = null; }}
-    onConfirm={() => { if (t.confirmation) void t.execute(t.confirmation.wanted); }}
+    onConfirm={() => { if (t.confirmation?.otherDay) void t.goLiveOnDay(Boolean(t.confirmation.dialog.move)); else if (t.confirmation) void t.execute(t.confirmation.wanted); }}
   />
 {/if}
 

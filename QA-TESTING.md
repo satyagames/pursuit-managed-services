@@ -2549,3 +2549,28 @@ first) and the oracle (`npm run oracle -- --seeds 500`); the decision is
 577. **A new fiscal start month.** *(Still to see; on a test copy only.)* On Reporting settings change the start month from June to July and read
      the confirmation. **Expect** it to say the trend by quarter, each client's change and the comparisons follow July at once, and that only the
      Fiscal year list and a Leadership period's reads keep June's quarters until they are moved. Put it back to June afterwards.
+
+### Prompt 68: planning a session
+
+None of these has been seen on the real site. The automated record is `scripts/test-plan-limits.js` (each gap's test shown failing first); the
+decision is [docs/DECISIONS.md](docs/DECISIONS.md#planning-a-session-prompt-68).
+
+578. **Earlier days are greyed.** *(Still to see.)* Clients > a client > Add session, open Visit date. **Expect** every day before today greyed; a
+     click or the arrow keys cannot reach one; today is selectable and the calendar's Today selects it; the previous-month arrow is off when that
+     month is wholly before today; a screen reader says the earlier days are unavailable. Picture for the owner: the greyed calendar.
+579. **The trimmed time list, and the refusal at save.** *(Still to see.)* Choose today. **Expect** Start time to list times from the current quarter
+     hour only (at 4:20 PM, from 4:15 PM). Choose the first one, leave the drawer open past the next quarter hour, then Add session. **Expect** "Choose
+     a start time from ... on, or another date." beside Start time. Picture: the trimmed list.
+580. **The same date and time twice.** *(Still to see.)* Add a second session of the client at the date and time of an existing one. **Expect**
+     "The client already has a session at that date and time." beside Start time, and nothing written.
+581. **Not held.** *(Still to see.)* With a session planned on an earlier day that was never run, open the client's page and Today on that day.
+     **Expect** the pill "Not held" (in the Ended group on Today), below the upcoming ones, not counted as upcoming; Edit moves it to a later day.
+     Picture: the Not held pill.
+582. **Go live on another day.** *(Still to see; on a test copy.)* On Today pick a session planned for a later day and press Go live. **Expect** "This
+     session is planned for ... Go live now?" with "Go live and set its date to today" and "Go live, keep the planned date"; Cancel changes nothing.
+     With a session planned in the next quarter, choose the first: **Expect** the period sentence in the dialog, and the session's date and Period on
+     the client's page to be today's. Picture: the dialog.
+583. **Give access, yesterday.** *(Still to see.)* People > a person > Give access, End date. **Expect** yesterday greyed, and no way to give a
+     role that ends in the past.
+584. **Another zone.** *(Still to see.)* From a browser in another time zone (for example IST while the client team is on Central Time), open Add
+     session. **Expect** "Dates and times are in your time zone (IST)." under the date, and the limits by the browser's own day.

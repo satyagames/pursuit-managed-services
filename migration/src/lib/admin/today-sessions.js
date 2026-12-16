@@ -1,7 +1,7 @@
 // Prompt 47 (design pages 1 and 2): what Today offers in its Client and Session fields. Today chooses among sessions that exist (they are planned
 // in Clients, Session and team, Add session); it never makes one. The client list in three groups, Live now, Upcoming (soonest first), Other
 // clients (by name), each with a chip ("Live", "Next: 12 Dec"); the client's sessions, Live first then upcoming by date and time, as "Session name
-// | Date & Time" with a status (Upcoming, Live | N participants, In progress, Ended); the default selection; the choice kept per signed-in
+// | Date & Time" with a status (Upcoming, Live | N participants, In progress, Ended; Prompt 68: Not held, given the day); the default selection; the choice kept per signed-in
 // person; the addresses (#today?session=<id>, and the old ?client= and ?date=); the listbox's keys. `mayRun(target)` is the page's
 // can(access, 'events.run', target) (lib/access/can.js), so a list holds only what the person may run. Plain JS, no DOM
 // (scripts/test-today-sessions.js). Reads nothing and writes nothing.
@@ -13,7 +13,7 @@ import { recall, remember } from './admin-defaults.js';
 /** The empty state: the Session field's placeholder, the open list's one row, and why Go live is off. */
 export const NO_SESSIONS = Object.freeze({ placeholder: 'No upcoming sessions', add: 'Add a session in Clients', why: 'Pick a session to go live.' });
 
-const WORDS = { upcoming: 'Upcoming', 'in-progress': 'In progress', ended: 'Ended' };
+const WORDS = { upcoming: 'Upcoming', 'in-progress': 'In progress', ended: 'Ended', 'not-held': 'Not held' };
 
 /** "11:00 AM" from "11:00"; '' for no time. @param {unknown} value HH:mm */
 export function timeWords(value) {
@@ -34,13 +34,15 @@ export const sessionOptionLabel = (session, clientName) => [sessionName(session,
 
 /**
  * 'live' (the session AppSettings names, whatever its stored status), 'upcoming', 'in-progress' or 'ended' (an ended session is never live); ''
- * for none. @param {any} session @param {string | null | undefined} liveId
+ * for none. (Prompt 68) With `today` (the local day), 'not-held' for a session planned on an earlier day that nobody ran: not ended, not live, not
+ * in progress. A word on the screen only: nothing is written. @param {any} session @param {string | null | undefined} liveId @param {string} [today]
  */
-export function sessionStatus(session, liveId) {
+export function sessionStatus(session, liveId, today = '') {
   if (!session) return '';
   if (session.status === 'completed') return 'ended';
   if (liveId && session.id === liveId) return 'live';
-  return session.status === 'in-progress' ? 'in-progress' : 'upcoming';
+  if (session.status === 'in-progress') return 'in-progress';
+  return today && session.date && session.date < today ? 'not-held' : 'upcoming';
 }
 
 /** The pill's words. @param {string} kind sessionStatus() @param {number} [participants] */
