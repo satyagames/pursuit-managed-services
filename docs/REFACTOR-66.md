@@ -87,7 +87,7 @@ The pinned tests changed are listed in the commit; each says what it was. The br
 | Page | Before (Prompt 65) | After | Change |
 |---|---|---|---|
 | Participant | 197,408 B | 197,397 B | −11 B |
-| Admin | 890,338 B | 892,147 B | +1,809 B; 1,096 B past the 891,051 B budget, **proposed at 892,860 B** for the owner to confirm (`PHASE_66`) |
+| Admin | 890,338 B | 892,147 B | +1,809 B; 1,096 B past the 891,051 B budget, raised to **892,860 B**, which the owner confirmed on 16 Dec 2026 (`PHASE_66`) |
 | Setup | 955,758 B | 955,788 B | +30 B (no budget) |
 
 ## Requests
@@ -135,5 +135,5 @@ both. The WebKit list (103) is the known Windows WebKit faults (effects-audio, c
 
 ## Open items
 
-- The owner: confirm the admin budget (892,860 B).
+- The admin budget (892,860 B): confirmed by the owner on 16 Dec 2026.
 - QA items 567 to 572 on the real site.

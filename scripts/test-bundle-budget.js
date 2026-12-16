@@ -635,7 +635,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
   // (And 886,621 B since Prompt 61: its test below says why.)
   // (And 891,051 B since Prompt 63, proposed for the owner to confirm: its test below says why. Prompt 63 also grew the participant page by the
   // drag code alone, PHASE_63.participantAllowance, so the checks below that hold the live page to an earlier size take that allowance off first.)
-  // (And 892,860 B since Prompt 66, proposed for the owner to confirm: its test below says why.)
+  // (And 892,860 B since Prompt 66, which the owner confirmed on 16 Dec 2026: its test below says why.)
   it('Prompt 56 (the Figma Dec 11 update) left the participant page no larger than it found it, with its Tailwind rules, and kept the admin page under the 860,000 B the owner allowed', () => {
     console.log(`  Prompt 56: the participant page ${bytes(PHASE_56.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip; the admin page ${bytes(PHASE_56.adminBefore)} -> ${bytes(built.admin.htmlGzip)} (the budget is ${bytes(BUDGET.admin)})`);
     assert.ok(built.participant.htmlGzip - PHASE_63.participantAllowance <= PHASE_56.participantBefore, `the participant page grew by ${built.participant.htmlGzip - PHASE_63.participantAllowance - PHASE_56.participantBefore} B past Prompt 63's drag code: nothing of Prompt 56 belongs on it`);
@@ -746,7 +746,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.deepEqual(utilityClasses(built.participant.html), [...PHASE_66.participantUtilities], "the participant page's Tailwind rules are the ones it had");
     assert.equal(PHASE_66.adminAllowance, PHASE_66.adminAfter - PHASE_66.adminBefore, 'the admin allowance is the measured growth');
     assert.ok(built.admin.htmlGzip <= PHASE_66.adminAfter, `the admin page grew past what Prompt 66 measured, by ${built.admin.htmlGzip - PHASE_66.adminAfter} B`);
-    assert.equal(BUDGET.admin, PHASE_66.adminBudgetBefore + PHASE_66.adminAllowance, 'raised by what Prompt 66 measured, and no more (proposed, for the owner to confirm)');
+    assert.equal(BUDGET.admin, PHASE_66.adminBudgetBefore + PHASE_66.adminAllowance, 'raised by what Prompt 66 measured, and no more (the owner confirmed it on 16 Dec 2026)');
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
     const ids = (page) => built[page].modules.map((module) => module.id.replaceAll('\\', '/'));
     assert.deepEqual(ids('participant').filter((id) => /lib\/admin\/(guests-view|today-day|today-view)/.test(id)), [], "the picker's and the settings' rules are the admin page's");
