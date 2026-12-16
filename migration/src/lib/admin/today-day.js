@@ -1,7 +1,7 @@
 // Prompt 52, Phase 2 (the v2 design, pages 3 to 10): Today a day at a time. The navigator's days and words, a session's time ("9:30–10:00 AM"
 // once schema 10 gives it an end), the day's schedule in its groups (Live now, Upcoming, Ended) with the strip's counts and Previous sessions,
 // the day the page opens on, the selected session's phase, the one readiness chip (the selected row's only: the owner, 9 Dec 2026) and the
-// Session settings' lock (locked while live, the owner reversing D1; read only on another day, as drawn). Prompt 47's rules stay
+// Session settings' rule (Prompt 66: changed while upcoming or live, read only once ended or without events.run). Prompt 47's rules stay
 // (lib/admin/today-sessions.js): Today chooses among sessions that exist, and `mayRun` is the page's can(access, 'events.run', target).
 // Plain JS, no DOM (scripts/test-today-day.js). Reads nothing and writes nothing.
 import { sessionStatus, timeWords } from './today-sessions.js';
@@ -213,17 +213,25 @@ export function readinessChip({ inputsBusy, blockers, warnings }) {
   return { kind: 'ready', word: 'Ready' };
 }
 
+// (Prompt 66, the owner, 16 Dec 2026: no lock while live. The live line's times are the participant page's checks, lib/common/poll-schedule.js:
+// every 20 s while waiting and every 60 s on a question, each up to 20% longer at random. Animations reach an open page when it next loads.)
+const SAVES = 'Changes save automatically.';
+const USED = 'Settings used for this session.';
 const SETTINGS_LINES = {
-  prepare: 'Changes save automatically. Settings lock when this session goes live.',
-  live: 'Settings are locked while this session is live.',
-  future: 'Review the settings for this upcoming session.',
-  ended: 'Settings used for this session.',
-  missed: 'Settings used for this session.',
+  prepare: [SAVES, 'Review the settings for this upcoming session.'],
+  future: [SAVES, 'Review the settings for this upcoming session.'],
+  live: ['Changes save automatically and reach guests within about 25 seconds, or about 75 seconds for someone on a question. Animations change when a page next loads.', 'Review the settings for this live session.'],
+  ended: [USED, USED],
+  missed: [USED, USED],
 };
 
-/** Whether Session settings can be changed, and the card's line. @param {string} phase selectedPhase() @param {boolean} mayChange */
+/**
+ * Whether Session settings can be changed, and the card's line: while the session is upcoming or live, by a person who may run it (events.run);
+ * never once it has ended. @param {string} phase selectedPhase() @param {boolean} mayChange
+ */
 export function settingsState(phase, mayChange) {
-  return { editable: phase === 'prepare' && mayChange, line: SETTINGS_LINES[phase] ?? '' };
+  const editable = mayChange && phase in SETTINGS_LINES && phase !== 'ended' && phase !== 'missed';
+  return { editable, line: SETTINGS_LINES[phase]?.[mayChange ? 0 : 1] ?? '' };
 }
 
 const ISSUES = (count) => (count === 1 ? 'the blocking issue' : count === 2 ? 'both blocking issues' : `the ${count} blocking issues`);

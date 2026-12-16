@@ -461,7 +461,8 @@ in `migration/src/`, not by editing them, so that what the tests measure stays w
   - **Dialogs** are real `<dialog>`s opened with `showModal()`; each gives focus back to what opened it, because Svelte removes
     the element and the browser cannot.
 - **Guests and QR** (`admin/AdminGuests.svelte`, `PrintSheet.svelte`; data in `adminData.ts` `loadGuestState` and
-  `refreshGuestState`) works on the LIVE session only (`provisionQrToken` and `provisionGuestCodes` refuse any other). Load is 4
+  `refreshGuestState`) works on the session picked in its Session field, upcoming, live or the latest ended (Prompt 66; it was the live session
+  only). Load is 4
   requests on SharePoint; a refresh every 15 s is 1, and 2 or more once a guest has joined (the answers are read to tell Joined
   from Completed). Status is real data: **No code** (no code that has not expired), **Not scanned**, **Joined** (a track exists, or
   the code was used), **Completed** (a settled answer to every question of every live activity: `completedTrackIds`), **Disabled**.
@@ -1590,8 +1591,8 @@ one owner registry, `lib/access/owners.js`, both reading the role matrix; the da
    who see it.
 7. **Buttons show for the actions a role has.** Results offers Live display (`results.live`), Delete session (`results.delete`), the exports
    (`results.export`) and Remove or Restart a visit (`events.run`) only to those who have them, for that session.
-8. **A live session that is not theirs.** Today says "A session you have not been given is live" (the status 'elsewhere'), and Guests and QR says the same
-   in its own words; nothing of that session is read.
+8. **A live session that is not theirs.** Today says "A session you have not been given is live" (the status 'elsewhere'); Guests and QR offers only the
+   sessions of the clients and sessions the person holds (Prompt 66) and says so in its own words; nothing of that session is read.
 9. **A guest's group (schema version 7).** `PMSGuestList.GuestGroup` is optional text, not indexed until a screen filters on it (Phase 5). A paste may
    end a line with a bar or a tab and the group (`parseGuestList`); the form has a group, and `addGuests` takes `{ name, group }` as well as a name; a guest
    with no group is written exactly as before. Guests and QR narrows its list by group. `PMSClients.Industry` and `Region` are left to Phase 5 (the first
@@ -2281,7 +2282,8 @@ Setup.
   `styles/admin/` that writes colours.
 - **Today is a day at a time, and moving a day reads nothing** (`lib/admin/today-day.js`): the schedule filters the sessions Today read as it
   opened; readiness is read only for today's session before it goes live, and only its row shows Blocked, Warning or Ready. Session settings
-  are the selected session's and lock while it is live (D1 reversed by the owner): the writes refuse a locked session, not only the markup.
+  are the selected session's; Prompt 66 lets them change while it is upcoming or live, and an ended one's are read only: the writes refuse
+  an ended session, not only the markup.
 - **A session's end time is optional and after its start** (Phase 4, `lib/admin/session-plan.js` `END_BEFORE_START`): the Add and Edit session
   drawer says so in the data layer's own words, and the data layer refuses it again. It is fixed with the start once the session runs (Prompt 49's
   rule: a running session's date and time are fixed). An empty end on Edit clears it.
@@ -2299,7 +2301,7 @@ Setup.
   and no others. Nothing is written while the dialog is open.
 - **Save to client template only after its dialog, and only through `saveSessionAsTemplate`**: the new template is written first, the old one
   removed after; an old row a session still lists becomes that session's.
-- **Guests & QR still works on the live session only** (Phase 7, `lib/admin/guests-view.js`): Add and Edit guest are a drawer that writes the
+- **Guests & QR works on the session picked** (Phase 7, `lib/admin/guests-view.js`; the live session only until Prompt 66): Add and Edit guest are a drawer that writes the
   name, the group and the guest's Industry (one of `INDUSTRIES`, or a word already stored) and Region through `createVisitor` and
   `updateVisitor`; Add writes only the fields given, Edit only the fields that changed (`guestFields`, `guestChanges`), and a name already on
   the list is refused whatever its case (`guestProblems`).
@@ -2516,6 +2518,33 @@ The decisions are in [DECISIONS.md](DECISIONS.md#access-management-on-setup-prom
 - **Every save and Reset to defaults writes one audit line** (`access-grid`), and a save is refused when the stored `rev` moved.
 - **No request more**: the admin page's sign-in `$batch` carries the settings item; Setup reads only on Read the grid. The participant page's
   build leaves the column out (`__PMS_PARTICIPANT__` in `migration/vite.config.ts`), so its requests and bytes do not change.
+
+## Rules from Prompt 66 (Go live, guests before live, settings while live; keep them holding)
+
+The decisions are in [DECISIONS.md](DECISIONS.md#go-live-guests-before-live-settings-while-live-prompt-66).
+
+- **A write names only what it changes.** `spMutate` (`lib/data/core.js`) reads the item for its ETag and MERGEs the changes alone; it never echoes
+  a column it read. A new update path does the same (`updateItemIfUnchanged`, `updateClientWith` and `spWrite` already did).
+- **A guarded column is asked only when it changes.** The write guard lets `PMSAppSettings.AccessOverrides` through when its value is the one the
+  page last read (`storedOverrides()` in `lib/access/can.js`), or empty with nothing stored; any other value is refused for every role, the Super
+  admin and the site owner too ("Only the site owner can change the access grid, on Setup."). The other guarded columns are checked as before.
+- **A Super admin can do every action but `access.configure`**, whatever the stored grid says, and the site owner with no row of their own is a
+  Super admin. No role is given `access.configure`.
+- **Guests and personal QR codes belong to a session of the client that is upcoming or live** (`guestSession` in `lib/data/records.js`):
+  `createVisitor`, `addGuests`, `provisionGuestCodes` and `provisionQrToken` refuse an ended session (`session-ended`), a missing one
+  (`session-missing`) and an archived client's (`client-archived`), and the write guard still holds each to the person's clients and sessions.
+- **Going live destroys nothing made beforehand**: the replaced live session's unscanned codes still expire; an upcoming session's codes are
+  never touched by another session going live or ending.
+- **A code scanned before its session is live** is refused before anything is written ("This session has not started yet. Please try again
+  when your host says it is time."): the code stays unused and no visit or iPad row is written; it works once the session goes live.
+- **Guests & QR picks a session** (`guestSessionChoices`, `pickGuestSession`): live first, then upcoming soonest first, then the latest ended;
+  the default is the live one, else the next upcoming, else the latest ended; the address keeps it (`#clients/<id>/guests?session=<id>`), and a
+  pick is remembered per client. Today's "Open Guests & QR" lands on the session it was about. With no session: "<Client> has no upcoming
+  session. Add one under Sessions & team." and a button to the client's page.
+- **The four Session settings change while the session is upcoming and while it is live** (`settingsState` in `lib/admin/today-day.js`),
+  for a person with `events.run`; an ended or missed session's are read only. Each write names only its own column. A switch to Staff
+  sign-in, and a switch to personal codes while live, asks first (`STAFF_SWITCH_CONFIRM`, `QR_SWITCH_CONFIRM`); neither deletes a guest, a
+  code, a visit or an answer: Staff sign-in expires the codes nobody scanned, and switching back does not bring them back.
 
 ## Architecture (Prompt 44; keep it holding)
 

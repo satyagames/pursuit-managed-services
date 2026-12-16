@@ -6,7 +6,7 @@
 import { LISTS } from '../schema/pms-schema.js';
 import { FIELD_WRITES, LIST_WRITES, LOOK_FIELDS } from './access-matrix.js';
 import { AccessDenied } from './access-denied.js';
-import { can } from './can.js';
+import { can, storedOverrides } from './can.js';
 import { fieldProblem, invalidValue } from './field-values.js';
 import { disableProblem, revokeProblem } from './grants.js';
 import { UNKNOWN_OWNER, mayRead, newOwners } from './owners.js';
@@ -75,6 +75,8 @@ function targetOf({ key, id }, body, owners) {
 }
 /** Lists whose items belong to a session: a write that names one is held to the session's client. */
 const BY_SESSION_WRITES = new Set(['tracks', 'uservisitlogs', 'qrtokens', 'visitorroster']);
+/** A stored value as text: empty (null, undefined, '') is '', an object its JSON. */
+const textOf = (value) => (value === null || value === undefined || value === '' ? '' : typeof value === 'string' ? value : JSON.stringify(value));
 
 /**
  * Prompt 22: the guarded columns a write names (access-matrix.js FIELD_WRITES), by field (local) or column (SharePoint): each value must be one its rule
@@ -87,6 +89,9 @@ function checkFields(access, { key, op }, body, target, now) {
     const column = LISTS[key]?.fields[field]?.column;
     const named = Object.hasOwn(body, field) ? field : column && Object.hasOwn(body, column) ? column : null;
     if (named === null) continue;
+    // (Prompt 66: the grid named as the page last read it, or empty with nothing stored, changes nothing. Only the grid's stored value is known
+    // here, read to apply it; the other guarded columns stay checked whatever they hold, an empty one being a real clear.)
+    if (field === 'accessOverrides' && textOf(body[named]) === textOf(storedOverrides())) continue;
     const words = fieldProblem(key, field, body[named]);
     if (words) throw invalidValue(words);
     if (!can(access, action, target, { now })) throw new AccessDenied(action);
@@ -167,7 +172,7 @@ export function writeGuard(access, titles, { now = () => new Date() } = {}) {
     if (!row) return;
     const options = { now: now() };
     // (Prompt 49: a session's plan is changed by those who plan it. Asked here, by updateSessionPlan: the list's rule lets a Producer write a
-    // session to run it, and such a write sends every column of the item, so it cannot be told apart by its columns.)
+    // session to run it (its status and settings), so who plans is asked here, where the row is known.)
     if (key === 'sessions' && !can(access, 'clients.manage', { clientId: row.clientId, sessionId: row.id }, options)) throw new AccessDenied('clients.manage');
     let words = null;
     if (key === 'roleassignments') words = revokeProblem(access, row, assignments, options);

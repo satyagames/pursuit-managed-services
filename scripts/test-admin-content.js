@@ -556,11 +556,13 @@ describe('guests in bulk, on SharePoint (mocked)', () => {
     await ds.endSession(session.id).catch(() => {});
   });
 
-  it('refuses a session that is not the live one', async () => {
+  // (Prompt 66, the owner, 16 Dec 2026: guests are added to an upcoming session too, while another is live; an ended session is still refused.
+  // It was 'refuses a session that is not the live one', with session-not-active.)
+  it('adds guests to a session that is not the live one, and refuses an ended one', async () => {
     const { fake, session } = await guestSite(0);
-    await ds.createSession({ id: 'other', clientId: 'c-kroger', date: '2026-09-18', sectionIds: [], status: 'in-progress' });
+    await ds.createSession({ id: 'other', clientId: 'c-kroger', date: '2026-09-18', sectionIds: [], status: 'not-started' });
     const page = await freshPage({ sharePoint: fake.settings });
-    await assert.rejects(page.addGuests('other', ['X']), { code: 'session-not-active' });
+    assert.deepEqual((await page.addGuests('other', ['X'])).added.map((visitor) => visitor.displayName), ['X']);
     await ds.endSession(session.id);
     await assert.rejects(page.addGuests(session.id, ['X']), { code: 'session-ended' });
   });

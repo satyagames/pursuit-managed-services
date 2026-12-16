@@ -294,16 +294,14 @@ async function spMerge(list, found, changes, etag = found.etag) {
   return { ...found.item, ...changes };
 }
 
-async function spMutate(list, id, initial, change, allowCreate = true) {
+// (Prompt 66: the MERGE names only the fields changed. It merged the whole item read back, so every write named every column the read returned, a
+// guarded one too, empty or not: the write guard refused a Super admin's Go live for AccessOverrides, a Producer's for MinSample.)
+async function spMutate(list, id, changes) {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const found = await spFind(list, id);
-    if (!found && !allowCreate) throw Object.assign(spError(404, `No ${list} item with ${ID} ${id}.`), { code: 'item-missing' });
-    const item = found?.item ?? structuredClone(initial);
-    const value = change(item);
+    if (!found) throw Object.assign(spError(404, `No ${list} item with ${ID} ${id}.`), { code: 'item-missing' });
     try {
-      if (found) await spMerge(list, found, item);
-      else await spCreate(list, id, item);
-      return value;
+      return await spMerge(list, found, changes);
     } catch (error) {
       if (![409, 412].includes(error.status) || attempt === 4) throw error;
       await pause(30 * (attempt + 1));
@@ -333,7 +331,7 @@ async function spSend(method, path, { body, headers = {} }) {
     return { data: await spCreate(list, appId, { ...body, id: appId }) };
   }
   if (method === 'PATCH' && !headers['If-Match']) {
-    return { data: await spMutate(list, id, {}, (item) => Object.assign(item, body), false) };
+    return { data: await spMutate(list, id, body) };
   }
   const found = await spFind(list, id);
   if (!found) throw Object.assign(spError(404, `No ${list} item with ${ID} ${id}.`), { code: 'item-missing' });

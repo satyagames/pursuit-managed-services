@@ -2,7 +2,7 @@
   // Today (Prompt 52, v2 design pages 3 to 10): a day at a time. The head (Session management, the day's title and line, the date navigator and
   // the place's time zone), the stats strip (Total sessions, Live now, Upcoming, Ended), then the Day schedule (Live now, Upcoming, and on another
   // day Ended; its rows select a session; only the selected one shows its readiness, the owner, 9 Dec 2026) with Previous sessions under it, and
-  // beside them the selected session (live, ready to prepare with its checks, scheduled, or ended), its Session settings (locked while live) and
+  // beside them the selected session (live, ready to prepare with its checks, scheduled, or ended), its Session settings (changed while upcoming or live) and
   // Share session. Prompt 47's choosing is kept: the client picker is the "All clients" filter and the session picker the schedule's rows, the same
   // default selection and remembered pick (lib/admin/today-day.js openingPick); the date navigator filters what Today already read, so moving a day
   // costs no request. Its state and actions are lib/admin/today-state.svelte.ts, its rules lib/admin/today-day.js, today-view.js,

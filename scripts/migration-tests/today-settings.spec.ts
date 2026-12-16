@@ -7,13 +7,14 @@ import { expectToday, pickTodaySession, plannedSession } from './today-support.j
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
 import { STAFF_MODE_WARNING, localDate } from '../../migration/src/lib/admin/admin-today.js';
+import { QR_SWITCH_CONFIRM, STAFF_SWITCH_CONFIRM } from '../../migration/src/lib/admin/today-view.js';
 
 // Prompt 52 (v2 design pages 3, 4, 8 and 10; it was Prompt 45's folding card and Prompt 43's chips): Today's Session settings are the selected
 // session's. Its line says what may be done with them; it does not fold (the design draws no chevron). Before today's session goes live, how
 // people are identified and the activity order are segmented controls of real radios, each with the chosen option's line under it; the
 // confidence check is a switch, and Animations a switch on its row. A footer shows only while a write is under way ("Saving…") or failed (its
-// words and Retry). While the session is live the settings are locked (the owner, 9 Dec 2026, reversing D1), and another day's session shows
-// them read only: each choice's word and each switch's On or Off. The staff-mode sentence is Readiness's; the card carries a marker. The BUILT
+// words and Retry). Prompt 66 (the owner, 16 Dec 2026): they can be changed while the session is upcoming, on any day, and while it is
+// live; once it has ended they show read only: each choice's word and each switch's On or Off. The staff-mode sentence is Readiness's; the card carries a marker. The BUILT
 // admin page against the mocked SharePoint REST, signed in as a Super admin.
 
 const pictures = fileURLToPath(new URL('../../test-results/admin/session-settings/', import.meta.url));
@@ -23,7 +24,8 @@ const mail = (name: string) => `${name}@deloitte.com`;
 const me = (name: string, title: string) => ({ Id: 7, Title: title, Email: mail(name), LoginName: `i:0#.f|membership|${mail(name)}`, IsSiteAdmin: false });
 const SUPER = me('vsatyadev', 'Satyadev, Vedala Venkata');
 const WIDTHS = [{ width: 1280, height: 800 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }] as const;
-const PREPARE_LINE = 'Changes save automatically. Settings lock when this session goes live.';
+const PREPARE_LINE = 'Changes save automatically.';
+const LIVE_LINE = 'Changes save automatically and reach guests within about 25 seconds, or about 75 seconds for someone on a question. Animations change when a page next loads.';
 
 /** A site with the sample clients, nothing live, Kroger's session planned today in staff mode, and `who` signed in holding `role`. */
 async function site(who: ReturnType<typeof me>, role: string) {
@@ -173,9 +175,9 @@ test('a write that fails says so in the footer with Retry, and Retry writes it a
   await expect.poll(() => fake.item('sessions', KROGER)?.ActivityFlow).toBe('open');
 });
 
-// (A person who may not run a session (events.run) reads its settings as another day's are read: lib/admin/today-day.js settingsState, pinned in
-// scripts/test-today-view.js. A Producer reads only their own clients' sessions, so no persona reaches a session they may not run on Today.)
-test("another day's session shows its settings read only: each choice's word and each switch's On or Off", async ({ page }) => {
+// (Prompt 66: another day's upcoming session is set ahead, as today's is. A person who may not run a session (events.run) reads its settings, as an
+// ended session's are read: lib/admin/today-day.js settingsState, pinned in scripts/test-today-day.js.)
+test("another day's session can be set ahead: its settings are the controls, and a change is written", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const fake = await site(SUPER, 'Super admin');
   const later = new Date(Date.now() + 7 * 864e5);
@@ -185,12 +187,13 @@ test("another day's session shows its settings read only: each choice's word and
   await page.goto(`${pageUrl('admin.html')}#today?session=dominos-${day}`);
   await expect(page.locator(`.slots button.slot[data-session="dominos-${day}"]`)).toHaveAttribute('aria-current', 'true');
   await expectToday(page, 'Upcoming');
-  await expect(page.getByTestId('settings-line')).toHaveText('Review the settings for this upcoming session.');
-  await expect(locked(page)).toHaveAttribute('data-locked', 'true');
-  await expect(card(page).getByRole('radio')).toHaveCount(0);
-  await expect(checkSwitch(page)).toHaveCount(0);
-  await expect(page.getByTestId('check-state')).toHaveText(/^(On|Off)$/);
-  await expect(page.getByTestId('motion-state')).toHaveText(/^(On|Off)$/);
+  await expect(page.getByTestId('settings-line')).toHaveText(PREPARE_LINE);
+  await expect(locked(page)).toHaveCount(0);
+  await expect(card(page).getByRole('radio')).toHaveCount(4);
+  await card(page).getByRole('radio', { name: 'Any order' }).check();
+  await expect.poll(() => fake.item('sessions', `dominos-${day}`)?.ActivityFlow).toBe('open');
+  await checkSwitch(page).click();
+  await expect.poll(() => fake.item('sessions', `dominos-${day}`)?.ConfidenceCheck).toBe(true);
 });
 
 test('axe finds nothing before Go live, after a change and while live; segments and the switch are 4.5:1 for words and 3:1 for icons', async ({ page }) => {
@@ -221,7 +224,8 @@ test('axe finds nothing before Go live, after a change and while live; segments 
     if (entry.icon !== null) expect(entry.icon, `${entry.selector} icon`).toBeGreaterThanOrEqual(3);
   }
   await page.getByTestId('go-live').click();
-  await expect(locked(page)).toHaveAttribute('data-locked', 'true');
+  await expect(page.getByTestId('settings-line')).toHaveText(LIVE_LINE);
+  await expect(card(page).getByRole('radio')).toHaveCount(4);
   expect(await scan()).toEqual([]);
 });
 
@@ -235,7 +239,7 @@ test('motion off: a change in the card starts no animation', async ({ page }) =>
   expect(await page.evaluate(() => document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect | null)?.target?.closest?.('section.controls')).length)).toBe(0);
 });
 
-test('Go live locks the settings: the card says so, shows each choice read only, and the choice made before is the one shown', async ({ page }) => {
+test('while live every setting can still be changed, each switch of how people are identified asks first, and End session makes them read only', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const fake = await site(SUPER, 'Super admin');
   await open(page, fake);
@@ -243,9 +247,30 @@ test('Go live locks the settings: the card says so, shows each choice read only,
   await expect.poll(() => fake.item('sessions', KROGER)?.ParticipationMode).toBe('client-visit');
   await page.getByTestId('go-live').click();
   await expectToday(page, 'Live', 0);
-  await expect(page.getByTestId('settings-line')).toHaveText('Settings are locked while this session is live.');
+  await expect(page.getByTestId('settings-line')).toHaveText(LIVE_LINE);
+  await expect(locked(page)).toHaveCount(0);
+  await expect(card(page).getByRole('radio', { name: 'Personal QR code' })).toBeChecked();
+  await card(page).getByRole('radio', { name: 'Any order' }).check();
+  await expect.poll(() => fake.item('sessions', KROGER)?.ActivityFlow).toBe('open');
+  await card(page).getByRole('radio', { name: 'In order' }).check();
+  await expect.poll(() => fake.item('sessions', KROGER)?.ActivityFlow).toBe('sequential');
+  await checkSwitch(page).click();
+  await expect.poll(() => fake.item('sessions', KROGER)?.ConfidenceCheck).toBe(true);
+  const asked: string[] = [];
+  page.once('dialog', (dialog) => { asked.push(dialog.message()); void dialog.accept(); });
+  await card(page).getByRole('radio', { name: 'Staff sign-in' }).check();
+  await expect.poll(() => fake.item('sessions', KROGER)?.ParticipationMode).toBe('staff');
+  page.once('dialog', (dialog) => { asked.push(dialog.message()); void dialog.accept(); });
+  await card(page).getByRole('radio', { name: 'Personal QR code' }).check();
+  await expect.poll(() => fake.item('sessions', KROGER)?.ParticipationMode).toBe('client-visit');
+  expect(asked).toEqual([STAFF_SWITCH_CONFIRM, QR_SWITCH_CONFIRM]);
+  await shoot(page, 'live-editable-1440');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'End session' }).click();
+  await expectToday(page, 'Ended');
+  await expect(page.getByTestId('settings-line')).toHaveText('Settings used for this session.');
   await expect(locked(page)).toHaveAttribute('data-locked', 'true');
   await expect(card(page).getByRole('radio')).toHaveCount(0);
   await expect(locked(page).locator('[data-group="mode"] .settings__value')).toHaveText('Personal QR code');
-  await shoot(page, 'locked-live-1440');
+  await shoot(page, 'ended-read-only-1440');
 });

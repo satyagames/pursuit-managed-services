@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as dataService from '../lib/data/dataService.js';
   import { loadGuestState } from '../lib/admin/adminData.js';
+  import { sessionOfHash } from '../lib/admin/workspace.js';
   import { participantPageUrl, qrImage } from '../lib/admin/admin-links.js';
   import { completedTrackIds, guestRows, paginate, printCards } from '../lib/admin/admin-content.js';
   import { pageSizeFor, pageStorage, prefsKeyOf, recall, remember } from '../lib/admin/admin-defaults.js';
@@ -56,8 +57,9 @@
   });
 
   async function build() {
-    const state = await loadGuestState();
-    if (!state?.session || !state.client) throw new Error('Nothing is live, so there is nothing to print. Go live on Today first.');
+    // (Prompt 66: the session Guests & QR showed, named in the address, #print-guests?session=<id>; the live one when none is named.)
+    const state = await loadGuestState(sessionOfHash(window.location.hash));
+    if (!state?.session || !state.client) throw new Error('Pick a session on Guests & QR, then print its QR sheet.');
     clientName = state.client.name;
     date = state.session.date ?? '';
     guestMode = state.session.participationMode === 'client-visit';

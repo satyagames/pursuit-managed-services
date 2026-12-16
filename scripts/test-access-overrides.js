@@ -231,9 +231,9 @@ describe('Part 2: the write guard', () => {
       setMatrixOverrides(null);
     }
   });
-  it('the guard leaves the end of a session to the list\'s rule: on SharePoint every change sends the whole item, so an ended session\'s edit by an Admin still goes through', () => {
-    // (Prompt 65: Today's End session is shown by events.run alone; the guard cannot tell an end from an edit of an ended session, which carries its
-    // EndedAt on SharePoint, so it does not try. The honest limit, in docs/DECISIONS.md.)
+  it('the guard leaves the end of a session to the list\'s rule: the guard does not tell an end from an edit, so an ended session\'s edit by an Admin still goes through', () => {
+    // (Prompt 65: Today's End session is shown by events.run alone; the guard cannot tell an end from an edit of an ended session, which carried its
+    // EndedAt on SharePoint until Prompt 66 sent only what changed, so it does not try. The honest limit, in docs/DECISIONS.md.)
     const guard = guardOf(ADMIN);
     assert.doesNotThrow(() => guard('PATCH', '/sessions/acme-1', {}, { title: 'Day two', status: 'completed', endedAt: NOW.toISOString() }));
     assert.doesNotThrow(() => guard('POST', '/sessions', {}, { id: 'acme-2', clientId: 'acme', status: 'not-started', endedAt: null }), 'a planned session is made with no end');
@@ -434,8 +434,8 @@ describe('Part 5: the owner\'s Admin set-up, a fixture of the tests (not a defau
     }
     assert.deepEqual(identityOf(ADMIN, { now: NOW }).canDo, ['Create or edit clients and sessions', 'Edit the brand', 'See the list of people', 'Pick the team of a client or session'], 'the defaults, as before');
   });
-  // (End session is not among them: on SharePoint every change of a session sends the whole item, so the guard cannot tell an end from an edit of
-  // an ended one; Today's End button is shown by events.run alone. The honest limit in docs/DECISIONS.md.)
+  // (End session is not among them: the guard does not tell an end from an edit of an ended one (on SharePoint every change sent the whole item
+  // until Prompt 66); Today's End button is shown by events.run alone. The honest limit in docs/DECISIONS.md.)
   it('the data layer refuses every write the screens hide', () => {
     ownersAdmin();
     try {

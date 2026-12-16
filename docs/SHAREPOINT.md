@@ -134,6 +134,8 @@ The table, list by list, is in [SHAREPOINT-LISTS.md](../SHAREPOINT-LISTS.md#perm
   already write (the live session, a client's brand), so SharePoint cannot tell these columns apart: a Super admin alone may change the fiscal-year start
   month and the minimum sample, and whoever has `clients.manage` a client's Industry and Region, **by the page's write guard only** (`FIELD_WRITES`),
   like the separation between clients above. Each change is a line of `PMSAuditLog` (`settings`, `client`). No list, column or permission changes.
+- **An update names only the columns it changes** (Prompt 66): the data layer reads the item for its ETag and MERGEs the changes alone. Until
+  Prompt 66 one path MERGEd the whole item back, so Go live named `AccessOverrides` and was refused by the page's own guard on a schema 12 site.
 - **Setup** is run by a site owner (Full Control): it creates lists and columns, writes the version, adds admins and uploads the sample pictures.
 - **PMSAdminUsers holds the facilitators' PIN hashes** (unsalted SHA-256) and the whole list reaches the admin page, so its permission is the real lock:
   break its inheritance and remove every group the participant accounts are in. The PIN gates the admin page's screens; it is not authorization.

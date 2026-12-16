@@ -23,6 +23,7 @@ import { activitiesOf } from './session-activities.js';
 import { withoutRetiredLogo } from '../brand/retired-logos.js';
 import { daySessionPick } from './session-plan.js';
 import { reachOf, scopedReader } from '../access/scope.js';
+import { clientKey, workspaceHash } from './workspace.js';
 
 /** The sessions each access has been found to be allowed to read, so that a poll reads what the first load found (Phase 4). */
 const readableOf = new WeakMap();
@@ -437,11 +438,11 @@ export function evaluateReadiness({ client, date, today, sections, questions, op
   }
   if (target?.participationMode === 'client-visit' && (roster ?? []).filter((guest) => guest.enabled !== false).length === 0) {
     add({ id: 'guests', level: 'warning', title: 'Guests', detail: 'Personal QR code is on, but no guests are added.',
-      fix: 'Add their names under Guests & QR, or switch to Staff sign-in.', go: { label: 'Open Guests & QR', tab: 'guests' } });
+      fix: 'Add their names under Guests & QR, or switch to Staff sign-in.', go: { label: 'Open Guests & QR', tab: workspaceHash(clientKey(client), 'guests', null, target.id).slice(1) } });
   }
   if (isStaffMode(target)) {
     add({ id: 'staff-signin', level: 'warning', title: 'Staff mode', detail: STAFF_MODE_WARNING,
-      fix: 'Fine when every person signs in as themselves. Otherwise switch to Personal QR code under Session settings once the session is live.',
+      fix: 'Fine when every person signs in as themselves. Otherwise switch to Personal QR code under Session settings.',
       go: { label: 'Open session settings', action: 'settings' } });
   }
   const clash = sessions.filter((session) => session.date === date && session.clientId !== client.id);

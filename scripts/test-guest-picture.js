@@ -98,6 +98,7 @@ for (const [adapter, start] of [
 
     let visitor;
     it('a guest with no picture is written without the column, and has no picture', async () => {
+      await data.createSession({ id: 's-pic', clientId: 'c-none', date: '2026-12-18', sectionIds: [], status: 'not-started' }); // (Prompt 66: a guest's session must exist and not have ended)
       visitor = await data.createVisitor({ id: 'v-pic', sessionId: 's-pic', displayName: 'Jane Doe', enabled: true });
       assert.ok(!visitor.pictureUrl);
     });
@@ -147,10 +148,12 @@ for (const [adapter, start] of [
       assert.deepEqual([again.removed, again.missing], [false, true]);
     });
     it('Delete session takes the guests\' files, and says what it did; a file already gone does not stop it', async () => {
-      const session = await data.createSession({ id: 's-del', clientId: 'c-none', date: '2026-10-30', sectionIds: [], status: 'completed' });
+      // (Prompt 66: guests are added while the session is upcoming, and the session then ends: no guest is added to an ended one.)
+      const session = await data.createSession({ id: 's-del', clientId: 'c-none', date: '2026-10-30', sectionIds: [], status: 'not-started' });
       const first = await data.createVisitor({ id: 'v-a', sessionId: session.id, displayName: 'A', enabled: true });
       const second = await data.createVisitor({ id: 'v-b', sessionId: session.id, displayName: 'B', enabled: true });
       const third = await data.createVisitor({ id: 'v-c', sessionId: session.id, displayName: 'C', enabled: true });
+      await data.updateSession(session.id, { status: 'completed' });
       await setGuestPicture({ data: api(), visitor: first, blob: blob('a') });
       const held = await setGuestPicture({ data: api(), visitor: second, blob: blob('b') });
       await data.removeGuestPicture(held.pictureUrl, held); // gone already, with the row still saying it

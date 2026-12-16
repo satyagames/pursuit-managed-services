@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   failureText, goLiveLabel, goLiveWhy, levelCounts, otherSessionsOf, readinessHead, readinessSummary, sessionRowWords, settingsChips, sinceText, staffNotice, upsertSession,
-  END_SESSION_CONFIRM, STAFF_SWITCH_CONFIRM, canGoLive, keptPick, modeToast, notVerifiedText, rowGoal, settingUnchanged, verifiedText, wallAddress,
+  END_SESSION_CONFIRM, QR_SWITCH_CONFIRM, STAFF_SWITCH_CONFIRM, canGoLive, keptPick, modeToast, notVerifiedText, rowGoal, settingUnchanged, verifiedText, wallAddress,
 } from '../migration/src/lib/admin/today-view.js';
 import { STAFF_MODE_WARNING, localDate } from '../migration/src/lib/admin/admin-today.js';
 import { readFile } from 'node:fs/promises';
@@ -214,7 +214,9 @@ describe("the admin's Today screen, its rules out of the component (Prompt 51)",
     assert.equal(wallAddress('/sites/x/admin.html', { live: true, session: { id: 's-1' } }), '/sites/x/admin.html#live-display/s-1/wall');
     assert.equal(wallAddress('/admin.html', { live: false, session: { id: 's-1' } }), '');
     assert.equal(wallAddress('/admin.html', { live: true, session: null }), '');
-    assert.equal(STAFF_SWITCH_CONFIRM, 'Switch to staff sign-in? Guest QR codes that nobody has scanned yet will stop working.');
+    // (Prompt 66: the switch can be made while live; the words say what happens to guests already in and to printed codes, and that nothing is deleted.)
+    assert.equal(STAFF_SWITCH_CONFIRM, 'Switch to staff sign-in? Guests already in keep their visit and answers. QR codes nobody has scanned yet, printed ones too, stop working, and switching back does not bring them back: you would generate new ones. Nothing is deleted.');
+    assert.equal(QR_SWITCH_CONFIRM, 'Switch to personal QR codes while the session is live? People already in keep their visit and answers. Anyone who joins from now on needs their own code from Guests & QR. Nothing is deleted.');
     assert.equal(END_SESSION_CONFIRM('Kroger'), "End the Kroger session? iPads can't join or resume afterwards, and QR codes nobody has scanned stop working.");
     assert.equal(modeToast('client-visit'), 'Guests now scan a personal QR code');
     assert.equal(modeToast('staff'), 'Staff now sign in');

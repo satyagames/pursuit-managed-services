@@ -14,8 +14,12 @@ import { applyOverrides } from './access-overrides.js';
 
 /** The page's effective matrix. */
 let matrix = MATRIX;
+/** (Prompt 66) The stored value the page last read, as it was read: the write guard lets a body name it unchanged. */
+let lastStored = null;
 /** Applies a stored value of PMSAppSettings.AccessOverrides (null: the defaults) to the page's matrix. Resolves to what applyOverrides says. @param {unknown} stored */
-export const setMatrixOverrides = (stored) => { const result = applyOverrides(MATRIX, stored); matrix = stored ? result.matrix : MATRIX; return result; };
+export const setMatrixOverrides = (stored) => { const result = applyOverrides(MATRIX, stored); matrix = stored ? result.matrix : MATRIX; lastStored = stored ?? null; return result; };
+/** The stored value of AccessOverrides the page last applied (null when it read none). */
+export const storedOverrides = () => lastStored;
 /** The page's effective matrix. */
 export const currentMatrix = () => matrix;
 /** The roles whose cells differ from the defaults on this site (Give access says so beside them). */

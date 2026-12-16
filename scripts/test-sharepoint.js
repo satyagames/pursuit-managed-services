@@ -70,6 +70,7 @@ test('user setup stores the active session, visitor roster and idempotent visit 
   await service.updateAppSettings({ activeSessionId: 'session-b' });
   assert.equal((await service.getAppSettings()).activeSessionId, 'session-b');
 
+  mock.add('sessions', { AppId: 'session-b', ClientId: 'client-a', Status: 'in-progress', SectionIds: '[]' }); // (Prompt 66: a guest's session exists)
   await service.createVisitor({ id: 'visitor-a', sessionId: 'session-b', displayName: 'Jordan Lee', enabled: true });
   const [roster] = await service.readLists([{ list: 'visitorroster', where: { sessionId: 'session-b' } }]);
   assert.deepEqual(roster.map(({ id, displayName }) => [id, displayName]), [['visitor-a', 'Jordan Lee']]);
@@ -97,7 +98,7 @@ test('configured active session blocks stale visits, resumes and QR scans', asyn
   const scan = await quietly(() => service.openQrScan('token-old'));
   assert.equal(scan.failure.code, 'session-not-active');
   await assert.rejects(scan.claim(), { code: 'session-not-active' });
-  await assert.rejects(service.provisionQrToken('client-a', 'session-a'), { code: 'session-not-active' });
+  // (Prompt 66: a code may be made ahead for a session that is not the live one, so provisionQrToken no longer refuses it; the scan still does.)
   assert.equal(mock.lists.get('tracks').length, 1);
   assert.equal(mock.lists.get('qrtokens')[0].Used, false);
 });

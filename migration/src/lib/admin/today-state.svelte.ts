@@ -18,7 +18,7 @@ import { clientKey } from './workspace.js';
 import { can, canView } from '../access/can.js';
 import { participantPageUrl, qrImage } from './admin-links.js';
 import {
-  END_SESSION_CONFIRM, STAFF_SWITCH_CONFIRM, canGoLive, failureText as failed, goLiveWhy, keptPick, levelCounts, modeToast, notVerifiedText, otherSessionsOf,
+  END_SESSION_CONFIRM, QR_SWITCH_CONFIRM, STAFF_SWITCH_CONFIRM, canGoLive, failureText as failed, goLiveWhy, keptPick, levelCounts, modeToast, notVerifiedText, otherSessionsOf,
   readinessHead, rowGoal, settingUnchanged, upsertSession as upsert, verifiedText, wallAddress,
 } from './today-view.js';
 import { writeSummary } from './session-summaries.js';
@@ -419,6 +419,7 @@ export function createToday(props: TodayProps) {
     const session = target;
     if (!session || !settingsView.editable || controlsBusy || settingUnchanged(session, 'participationMode', mode)) return;
     if (mode === 'staff' && session.participationMode === 'client-visit' && !window.confirm(STAFF_SWITCH_CONFIRM)) return;
+    if (mode === 'client-visit' && phase === 'live' && !window.confirm(QR_SWITCH_CONFIRM)) return;
     controlsBusy = true;
     epoch += 1;
     problem = '';

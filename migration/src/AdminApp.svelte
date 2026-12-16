@@ -258,16 +258,19 @@
     try { window.history.replaceState(window.history.state, '', '#results'); } catch { /* the list still shows */ }
   }
 
-  function openPrintSheet() {
+  /** (Prompt 66) The QR sheet of the session Guests & QR shows, named in the address; closing it goes back there. */
+  let printReturn = '';
+  function openPrintSheet(sessionId = '') {
+    printReturn = window.location.hash.startsWith('#clients/') ? window.location.hash : '';
     printing = true;
-    try { window.history.replaceState(window.history.state, '', PRINT_HASH); } catch { /* the view still opens */ }
+    try { window.history.replaceState(window.history.state, '', sessionId ? `${PRINT_HASH}?session=${encodeURIComponent(sessionId)}` : PRINT_HASH); } catch { /* the view still opens */ }
     window.scrollTo({ top: 0 });
   }
 
   function closePrintSheet() {
     printing = false;
     activeTab = 'clients';
-    clientsHash = `#clients/${LIVE}/guests`;
+    clientsHash = printReturn || `#clients/${LIVE}/guests`;
     try { window.history.replaceState(window.history.state, '', clientsHash); } catch { /* the tab still shows */ }
   }
 

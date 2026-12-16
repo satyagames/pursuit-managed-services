@@ -587,7 +587,7 @@ test('Admin Clients creates and edits a client record', async ({ page }) => {
   expect(fixture.records.clients.find((entry) => entry.id === 'client-created')).toMatchObject({ name: 'Synthetic Edited Client', primaryColor: '#123456', themeVersion: 3 });
 });
 
-// (Prompt 52, the owner on 9 Dec 2026: only today's sessions go live, and a session's settings are set before Go live and locked while live. So
+// (Prompt 52, the owner on 9 Dec 2026: only today's sessions go live, and a session's settings are set before Go live (Prompt 66: and may change while live). So
 // the session made live is Synthetic Beta's, moved to today; its visit mode is set first, and Guests and QR is its roster.)
 test('Admin Today and Guests and QR: live session, visit mode, roster, QR codes, disabling a visitor, recent entries, and making another session live', async ({ page }) => {
   const fixture = await mockApi(page);

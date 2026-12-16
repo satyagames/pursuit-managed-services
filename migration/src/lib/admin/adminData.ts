@@ -114,9 +114,9 @@ export function orphanNote({ answers, unreadable }: { answers: number; unreadabl
   return `${answers ? `\n\nThis also orphans ${answers} recorded answer${answers === 1 ? '' : 's'}.` : ''}${unreadable ? `\n\nSaved answers in ${unreadable} item${unreadable === 1 ? '' : 's'} could not be read, so there may be more.` : ''}`;
 }
 
-// ---- Guests and QR: the live session's roster, codes, tracks and answers -----------------------------
+// ---- Guests and QR: a session's roster, codes, tracks and answers (Prompt 66: any session of a client) -------------
 
-type GuestSession = { id: string; clientId: string; date?: string; status: string; participationMode?: string };
+type GuestSession = { id: string; clientId: string; date?: string; startTime?: string; status: string; participationMode?: string };
 type GuestClient = { id: string; name: string };
 export type GuestVisitor = { id: string; sessionId: string; displayName: string; enabled?: boolean; guestGroup?: string | null; pictureUrl?: string | null; industry?: string | null; region?: string | null };
 export type GuestToken = { id: string; sessionId: string; visitorId?: string | null; used?: boolean; expiredAt?: string | null; createdAt?: string };
@@ -124,7 +124,8 @@ type GuestTrack = { id: string; visitorId?: string | null; createdAt?: string };
 type GuestVisit = { id: string; sessionId?: string | null; entryMode?: string; displayName?: string; visitorName?: string; visitedAt?: string };
 type GuestSection = { id: string; enabled?: boolean; questionIds?: string[] };
 export type GuestState = {
-  activeSessionId: string;
+  /** The session that is live as the read found it (null: none); the session shown may be another. */
+  activeSessionId: string | null;
   session: GuestSession | null;
   client: GuestClient | null;
   visitors: GuestVisitor[];
@@ -145,47 +146,49 @@ async function guestResponses(sessionId: string, visitors: GuestVisitor[], track
 }
 
 /**
- * Everything the Guests and QR screen and the print sheet show, for the session that is live: two
- * $batch requests on SharePoint (AppSettings; then the session, roster, codes, tracks, entries, the
- * client's activities and the client), and one more for the answers once a guest has joined. Null
- * when nothing is live.
+ * Everything the Guests and QR screen and the print sheet show, for one session (Prompt 66: any session of a client, upcoming, live or ended; the
+ * live one when none is named): two $batch requests on SharePoint (AppSettings and the session; then the roster, codes, tracks, entries, the
+ * client's activities and the client), and one more for the answers once a guest has joined. Null when no session is named and nothing is live.
  */
-export async function loadGuestState(): Promise<GuestState | null> {
-  const [settingRows] = await dataService.readLists([{ list: 'appsettings' }]) as unknown as [Settings[]];
+export async function loadGuestState(sessionId: string | null = null): Promise<GuestState | null> {
+  const [settingRows, named] = await dataService.readLists([{ list: 'appsettings' }, ...(sessionId ? [{ list: 'sessions', where: { id: sessionId } }] : [])]) as unknown as [Settings[], GuestSession[] | undefined];
   const settings = settingRows.find((row) => row.id === 'default');
-  const activeSessionId = settings?.activeSessionId;
-  if (!activeSessionId) return null;
-  const clientId = settings?.activeClientId ?? null;
-  const [sessions, visitors, tokens, tracks, visits, sections, clients] = await dataService.readLists([
-    { list: 'sessions', where: { id: activeSessionId } },
-    { list: 'visitorroster', where: { sessionId: activeSessionId } },
-    { list: 'qrtokens', where: { sessionId: activeSessionId } },
-    { list: 'tracks', where: { sessionId: activeSessionId } },
-    { list: 'uservisitlogs', where: { sessionId: activeSessionId } },
-    // (The live client is the one AppSettings names: Go live writes it beside the session.)
+  const activeSessionId = settings?.activeSessionId ?? null;
+  const id = sessionId ?? activeSessionId;
+  if (!id) return null;
+  const known = named?.[0] ?? null;
+  // (The live session's client is the one AppSettings names: Go live writes it beside the session. A named session names its own.)
+  const clientId = sessionId ? known?.clientId ?? null : settings?.activeClientId ?? null;
+  const read = await dataService.readLists([
+    ...(sessionId ? [] : [{ list: 'sessions', where: { id } }]),
+    { list: 'visitorroster', where: { sessionId: id } },
+    { list: 'qrtokens', where: { sessionId: id } },
+    { list: 'tracks', where: { sessionId: id } },
+    { list: 'uservisitlogs', where: { sessionId: id } },
     ...(clientId ? [{ list: 'sections', where: { clientId } }, { list: 'clients', where: { id: clientId } }] : []),
-  ]) as unknown as [GuestSession[], GuestVisitor[], GuestToken[], GuestTrack[], GuestVisit[], GuestSection[] | undefined, GuestClient[] | undefined];
-  const session = sessions[0] ?? null;
+  ]) as unknown as unknown[][];
+  const session = sessionId ? known : (read.shift() as GuestSession[])[0] ?? null;
+  const [visitors, tokens, tracks, visits, sections = [], clients = []] = read as [GuestVisitor[], GuestToken[], GuestTrack[], GuestVisit[], GuestSection[]?, GuestClient[]?];
   return {
     // (Prompt 52, Phase 3: a guest has finished when the SESSION's live activities are done; the read is of the client's rows, the session's are the ones it lists.)
-    activeSessionId, session, client: clients?.[0] ?? null, visitors, tokens, tracks, visits, sections: activitiesOf(sections ?? [], session ?? { sectionIds: [] }),
+    activeSessionId, session, client: clients[0] ?? null, visitors, tokens, tracks, visits, sections: activitiesOf(sections, session ?? { sectionIds: [] }),
     responses: session ? await guestResponses(session.id, visitors, tracks) : [],
   };
 }
 
 /**
- * The refresh the screen makes every 15 seconds while it is on show: the roster, the codes and the
- * tracks in ONE batch with AppSettings, and the answers only once a guest has joined. Resolves to
- * the new state, or null when what is live is no longer the session `state` is about (the caller
- * then loads everything again).
+ * The refresh the screen makes every 15 seconds while it is on show: the roster, the codes and the tracks of the session shown, in ONE batch with
+ * AppSettings (which says whether it is live now), and the answers only once a guest has joined. Resolves to the new state.
  */
 export async function refreshGuestState(state: GuestState): Promise<GuestState | null> {
+  const id = state.session?.id;
+  if (!id) return null;
   const [settingRows, visitors, tokens, tracks] = await dataService.readLists([
     { list: 'appsettings' },
-    { list: 'visitorroster', where: { sessionId: state.activeSessionId } },
-    { list: 'qrtokens', where: { sessionId: state.activeSessionId } },
-    { list: 'tracks', where: { sessionId: state.activeSessionId } },
+    { list: 'visitorroster', where: { sessionId: id } },
+    { list: 'qrtokens', where: { sessionId: id } },
+    { list: 'tracks', where: { sessionId: id } },
   ]) as unknown as [Settings[], GuestVisitor[], GuestToken[], GuestTrack[]];
-  if (settingRows.find((row) => row.id === 'default')?.activeSessionId !== state.activeSessionId) return null;
-  return { ...state, visitors, tokens, tracks, responses: await guestResponses(state.activeSessionId, visitors, tracks) };
+  const activeSessionId = settingRows.find((row) => row.id === 'default')?.activeSessionId ?? null;
+  return { ...state, activeSessionId, visitors, tokens, tracks, responses: await guestResponses(id, visitors, tracks) };
 }

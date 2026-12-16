@@ -1,9 +1,9 @@
 <script lang="ts">
   // The body of Today's Session settings card (Prompt 52, v2 design pages 3, 4, 8 and 10): the title and its line, then the selected session's
-  // settings in two columns: how people are identified and the activity order, a rule, the confidence check and Animations. Before today's session
-  // goes live they can be changed (segmented controls of real radios, the chosen option's line under each, switches); while it is live they are
-  // locked (the owner, 9 Dec 2026, reversing D1), and another day's session shows them read only, as drawn: each choice's word in a grey field and
-  // each switch's On or Off. A person who may not run the session (events.run) reads them too. Every write is AdminToday's: this draws the
+  // settings in two columns: how people are identified and the activity order, a rule, the confidence check and Animations. While the session is
+  // upcoming and while it is live they can be changed (segmented controls of real radios, the chosen option's line under each, switches: Prompt 66,
+  // the owner, 16 Dec 2026); once it has ended they show read only, as drawn: each choice's word in a grey field and each switch's On or Off. A
+  // person who may not run the session (events.run) reads them too. Every write is AdminToday's: this draws the
   // controls and hands each change back. The staff-mode sentence is the readiness panel's; here How people are identified carries a marker.
   import { motionEnabled } from '../lib/brand/client-theme.js';
   import { staffNotice } from '../lib/admin/today-view.js';
@@ -22,7 +22,7 @@
     session: Session | null;
     /** Its client, for the Animations switch. */
     client: Client | null;
-    /** Whether the settings may be changed (lib/admin/today-day.js settingsState: today's session, not live, events.run). */
+    /** Whether the settings may be changed (lib/admin/today-day.js settingsState: upcoming or live, events.run). */
     editable: boolean;
     /** The card's line under its title. */
     line: string;

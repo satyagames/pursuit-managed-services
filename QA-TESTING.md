@@ -86,6 +86,8 @@
 44. Items **559 to 566** (Prompt 65: schema version 12 on a copy of the site first, the access grid as the site owner and as someone else, the
    owner's Admin set-up end to end, five minutes, two owners at once, Reset and Remove these, a keyboard and a screen reader, the honest limit).
    At the end of this file. Item 559 first: it is a change on the site.
+45. Items **567 to 572** (Prompt 66: a Super admin goes live, ends and changes settings; Kroger's Guests & QR before anything is live; a printed
+   code scanned before live; going live keeps the codes; mode and order changed while live; a Producer given Kroger). At the end of this file.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -613,7 +615,7 @@ done once on the site.
 - The Live display says "Connection lost. Retrying...": the page keeps what it showed and tries again by itself (it waits longer after each failure and for as long as SharePoint asks).
 - An iPad still shows its hub after End session: it checks every 20 seconds (a minute with a question on screen), and not at all while the screen is off; it checks when the iPad is woken.
 - Print QR sheet is greyed out: no guest has a code waiting. Make the codes first, or everyone has scanned theirs.
-- Generate all codes says the session is not the live one: Go live with it on Today first. It also needs *Guests scan a personal QR*.
+- Generate all codes is greyed out on an ended session: its guests and codes are kept, and no new code is made. It also needs *Guests scan a personal QR*.
 - A guest is not on the print sheet: they have no code, have joined already, or are disabled. *Replace code* or *New visit code* gives
   them a card again.
 - Go live is greyed out: the line under it says which readiness rows to fix.
@@ -2502,3 +2504,26 @@ decision is [docs/DECISIONS.md](docs/DECISIONS.md#access-management-on-setup-pro
      it appears, and the table's headers read for each cell.
 566. **The honest limit.** *(Still to know.)* The grid changes the app, not SharePoint's permissions. **Expect** a person with write access to
      a list to keep it whatever the grid says; Phase 7's list permissions are the boundary.
+
+### Prompt 66: Go live, guests before live, settings while live
+
+None of these has been seen on the real site. The automated record is `scripts/test-golive-access.js`, `scripts/test-guests-before-live.js`,
+`scripts/test-settings-live.js` and `today-settings.spec.ts`; the decision is
+[docs/DECISIONS.md](docs/DECISIONS.md#go-live-guests-before-live-settings-while-live-prompt-66).
+
+567. **A Super admin goes live.** *(Still to see.)* On the schema 12 site, signed in as a Super admin (and again as the site owner with no Super
+     admin row), with the grid never changed and then with a saved grid: Today, pick today's session, Go live. **Expect** it to go live, then
+     each of the four settings to change while live, then End session, with no "Only the site owner can change the access grid" message.
+568. **Kroger's Guests & QR before anything is live.** *(Still to see.)* With nothing live, open Kroger, Guests & QR. **Expect** the Session field
+     on the next upcoming session ("15 Dec 2026 · 3:00 PM · Upcoming"), the chip "Upcoming session", Add guest, Paste a list, Generate missing
+     codes and Print QR sheet all working. With no upcoming session: "Kroger has no upcoming session. Add one under Sessions & team."
+569. **A printed code scanned before live.** *(Still to see.)* Scan a code printed in 568 on an iPad before Go live. **Expect** "This session has
+     not started yet. Please try again when your host says it is time.", and in the lists no visit and the code still unused.
+570. **Going live keeps the codes.** *(Still to see.)* Go live with that session. **Expect** the guests and codes made beforehand still there, and
+     the code from 569 now opening the session.
+571. **Mode and order while live.** *(Still to see.)* While live, switch Activity order and the confidence check, then How people are identified
+     to Staff sign-in (read the question), then back. **Expect** iPads already in to keep their answers, a waiting iPad to show the change within
+     about 25 seconds (about 75 seconds on a question), unscanned codes not to work after Staff sign-in, and nothing deleted.
+572. **A Producer given Kroger.** *(Still to see.)* As a Producer given Kroger only: Go live, the settings (not Animations, which is the brand),
+     Guests & QR for an upcoming Kroger session. **Expect** all to work for Kroger, and no other client's session offered.
+

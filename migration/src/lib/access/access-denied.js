@@ -6,7 +6,9 @@ import { ACTIONS } from './access-matrix.js';
 export class AccessDenied extends Error {
   /** @param {string} action an action of the role matrix, or another short reason @param {string} [message] words of its own */
   constructor(action, message) {
-    super(message ?? `Your access does not allow this (${ACTIONS[action]?.what ?? 'this change'}). Ask an admin if you need it.`);
+    // (Prompt 66: nobody on the admin page changes the access grid, a Super admin included; the site owner does, on Setup.)
+    super(message ?? (action === 'access.configure' ? 'Only the site owner can change the access grid, on Setup.'
+      : `Your access does not allow this (${ACTIONS[action]?.what ?? 'this change'}). Ask an admin if you need it.`));
     this.name = 'AccessDenied';
     this.code = 'access-denied';
     this.action = action;

@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { qrImage } from '../../migration/src/lib/admin/admin-links.js';
 import { chooseTab,
-  another, answerQuestions, ds, expectFits, openAdmin, participantUrl, shoot, shots, startLocal, stopLocal, today, viewports, type Local,
+  PIN, another, answerQuestions, ds, expectFits, openAdmin, participantUrl, shoot, shots, startLocal, stopLocal, today, viewports, type Local,
 } from './admin-local.js';
 
 // Phase 5b: Guests and QR, upgraded: pasting a list of names, one code for every guest, a status for
@@ -510,4 +510,54 @@ test('a guest who scans the code on a card lands on the participant page with th
   await page.getByRole('button', { name: 'Back to Guests & QR' }).click();
   await livePage(page);
   await expect(row(page, 'Jordan Lee')).toHaveAttribute('data-status', 'joined');
+});
+
+// ---- Prompt 66: guests and codes before the session goes live ----------------------------------------------
+
+/** A day `ahead` days from today, as the pages write a date. */
+const dayAhead = (ahead: number) => {
+  const at = new Date(Date.now() + ahead * 864e5);
+  return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+};
+
+test('with nothing live, Kroger\'s Guests & QR opens on its next upcoming session: guests and codes are made for it, the picker moves to another, and the address keeps it', async ({ page }) => {
+  const soon = dayAhead(2);
+  const later = dayAhead(5);
+  for (const date of [soon, later]) await ds.planSession({ id: `kroger-${date}`, clientId: 'c-kroger', date, startTime: '15:00', title: '', sequence: 1, period: '', plannedDate: new Date().toISOString() });
+  await ds.setSessionParticipationMode(`kroger-${soon}`, 'client-visit');
+  expect((await ds.getAppSettings())?.activeSessionId ?? null).toBeNull();
+  await openAdmin(page, local);
+  await page.evaluate(() => { window.location.hash = '#clients/kroger/guests'; });
+  const picker = page.getByTestId('guests-session');
+  await expect(picker).toHaveAttribute('data-value', `kroger-${soon}`);
+  await expect(picker).toContainText('3:00 PM · Upcoming');
+  await expect(page.getByTestId('guests-live')).toContainText('Upcoming session');
+  await expect(page.getByText('Guests and codes made now work once this session goes live.')).toBeVisible();
+  await expect(page.getByText('Another client is live')).toHaveCount(0);
+  await openPaste(page);
+  await page.getByLabel('Paste names').fill('Jordan Lee\nCasey Park');
+  await page.getByRole('button', { name: 'Add 2 guests' }).click();
+  await expect(row(page, 'Jordan Lee')).toBeVisible();
+  await generateButton(page).click();
+  await expect.poll(async () => (await tokensOf(`kroger-${soon}`)).length).toBe(2);
+  expect((await tokensOf(`kroger-${soon}`)).every((token) => !token.used)).toBe(true);
+  await shoot(page, 'guests-upcoming-1440');
+  await picker.click();
+  await page.getByRole('option', { name: new RegExp('Upcoming') }).nth(1).click();
+  await expect(page).toHaveURL(new RegExp(`#clients/kroger/guests\\?session=kroger-${later}$`));
+  await expect(picker).toHaveAttribute('data-value', `kroger-${later}`);
+  await expect(row(page, 'Jordan Lee')).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('textbox', { name: 'PIN' }).fill(PIN);
+  await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.getByTestId('guests-session')).toHaveAttribute('data-value', `kroger-${later}`);
+});
+
+test('a client with no upcoming session says so and offers Sessions & team, not Today', async ({ page }) => {
+  await openAdmin(page, local);
+  await page.evaluate(() => { window.location.hash = '#clients/dominos/guests'; });
+  const empty = page.getByTestId('guests-no-session');
+  await expect(empty).toContainText("Domino's has no upcoming session. Add one under Sessions & team.");
+  await empty.getByRole('button', { name: 'Open Sessions & team' }).click();
+  await expect(page).toHaveURL(/#clients\/dominos$/);
 });

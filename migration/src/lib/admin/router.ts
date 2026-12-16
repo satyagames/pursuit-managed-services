@@ -1,6 +1,6 @@
 // The admin page's addresses (Prompt 44; Prompt 45's four tabs): pure functions that read a hash, write one, and hold a screen to what the
 // person's role opens. The addresses: `#today`, `#clients` and a client's workspace `#clients/<key>[/activities|/brand|/guests]`
-// (lib/admin/workspace.js), `#results`, `#templates` and one template `#templates/<id>` (lib/admin/templates-list.js), `#users`, the guest QR sheet `#print-guests`, the Live display `#live-display` and `#live-display/<id>`,
+// (lib/admin/workspace.js), `#results`, `#templates` and one template `#templates/<id>` (lib/admin/templates-list.js), `#users`, the guest QR sheet `#print-guests` (Prompt 66: `?session=<id>`, the session Guests & QR showed), the Live display `#live-display` and `#live-display/<id>`,
 // and the wall `#live-display/<id>/wall`. The old `#content`, `#content/brand`, `#sections`, `#guests` and `#people` land where their screens
 // are now (redirectHash). No DOM, no history, no request: AdminApp.svelte keeps the wiring (when to read, when to write the address).
 
@@ -40,7 +40,7 @@ export type Screen<T extends string> = { tab: T | string; printing: boolean; liv
  * open is not followed (`allowed(tab)` says whether the role opens a tab; null when there is no access to ask): the first tab shown instead.
  */
 export function openingScreen<T extends string>(hash: string, shown: readonly { id: T }[], allowed: ((tab: string) => boolean) | null): Screen<T> {
-  let printing = hash === PRINT_HASH;
+  let printing = hash.split('?')[0] === PRINT_HASH;
   const view = liveOfHash(hash);
   let liveDisplay = view?.sessionId ?? null;
   let wall = view?.wall ?? false;
