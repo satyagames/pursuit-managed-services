@@ -1,7 +1,6 @@
 // Section 14 (Prompt 21, Phase 3): sessions planned ahead, several a day. planSession() writes a session an Admin planned on the client's page,
 // under the id the page gives it (`<slug>-<yyyy-mm-dd>-<hhmm>`), and when SharePoint refuses that id as a duplicate tries it again with -2, then -3,
-// and so on, unless the taken one is the client's at that very date and time (Prompt 68: two people adding at once, said plainly; the dates they
-// may write are the page's write guard's, lib/access/guard.js, which the participant page does not carry); updateSessionPlan() changes a planned session's day, time and title (Prompt 49); startSession() is the Producer's Start, the only thing that makes a planned session live. The rules (the id, the period, the order in
+// and so on; updateSessionPlan() changes a planned session's day, time and title (Prompt 49); startSession() is the Producer's Start, the only thing that makes a planned session live. The rules (the id, the period, the order in
 // the day) are lib/admin/session-plan.js's, which only the admin page imports: every page carries this part, so it holds the requests. Built on the
 // generic calls of core.js and today.js's; keeps nothing. A session's id is opaque here: nothing reads a date or a time out of it.
 
@@ -41,12 +40,6 @@ export async function planSession(fields, pace = {}) {
       session = await createItem('sessions', { ...record, id: attempt === 1 ? fields.id : `${fields.id}-${attempt}` });
     } catch (error) {
       if (/** @type {{ status?: number }} */ (error)?.status !== 409) throw error;
-      // (Prompt 68: the id is taken. A session moved since keeps its old id, so the next suffix is right for it; but one of this client at this
-      // date and time means two people added it at once: say so, rather than make a twin. The form refuses a clash it knows of: SAME_TIME.)
-      const taken = await getItem('sessions', attempt === 1 ? fields.id : `${fields.id}-${attempt}`).catch(() => null);
-      if (taken && taken.clientId === fields.clientId && taken.date === fields.date && (taken.startTime ?? '') === (fields.startTime ?? '')) {
-        throw failure('session-time-taken', 'Another session was just added at that time. Choose another start time.');
-      }
       continue;
     }
     return fillNewSession(session, pace);

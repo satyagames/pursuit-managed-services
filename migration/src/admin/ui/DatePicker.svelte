@@ -3,13 +3,13 @@
   // none): FieldButton showing the date as the design writes it ("10 Dec 2026") with the calendar mark; it opens a small dialog holding one
   // month as a grid of days, Sunday first. The focus goes to the chosen day (else today). Keys in the grid: the arrows move a day or a week,
   // Home and End to the week's ends, PageUp and PageDown a month (a year with Shift), Enter or Space chooses, Escape closes and changes
-  // nothing (and never reaches the drawer or dialog around it). Days outside `min` and `max` are off and the keys stop at them. The value
+  // nothing (and never reaches the drawer or dialog around it). Days outside `min` and `max` are off and the keys stop at them; (Prompt 68) each says why after its name (offWords). The value
   // button is named by its label and described by its date (a button named by a label would otherwise never say its value). The value
   // is yyyy-mm-dd, as a native date field's is; every date is reckoned at noon UTC (lib/admin/field-dates.js), so no time zone moves a day.
   // Prompt 63, Part C: `counts` (by yyyy-mm-dd) puts a small count at the top right of each day of the month that has one (Today passes it; the
   // other fields do not), "9+" above nine; the day's name says it in `countLabel`'s words and the badge itself is not read.
   import { tick, type Snippet } from 'svelte';
-  import { WEEKDAYS, clampDay, countBadge, countedDayWords, fieldDay, inRange, monthGrid, monthOf, monthWords, moveDay, shiftMonth, validDay } from '../../lib/admin/field-dates.js';
+  import { WEEKDAYS, clampDay, countBadge, countedDayWords, fieldDay, inRange, offWords, monthGrid, monthOf, monthWords, moveDay, shiftMonth, validDay } from '../../lib/admin/field-dates.js';
   import Icon, { type IconName } from '../Icon.svelte';
   import FieldButton from './FieldButton.svelte';
   import { floating, labelWords } from './floating.js';
@@ -167,7 +167,7 @@
               {@const count = cell.inMonth ? counts?.[cell.iso] : undefined}
               <!-- svelte-ignore a11y_click_events_have_key_events -->
               <div class="dp__day" class:is-other={!cell.inMonth} class:is-today={cell.iso === now} role="gridcell" tabindex={cell.iso === cursor ? 0 : -1} data-day={cell.iso}
-                aria-label={countedDayWords(cell.iso, count, countLabel)} aria-selected={cell.iso === value} aria-disabled={!allowed || undefined} aria-current={cell.iso === now ? 'date' : undefined}
+                aria-label={[countedDayWords(cell.iso, count, countLabel), offWords(cell.iso, min, max)].filter(Boolean).join(', ')} aria-selected={cell.iso === value} aria-disabled={!allowed || undefined} aria-current={cell.iso === now ? 'date' : undefined}
                 onclick={() => choose(cell.iso)}><span class="dp__num">{cell.day}</span>{#if countBadge(count)}<span class="dp__count" aria-hidden="true">{countBadge(count)}</span>{/if}</div>
             {/each}
           </div>

@@ -19,6 +19,7 @@ import {
   PAST_DATE, PLAN_AHEAD_YEARS, TOO_FAR, earliestDate, earliestTime, latestDate, timeFromWords,
 } from '../migration/src/lib/admin/plan-limits.js';
 import { timeOptions } from '../migration/src/lib/admin/field-times.js';
+import { offWords } from '../migration/src/lib/admin/field-dates.js';
 import {
   SAME_TIME, TIME_TAKEN, editProblems, otherDayDialog, planProblems, planSessionFor, sessionRows, stageOf,
 } from '../migration/src/lib/admin/session-plan.js';
@@ -82,6 +83,15 @@ describe('the limits (lib/admin/plan-limits.js)', () => {
     assert.equal(list.at(-1), '23:45');
     assert.deepEqual(timeOptions({ notBefore: '16:15', value: '09:00' }).map((row) => row.value).slice(0, 2), ['09:00', '16:15']);
     assert.equal(timeOptions({ after: '16:15' })[0].value, '16:30', 'after is unchanged');
+  });
+});
+
+describe('the calendar says why a day cannot be chosen (the shared DatePicker, for every field with min or max)', () => {
+  it('a day before the first or after the last says so after its name; a day in range says nothing more', () => {
+    assert.equal(offWords('2026-12-15', TODAY, '2028-12-16'), 'not available, before Wednesday, 16 December 2026');
+    assert.equal(offWords('2028-12-17', TODAY, '2028-12-16'), 'not available, after Saturday, 16 December 2028');
+    assert.equal(offWords(TODAY, TODAY, '2028-12-16'), '');
+    assert.equal(offWords('2020-01-01'), '', 'no limits, nothing to say');
   });
 });
 
@@ -212,9 +222,9 @@ describe('Go live on a session planned for another day asks first (gap 6)', () =
 });
 
 describe('the backstop: the admin page\'s write guard refuses the same dates on every write of a plan (lib/access/guard.js)', () => {
-  it('the participant page carries none of it: the data layer\'s planning part names no date limit', async () => {
+  it('the participant page carries none of it: the data layer\'s planning part names no date limit and no race words', async () => {
     const source = await readFile(path.join(import.meta.dirname, '..', 'migration', 'src', 'lib', 'data', 'planning.js'), 'utf8');
-    assert.doesNotMatch(source, /Choose today|within \d+ years|date-in-past/);
+    assert.doesNotMatch(source, /Choose today|within \d+ years|date-in-past|just added|session-time-taken/);
   });
   it('without a guard (a page that installs none) the data layer writes what it is given, as before', async () => {
     const { ds } = await siteWith();
@@ -238,7 +248,7 @@ describe('the backstop: the admin page\'s write guard refuses the same dates on 
     fake.add('sessions', { AppId: 'kroger-done', Title: 'Done', ClientId: 'c-kroger', SessionDate: '2026-12-02T00:00:00Z', StartTime: '09:00', Status: 'completed', SectionIds: '[]', ParticipationMode: 'staff', ActivityFlow: 'sequential' });
     assert.equal((await ds.updateSessionPlan('kroger-done', { date: '2026-11-30' })).date, '2026-11-30');
   });
-  it('two people adding at the same date and time: the second is told, not given a -2 twin', async () => {
+  it('two people adding at the same date and time: the second is told by the guard, not given a -2 twin (no read: it knew the id only from its own try)', async () => {
     const { fake, ds } = await siteWith();
     guarded(ds, SUPER);
     await plan(ds, '2026-12-20', '09:30', 'First');

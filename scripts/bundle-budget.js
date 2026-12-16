@@ -37,8 +37,11 @@ export const BUDGET = Object.freeze({
    * Raised to 892,860 B for Prompt 66 (16 Dec 2026: a Super admin can always Go live; guests and QR codes before going live, with Guests &
    * QR's session picker; settings editable while live), when the admin page stood at 892,147 B: by what Prompt 66 measured, 1,809 B, and no
    * more (PHASE_66 says what the bytes are); the owner confirmed the raise on 16 Dec 2026. The way size is measured is unchanged.
+   * Raised to 895,005 B for Prompt 68 (16 Dec 2026: planning a session, no past dates or times, no clashes, Not held, Go live on another day,
+   * Give access's end date), when the admin page stood at 894,722 B: by what Prompt 68 measured, 2,145 B, and no more (PHASE_68 says what the
+   * bytes are); the owner said to raise it on 16 Dec 2026 ("Go ahead and increase the budget"). The way size is measured is unchanged.
    */
-  admin: 892_860,
+  admin: 895_005,
 });
 
 /**
@@ -837,4 +840,18 @@ export const PHASE_66 = Object.freeze({
 export const PHASE_67 = Object.freeze({
   participantBefore: 197_397, participantAfter: 197_397, participantSha256: 'a51bd1dba43b077434d48fdd963db74e591fd7d80cb42d929bc1e5b24313901f',
   adminBefore: 892_147, adminAllowance: 430, adminAfter: 892_577, setupAfter: 955_862,
+});
+
+/**
+ * Prompt 68 (16 Dec 2026): planning a session. The planning limits (lib/admin/plan-limits.js) and the form's wiring (the calendar's min and max,
+ * the trimmed start times, the zone line), the clash on Add, Not held, Go live on another day (its dialog and the date move), Give access's end
+ * date, the calendar's reason for a greyed day, and the write guard's backstop (the dates, and the race of two people adding one time at once).
+ * The admin page: 892,577 B to 894,722 B gzip, +2,145 B, 1,862 B past the 892,860 B budget, which is raised by what was measured (the owner, 16
+ * Dec 2026). The participant page is byte for byte what Prompt 67 left (197,397 B gzip, PHASE_67.participantSha256): the owner chose to keep
+ * every new rule off it, so the backstop is the admin page's write guard, not the data layer. Setup is 956,107 B gzip after it (it carries
+ * grants.js's end-date rule and the guard; no budget of its own).
+ */
+export const PHASE_68 = Object.freeze({
+  participantBefore: 197_397, participantAfter: 197_397,
+  adminBefore: 892_577, adminAllowance: 2_145, adminAfter: 894_722, adminBudgetBefore: 892_860, setupAfter: 956_107,
 });

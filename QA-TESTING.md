@@ -2574,3 +2574,5 @@ decision is [docs/DECISIONS.md](docs/DECISIONS.md#planning-a-session-prompt-68).
      role that ends in the past.
 584. **Another zone.** *(Still to see.)* From a browser in another time zone (for example IST while the client team is on Central Time), open Add
      session. **Expect** "Dates and times are in your time zone (IST)." under the date, and the limits by the browser's own day.
+585. **A greyed day with a screen reader.** *(Still to see.)* With NVDA or VoiceOver, open Add session's calendar and move onto yesterday. **Expect**
+     its name, then "not available, before" today's name; on Give access's end date the same.

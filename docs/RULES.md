@@ -2596,8 +2596,11 @@ The decisions are in [DECISIONS.md](DECISIONS.md#planning-a-session-prompt-68). 
   that has not ended are refused for a day before today or past the limit (`date-in-past`, the form's words). The data layer itself holds no date
   limit, so the participant page does not carry one.
 - **One session of a client at one date and time**, on Add as on Edit (`SAME_TIME`, beside Start time). Two people adding the same at once: the
-  second is told "Another session was just added at that time. Choose another start time." (`session-time-taken`); the -2, -3 ids remain for an
-  id that a moved session holds.
+  second is told "Another session was just added at that time. Choose another start time." (`session-time-taken`, by the write guard: it refuses
+  `<id>-2` when it knew `<id>` only as the same client, date and time, and allows it when it last knew `<id>` as another day or time, a moved
+  session); `lib/data/planning.js` is as Prompt 67 left it, so the participant page is byte for byte unchanged.
+- **The calendar says why a day is greyed** (`offWords`, `lib/admin/field-dates.js`): after the day's name, "not available, before {first day}"
+  or "not available, after {last day}", on every DatePicker with `min` or `max`.
 - **Not held.** A session planned on a day before today that nobody ran (not ended, live or in progress) is "Not held" on the screen
   (`sessionStatus(session, liveId, today)`): in the client's Sessions list and in Today's schedule of a past day, with the ended look, in the Ended
   group, never above Upcoming, never counted or picked as upcoming. Nothing is written; Edit and delete stay.
