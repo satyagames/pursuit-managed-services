@@ -119,7 +119,19 @@ The participant page is byte for byte what Prompt 66 left (197,397 B gzip, SHA-2
 three pictures changed on purpose there and were not re-recorded; Setup at 1440 fails on the base build too); none shows the dashboard. Results specs
 in Chromium (`leader-dashboard`, `reporting-settings`, `leader-report`, `results-*`): 72 pass, 2 fail: `results-design.spec.ts` "People: a guest a row"
 (fails on the base, Prompt 66's list) and `results-speed.spec.ts` "coming back to Results" (passed alone, 7 of 7, as in Prompt 66).
-`npm run test:migration`: MIGRATION
+`npm run test:migration` (1.6 h): 1,550 passed, 941 failed, 43 skipped, 18 did not run. Almost all of the failures are Firefox, which does not
+start on this computer (docs/TESTING.md). Chromium and WebKit failures, each checked:
+
+- **Chromium (25):** devices (iPhone landscape), identity-chip (5), line-endings, participant (2), performance, results-design "People",
+  sharepoint (2) and refactor-baseline (11). All of them are on Prompt 66's list of failures that also fail on the base. results-speed "coming back
+  to Results" is the known flake.
+- **WebKit:** leader-dashboard (1) passed when rerun alone. session-delete (6), review-9b (4), setup-look (1) and template-use (3) fail in the same
+  tests on the base, d37e307, built and run in WebKit. activities-header fails on the base as well, the same way (the "Kroger" workspace heading is
+  never found after the hash change), at whichever width that run happens to hit. finale fails at a different size each run (a motion-timing
+  flake). Both pass in Chromium on this branch, 13 of 13. effects-audio, clients-empty-read, admin-related, brand-smoke, refactor-baseline and the
+  rest are Prompt 66's known WebKit faults on Windows.
+
+None of the failures is in the dashboard or its calculations, and none is new with this change.
 
 ## Open items
 
