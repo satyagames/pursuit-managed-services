@@ -14,8 +14,10 @@ import { fieldProblem, invalidValue } from './field-values.js';
 import { disableProblem, revokeProblem } from './grants.js';
 import { UNKNOWN_OWNER, mayRead, newOwners } from './owners.js';
 import { knownGroupIds } from './site-access.js';
-import { BODY_MAX, SUBJECT_MAX } from './mail-queue.js';
+import { BODY_MAX, MAIL_STATUS, MAIL_WORDS, ONE_ADDRESS, SEND_ACTIONS, SUBJECT_MAX } from './mail-send.js';
 
+/** (Prompt 70) SharePoint Server's own SendEmail, as the data layer (lib/data/mail.js) and the local server spell it. */
+const SEND_EMAIL = '/SP.Utilities.Utility.SendEmail';
 /** The local server's file names that are not a list's key. */
 const LOCAL_NAMES = Object.freeze({ participantresponses: 'responses', uploads: 'library' });
 const OPS = Object.freeze({ MERGE: 'update', PATCH: 'update', DELETE: 'delete', POST: 'create' });
@@ -36,6 +38,7 @@ function changeOf(method, resource, headers, keyOfTitle) {
   const path = String(resource).split('?')[0];
   if (path === '/contextinfo') return 'none';
   if (/clientPeoplePickerSearchUser$/.test(path)) return 'none'; // (a search of the directory: it changes nothing)
+  if (path === SEND_EMAIL) return { key: 'sendemail', op: 'create', id: null }; // (Prompt 70: an email, through the site's own SendEmail)
   if (/\/Files\/add\(/.test(path)) return { key: 'library', op: 'create', id: null };
   if (/\/recycle\(\)$/.test(path)) return { key: 'library', op: 'delete', id: null };
   // (Prompt 27, Part 4: a person put on the site before an add, and an add to or removal from a site group, named by its id. A group's other calls
@@ -111,17 +114,43 @@ function checkFields(access, { key, op }, body, target, now) {
 }
 
 /**
- * (Prompt 69) The backstop of a mail outbox row the app makes (lib/access/mail-queue.js checks the same first, and the flow is the real boundary): it
- * is Queued, its copy is empty or the sender's own, its subject and body within the limits. Throws in the queue's words.
+ * (Prompt 69, Prompt 70) The backstop of a mail log row the app makes (lib/access/mail-send.js checks the same first): its status is one the app
+ * writes, its copy empty or the sender's own, its subject and body within the limits. Throws in mail-send.js's words.
  */
 function checkMail(access, body) {
   if (!body || typeof body !== 'object') return;
   const field = (name, column) => String(body[name] ?? body[column] ?? '');
   const refuse = (words, code) => { throw Object.assign(new Error(words), { code }); };
-  if (field('status', 'Status') !== 'Queued') refuse('A message is added Queued; only the mail flow marks it.', 'status');
+  if (!MAIL_STATUS.includes(field('status', 'Status'))) refuse(`A message is logged ${MAIL_STATUS.join(', ')}.`, 'status');
   const cc = field('ccEmail', 'CcEmail').trim().toLowerCase();
-  if (cc && cc !== String(access?.person?.email ?? '').trim().toLowerCase()) refuse('The copy goes to you or to no one.', 'cc');
-  if (field('subject', 'Subject').length > SUBJECT_MAX || field('bodyHtml', 'BodyHtml').length > BODY_MAX) refuse('This message is too long to send. Shorten it, or use Open email draft.', 'too-long');
+  if (cc && cc !== String(access?.person?.email ?? '').trim().toLowerCase()) refuse(MAIL_WORDS.cc, 'cc');
+  if (field('subject', 'Subject').length > SUBJECT_MAX || field('bodyHtml', 'BodyHtml').length > BODY_MAX) refuse(MAIL_WORDS.tooLong, 'too-long');
+}
+
+/**
+ * (Prompt 70) The backstop of an email the page asks SharePoint to send (mail-send.js checks the same first): exactly one address in To, a copy and a
+ * Reply-To of none or the sender's own, no From (the farm sends from its own address), a subject of one line within the limit, a body within its
+ * limit, and no header but the content type and Reply-To (a Bcc could not be slipped in). Throws in mail-send.js's words; nothing is sent.
+ */
+function checkSendEmail(access, body) {
+  const properties = body && typeof body === 'object' ? /** @type {any} */ (body).properties : null;
+  const refuse = (words, code) => { throw Object.assign(new Error(words), { code }); };
+  if (!properties || typeof properties !== 'object') refuse('This is not a message the app sends.', 'kind');
+  const sender = String(access?.person?.email ?? '').trim().toLowerCase();
+  const to = properties.To?.results;
+  if (!Array.isArray(to) || to.length !== 1 || !ONE_ADDRESS.test(String(to[0]))) refuse(MAIL_WORDS.address, 'address');
+  const cc = properties.CC?.results ?? [];
+  if (!Array.isArray(cc) || cc.length > 1 || cc.some((address) => String(address).trim().toLowerCase() !== sender)) refuse(MAIL_WORDS.cc, 'cc');
+  if ('From' in properties || 'BCC' in properties || 'Bcc' in properties) refuse('The app sets no From and no Bcc.', 'kind');
+  const subject = String(properties.Subject ?? '');
+  if (!subject.trim() || subject.length > SUBJECT_MAX || /[\r\n]/.test(subject) || String(properties.Body ?? '').length > BODY_MAX) refuse(MAIL_WORDS.tooLong, 'too-long');
+  for (const entry of properties.AdditionalHeaders?.results ?? []) {
+    const key = String(entry?.Key ?? '').toLowerCase();
+    const value = String(entry?.Value ?? '');
+    if (key === 'content-type' && value === 'text/html') continue;
+    if (key === 'reply-to' && value.trim().toLowerCase() === sender) continue;
+    refuse('The app sends no header but the content type and a Reply-To to you.', 'cc');
+  }
 }
 
 /** (Prompt 68) plan-limits.js's PLAN_AHEAD_YEARS, which this layer may not import; scripts/test-plan-limits.js holds the words equal. */
@@ -171,6 +200,11 @@ export function writeGuard(access, titles, { now = () => new Date() } = {}) {
   const guard = (method, resource, headers = {}, body = undefined) => {
     const change = changeOf(method, resource, headers, keyOfTitle);
     if (change === 'none') return;
+    if (change?.key === 'sendemail') { // (Prompt 70: only those who may give access; no cell of the matrix is changed)
+      if (!SEND_ACTIONS.some((action) => can(access, action, {}, { now: now() }))) throw new AccessDenied(SEND_ACTIONS[0]);
+      checkSendEmail(access, body);
+      return;
+    }
     const allowed = change?.op ? LIST_WRITES[change.key]?.[change.op] : undefined;
     if (allowed === 'anyone' && access) return;
     const target = change ? targetOf(change, body, owners) : {};

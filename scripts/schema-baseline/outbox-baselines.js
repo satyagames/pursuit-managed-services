@@ -8,7 +8,8 @@
 // request by request (--order): every request today must be the old one, translated, in the same place, except the new requests of (2), which
 // today may add. Those are counted per suite and entry, and the translation of a baseline adds them. A fresh recording must then equal the
 // translation EXACTLY (--check), by the same comparison as always (scripts/request-baseline.js differences()). The baselines are never recorded
-// again. test-mail-queue, a suite this prompt adds, has no baseline at dd61a8a: it is recorded on its own with request-baseline.js --write.
+// again. test-mail-queue, a suite this prompt added, had no baseline at dd61a8a: it was recorded on its own with request-baseline.js --write (Prompt 70
+// replaced it with test-mail-send and test-send-email, PROMPT_70_SUITES below).
 //
 // The browsers' start-up baselines are NOT translated: the participant page's build leaves the new list out (__PMS_PARTICIPANT__), so its batch
 // of every list's columns is what it was. --to <dir> copies them unchanged, for the spec to prove that.
@@ -31,6 +32,8 @@ import { sequence } from './select-baselines.js';
 const ROOT = path.join(import.meta.dirname, '..', '..');
 /** Where this branch began: Prompt 68's last commit, schema version 12. */
 export const BEFORE = 'dd61a8a';
+/** The suites that did not exist at dd61a8a: Prompt 69's test-mail-queue went with its queue in Prompt 70, and these replaced it (recorded with request-baseline.js --write). */
+const PROMPT_70_SUITES = Object.freeze(['test-mail-send', 'test-send-email']);
 export const ACCESS_NOTE = "# Amended in Prompt 69: schema version 13 adds one list, PMSMailOutbox, so a read of every list's columns carries it after the seventeen, and requests that name the new list (Setup making it and reading its columns, the self-test and the named-reads walk reading it) are new; no `$select` changed; by scripts/schema-baseline/outbox-baselines.js, after the suites were run on dd61a8a's tree and on today's, request by request (in the two Setup suites, whose lanes interleave, as many of each request, not in order), and a fresh recording equalled the translation exactly. Nothing else was changed.";
 
 const NEW_TITLES = [LISTS.mailoutbox.title];
@@ -87,7 +90,7 @@ async function compare() {
   const added = new Map();
   const failures = [];
   try {
-    for (const name of NODE_SUITES.filter((suite) => suite !== 'test-mail-queue')) {
+    for (const name of NODE_SUITES.filter((suite) => !PROMPT_70_SUITES.includes(suite))) {
       const loose = new Set([...parse(await readFile(path.join(BASELINE_DIR, `${name}.txt`), 'utf8'))].filter(([, { loose: timed }]) => timed).map(([entry]) => translateEntry(entry)));
       const before = (await sequence(name, before69)).map(translateEntry).filter((entry) => !loose.has(entry));
       const now = (await sequence(name, ROOT)).filter((entry) => !loose.has(entry));
@@ -151,7 +154,7 @@ async function check(write) {
   if (failures.length) { process.exitCode = 1; return; }
   let failed = false;
   const translations = new Map();
-  for (const name of NODE_SUITES.filter((suite) => suite !== 'test-mail-queue')) {
+  for (const name of NODE_SUITES.filter((suite) => !PROMPT_70_SUITES.includes(suite))) {
     const text = await readFile(path.join(BASELINE_DIR, `${name}.txt`), 'utf8');
     const translated = translate(text, added.get(name));
     translations.set(name, { text, translated });

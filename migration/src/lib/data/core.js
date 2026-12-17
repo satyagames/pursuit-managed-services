@@ -94,8 +94,9 @@ function spSite() {
 }
 
 // `idempotent` marks a write that is safe to send twice (it replaces a whole value, or a repeat is
-// caught by the unique AppId), so a 503/504 is retried for it the way it always was for a GET. `ladder: false` is the ladder's own proofs.
-async function spHttp(method, resource, { body, headers = {}, digest = true, idempotent = false, ladder = true, signal = undefined } = {}) {
+// caught by the unique AppId), so a 503/504 is retried for it the way it always was for a GET. `ladder: false` is the ladder's own proofs. `once`
+// (Prompt 70, a message to send): no 429 is waited out and sent again; only a stale token is renewed, once. A reply that is not JSON is `unreadable`.
+async function spHttp(method, resource, { body, headers = {}, digest = true, idempotent = false, ladder = true, signal = undefined, once = false } = {}) {
   assertConfigured();
   const root = `${spSite()}/_api`;
   const url = resource.startsWith('https://') ? resource : `${root}${resource}`;
@@ -116,7 +117,7 @@ async function spHttp(method, resource, { body, headers = {}, digest = true, ide
     });
     const asked = [429, 503, 504].includes(response.status) ? retryAfterMs(response) : undefined;
     const retryAfter = Number.isFinite(asked) ? asked : undefined; // handed to the caller if every try fails
-    if (response.status === 429 || ((method === 'GET' || idempotent) && [503, 504].includes(response.status))) {
+    if (!once && (response.status === 429 || ((method === 'GET' || idempotent) && [503, 504].includes(response.status)))) {
       if (attempt < 3) {
         const delay = asked ?? 300 * 2 ** attempt;
         if (Number.isFinite(delay) && delay <= 30_000) {
@@ -139,7 +140,7 @@ async function spHttp(method, resource, { body, headers = {}, digest = true, ide
       const duplicate = [400, 409, 500].includes(response.status)
         && (/SPDuplicateValuesFoundException/.test(code) || /duplicate|unique value/i.test(message ?? ''));
       const error = signInPage
-        ? spError(response.ok ? 401 : response.status, 'SharePoint returned a sign-in page or non-JSON response. Open the site, sign in, then reload this app.')
+        ? Object.assign(spError(response.ok ? 401 : response.status, 'SharePoint returned a sign-in page or non-JSON response. Open the site, sign in, then reload this app.'), { unreadable: response.ok })
         : Object.assign(spError(duplicate ? 409 : response.status, `SharePoint (${response.status}): ${message ?? response.statusText}`),
           { sharePointStatus: response.status }, retryAfter === undefined ? {} : { retryAfter });
       if (kind !== 'session' || !ladder) throw error;

@@ -44,6 +44,8 @@ export const GONE = new Map(Object.entries({
   'Design-Docs/': 'left the branch in Phase 10f, in git history at 7347c72', 'migration/src/results': 'never committed',
   'NOTES.txt': 'a file of a scratch package of Phase 10b, never committed',
   'auth.js': 'the legacy admin PIN check, now lib/admin/admin-pin.js (Phase 10c-1)',
+  'scripts/test-mail-queue.js': 'Prompt 69\'s mail queue tests, gone with the queue in Prompt 70 (scripts/test-mail-send.js)', 'test-mail-queue.js': 'Prompt 69\'s mail queue tests, gone in Prompt 70',
+  'scripts/test-mail-flow-standin.js': 'Prompt 69\'s flow stand-in tests, gone with the flow in Prompt 70 (scripts/test-send-email.js)', 'test-mail-flow-standin.js': 'Prompt 69\'s flow stand-in tests, gone in Prompt 70',
 }));
 
 /** npm scripts the documents name because they are gone (each sentence says so). */

@@ -93,7 +93,7 @@ const FILTERED = ['sessions.ClientId', 'sections.ClientId', 'options.QuestionId'
   'sessionsummary.ClientId', 'sessionsummary.Period',
   // (Prompt 52, Phase 3: a session's own activities, by the session's id.)
   'sections.SessionId',
-  // (Prompt 69: Send's check for a press already queued, by its request id, and for the same message to the same person, by the address.)
+  // (Prompt 69, Prompt 70: Send's check for a press already sent, by its request id, and for the same message to the same person, by the address.)
   'mailoutbox.RequestId', 'mailoutbox.ToEmail'];
 
 export const CHANGES = [
@@ -264,6 +264,12 @@ export const CHANGES = [
       text('Kind', 'kind', { values: ['given', 'changed', 'removed', 'off', 'on', 'team-added', 'test'] }), text('TargetUser', 'targetUser'), text('RequestedBy', 'requestedBy'),
       date('RequestedAt', 'requestedAt'), text('Status', 'status', { values: ['Queued', 'Sending', 'Sent', 'Failed'] }), date('SentAt', 'sentAt'), note('Error', 'error'),
     ] };
+    return shape;
+  }],
+  // (Prompt 70, no new version: the outbox is the log of what SharePoint Server's own SendEmail answered. The flow's Queued and Sending went with the flow.)
+  ['(Prompt 70) PMSMailOutbox\'s Status is Sent, Failed or Unconfirmed', (shape) => {
+    const status = shape.lists.mailoutbox?.columns.find((column) => column.column === 'Status');
+    if (status) status.values = ['Sent', 'Failed', 'Unconfirmed'];
     return shape;
   }],
 ];

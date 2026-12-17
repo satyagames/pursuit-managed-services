@@ -88,9 +88,11 @@
    At the end of this file. Item 559 first: it is a change on the site.
 45. Items **567 to 572** (Prompt 66: a Super admin goes live, ends and changes settings; Kroger's Guests & QR before anything is live; a printed
    code scanned before live; going live keeps the codes; mode and order changed while live; a Producer given Kroger). At the end of this file.
-46. Items **586 to 594** (Prompt 69: schema version 13 on a copy of the site first, the flow built and a test sent, Send from People, the flow off,
-   the flow refusing a row made by hand, each Admin reading their own rows, a data-loss-prevention policy, the tidy-up, a keyboard and a screen
-   reader). At the end of this file. Items 586 and 587 first: they change the site.
+46. Items **586 to 594** (Prompt 69). Prompt 70 superseded the flow: items 587, 589, 590 and 592 are withdrawn; 586 (schema version 13 on a copy),
+   588, 591, 593 and 594 are replaced or kept as item 595 on says. At the end of this file.
+47. Items **595 to 605** (Prompt 70: the owner's console test (done), Setup's test email, Send from People and its sender, Reply-To, who may send,
+   each reading their own rows, outgoing e-mail off, two quick presses, the tidy-up, a keyboard and a screen reader). At the end of this file.
+   Item 586 first (schema version 13 on a copy), then 596.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2582,7 +2584,9 @@ decision is [docs/DECISIONS.md](docs/DECISIONS.md#planning-a-session-prompt-68).
 
 ### Prompt 69: the access email's Send, the mail outbox and its flow
 
-Schema version 13 on a copy of the site first (item 586), then the flow (587), then the rest. How to build the flow: [docs/MAIL-FLOW.md](docs/MAIL-FLOW.md).
+**Superseded by Prompt 70** (below): the site is SharePoint Server, which a cloud flow cannot reach. Item 586 still stands (schema version 13 on a
+copy, now for the mail log); 587, 589, 590 and 592 are withdrawn (there is no flow); 588, 591, 593 and 594 are replaced by Prompt 70's items.
+The flow's recipe is in git history (`docs/MAIL-FLOW.md` at `b3c374b`).
 
 586. **Schema version 13 on a copy of the site first.** *(Still to do.)* Upload the new pages and open Setup on the copy as its owner: Show the
      plan, Create, Mark the site as ready. **Expect** one new list, `PMSMailOutbox`, with its 13 columns and the indexes on AppId, RequestId and
@@ -2613,3 +2617,47 @@ Schema version 13 on a copy of the site first (item 586), then the flow (587), t
      days, never the newest Sent one, then Delete and the count.
 594. **A keyboard and a screen reader.** *(Still to see.)* Reach Send with Tab; press it. **Expect** the state line read out ("Queued ...", then
      "Sent ..."), each with an icon and words, never colour alone.
+
+### Prompt 70: Send straight through SharePoint Server's own SendEmail
+
+What "sent" means, the farm's needs and the fallback: [docs/MAIL.md](docs/MAIL.md). Item 586 (above) first, if schema version 13 is not yet on the
+site; then 596.
+
+595. **The owner's console test.** *(Seen 17 Dec 2026 on PCOE.)* `POST {site}/_api/SP.Utilities.Utility.SendEmail` from the browser's console, as
+     the colleague's code does, to the sender's own address: 200 with the body `{"d":{"SendEmail":null}}` (the app takes null as accepted; only
+     false is a refusal), and the mail arrived in the Inbox within a minute, shown as sent by the signed-in user. It went to the same person who
+     sent it, so **the From another recipient sees is still not known** (item 597). On 4 Nov 2026 (item 329) the same call answered 403 for an
+     Admin who was not a site owner: see item 599.
+596. **Setup, Send a test email.** *(Still to see.)* As the site owner: Email sending, Read the state, then Send a test email. **Expect** "Sent to the
+     mail server for *you* at *the time*. It should arrive within a few minutes; check Junk if it does not.", the line "SharePoint Server version
+     *16.0...*." (write the version down here), the message in the Inbox or Junk, and the card's state Ready after Read the state. Note the From
+     the message shows. Picture for the owner: the card at Ready.
+597. **Send from People; the From and Reply-To.** *(Still to see.)* As the site owner, Give access to a test person who is in People (not
+     yourself), tick Email them about this, save, then Send. **Expect** "Sent to the mail server for *their address* at *the time*. ...", the
+     button "Sent", and after 2 minutes "Send again" with "Send again sends a second copy."; the person receives the message with the link; you
+     receive the copy; the audit line for the change has the Detail "Sent to mail server". **Record, either way**: the From the person sees (the farm's address,
+     or yours), and whether a reply from the person goes to you (Reply-To kept) or to the farm's address (Reply-To dropped).
+598. **The same from a client's team.** *(Still to see.)* Client > Session and team, add a person, Email them about this, Send. **Expect** the same
+     words and one message.
+599. **Who may send.** *(Still to see.)* As an Admin who is not a site owner, Send from People. **Expect**, if the farm still answers 403 as on
+     4 Nov 2026, "Not sent: SharePoint on this site lets only its owners send mail. Ask a site owner to send it, or use Open email draft." and the
+     draft buttons working; the log row Failed with SharePoint's own words. If it says Sent instead, write that down: the farm now lets Admins
+     send. As a Producer or a Designer, the email box is not shown; if a Producer reaches Send by any way, **Expect** "Your access does not allow
+     sending this." and nothing sent.
+600. **Each reads their own rows.** *(Still to see.)* As a second Admin, open `PMSMailOutbox` in SharePoint. **Expect** only the rows they made
+     (ReadSecurity 2, ASSUMED; if item 586 had to set it by hand, it was set there). Setup as the owner lists every row.
+601. **Outgoing e-mail off.** *(Still to see; on a test copy or a test farm only.)* With the web application's outgoing e-mail turned off, press
+     Send. **Expect** "Email sending is not set up on this server yet. Ask the farm administrator to turn on outgoing e-mail, or use Open email
+     draft." and the draft buttons working. Write down SharePoint's exact words in the log row's Error: the app treats a 500 that mentions e-mail or
+     SMTP as "not set up" (ASSUMED wording, server/send-email.js NOT_CONFIGURED_WORDS); if the words differ, the app says "Could not confirm"
+     instead, and the words must be added. On Setup, Send a test email: **Expect** "For the farm administrator" with the request and Copy the
+     request.
+602. **Two quick presses.** *(Still to see.)* Double-click Send, or press it twice before it answers. **Expect** one message, one log row, one
+     "Sent ..." line. Then, within 2 minutes, close the panel, open it again for the same change and press Send: **Expect** "This message is
+     already on its way." and no second message.
+603. **A slow or lost answer.** *(Still to see; hard to make on a real farm, so only if it happens.)* If the line says "Could not confirm that it was
+     sent. Check with *address* before you send it again.", note whether the message arrived: it tells how often Unconfirmed means "it went".
+604. **Tidy up.** *(Still to see, after 30 days of use.)* On the Email sending card press Show what would go. **Expect** only log rows older than 30
+     days, whatever their status, never the newest Sent one, then Delete and the count.
+605. **A keyboard and a screen reader.** *(Still to see.)* Reach Send with Tab; press it. **Expect** "Sending..." then the result read out, each
+     state with an icon and words, never colour alone; on Setup, Copy the request reachable by Tab.

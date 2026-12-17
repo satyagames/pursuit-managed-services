@@ -51,9 +51,9 @@
 // settings item name it, so those pages stop there (PMS-LST-011) until Setup has added it. The participant page never reads it: its build leaves the
 // column out of this file (`__PMS_PARTICIPANT__`, migration/vite.config.ts), so its reads name what they named before, and it stops on the version alone.
 //
-// Schema version 13 (Prompt 69): the mail outbox. One list, PMSMailOutbox: the access emails the admin page queues (Send, People > Give access) and
-// one Power Automate flow, the site owner's, sends from its owner's mailbox and marks Sent or Failed (docs/MAIL-FLOW.md). Indexed on RequestId (one row
-// a press of Send, however often it is sent) and ToEmail (the second net, the same message within two minutes). A site of version 12 lacks it; the
+// Schema version 13 (Prompt 69): the mail outbox. One list, PMSMailOutbox: since Prompt 70 the log of the access emails the admin page sends (Send,
+// People > Give access) through the site's own SharePoint Server SendEmail, each Sent, Failed or Unconfirmed (docs/MAIL.md). Indexed on RequestId (one
+// row a press of Send, however often it is pressed) and ToEmail (the second net, the same message within two minutes). A site of version 12 lacks it; the
 // admin page and Setup stop there (PMS-LST-011) until Setup has made it. The participant page never reads it: its build leaves the list out.
 //
 // A list is its title before any prefix (the settings may put one in front, or name the list outright) and its fields: the
@@ -153,7 +153,7 @@ export const LISTS = {
     kind: 'Kind', starterKey: 'StarterKey',
   }),
   ...(STAFF && {
-    // Prompt 69: the access emails Send queues, one row a press; the flow claims a Queued row (Sending), then marks it Sent or Failed.
+    // Prompt 69: one row a press of Send; Prompt 70: written once SharePoint's own SendEmail answered, Sent, Failed or Unconfirmed.
     mailoutbox: list('PMSMailOutbox', {
       id: ID, requestId: 'RequestId indexed', toEmail: 'ToEmail indexed', ccEmail: 'CcEmail', subject: 'Subject', bodyHtml: 'BodyHtml long', kind: 'Kind',
       targetUser: 'TargetUser', requestedBy: 'RequestedBy', requestedAt: 'RequestedAt date', status: 'Status', sentAt: 'SentAt date', error: 'Error long',

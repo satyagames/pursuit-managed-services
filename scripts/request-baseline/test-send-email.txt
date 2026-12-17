@@ -1,0 +1,6 @@
+# Request baseline: scripts/test-send-email.js on the mocked SharePoint REST (5 recordings).
+# Recorded at Prompt 70 (the data layer's one mail call, SP.Utilities.Utility.SendEmail), when the suite was first recorded.
+# Do not regenerate this file to make a comparison pass: a difference is a finding. See scripts/request-baseline.js.
+# One entry for each distinct request and how many times it was sent ("~": the count depends on timing). <uuid> and <time> are placeholders.
+24 x POST /sites/cec/_api/SP.Utilities.Utility.SendEmail
+23 x POST /sites/cec/_api/contextinfo

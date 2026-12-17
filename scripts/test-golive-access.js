@@ -186,7 +186,10 @@ describe('Part 3: a Super admin has full access, always', () => {
   afterEach(() => setMatrixOverrides(null));
   /** One write of each list and change, as the guard sees it on the local server, with a body that names a Kroger item. */
   const writeOf = (key, op) => {
-    const body = { id: 'w-1', clientId: 'kroger', sessionId: DAY_SESSION, ...(key === 'roleassignments' ? { role: 'Producer', scopeType: 'client', userKey: 'y@deloitte.com' } : {}) };
+    const body = { id: 'w-1', clientId: 'kroger', sessionId: DAY_SESSION, ...(key === 'roleassignments' ? { role: 'Producer', scopeType: 'client', userKey: 'y@deloitte.com' } : {}),
+      // (Prompt 70: a mail log row as the app writes one. Since Prompt 69 the guard's backstop refuses a row with no Status, which this generic body
+      // lacked, so these four cases failed from Prompt 69 on: the refusal was the body's, never the Super admin's access.)
+      ...(key === 'mailoutbox' ? { status: 'Sent' } : {}) };
     if (key === 'sitegroup') return op === 'create' ? ['POST', '/web/ensureuser', {}, { logonName: 'y@deloitte.com' }] : null;
     return [{ create: 'POST', update: 'PATCH', delete: 'DELETE' }[op], `/${key === 'library' ? 'uploads' : key}/w-1`, {}, op === 'delete' ? undefined : body];
   };

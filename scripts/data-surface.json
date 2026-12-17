@@ -547,6 +547,11 @@
     "arity": 1
   },
   {
+    "name": "sendEmail",
+    "kind": "async function",
+    "arity": 1
+  },
+  {
     "name": "sendToSharePoint",
     "kind": "async function",
     "arity": 4

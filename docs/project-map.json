@@ -249,7 +249,7 @@
       {
         "key": "mailoutbox",
         "title": "PMSMailOutbox",
-        "purpose": "One row for each access email a Super admin or Admin sends with Send (Prompt 69), and each test Setup sends: the admin page adds it Queued, and one Power Automate flow, the site owner's, claims it (Sending), checks the recipient and sends it from the flow owner's mailbox, then marks it Sent or Failed (docs/MAIL-FLOW.md). The app never changes or deletes a row; Setup's tidy-up deletes sent mail older than 30 days."
+        "purpose": "The mail log: one row for each access email a Super admin or Admin sends with Send (Prompt 69), and each test Setup sends, written once the site's own SharePoint Server SendEmail has answered (Prompt 70): Sent (accepted for the farm's mail server, which is not delivered), Failed or Unconfirmed (docs/MAIL.md). The app never changes or deletes a row; Setup's tidy-up deletes rows older than 30 days."
       }
     ],
     "library": "PMSClientImages",
@@ -363,7 +363,7 @@
     "docs/DATA-FLOW.md": "data flow",
     "docs/SHAREPOINT.md": "SharePoint and deployment",
     "docs/ONBOARDING.md": "adding a person to the site",
-    "docs/MAIL-FLOW.md": "sending the access email (the mail outbox and its flow)",
+    "docs/MAIL.md": "sending the access email (SharePoint Server's SendEmail and its log)",
     "docs/DECISIONS.md": "binding decisions",
     "docs/RULES.md": "rule book",
     "docs/TESTING.md": "gates",

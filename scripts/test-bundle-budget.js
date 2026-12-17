@@ -806,9 +806,9 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.equal(PHASE_69.adminBudgetBefore, BUDGET.admin, 'and the budget is the one Prompt 68 left, until the owner decides');
     assert.equal(createHash('sha256').update(beforeVersion13(built.participant.html)).digest('hex'), PHASE_67.participantSha256, 'the participant page is Prompt 68\'s, byte for byte, with the schema version put back');
     assert.ok(built.participant.htmlGzip <= PHASE_69.participantBefore, `the participant page may not grow: it is ${bytes(built.participant.htmlGzip)} gzip, ${bytes(PHASE_69.participantBefore)} before`);
-    assert.doesNotMatch(built.participant.html, /PMSMailOutbox|mailoutbox|Queued to send|Send again|Email sending/, 'nothing of the outbox is on the participant page');
+    assert.doesNotMatch(built.participant.html, /PMSMailOutbox|mailoutbox|Sent to mail server|Send again|Email sending/, 'nothing of the outbox is on the participant page');
     assert.match(built.admin.html, /PMSMailOutbox/, 'the admin page carries the outbox');
-    assert.match(built.admin.html, /Queued to send/, 'and the audit words of a queued email');
+    assert.match(built.admin.html, /Sent to mail server/, 'and the audit words of an email sent (Prompt 70: Prompt 69\'s queue, and its "Queued to send", are gone)');
     assert.match(built.setup.html, /Email sending/, 'Setup carries its card');
     assert.doesNotMatch(built.admin.html, /Find_the_failure|Terminate/, 'the flow recipe is Setup\'s alone');
     // (Left for the owner's measurement: the session that wrote Prompt 69 did not build. Record the printed numbers in PHASE_69.)

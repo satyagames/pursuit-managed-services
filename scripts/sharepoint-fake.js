@@ -83,6 +83,7 @@
 
 import { LIBRARY, LISTS, VERSION } from '../migration/src/lib/schema/pms-schema.js';
 import { META, columnNamesAt, columnsOf } from '../migration/src/lib/schema/pms-schema-meta.js';
+import { SEND_EMAIL_PATH, createSendEmailStandIn } from '../server/send-email.js';
 
 export const SITE_URL = 'https://tenant.example/sites/cec';
 
@@ -457,7 +458,9 @@ function sitePermissionsFake({ handmade = [], rootFolders = [], levels: moreLeve
   return { route, look };
 }
 
-export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Casey Example' }, ownerGroupId = 3, siteUrl = SITE_URL, prefix = SUITE_PREFIX, lists: named = {}, logoLibrary, addresses = {}, listsVersion = VERSION, schemaVersion = listsVersion, keepColumns = [], traps = {}, strict = true, leavesOut = TENANT_LEAVES_OUT, refusesByName = TENANT_REFUSES_BY_NAME, duplicateStatus = 500, duplicateCode = false, realShape = null, directory = [], pickerStatus = null, sitePermissions = null } = {}) {
+export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Casey Example' }, ownerGroupId = 3, siteUrl = SITE_URL, prefix = SUITE_PREFIX, lists: named = {}, logoLibrary, addresses = {}, listsVersion = VERSION, schemaVersion = listsVersion, keepColumns = [], traps = {}, strict = true, leavesOut = TENANT_LEAVES_OUT, refusesByName = TENANT_REFUSES_BY_NAME, duplicateStatus = 500, duplicateCode = false, realShape = null, directory = [], pickerStatus = null, sitePermissions = null, sendEmail = 'send' } = {}) {
+  /** (Prompt 70) SharePoint Server's own SendEmail as server/send-email.js answers it: `fake.mail.mode` changes the answer, `fake.mail.sent` is what went. */
+  const mail = createSendEmailStandIn({ mode: sendEmail, digestOk: (digest) => digest === 'digest-token' });
   /** (Prompt 27: `sitePermissions` turns on the site's groups and permissions; see sitePermissionsFake.) */
   const groupsAndRoles = sitePermissions ? sitePermissionsFake(sitePermissions, { ownerGroupId, currentUser: user }) : null;
   const fields = new Map();
@@ -718,7 +721,9 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
       if (said) return said;
     }
     if (path.endsWith('/_api/$batch') && !entry.batched) return method === 'POST' ? batch(request, headers, entry) : error(405, 'The batch endpoint only accepts POST.');
-    if (path.endsWith('/contextinfo')) return ok({ GetContextWebInformation: { FormDigestValue: 'digest-token', FormDigestTimeoutSeconds: 1800 } });
+    if (path.endsWith(`/_api${SEND_EMAIL_PATH}`) && method === 'POST') return mail.answer({ headers, body: request.body });
+    // (Prompt 70: LibraryVersion, the farm's version, as SharePoint Server 2019 gives it, ASSUMED until PCOE's is read.)
+    if (path.endsWith('/contextinfo')) return ok({ GetContextWebInformation: { FormDigestValue: 'digest-token', FormDigestTimeoutSeconds: 1800, LibraryVersion: '16.0.0.0' } });
     // (`user` may be a function, asked on every request: the local site's personas, Phase 12.)
     if (path.endsWith('/web/currentuser')) return ok(typeof user === 'function' ? user() : user);
     // The site's owners group (Prompt 21: a member of it is a site owner, and so a Super admin): its id, which a signed-in account's groups are compared with.
@@ -1002,6 +1007,7 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
       method: options.method ?? 'GET', url: String(url), headers: options.headers ?? {},
       body: binary ? null : options.body ?? null, bodyBuffer: binary ? Buffer.from(await options.body.arrayBuffer()) : undefined,
     });
+    if (result.drop) throw new TypeError('fetch failed'); // (Prompt 70: a connection that closed with no answer)
     return new Response(result.status === 204 ? null : result.body, { status: result.status, headers: result.headers });
   }
 
@@ -1047,6 +1053,8 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
     add,
     handle,
     fetch: fetchLike,
+    /** (Prompt 70) The SendEmail stand-in: its `mode` (server/send-email.js SEND_EMAIL_MODES) and the messages `sent`. */
+    mail,
     /** Requests so far; with a filter (a predicate, or `{ method, list }`), those that match. */
     count: (filter) => select(filter).length,
     select,

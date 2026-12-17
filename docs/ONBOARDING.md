@@ -44,15 +44,17 @@ client's Add to team and Remove) offers one box: **Email them about this**. It i
 a Super admin or an Admin sees it. Nobody types an address: the line under the box shows the person's (from People) and says a copy comes to you
 (your sign-in's).
 
-Ticked, the message appears under the change once it has saved, never before, in a box you may edit. **Send** (Prompt 69) puts it in the mail
-queue: one Power Automate flow, which a site owner builds once ([MAIL-FLOW.md](MAIL-FLOW.md)), sends it from the flow owner's mailbox to the
-person, with a copy to you and a line saying it was sent for you. The line under the buttons says "Queued. It should arrive within a minute.", then
-"Sent to *address* at *10:42*." or "Not sent: *the reason*."; after 3 minutes with no answer, "Not confirmed yet", and Send again only after 10
-minutes, so a slow flow does not mail the person twice. Until the flow is built, Send says "Email sending is not set up on this site yet." and the
-other two buttons still work. **Open email draft** opens it in your own mail program, to the person with a copy to you: you press Send, so it comes
-from your own address under your own name. **Copy message** puts it on the clipboard for Teams or anywhere else. The page never sends mail itself:
-on PCOE only a site owner may send mail through SharePoint (tested 4 Nov 2026). Each press writes one line in the person's history ("Email queued
-to send", "Email draft opened", "Email message copied"); only the row's Sent says a message went.
+Ticked, the message appears under the change once it has saved, never before, in a box you may edit. **Send** (Prompt 70) asks the
+site's own SharePoint Server to send it at once, to the person, with a copy to you ([MAIL.md](MAIL.md)). It comes from the farm's own From
+address, so the message names you in its text, and a reply goes to you when the farm keeps the Reply-To. The line under the buttons says "Sent to
+the mail server for *address* at *10:42*. It should arrive within a few minutes; check Junk if it does not.", "Not sent: *the reason*." or
+"Could not confirm that it was sent. Check with *address* before you send it again."; Send again comes two minutes after a message that went, so
+the person is not mailed twice by accident. On PCOE SharePoint let only site owners send mail (tested 4 Nov 2026): anyone else sees "Not sent:
+SharePoint on this site lets only its owners send mail. Ask a site owner to send it, or use Open email draft." When the farm has no outgoing
+e-mail, Send says "Email sending is not set up on this server yet." **Open email draft** opens the message in your own mail program, to the person
+with a copy to you: you press Send, so it comes from your own address under your own name. **Copy message** puts it on the clipboard for Teams or
+anywhere else. Each press writes one line in the person's history ("Email sent to mail server", "Email send failed", "Email send unconfirmed",
+"Email draft opened", "Email message copied"); none says the message was delivered.
 
 | Change | What the message says |
 |---|---|

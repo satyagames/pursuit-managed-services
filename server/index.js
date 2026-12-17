@@ -8,7 +8,7 @@ import cors from 'cors';
 import express from 'express';
 import { api, ASSET_NAME, LOGO_DIR } from './api.js';
 import { DATA_DIR } from './store.js';
-import { mailFlowMode, startMailFlow } from './mail-flow.js';
+import { mountSendEmail, sendEmailMode } from './send-email.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(import.meta.dirname, '..', 'public');
@@ -29,6 +29,8 @@ app.use(express.json());
 app.get('/api/host', (req, res) => {
   res.json({ lanUrls: lanUrls() });
 });
+// (Prompt 70) SharePoint Server's own SendEmail and the write token it needs, stood in for: nothing leaves this machine (server/send-email.js).
+mountSendEmail(app, { mode: sendEmailMode(), sentFile: path.join(DATA_DIR, 'mail-sent.jsonl') });
 app.use('/api', api);
 app.use('/api', (req, res) => {
   res.status(404).json({ error: `No route for ${req.method} ${req.originalUrl}` });
@@ -69,7 +71,6 @@ app.listen(PORT, (error) => {
     ...lanUrls().map((url) => `  LAN:   ${url}/api`),
     `  data:  ${DATA_DIR}`,
     '  pages: none are served here. Run npm run dev to start the server and the pages together.',
-    `  mail:  the mail flow stand-in is ${mailFlowMode()} (PMS_MAIL_FLOW: send, fail or off); nothing leaves this machine`,
+    `  mail:  the SendEmail stand-in answers ${sendEmailMode()} (PMS_SEND_EMAIL); each message is written to mail-sent.jsonl beside the data, and nothing leaves this machine`,
   ].join('\n'));
-  startMailFlow();
 });

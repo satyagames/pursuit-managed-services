@@ -310,11 +310,11 @@ How to add, change and remove people step by step (with the optional "Email them
 
 ### Sending the access email
 
-After a change in People, the access email can be sent from the page: **Send** puts it in a SharePoint list, the mail outbox, and one Power
-Automate flow, which a site owner builds once from the recipe on Setup's **Email sending** card, sends it from the flow owner's mailbox, with a
-copy to the sender and a line saying who it was sent for. The page shows Queued, then Sent or Not sent, and never says a message arrived before
-the flow marks it Sent. It goes only to people already in People. **Open email draft** and **Copy message** still work without the flow. The pages
-themselves still send no mail and call no address but their own site: [docs/MAIL-FLOW.md](docs/MAIL-FLOW.md).
+After a change in People, the access email can be sent from the page: **Send** asks the site's own SharePoint Server to send it through the
+farm's outgoing e-mail (`SP.Utilities.Utility.SendEmail`), with a copy to the sender, and logs what SharePoint answered. The page says "Sent to the
+mail server", "Not sent" or "Could not confirm", never that a message arrived. It goes only to people already in People. The farm must have outgoing
+e-mail set up, and on PCOE SharePoint let only site owners send (Setup's **Email sending** card tests it). **Open email draft** and **Copy
+message** always work. The pages call no address but their own site: [docs/MAIL.md](docs/MAIL.md).
 
 ---
 
@@ -328,7 +328,7 @@ themselves still send no mail and call no address but their own site: [docs/MAIL
 - **Deleting:** **Delete session** on Results removes everything a session holds, including its guests' picture files, permanently after a warning. Setup's
   Manage tools do the same for several sessions, a whole client, and orphaned items, each with a preview and a typed confirmation.
 - **The PIN** only gates the admin page's screens for the old facilitator list. The PIN list must be unreadable to participant accounts.
-- **No external calls:** the pages talk only to their own SharePoint site; the access email is sent by the site owner's own Power Automate flow, from a row the page adds (docs/MAIL-FLOW.md). Lock the iPads on the day (Guided Access or a kiosk profile) so no address can be typed.
+- **No external calls:** the pages talk only to their own SharePoint site; the access email is sent by the site's own SharePoint Server, through its farm's outgoing e-mail (docs/MAIL.md). Lock the iPads on the day (Guided Access or a kiosk profile) so no address can be typed.
 - **Accessibility:** body text at least 16 px, targets at least 44 px, axe finds nothing on the screens it checks, and every graded answer is a mark and a word.
 
 ---
@@ -436,7 +436,7 @@ schema); setting up, the settings file and what SharePoint does are in [docs/SHA
 | PMSSessionSummary | each ended session's totals, which the Leadership dashboard reads instead of every answer |
 | PMSUsers, PMSRoleAssignments, PMSAuditLog | who may do what, for which place, and the history of changes |
 | PMSBrandTemplates | the brand templates: an industry look (colours, plate, background) a client's brand can start from |
-| PMSMailOutbox | the access emails Send queued, and whether the mail flow sent each one ([docs/MAIL-FLOW.md](docs/MAIL-FLOW.md)) |
+| PMSMailOutbox | the mail log: each access email Send sent, and what SharePoint answered ([docs/MAIL.md](docs/MAIL.md)) |
 | PMSAdminUsers | the old facilitators' names and PIN hashes |
 | PMSClientImages (library) | the clients' pictures |
 
@@ -633,7 +633,7 @@ QA-TESTING.md         what only a real site, iPad, projector or printer can show
 | [docs/SHAREPOINT.md](docs/SHAREPOINT.md) | Setting up, the settings file, who may do what, what SharePoint does, deploying |
 | [SHAREPOINT-LISTS.md](SHAREPOINT-LISTS.md) | Every list and column (generated) |
 | [docs/ONBOARDING.md](docs/ONBOARDING.md) | Adding, changing and removing people |
-| [docs/MAIL-FLOW.md](docs/MAIL-FLOW.md) | Sending the access email: the mail outbox, the Power Automate flow to build, Setup's Email sending card |
+| [docs/MAIL.md](docs/MAIL.md) | Sending the access email: SharePoint Server's SendEmail, what "sent to the mail server" means, the farm's needs, Setup's Email sending card |
 | [docs/MODULES.md](docs/MODULES.md) | The module map (generated) |
 | [docs/TESTING.md](docs/TESTING.md) | What each gate proves and how to run one |
 | [docs/LOCAL-SITE.md](docs/LOCAL-SITE.md) | The local copy of the real site |
