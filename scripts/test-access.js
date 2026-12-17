@@ -47,8 +47,8 @@ const person = (email, more = {}) => ({ key: email, email, name: email, loginNam
 const accessOf = (grants, more = {}) => ({ person: person('x@deloitte.com'), owner: false, legacy: false, user: row({ id: 'x@deloitte.com' }), assignments: grants, ...more });
 
 describe('schema version 5: three lists and two settings', () => {
-  it('the version is 11 (10 until Prompt 54, 9 until Prompt 52 Phase 3, 8 until Prompt 23, 7 until Prompt 21 Phase 5, 6 until its Phase 4, 5 until its Phase 3) and the three lists hold the columns of the brief, the access lists keyed by AppId', () => {
-    assert.equal(VERSION, 11);
+  it('the version is 12 (11 until Prompt 65, 10 until Prompt 54, 9 until Prompt 52 Phase 3, 8 until Prompt 23, 7 until Prompt 21 Phase 5, 6 until its Phase 4, 5 until its Phase 3) and the three lists hold the columns of the brief, the access lists keyed by AppId', () => {
+    assert.equal(VERSION, 13); // (12 until Prompt 69, which added the mail outbox: scripts/test-schema-13.js)
     const columns = (key) => Object.values(LISTS[key].fields).map((field) => field.column);
     assert.equal(LISTS.users.title, 'PMSUsers');
     assert.deepEqual(columns('users'), ['AppId', 'FullName', 'Email', 'LoginName', 'JobTitle', 'Status', 'Source', 'AddedBy']);
@@ -117,6 +117,8 @@ describe('the role matrix (board 10): reviewed data', () => {
       'results.delete | Yes | - | - | - | -',
       // (Prompt 22: the reporting settings, Super admin only.)
       'settings.manage | Yes | - | - | - | -',
+      // (Prompt 65, the owner, 15 Dec 2026: the access grid is the site owner's, on Setup alone; on the admin page nobody writes it, a Super admin included.)
+      'access.configure | - | - | - | - | -',
     ]);
     assert.deepEqual(Object.keys(ACTIONS), Object.keys(MATRIX));
     assert.deepEqual(Object.keys(EXTRAS), ['content.edit', 'users.manage'], 'an extra is the code of the Option cell it switches on');
@@ -151,7 +153,8 @@ describe('the role matrix (board 10): reviewed data', () => {
 describe('can(): the one check', () => {
   it('a Super admin may do everything; an Admin what board 10 says, and Add users only with the extra', () => {
     const sa = accessOf([grant('Super admin')]);
-    for (const action of Object.keys(ACTIONS)) assert.equal(can(sa, action, {}, { now: NOW }), true, action);
+    // (Prompt 65: everything but access.configure, the access grid, which is Setup's and the site owner's, never the admin page's.)
+    for (const action of Object.keys(ACTIONS)) assert.equal(can(sa, action, {}, { now: NOW }), action !== 'access.configure', action);
     const admin = accessOf([grant('Admin')]);
     assert.equal(can(admin, 'clients.manage', { clientId: 'c-kroger' }, { now: NOW }), true);
     assert.equal(can(admin, 'events.run', {}, { now: NOW }), false);

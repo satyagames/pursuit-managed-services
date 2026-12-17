@@ -109,6 +109,8 @@ describe('on SharePoint (mocked): what the drawer and Delete QR code write', () 
 
   it('a guest\'s industry and region reach their columns, and an edit changes them', async () => {
     const { fake, ds } = await site();
+    // (Prompt 66: a guest belongs to a session that exists and has not ended.)
+    fake.add('sessions', { AppId: 's-1', Title: '', ClientId: 'kroger', SessionDate: '2026-12-18T00:00:00Z', SectionIds: '[]', Status: 'not-started' });
     const made = await ds.createVisitor(guestFields({ name: 'Alan Turing', group: 'Leadership', industry: 'Consumer', region: 'South' }, 's-1'));
     assert.deepEqual([item(fake, 'visitorroster', made.id).Industry, item(fake, 'visitorroster', made.id).Region, item(fake, 'visitorroster', made.id).GuestGroup], ['Consumer', 'South', 'Leadership']);
     await ds.updateVisitor(made.id, guestChanges(made, { name: 'Alan Turing', group: 'Leadership', industry: 'Financial Services', region: '' }));

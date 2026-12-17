@@ -1,7 +1,7 @@
 # Adding a person: the app's role and the SharePoint site are two steps
 
 A role in **People** (Producer, Designer, Admin, Leadership, Super admin) decides what a person may do **inside** the app. It does not give them access to the
-PCOE SharePoint site, where the pages (`index.html`, `admin.html`, `setup.html`) and the seventeen lists live. A person needs both. The app does not do the
+PCOE SharePoint site, where the pages (`index.html`, `admin.html`, `setup.html`) and the eighteen lists live. A person needs both. The app does not do the
 second step: a Super admin does, in the app's own SharePoint groups (Prompt 27). Those groups are made once, by a site owner, with **Apply** on the Setup page.
 The site also holds other, unrelated content, so nobody belongs in the site's built-in Members or Visitors for the sake of this app.
 
@@ -44,11 +44,17 @@ client's Add to team and Remove) offers one box: **Email them about this**. It i
 a Super admin or an Admin sees it. Nobody types an address: the line under the box shows the person's (from People) and says a copy comes to you
 (your sign-in's).
 
-Ticked, the message appears under the change once it has saved, never before, in a box you may edit. **Open email draft** opens it in your own mail
-program, to the person with a copy to you: you press Send, so it comes from your own address under your own name. **Copy message** puts it on the
-clipboard for Teams or anywhere else. The app does not send it, and SharePoint does not either: on PCOE only a site owner may send mail through
-SharePoint (tested 4 Nov 2026), so every message goes from the sender's own mail. Each press writes one line in the person's history ("Email draft opened", "Email
-message copied"), which says you prepared it, not that it arrived.
+Ticked, the message appears under the change once it has saved, never before, in a box you may edit. **Send** (Prompt 70) asks the
+site's own SharePoint Server to send it at once, to the person, with a copy to you ([MAIL.md](MAIL.md)). It comes from the farm's own From
+address, so the message names you in its text, and a reply goes to you when the farm keeps the Reply-To. The line under the buttons says "Sent to
+the mail server for *address* at *10:42*. It should arrive within a few minutes; check Junk if it does not.", "Not sent: *the reason*." or
+"Could not confirm that it was sent. Check with *address* before you send it again."; Send again comes two minutes after a message that went, so
+the person is not mailed twice by accident. On PCOE SharePoint let only site owners send mail (tested 4 Nov 2026): anyone else sees "Not sent:
+SharePoint on this site lets only its owners send mail. Ask a site owner to send it, or use Open email draft." When the farm has no outgoing
+e-mail, Send says "Email sending is not set up on this server yet." **Open email draft** opens the message in your own mail program, to the person
+with a copy to you: you press Send, so it comes from your own address under your own name. **Copy message** puts it on the clipboard for Teams or
+anywhere else. Each press writes one line in the person's history ("Email sent to mail server", "Email send failed", "Email send unconfirmed",
+"Email draft opened", "Email message copied"); none says the message was delivered.
 
 | Change | What the message says |
 |---|---|
@@ -74,6 +80,13 @@ Their role is beside their name in the admin page's bar: "Producer · Kroger", "
 Pressing it opens **Your access**: what they can do, what is not available to them and who does it, and "Need a different role? Ask a Super admin.",
 with **Copy my details** to paste into a message. A first visit, and the first visit after a change of role, starts with a one-line welcome saying the
 same. A role given in People shows when their page next reads their access (a reload, or a tab opened five minutes or more after the last read); nothing about it reaches the site's groups (the two steps above).
+
+## When a role does more or less than this page says (Prompt 65)
+
+A site owner can change what each role may do, on Setup's **Access management** (README.md, "Access management"). A person's **Your access**
+names what their role does on this site, with "(view only)" beside what they may look at but not change, and People marks a role the site
+changed with "(changed on this site)". A change made there reaches a page that is already open within five minutes. If a person says a tab or a
+button is missing that this page describes, ask the site owner whether the grid was changed, before changing their role.
 
 ## Giving and removing roles in People (Prompt 33)
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import Select from './ui/Select.svelte';
   import { errorText } from '../lib/admin/session-notice.js';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { createLoader } from '../lib/admin/loader.svelte.js';
   import AsyncPanel from './ui/AsyncPanel.svelte';
   import { GuestAvatar } from '../preview/index.js';
@@ -21,39 +21,60 @@
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import { INDUSTRIES } from '../lib/schema/industries.js';
   import {
-    STATUS_FILTERS, chipWord, deleteCodeLead, deleteGuestCode, filterGuests, generateWords, guestChanges, guestFields, guestProblems, liveWords, needWords, qrLine, showingWords,
+    STATUS_FILTERS, chipWord, deleteCodeLead, deleteGuestCode, filterGuests, generateWords, guestChanges, guestFields, guestProblems, guestSessionChoices, liveWords, needWords,
+    noSessionWords, pickGuestSession, qrLine, recallGuestPick, rememberGuestPick, showingWords, stageWords,
   } from '../lib/admin/guests-view.js';
+  import { pageStorage, prefsKeyOf } from '../lib/admin/admin-defaults.js';
+  import { localDate } from '../lib/admin/admin-today.js';
   import { loadGuestState, refreshGuestState, type GuestState, type GuestToken, type GuestVisitor } from '../lib/admin/adminData.js';
   import { copyText, participantPageUrl, qrImage, todayHash } from '../lib/admin/admin-links.js';
   import { isAccessDenied } from '../lib/access/access-denied.js';
   import { reachOf, readQueries } from '../lib/access/scope.js';
+  import { can } from '../lib/access/can.js';
   import {
     MAX_GUEST_GROUP, MAX_GUEST_NAME, completedTrackIds, csvFileName, guestGroups, guestKey, guestRows, guestsCsv, parseGuestList, pasteSummary, printCards, statusCounts,
   } from '../lib/admin/admin-content.js';
 
   type QrDisplay = { visitor: GuestVisitor; url: string; image: string };
   type Progress = { label: string; done: number; total: number };
-  let { access = null, onToast, onNavigate, onPrint, embedded = false, clientId = null }: {
+  let { access = null, onToast, onNavigate, onPrint, embedded = false, clientId = null, clientName = '', addressKey = '', sessions = [], liveSessionId = null,
+    sessionRequest = null, onSession = () => {} }: {
     /** (Prompt 45) Drawn as a client's Guests & QR tab: the workspace's header stands for this screen's. */
     embedded?: boolean;
-    /** The client whose workspace this is: when another client's session is live, nothing of it is shown here. */
+    /** The client whose workspace this is: its sessions are the picker's choices. */
     clientId?: string | null;
+    /** (Prompt 66) The client's name and its key in the address (#clients/<key>), for the empty state's words and its button. */
+    clientName?: string;
+    addressKey?: string;
+    /** (Prompt 66) The client's sessions as the workspace read them (no read of its own for the picker), and the live one as it last read it. */
+    sessions?: any[];
+    liveSessionId?: string | null;
+    /** (Prompt 66) The session the address names (?session=), and what keeps a pick in the address. */
+    sessionRequest?: string | null;
+    onSession?: (id: string) => void;
     /** The signed-in person's access (Phase 4): the live session is shown only when it is one they hold. */
     access?: any;
     onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
     onNavigate: (tab: string) => void;
-    /** Opens the print-optimised view of the QR cards. */
-    onPrint: () => void;
+    /** Opens the print-optimised view of the QR cards, for the session shown. */
+    onPrint: (sessionId: string) => void;
   } = $props();
 
   // (Prompt 52, Phase 7; design pages 38 to 44) The head with Add guest, the live banner with Export CSV and Print QR sheet, four counts, then the
   // Guest list: its line and Generate missing codes, a search and a status filter, and the rows (Guest, Group, QR status, Show or Generate QR,
   // Edit guest and "···": Copy link, Download PNG, Print, Replace code, Delete QR code, Disable). Add and Edit guest are a drawer (name, group,
   // Industry and Region, picture), the QR code a dialog, Delete QR code a dialog. Paste a list stays, in a drawer of its own.
-  // Guests and QR works on the session that is live. A personal code can only be made for the live
-  // session (provisionQrToken and provisionGuestCodes refuse any other), and the live session is the
-  // one Today governs. Every status here is read from the roster, the codes, the tracks and the answers.
+  // (Prompt 66) Guests and QR works on the session picked in its header: any session of this client that is live or upcoming, so an organiser prints
+  // the codes beforehand, or its latest ended one, read only (the data layer refuses a guest or a code for an ended session or an archived client).
+  // Whether another client is live does not matter here. Every status is read from the roster, the codes, the tracks and the answers.
   let guestState = $state<GuestState | null>(null);
+  /** The live session's id, as the workspace read it and then as this screen's reads find it. */
+  let liveId = $state<string | null>(untrack(() => liveSessionId));
+  const prefsKey = $derived(prefsKeyOf(access?.person ?? null));
+  const choices = $derived(clientId ? guestSessionChoices(sessions, { clientId, liveId, today: localDate() }) : []);
+  /** The session picked: '' until the first read chooses, and when the client has none to offer. */
+  let pickedId = $state('');
+  const stage = $derived(choices.find((choice) => choice.value === pickedId)?.stage ?? (guestState?.session?.status === 'completed' ? 'ended' : guestState?.session?.id === liveId ? 'live' : 'upcoming'));
   /** The guest drawer: Add guest, or Edit guest of one guest; its fields. */
   let form = $state<{ mode: 'add' } | { mode: 'edit'; visitor: GuestVisitor } | null>(null);
   let visitorName = $state('');
@@ -73,10 +94,14 @@
   let pasteGroup = $state('');
   let qrDisplay = $state<QrDisplay | null>(null);
   let busy = $state(false);
+  // (Prompt 65: each control asks its own action, so a View cell of one leaves the other's on: guests are guests.manage's, their codes qr.manage's. With
+  // neither, the workspace shows the screen to read, View only.)
+  const mayGuests = $derived(!access || can(access, 'guests.manage', { clientId: clientId ?? undefined }));
+  const mayQr = $derived(!access || can(access, 'qr.manage', { clientId: clientId ?? undefined }));
   let progress = $state<Progress | null>(null);
   let report = $state<{ level: 'success' | 'warning' | 'error'; text: string } | null>(null);
   let error = $state('');
-  /** The live session is not one this role holds (Phase 4): nothing of it is read, and the screen says so. */
+  /** The session is not one this role holds (Phase 4): nothing of it is read, and the screen says so. */
   let elsewhere = $state(false);
   let controller: AbortController | null = null;
   /** A guest's picture (Prompt 23): whose dialog is open, or the form's, and the one the form holds until its guest exists. */
@@ -110,20 +135,23 @@
   const recent = $derived((guestState?.visits ?? []).slice(-12).reverse());
   const recentSummary = $derived(recent.length === 0 ? 'none yet' : `${recent.length}, latest ${recent[0].visitedAt ? new Date(recent[0].visitedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'time unavailable'}`);
 
-  // (A role that holds some places first reads their sessions, so that the data layer knows whose each is; the live session is then read only if it is theirs.)
+  // (A role that holds some places first reads their sessions, so that the data layer knows whose each is; the session is then read only if it is theirs.)
   const loader = createLoader({
     read: async () => {
       const reach = access ? reachOf(access) : null;
       try {
         if (reach && !reach.all) await dataService.readLists(readQueries(reach, 'sessions'));
-        return await loadGuestState();
+        const id = pickedId || pickGuestSession(choices, { asked: sessionRequest, remembered: clientId ? recallGuestPick(pageStorage(), prefsKey, clientId) : null });
+        pickedId = id;
+        elsewhere = false;
+        return clientId && !id ? null : await loadGuestState(id || null);
       } catch (cause) {
         if (!isAccessDenied(cause)) throw cause;
         elsewhere = true;
         return null;
       }
     },
-    adopt: (state) => { if (state) guestState = state; },
+    adopt: (state) => { guestState = state; if (state) liveId = state.activeSessionId; },
     words: 'Could not load Guests & QR.',
   });
 
@@ -143,14 +171,28 @@
   async function refresh() {
     if (!guestState) return;
     const next = await refreshGuestState(guestState);
-    guestState = next ?? await loadGuestState();
+    guestState = next ?? await loadGuestState(pickedId || null);
+    if (guestState) liveId = guestState.activeSessionId;
   }
 
-  function explain(cause: unknown, fallback: string) {
-    const code = (cause as { code?: string } | null)?.code;
-    if (code === 'session-not-active') return 'This session is no longer the live one. Go live with it on Today before creating codes.';
-    return errorText(cause, fallback);
+  /** (Prompt 66) Another session in the picker: its guests and codes, read again; the pick is kept in the address and for next time. */
+  function choose(id: string, write = true) {
+    if (busy || !id || id === pickedId) return;
+    pickedId = id;
+    qrDisplay = null;
+    report = null;
+    error = '';
+    if (clientId) rememberGuestPick(pageStorage(), prefsKey, clientId, id);
+    if (write) onSession(id);
+    void loader.load();
   }
+  // The address names another session (Today's readiness link, while this tab is kept): show it.
+  $effect(() => {
+    const asked = sessionRequest;
+    if (asked && asked !== untrack(() => pickedId) && untrack(() => choices).some((choice) => choice.value === asked)) untrack(() => choose(asked, false));
+  });
+
+  const explain = (cause: unknown, fallback: string) => errorText(cause, fallback);
 
   const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
@@ -463,25 +505,31 @@
   {@const ours = session && !(clientId && session.clientId !== clientId)}
   <div class="gq__head">
     <div><h2 id="guests-heading">Guests &amp; QR</h2><p class="muted">Manage session guests and share their single-use sign-in codes.</p></div>
-    {#if ours && guestMode && rows.length > 0}
-      <div class="gq__tools">
-        <button class="btn" type="button" onclick={() => { pasteDrawer = true; }} disabled={busy || ended}>Paste a list</button>
-        <button class="btn btn--primary btn--with-icon" type="button" onclick={() => openForm({ mode: 'add' })} disabled={busy || ended}><Icon name="plus" />Add guest</button>
-      </div>
-    {/if}
+    <div class="gq__tools">
+      {#if choices.length}
+        <div class="gq__pick">
+          <label class="gq__label" for="guests-session">Session</label>
+          <Select id="guests-session" size={36} wide={false} value={pickedId} options={choices} onchange={(value) => choose(value)} disabled={busy} testid="guests-session" />
+        </div>
+      {/if}
+      {#if ours && guestMode && rows.length > 0}
+        <button class="btn" type="button" onclick={() => { pasteDrawer = true; }} disabled={busy || ended || !mayGuests}>Paste a list</button>
+        <button class="btn btn--primary btn--with-icon" type="button" onclick={() => openForm({ mode: 'add' })} disabled={busy || ended || !mayGuests}><Icon name="plus" />Add guest</button>
+      {/if}
+    </div>
   </div>
-  {#if elsewhere}<p class="notice" role="status" data-testid="guests-elsewhere">A session you have not been given is live. Guests & QR works on the live session of the clients and sessions you hold.</p>
+  {#if elsewhere}<p class="notice" role="status" data-testid="guests-elsewhere">You have not been given this session. Guests & QR shows the sessions of the clients and sessions you hold.</p>
   {:else if error && !session}<p class="error" role="alert">{error}</p>
   {:else if !session || !ours}
-    <div class="adm-empty"><Icon name="broadcast" /><p>{session ? 'Another client is live. Guests and their QR codes belong to the live session: go live with this client on Today first.' : 'Nothing is live, so there is no session to add guests to. Go live on Today first.'}</p><button class="btn btn--primary btn--with-icon" type="button" onclick={() => onNavigate(clientId ? `today?client=${encodeURIComponent(clientId)}` : 'today')}><Icon name="calendar-check" />Open Today</button></div>
+    <div class="adm-empty" data-testid="guests-no-session"><Icon name="calendar" /><p>{noSessionWords(clientName || client?.name || 'This client')}</p>{#if addressKey}<button class="btn btn--primary btn--with-icon" type="button" onclick={() => onNavigate(`clients/${encodeURIComponent(addressKey)}`)}><Icon name="calendar" />Open Sessions &amp; team</button>{/if}</div>
   {:else}
-    <div class="gq__live" data-testid="guests-live">
-      <span class="gq__live-chip"><span class="gq__dot" aria-hidden="true"></span>{ended ? 'Ended session' : 'Live session'}</span>
-      <div class="gq__live-words"><strong>{liveWords(client, session)}</strong><span>{ended ? 'This session has ended: its guests and codes are kept, and no new code can be made.' : 'Only the live session is available on participant devices.'}</span></div>
+    <div class="gq__live" data-testid="guests-live" data-stage={stage}>
+      <span class="gq__live-chip"><span class="gq__dot" aria-hidden="true"></span>{stageWords(stage)}</span>
+      <div class="gq__live-words"><strong>{liveWords(client, session)}</strong><span>{ended ? 'This session has ended: its guests and codes are kept, and no new code can be made.' : stage === 'live' ? 'Only the live session is available on participant devices.' : 'Guests and codes made now work once this session goes live.'}</span></div>
       {#if guestMode && rows.length > 0}
         <div class="gq__live-tools">
           <button class="btn" type="button" onclick={exportCsv} disabled={rows.length === 0}>Export CSV</button>
-          <button class="btn" type="button" onclick={onPrint} disabled={busy || cardCount === 0} aria-describedby={printWhy && rows.length ? 'print-why' : undefined}>Print QR sheet{cardCount ? ` (${cardCount})` : ''}</button>
+          <button class="btn" type="button" onclick={() => onPrint(session.id)} disabled={busy || cardCount === 0} aria-describedby={printWhy && rows.length ? 'print-why' : undefined}>Print QR sheet{cardCount ? ` (${cardCount})` : ''}</button>
         </div>
       {/if}
     </div>
@@ -508,8 +556,8 @@
           <h3 id="roster-heading" bind:this={rosterHeading} tabindex="-1">Add your first guest</h3>
           <p class="muted">Once a guest is added, generate a unique code for this session.</p>
           <div class="gq__empty-tools">
-            <button class="btn btn--primary btn--with-icon" type="button" onclick={() => openForm({ mode: 'add' })} disabled={busy || ended}><Icon name="plus" />Add guest</button>
-            <button class="btn" type="button" onclick={() => { pasteDrawer = true; }} disabled={busy || ended}>Paste a list</button>
+            <button class="btn btn--primary btn--with-icon" type="button" onclick={() => openForm({ mode: 'add' })} disabled={busy || ended || !mayGuests}><Icon name="plus" />Add guest</button>
+            <button class="btn" type="button" onclick={() => { pasteDrawer = true; }} disabled={busy || ended || !mayGuests}>Paste a list</button>
           </div>
           <button class="gq__how" type="button" onclick={() => { howOpen = true; }}>How guests and QR codes work<Icon name="arrow-right" size={16} /></button>
         </div>
@@ -523,7 +571,7 @@
             </div>
             <div class="gq__card-tools">
               <button class="btn" type="button" onclick={() => void refresh()} disabled={busy}>Refresh</button>
-              {#if missing > 0}<button class="btn gq__generate" type="button" onclick={() => void generateAll()} disabled={busy || Boolean(makeWhy)} aria-describedby={makeWhy ? 'make-why' : undefined}>{generateWords(missing)}</button>{/if}
+              {#if missing > 0}<button class="btn gq__generate" type="button" onclick={() => void generateAll()} disabled={busy || Boolean(makeWhy) || !mayQr} aria-describedby={makeWhy ? 'make-why' : undefined}>{generateWords(missing)}</button>{/if}
             </div>
           </div>
           {#if makeWhy && missing > 0}<p id="make-why" class="muted small gq__pad">{makeWhy}</p>{/if}
@@ -551,20 +599,20 @@
                   {:else if row.joined && !row.code?.used}
                     <button class="btn guests__qr" type="button" onclick={() => void showQr(visitor)} disabled={busy || ended}>Show QR</button>
                   {:else if row.joined}
-                    <button class="btn guests__qr" type="button" onclick={() => void showQr(visitor, true)} disabled={busy || ended}>New visit code</button>
+                    <button class="btn guests__qr" type="button" onclick={() => void showQr(visitor, true)} disabled={busy || ended || !mayQr}>New visit code</button>
                   {:else}
-                    <button class="btn guests__qr" class:gq__make={!row.code} type="button" onclick={() => void showQr(visitor)} disabled={busy || ended}>{row.code ? 'Show QR' : 'Generate QR'}</button>
+                    <button class="btn guests__qr" class:gq__make={!row.code} type="button" onclick={() => void showQr(visitor)} disabled={busy || ended || !(row.code || mayQr)}>{row.code ? 'Show QR' : 'Generate QR'}</button>
                   {/if}
-                  <button class="btn gq__edit" type="button" aria-label="Edit guest {visitor.displayName}" onclick={() => openForm({ mode: 'edit', visitor })} disabled={busy}>Edit guest</button>
+                  <button class="btn gq__edit" type="button" aria-label="Edit guest {visitor.displayName}" onclick={() => openForm({ mode: 'edit', visitor })} disabled={busy || !mayGuests}>Edit guest</button>
                   <MoreMenu label="More actions for {visitor.displayName}" items={[
                     ...(unused ? [
                       { label: 'Copy link', icon: 'copy' as IconName, onclick: () => void codeAction(visitor, 'copy') },
                       { label: 'Download PNG', icon: 'download' as IconName, onclick: () => void codeAction(visitor, 'png') },
                       { label: 'Print', icon: 'printer' as IconName, onclick: () => void codeAction(visitor, 'print') },
-                      { label: 'Replace code', icon: 'refresh' as IconName, onclick: () => void showQr(visitor, true), disabled: busy || ended },
+                      { label: 'Replace code', icon: 'refresh' as IconName, onclick: () => void showQr(visitor, true), disabled: busy || ended || !mayQr },
                     ] : []),
-                    { label: visitor.enabled === false ? 'Enable' : 'Disable', icon: 'power' as IconName, onclick: () => void setVisitorEnabled(visitor), disabled: busy || ended },
-                    ...(unused ? [{ label: 'Delete QR code', icon: 'trash' as IconName, danger: true, onclick: () => { deletingCode = { visitor, code: row.code! }; }, disabled: busy }] : []),
+                    { label: visitor.enabled === false ? 'Enable' : 'Disable', icon: 'power' as IconName, onclick: () => void setVisitorEnabled(visitor), disabled: busy || ended || !mayGuests },
+                    ...(unused ? [{ label: 'Delete QR code', icon: 'trash' as IconName, danger: true, onclick: () => { deletingCode = { visitor, code: row.code! }; }, disabled: busy || !mayQr }] : []),
                   ]} />
                 </div></td>
               </tr>
@@ -597,7 +645,7 @@
 
 {#if form && session}
   <Drawer eyebrow="{client?.name ?? ''} / Guests &amp; QR" title={form.mode === 'add' ? 'Add guest' : 'Edit guest'} {busy} testid="guest-drawer" onClose={closeForm}
-    lead={form.mode === 'add' ? `Add a participant to the ${liveWords(null, { date: session.date }) || 'live'} session.` : 'Update this participant’s details for the session.'}>
+    lead={form.mode === 'add' ? `Add a participant to the ${liveWords(null, { date: session.date }) || 'this'} session.` : 'Update this participant’s details for the session.'}>
     <form id="guest-form" class="gq__form" onsubmit={saveGuest} novalidate>
       <div class="field">
         <label class="field__label" for="guest-name">Guest name <span class="field__star" aria-hidden="true">*</span><span class="sr-only"> (required)</span></label>
@@ -712,6 +760,22 @@
     justify-content: space-between;
     gap: var(--adm-s3);
     margin-bottom: var(--adm-s5);
+  }
+
+  .gq__pick {
+    display: grid;
+    gap: var(--adm-s1);
+  }
+
+  .gq__label {
+    color: var(--adm-muted);
+    font-size: var(--adm-fs-head);
+    font-weight: var(--fw-bold);
+    text-transform: uppercase;
+  }
+
+  .gq__pick :global(.fld) {
+    min-width: 12rem;
   }
 
   .gq__head h2,

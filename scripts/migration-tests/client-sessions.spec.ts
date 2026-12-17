@@ -37,7 +37,11 @@ const planned = (fake: Fake, id: string, startTime: string, title: string, seque
   ActivityFlow: 'sequential', ConfidenceCheck: false, StartTime: startTime, Sequence: sequence, Period: 'FY27-Q2', PlannedDate: '2026-10-29T09:00:00Z',
 });
 
-async function open(page: Page, fake: Fake) {
+// (Prompt 68) DAY (4 Nov 2026) has passed, and a session is now planned from today only: a spec that plans on it gives the page the clock of
+// 29 Oct 2026, 9:00 AM, as it was when the spec was written (timers run as usual; only the date is held). The others keep the real clock.
+const BEFORE_DAY = new Date(2026, 9, 29, 9, 0);
+async function open(page: Page, fake: Fake, clock?: Date) {
+  if (clock) await page.clock.setFixedTime(clock);
   const served = await serveSharePoint(page, fake);
   await page.goto(pageUrl('admin.html'));
   return served;
@@ -55,7 +59,7 @@ const openKroger = async (page: Page) => {
 test.describe('a client\'s page: sessions and team', () => {
   test('an Admin plans two sessions on one day (the second needs a title), each its own row with 1 of 2 today, and axe finds nothing', async ({ page }) => {
     const fake = await site(me('pulmathur', 'Mathur, Pulkit'));
-    const served = await open(page, fake);
+    const served = await open(page, fake, BEFORE_DAY);
     await openKroger(page);
     await expect(page.getByTestId('one-live-limit')).toContainText('Only one session can be live at a time.'); // (Prompt 52, design page 8)
     await axe(page, 'a client\'s page');

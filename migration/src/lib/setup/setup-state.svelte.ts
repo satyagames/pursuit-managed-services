@@ -40,6 +40,10 @@ export const page = $state({
   ownActivities: null as { ok: boolean; count: number; names: string[]; words: string; todo: string } | null,
   /** The starter templates as Check or Install last found them (Prompt 54, lib/setup/starter-templates.js), or null. */
   templates: null as { state: string; present: number; custom: number } | null,
+  /** Access management's state once read (Prompt 65, lib/setup/access-grid.js accessGridState), or null. */
+  accessGrid: null as 'ready' | 'ignored' | 'missing' | null,
+  /** Email sending's state once read (Prompt 69, lib/access/mail-send.js emailSendingState's area): the rail's word, or null. */
+  mail: null as 'ready' | 'attention' | 'optional' | null,
   /** What this page did in this visit, newest first (lib/setup/activity.js). */
   activity: [] as Entry[],
 });

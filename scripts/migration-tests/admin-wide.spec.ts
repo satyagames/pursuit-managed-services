@@ -151,8 +151,8 @@ test('Today on a laptop: two columns; the readiness head first, with Go live in 
 });
 
 // (Prompt 39: the settings column sticks only while all of it fits in the window; at 1366 x 650 it does not, so it scrolls with the page. Prompt 45:
-// End session is in the readiness card's head, and Session settings are open by default. Prompt 52, the owner on 9 Dec 2026: the radios set the
-// session before it goes live, and are locked while it is live.)
+// End session is in the readiness card's head, and Session settings are open by default. Prompt 66, the owner on 16 Dec 2026: the radios set the
+// session before it goes live, and still while it is live.)
 test('Today live at 1366 x 650: the settings column scrolls with the page when it does not fit; End session is in the readiness head; the radios set the session before it is live', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 650 });
   await planDominos();
@@ -170,8 +170,8 @@ test('Today live at 1366 x 650: the settings column scrolls with the page when i
   await expect(side).toHaveAttribute('data-sticky', String(fits));
   await expect(page.locator('.selected__actions').getByRole('button', { name: 'End session', exact: true })).toBeVisible();
   expect(await inView(page, 'End session'), 'End session in view').toBe(true);
-  await expect(page.getByTestId('controls-summary'), 'the settings are locked while live').toHaveAttribute('data-locked', 'true');
-  await expect(page.getByTestId('controls-summary').getByRole('radio')).toHaveCount(0);
+  await expect(page.getByTestId('controls-summary'), 'the settings can be changed while live').toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Activity order' }).getByRole('radio')).toHaveCount(2);
   await page.screenshot({ path: `${pictures}today-live-1366x650.png` });
 });
 

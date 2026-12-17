@@ -17,7 +17,7 @@ import { AUDIT_PAGE, auditView } from '../migration/src/lib/access/audit-review.
 import { selfTestProbes } from '../migration/src/lib/setup/setup-checks.js';
 
 const NOW = new Date('2026-10-28T12:00:00Z');
-const TITLES = { users: 'PMSUsers', roleassignments: 'PMSRoleAssignments', auditlog: 'PMSAuditLog' };
+const TITLES = { users: 'PMSUsers', roleassignments: 'PMSRoleAssignments', auditlog: 'PMSAuditLog', mailoutbox: 'PMSMailOutbox' };
 const grant = (role, scopeType = 'global', more = {}) => ({
   id: `x|${role}|${scopeType}|${more.clientId ?? more.sessionId ?? ''}`, userKey: 'x@deloitte.com', role, scopeType, clientId: null, sessionId: null,
   periodFrom: null, periodTo: null, validUntil: null, extras: '', grantedBy: 'vsatyadev@deloitte.com', ...more,
@@ -36,19 +36,21 @@ const binding = (title, ...levels) => ({ Member: { Title: title, PrincipalType: 
 const locked = (bindings) => ({ unique: true, bindings });
 
 describe('Setup names the access lists\' permissions (ASSUMED until tried on PCOE)', () => {
-  it('the three lists and what each needs', () => {
-    assert.deepEqual(PERMISSION_LISTS, { users: 'managers', roleassignments: 'managers', auditlog: 'add-only' });
+  it('the four lists (three until Prompt 69 added the mail outbox) and what each needs', () => {
+    assert.deepEqual(PERMISSION_LISTS, { users: 'managers', roleassignments: 'managers', auditlog: 'add-only', mailoutbox: 'add-only' });
     assert.equal(ACCESS_GROUP, 'PMS access managers');
     assert.equal(ADD_ONLY_LEVEL, 'PMS add only');
   });
 
   it('the plan\'s steps say, in plain words and by the lists\' titles, what a site owner sets by hand', () => {
     const steps = permissionSteps(TITLES);
-    assert.equal(steps.length, 4);
+    assert.equal(steps.length, 5); // (4 until Prompt 69)
     assert.match(steps[0], /group named "PMS access managers"/);
     assert.match(steps[1], /PMSUsers and PMSRoleAssignments: stop inheriting permissions/);
     assert.match(steps[2], /permission level named "PMS add only"/);
     assert.match(steps[3], /PMSAuditLog: stop inheriting permissions/);
+    // (Prompt 69: the outbox takes rows from the access managers, and each person reads only the rows they made.)
+    assert.match(steps[4], /^PMSMailOutbox: stop inheriting permissions; give "PMS access managers" "PMS add only"; in Advanced settings set Read access to "Read items that were created by the user"/);
     for (const step of steps) assert.doesNotMatch(step, /FedAuth|digest|token/i);
   });
 
@@ -60,8 +62,9 @@ describe('Setup names the access lists\' permissions (ASSUMED until tried on PCO
 
   it('only the access group and the site\'s owners may change the people lists; the members may read them', () => {
     const good = locked([binding('PMS access managers', CONTRIBUTE), binding('PCOE Owners', FULL), binding('PCOE Members', READ)]);
-    const found = permissionFindings({ users: good, roleassignments: good, auditlog: locked([binding('PCOE Owners', FULL), binding('PCOE Members', ADD_ONLY)]) }, TITLES);
-    assert.deepEqual(found.map((each) => each.ok), [true, true, true]);
+    const outbox = locked([binding('PMS access managers', ADD_ONLY), binding('PCOE Owners', FULL)]);
+    const found = permissionFindings({ users: good, roleassignments: good, auditlog: locked([binding('PCOE Owners', FULL), binding('PCOE Members', ADD_ONLY)]), mailoutbox: outbox }, TITLES);
+    assert.deepEqual(found.map((each) => each.ok), [true, true, true, true]);
     const loose = locked([binding('PMS access managers', CONTRIBUTE), binding('PCOE Members', CONTRIBUTE)]);
     const bad = permissionFindings({ users: loose, roleassignments: good, auditlog: locked([binding('PCOE Members', ADD_ONLY)]) }, TITLES);
     assert.equal(bad[0].ok, false);
@@ -77,12 +80,23 @@ describe('Setup names the access lists\' permissions (ASSUMED until tried on PCO
     assert.match(closed.words, /No one but the owners can add lines to PMSAuditLog/);
   });
 
+  it('the mail outbox (Prompt 69): the access managers add rows and change none; the flow\'s account (an owner) marks them', () => {
+    const editable = permissionFindings({ mailoutbox: locked([binding('PMS access managers', CONTRIBUTE)]) }, TITLES)[3];
+    assert.equal(editable.ok, false);
+    assert.match(editable.words, /PMS access managers may change or delete lines of PMSMailOutbox: give them "PMS add only" instead/);
+    const closed = permissionFindings({ mailoutbox: locked([binding('PCOE Owners', FULL)]) }, TITLES)[3];
+    assert.equal(closed.ok, false);
+    assert.equal(closed.words, 'No one but the owners can add rows to PMSMailOutbox: Send cannot queue an email.');
+    assert.equal(permissionFindings({ mailoutbox: locked([binding('PMS access managers', ADD_ONLY)]) }, TITLES)[3].ok, true);
+  });
+
   it('the self-test probe reads each list\'s permissions (read only, two requests a list) and says what it found', async () => {
     const asked = [];
     const answers = {
       PMSUsers: locked([binding('PMS access managers', CONTRIBUTE), binding('PCOE Members', READ)]),
       PMSRoleAssignments: { unique: false, bindings: [] },
       PMSAuditLog: locked([binding('PCOE Members', ADD_ONLY)]),
+      PMSMailOutbox: locked([binding('PMS access managers', ADD_ONLY)]),
     };
     const probe = async (list, address) => {
       asked.push(address);
@@ -93,11 +107,12 @@ describe('Setup names the access lists\' permissions (ASSUMED until tried on PCO
       return { ok: true, rows: answer.bindings.length, length: 0, data: { results: answer.bindings } };
     };
     const detail = await permissionProbe(probe, TITLES);
-    assert.equal(asked.length, 6);
+    assert.equal(asked.length, 8); // (6 until Prompt 69: two for each of four lists)
     assert.ok(asked.every((address) => !/\/items/.test(address)), 'no item is read');
     assert.match(detail, /PMSUsers: as planned\./);
     assert.match(detail, /PMSRoleAssignments still inherits/);
     assert.match(detail, /PMSAuditLog: as planned\./);
+    assert.match(detail, /PMSMailOutbox: as planned\./);
     assert.match(detail, /ASSUMED/);
   });
 

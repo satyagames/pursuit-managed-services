@@ -14,6 +14,10 @@ import { seedPack } from '../migration/src/lib/setup/seed.js';
 import { samplePack } from '../migration/src/lib/setup/sample-clients.js';
 import { createSharePointFake } from './sharepoint-fake.js';
 
+// (Prompt 68) The form's clock: it checks a plan against it (no day before today, none more than two years ahead). It stands before every date
+// planned here, which were fixed days that have since passed. (The write guard's own clock, where a test installs one, is its `now`.)
+const PLANNED = new Date(2026, 9, 1, 9, 0);
+
 const NOW = new Date('2026-10-29T09:00:00Z');
 const DAY = '2026-10-29';
 let pages = 0;
@@ -56,7 +60,7 @@ describe('what each stage may change', () => {
 
 describe('the Edit session form', () => {
   const sessions = [of('a', DAY, '09:00', 1), of('b', DAY, '14:00', 2), of('x', '2026-11-02', '09:00', 1, { clientId: 'c-dominos' })];
-  const check = (form, session = sessions[0]) => editProblems(form, { sessions, session, clientId: 'c-kroger' });
+  const check = (form, session = sessions[0]) => editProblems(form, { sessions, session, clientId: 'c-kroger', now: PLANNED });
   it('a session may keep its own date and time', () => {
     assert.deepEqual(check({ date: DAY, startTime: '09:00', title: 'Renamed' }), {});
   });
@@ -67,11 +71,11 @@ describe('the Edit session form', () => {
   it('the same rules as Add: date, start time, and a title when the client has another session that day (itself left out)', () => {
     assert.deepEqual(check({ date: '', startTime: '', title: 'x' }), { date: 'Choose the date.', startTime: 'Choose the start time.' });
     assert.deepEqual(check({ date: DAY, startTime: '09:00', title: ' ' }), { title: 'Give this session a title: the client has another session that day.' });
-    assert.deepEqual(editProblems({ date: DAY, startTime: '09:00', title: '' }, { sessions: [sessions[0]], session: sessions[0], clientId: 'c-kroger' }), {});
+    assert.deepEqual(editProblems({ date: DAY, startTime: '09:00', title: '' }, { sessions: [sessions[0]], session: sessions[0], clientId: 'c-kroger', now: PLANNED }), {});
   });
   it('a session with no start time (made before times) keeps its title editable without being given one', () => {
     const old = of('old', '2026-09-01', '', 1);
-    assert.deepEqual(editProblems({ date: '2026-09-01', startTime: '', title: 'Named' }, { sessions: [old], session: old, clientId: 'c-kroger' }), {});
+    assert.deepEqual(editProblems({ date: '2026-09-01', startTime: '', title: 'Named' }, { sessions: [old], session: old, clientId: 'c-kroger', now: PLANNED }), {});
   });
 });
 

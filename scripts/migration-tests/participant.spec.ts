@@ -587,7 +587,7 @@ test('Admin Clients creates and edits a client record', async ({ page }) => {
   expect(fixture.records.clients.find((entry) => entry.id === 'client-created')).toMatchObject({ name: 'Synthetic Edited Client', primaryColor: '#123456', themeVersion: 3 });
 });
 
-// (Prompt 52, the owner on 9 Dec 2026: only today's sessions go live, and a session's settings are set before Go live and locked while live. So
+// (Prompt 52, the owner on 9 Dec 2026: only today's sessions go live, and a session's settings are set before Go live (Prompt 66: and may change while live). So
 // the session made live is Synthetic Beta's, moved to today; its visit mode is set first, and Guests and QR is its roster.)
 test('Admin Today and Guests and QR: live session, visit mode, roster, QR codes, disabling a visitor, recent entries, and making another session live', async ({ page }) => {
   const fixture = await mockApi(page);
@@ -612,7 +612,9 @@ test('Admin Today and Guests and QR: live session, visit mode, roster, QR codes,
   await page.getByRole('button', { name: 'Switch to Synthetic Beta' }).click();
   await expect(page.getByText('Verified: participants now see Synthetic Beta')).toBeVisible();
   expect(fixture.records.appsettings[0]).toMatchObject({ activeSessionId: 'session-b', activeClientId: 'client-b' });
-  await expect(page.getByTestId('controls-summary')).toHaveAttribute('data-locked', 'true');
+  // (Prompt 66, the owner, 16 Dec 2026: the settings stay controls while live; it was the locked summary.)
+  await expect(page.getByTestId('controls-summary')).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Personal QR code' })).toBeChecked();
   // (Prompt 45: Guests & QR is a tab inside the live client; its old address opens it. A guest's other actions are in its menu. Prompt 52: Add
   // guest is a drawer, and a code is shown in a dialog.)
   await page.evaluate(() => { window.location.hash = '#guests'; });

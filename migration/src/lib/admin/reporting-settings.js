@@ -5,9 +5,10 @@
 //
 // What a new start month moves (found by reading the tree, docs/history/RELEASE-22.md): it is read when a page opens, so AT ONCE the dashboard's year and
 // quarter chips, the days each covers (sessions are kept by their date), the all-client and one-client baselines (the same days), the tiles, the index and
-// shift by client, and the quarter of every session planned from then on follow it. A session's Period is stored when it is planned and its summary copies
-// it (session-summary.js prefers the stored one), so the trend by quarter, a client's change since the quarter before, the "quarter before" and "same
-// quarter last year" baselines, the Fiscal year list, and the quarters a Leadership period reads summaries by KEEP the old quarters. The dashboard's
+// shift by client, and the quarter of every session planned from then on follow it; so, since Prompt 67, do the trend by quarter, a client's change since
+// the period before and the "quarter before" and "same quarter last year" baselines, which put each session in the quarter of its day
+// (lib/results/index-math.js periodFor). A session's Period is stored when it is planned and its summary copies it (session-summary.js prefers the stored
+// one), so the Fiscal year list and the quarters a Leadership period reads summaries by KEEP the old quarters. The dashboard's
 // Rebuild cannot move them: it writes only the missing summaries and takes the session's stored Period. So the screen offers to move the stored quarters
 // (moveStoredPeriods), and only when the person confirms; nothing is moved behind them.
 
@@ -89,11 +90,11 @@ export function periodsToMove(sessions, summaries, month) {
  */
 export function fiscalChangeWords({ from, to, sessions, summaries }) {
   const [old, next] = [monthOf(from), monthOf(to)];
-  const now = `Start the fiscal year in ${next} instead of ${old}? At once, the dashboard's year and quarter choices, the days each one covers, and the quarter of every session planned from now on follow ${next}.`;
+  const now = `Start the fiscal year in ${next} instead of ${old}? At once, the dashboard's year and quarter choices, the days each one covers, its trend by quarter, `
+    + `each client's change and the comparisons with the quarter before and the same quarter last year, and the quarter of every session planned from now on follow ${next}.`;
   if (!sessions && !summaries) return `${now} Nothing stored needs to move: every session and summary already has ${next}'s quarter.`;
-  return `${now} ${plural(sessions, 'session')} and ${plural(summaries, 'summary', 'summaries')} keep the quarter they were given under ${old}, so the trend by quarter, `
-    + 'each client\'s change since the quarter before, the comparisons with the quarter before and the same quarter last year, and the quarters a Leadership '
-    + `period reads still use ${old}'s quarters until you move them. After saving you can move them.`;
+  return `${now} ${plural(sessions, 'session')} and ${plural(summaries, 'summary', 'summaries')} keep the quarter they were given under ${old}, so the Fiscal year list `
+    + `and the quarters a Leadership period reads still use ${old}'s quarters until you move them. After saving you can move them.`;
 }
 
 /** The question before the stored quarters are moved. @param {{ sessions: number, summaries: number, month: number }} input */

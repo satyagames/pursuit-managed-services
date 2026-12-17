@@ -67,7 +67,7 @@ export async function updateSessionPlan(sessionId, { date, startTime, endTime, t
     && (session.status === 'in-progress' || (await getAppSettings())?.activeSessionId === sessionId)) {
     throw failure('session-running', 'The session started while you were editing. Its date and time are fixed now.');
   }
-  // (Only what changed is sent: the plain update writes the whole item. 412 if someone wrote the session in between.)
+  // (Only what changed is sent, with the ETag of the read: 412 if someone wrote the session in between.)
   return { ...session, ...(await updateItemIfUnchanged('sessions', sessionId, changes, read.etag)) };
 }
 

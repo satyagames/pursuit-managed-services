@@ -98,7 +98,19 @@ const guestChecked = (fields) => {
   if (problem) throw failure('invalid-value', problem);
   return fields;
 };
-export const createVisitor = async (fields) => createItem('visitorroster', guestChecked(fields));
+/**
+ * (Prompt 66) The session a guest or a guest's code may be made for: upcoming or live alike (an organiser prints the codes before the day), never
+ * one that has ended, nor of an archived client. Resolves to { session, client }.
+ */
+async function guestSession(sessionId) {
+  const session = await getSession(sessionId);
+  if (!session) throw failure('session-missing', 'That session no longer exists.');
+  if (session.status === 'completed') throw failure('session-ended', 'That session has ended.');
+  const client = await getItem('clients', session.clientId);
+  if (client?.status === 'archived') throw failure('client-archived', `${client.name} is archived. Restore it before adding guests or codes.`);
+  return { session, client };
+}
+export const createVisitor = async (fields) => { const checked = guestChecked(fields); await guestSession(fields.sessionId); return createItem('visitorroster', checked); };
 export const updateVisitor = async (id, changes) => updateItem('visitorroster', id, guestChecked(changes));
 export async function setVisitorEnabled(id, enabled) {
   const visitor = await getVisitor(id);
@@ -326,8 +338,8 @@ export const qrTokenFromSearch = (search) => new URLSearchParams(search).get(QR_
 export const getLanUrls = () => readLanUrls();
 
 /**
- * Admin: pre-provisions a single-use QR token for a client. It joins `sessionId`,
- * or the client's open session if none is given.
+ * Admin: pre-provisions a single-use QR token for a client. It joins `sessionId`, or the live session, or the client's open session if none is
+ * given: upcoming or live alike (Prompt 66), never one that has ended, nor of an archived client.
  */
 /** @param {string} clientId @param {string} [sessionId] @param {{ visitorId?: string | null }} [options] */
 export async function provisionQrToken(clientId, sessionId, options = {}) {
@@ -338,9 +350,7 @@ export async function provisionQrToken(clientId, sessionId, options = {}) {
   const targetSessionId = sessionId ?? settings?.activeSessionId;
   const session = targetSessionId ? await getSession(targetSessionId) : await findOpenSession(clientId);
   if (!session) throw failure('session-missing', `${client.name} has no open session to join.`);
-  if (settings && settings.activeSessionId !== session.id) {
-    throw failure('session-not-active', 'Choose the active session in User Setup before creating a check-in code.');
-  }
+  if (client.status === 'archived') throw failure('client-archived', `${client.name} is archived. Restore it before adding guests or codes.`);
   if (session.clientId !== clientId) throw failure('client-session-mismatch', 'The selected session belongs to a different client.');
   if (session.status === 'completed') throw failure('session-ended', `${client.name}'s session has ended.`);
   const participationMode = session.participationMode ?? 'staff';
@@ -380,4 +390,4 @@ export const addAdminUser = (fields) => createItem('adminusers', fields);
 export const responseOwner = (response) => response.clientTrackId ?? response.clientId ?? null;
 
 // Shared with the other parts of lib/data (dataService.js does not pass these on).
-export { failure, notMade, unscanned, versionFirst, versioned };
+export { failure, guestSession, notMade, unscanned, versionFirst, versioned };

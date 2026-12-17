@@ -12,11 +12,11 @@ registration, no certificate, no Graph, nothing from a CDN.
 
 ## The lists at a glance
 
-**Schema version 8** (Prompt 21, Phase 5 added `PMSSessionSummary`, one item for each ended session, keyed by its id and indexed on `ClientId` and `Period`, which the Leadership dashboard reads instead of every answer, and `PMSClients.Industry` and `Region`, optional tags the dashboard filters by in the page; Phase 4 added `PMSGuestList.GuestGroup`, an optional tag; Phase 3 added `PMSClientSessions.StartTime`, `Sequence`, `Period` and `PlannedDate`, a session's title being the built-in
+**Schema version 13** (Prompt 69 added `PMSMailOutbox`, since Prompt 70 the log of the access emails Send sends through the site's own SharePoint Server SendEmail, indexed on `RequestId` and `ToEmail` ([MAIL.md](MAIL.md)): a farm that sends must have outgoing e-mail set up for the web application; Prompt 65, version 12, added `PMSAppSettings.AccessOverrides`; Prompt 54, version 11, added `PMSBrandTemplates`; Prompt 52, version 10, and Prompt 23, version 9, added columns; version 8: Prompt 21, Phase 5 added `PMSSessionSummary`, one item for each ended session, keyed by its id and indexed on `ClientId` and `Period`, which the Leadership dashboard reads instead of every answer, and `PMSClients.Industry` and `Region`, optional tags the dashboard filters by in the page; Phase 4 added `PMSGuestList.GuestGroup`, an optional tag; Phase 3 added `PMSClientSessions.StartTime`, `Sequence`, `Period` and `PlannedDate`, a session's title being the built-in
 `Title`; Phase 1, version 5, added `PMSUsers`, `PMSRoleAssignments` and `PMSAuditLog`, and `PMSAppSettings.FiscalYearStartMonth` and
 `MinSample`; Prompt 20, version 4, added `PMSActivities.Kind` and `PMSClientSessions.ConfidenceCheck`; a site of version 3 or 4 is brought up by
 Setup's Show the plan, Create and Mark the site as ready, which adds what is missing and changes nothing else. A page on such a site stops with
-PMS-LST-011: its read of the settings item names the two settings the site lacks, so it reads the item's version alone). Seventeen lists and one
+PMS-LST-011: its read of the settings item names the two settings the site lacks, so it reads the item's version alone). Eighteen lists and one
 picture library. The titles below have no prefix (`"listPrefix": ""`); a copy of the app with a prefix
 (`"listPrefix": "Test"`) uses `TestPMSClients` and so on. The key is the code's name for a list and never changes.
 
@@ -40,6 +40,7 @@ picture library. The titles below have no prefix (`"listPrefix": ""`); a copy of
 | `auditlog` | PMSAuditLog | One line for each grant, removal, added person and disable (Prompt 21, decision J), and for each change of a reporting setting or of a client's Industry or Region (Prompt 22). Lines are only ever added; none holds an answer. | admin, setup | admin, setup |
 | `sessionsummary` | PMSSessionSummary | One item for each session that has ended (Prompt 21, Phase 5): its totals, written when it ends and by the dashboard's Rebuild, so that the Leadership dashboard reads one item a session and never every answer. Its numbers are the leader report's (first answers only); it holds no answer but a few Survey feedback comments. | admin | admin |
 | `brandtemplates` | PMSBrandTemplates | One item for each brand template (Prompt 54): an industry look, colours and a background, that a Producer copies onto a client in Brand customization. A copy is a copy: changing or deleting a template never changes a client that used it. | admin, setup | admin, setup |
+| `mailoutbox` | PMSMailOutbox | The mail log: one row for each access email a Super admin or Admin sends with Send (Prompt 69), and each test Setup sends, written once the site's own SharePoint Server SendEmail has answered (Prompt 70): Sent (accepted for the farm's mail server, which is not delivered), Failed or Unconfirmed (docs/MAIL.md). The app never changes or deletes a row; Setup's tidy-up deletes rows older than 30 days. | admin, setup | admin, setup |
 | (library) | PMSClientImages | The clients' pictures (hero badge, logo, background, answer tiles), each stored once under a name made from its content. | participant, admin, setup | admin, setup |
 <!-- lists:end -->
 
@@ -134,6 +135,8 @@ The table, list by list, is in [SHAREPOINT-LISTS.md](../SHAREPOINT-LISTS.md#perm
   already write (the live session, a client's brand), so SharePoint cannot tell these columns apart: a Super admin alone may change the fiscal-year start
   month and the minimum sample, and whoever has `clients.manage` a client's Industry and Region, **by the page's write guard only** (`FIELD_WRITES`),
   like the separation between clients above. Each change is a line of `PMSAuditLog` (`settings`, `client`). No list, column or permission changes.
+- **An update names only the columns it changes** (Prompt 66): the data layer reads the item for its ETag and MERGEs the changes alone. Until
+  Prompt 66 one path MERGEd the whole item back, so Go live named `AccessOverrides` and was refused by the page's own guard on a schema 12 site.
 - **Setup** is run by a site owner (Full Control): it creates lists and columns, writes the version, adds admins and uploads the sample pictures.
 - **PMSAdminUsers holds the facilitators' PIN hashes** (unsalted SHA-256) and the whole list reaches the admin page, so its permission is the real lock:
   break its inheritance and remove every group the participant accounts are in. The PIN gates the admin page's screens; it is not authorization.

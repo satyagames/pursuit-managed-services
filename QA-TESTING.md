@@ -83,6 +83,16 @@
 43. Items **551 to 558** (Prompt 63: drag to rank on an iPad and with VoiceOver, Straight Talk's type on the real site, the calendar's counts for a
    Super admin and a one-client role, Copy from existing client at laptop and projector widths, the Brand head's lines, the popover card). At the
    end of this file. Item 555 first: it is a change on the site.
+44. Items **559 to 566** (Prompt 65: schema version 12 on a copy of the site first, the access grid as the site owner and as someone else, the
+   owner's Admin set-up end to end, five minutes, two owners at once, Reset and Remove these, a keyboard and a screen reader, the honest limit).
+   At the end of this file. Item 559 first: it is a change on the site.
+45. Items **567 to 572** (Prompt 66: a Super admin goes live, ends and changes settings; Kroger's Guests & QR before anything is live; a printed
+   code scanned before live; going live keeps the codes; mode and order changed while live; a Producer given Kroger). At the end of this file.
+46. Items **586 to 594** (Prompt 69). Prompt 70 superseded the flow: items 587, 589, 590 and 592 are withdrawn; 586 (schema version 13 on a copy),
+   588, 591, 593 and 594 are replaced or kept as item 595 on says. At the end of this file.
+47. Items **595 to 605** (Prompt 70: the owner's console test (done), Setup's test email, Send from People and its sender, Reply-To, who may send,
+   each reading their own rows, outgoing e-mail off, two quick presses, the tidy-up, a keyboard and a screen reader). At the end of this file.
+   Item 586 first (schema version 13 on a copy), then 596.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -610,7 +620,7 @@ done once on the site.
 - The Live display says "Connection lost. Retrying...": the page keeps what it showed and tries again by itself (it waits longer after each failure and for as long as SharePoint asks).
 - An iPad still shows its hub after End session: it checks every 20 seconds (a minute with a question on screen), and not at all while the screen is off; it checks when the iPad is woken.
 - Print QR sheet is greyed out: no guest has a code waiting. Make the codes first, or everyone has scanned theirs.
-- Generate all codes says the session is not the live one: Go live with it on Today first. It also needs *Guests scan a personal QR*.
+- Generate all codes is greyed out on an ended session: its guests and codes are kept, and no new code is made. It also needs *Guests scan a personal QR*.
 - A guest is not on the print sheet: they have no code, have joined already, or are disabled. *Replace code* or *New visit code* gives
   them a card again.
 - Go live is greyed out: the line under it says which readiness rows to fix.
@@ -2470,3 +2480,184 @@ only was run.
 558. **The Brand head's lines and the popover card.** *(Still to see.)* Brand customization: hover and tab to Reset, Copy brand and Use industry
      template. **Expect** the line under them to say what each does, and a screen reader to read it once. The dashboard's i, a chart bar's tip,
      a preset swatch and Live's Refresh: **expect** the same white card.
+
+### Prompt 65: access management on Setup
+
+None of these has been seen on the real site. The automated record is `scripts/test-access-overrides.js` and `access-management.spec.ts`; the
+decision is [docs/DECISIONS.md](docs/DECISIONS.md#access-management-on-setup-prompt-65).
+
+559. **Schema version 12 on a copy of the site first.** *(Still to do.)* Upload the new files to a copy (PMS-TEST). **Expect** the admin and
+     participant pages to stop with PMS-LST-011 until Setup is run: Lists, Show the plan names one column, `PMSAppSettings.AccessOverrides`;
+     Create, then Mark the site as ready says "Raised the lists from version 11 to version 12". Nothing else of the site changes. Then the live site.
+560. **The grid as the site owner.** *(Still to see.)* Setup, Manage, Access management, Read the grid. **Expect** "Never changed on this site",
+     every cell at its default, the Super admin column and the five locked rows with a lock and "Locked" (its reason on hover and focus), and
+     no "Changed" chip. As someone who does not own the site: **expect** "Ask a site owner." and every control off.
+561. **The owner's Admin set-up, end to end.** *(Still to see.)* Follow README.md's "How to give an Admin the Today tab and view access", Save.
+     **Expect** one line in the audit log (Admin, People, History of changes is a person's; the list `PMSAuditLog`, action `access-grid`). Then
+     sign in as an Admin in another browser: tabs Today, Clients, Results, Templates, People; Today without Go live, Start or End, with the "View
+     only" notice; Activities and Guests & QR "View only"; Results with "Guest 1", Hide names ticked and greyed out, no Download, no Live; People offering
+     Producer, Designer and Leadership only; Your access saying "See today's sessions (view only)".
+562. **Five minutes.** *(Still to see.)* With that Admin's page open, change a cell back and Save. **Expect** the page to take it at the next
+     tab opened five minutes or more after it last read the access, without a reload; a reload takes it at once.
+563. **Two owners at once.** *(Still to see.)* Read the grid in two tabs, save in one, then save in the other. **Expect** "Someone else changed
+     this; reload." and nothing written by the second.
+564. **Reset to defaults and Remove these.** *(Still to see.)* Reset to defaults: **expect** the dialog to count the changed cells, and every
+     role back to the defaults after it, with an audit line. Edit the column by hand in the list to a locked cell: **expect** Setup to list it
+     as ignored, Remove these to save without it, and the admin page never to apply it.
+565. **The grid with a keyboard and a screen reader.** *(Still to see.)* Tab through the grid. **Expect** each field read as "Admin, edit
+     activities and questions" with its value, "Default: No" read after a changed cell, a refusal ("Needs \"See results\" first.") read when
+     it appears, and the table's headers read for each cell.
+566. **The honest limit.** *(Still to know.)* The grid changes the app, not SharePoint's permissions. **Expect** a person with write access to
+     a list to keep it whatever the grid says; Phase 7's list permissions are the boundary.
+
+### Prompt 66: Go live, guests before live, settings while live
+
+None of these has been seen on the real site. The automated record is `scripts/test-golive-access.js`, `scripts/test-guests-before-live.js`,
+`scripts/test-settings-live.js` and `today-settings.spec.ts`; the decision is
+[docs/DECISIONS.md](docs/DECISIONS.md#go-live-guests-before-live-settings-while-live-prompt-66).
+
+567. **A Super admin goes live.** *(Still to see.)* On the schema 12 site, signed in as a Super admin (and again as the site owner with no Super
+     admin row), with the grid never changed and then with a saved grid: Today, pick today's session, Go live. **Expect** it to go live, then
+     each of the four settings to change while live, then End session, with no "Only the site owner can change the access grid" message.
+568. **Kroger's Guests & QR before anything is live.** *(Still to see.)* With nothing live, open Kroger, Guests & QR. **Expect** the Session field
+     on the next upcoming session ("15 Dec 2026 · 3:00 PM · Upcoming"), the chip "Upcoming session", Add guest, Paste a list, Generate missing
+     codes and Print QR sheet all working. With no upcoming session: "Kroger has no upcoming session. Add one under Sessions & team."
+569. **A printed code scanned before live.** *(Still to see.)* Scan a code printed in 568 on an iPad before Go live. **Expect** "This session has
+     not started yet. Please try again when your host says it is time.", and in the lists no visit and the code still unused.
+570. **Going live keeps the codes.** *(Still to see.)* Go live with that session. **Expect** the guests and codes made beforehand still there, and
+     the code from 569 now opening the session.
+571. **Mode and order while live.** *(Still to see.)* While live, switch Activity order and the confidence check, then How people are identified
+     to Staff sign-in (read the question), then back. **Expect** iPads already in to keep their answers, a waiting iPad to show the change within
+     about 25 seconds (about 75 seconds on a question), unscanned codes not to work after Staff sign-in, and nothing deleted.
+572. **A Producer given Kroger.** *(Still to see.)* As a Producer given Kroger only: Go live, the settings (not Animations, which is the brand),
+     Guests & QR for an upcoming Kroger session. **Expect** all to work for Kroger, and no other client's session offered.
+
+### Prompt 67: the dashboard's calculations
+
+None of these has been seen on the real site. The automated record is `scripts/test-dashboard-calculations.js` (each defect's test shown failing
+first) and the oracle (`npm run oracle -- --seeds 500`); the decision is
+[docs/DECISIONS.md](docs/DECISIONS.md#the-dashboards-calculations-prompt-67).
+
+573. **The three tiles by hand.** *(Still to see.)* Open Results, Dashboard with FY27 Q3 in view and Export report. From the sessions' summaries
+     (`PMSSessionSummary`: Guests, Completed, AfterCount, MeanAfter and SummaryJson's scaleMax, pairedBefore and pairedAfter) work out Completion
+     (completed / guests), the Confidence index (each session's MeanAfter / scaleMax, weighed by AfterCount, over the same for the baseline, x 100)
+     and the Confidence shift (each session's (pairedAfter - pairedBefore) / scaleMax x 100, weighed by PairedCount). **Expect** the screen, the CSV
+     and the hand figures to agree, rounded to whole numbers.
+574. **Two scales, one client index.** *(Still to see.)* If two sessions in view used confidence scales of different lengths (QA item 278), compare
+     their clients. **Expect** a client whose guests ended as far up their own scale as the other's at the same index (100 and 100 for the same share
+     of the scale), not one far above and one far below.
+575. **FY27 against the period before.** *(Still to see.)* Choose FY, FY27, Compare with: The quarter before. **Expect** the headline to say "the
+     period before" and the index to be FY27's against FY26's sessions alone (none of FY27's in the baseline); each client's Change against its FY26
+     index. With one quarter in view the headline still says "the quarter before".
+576. **1 December before 05:30 in India.** *(Still to see.)* Open the dashboard between 00:00 and 05:30 on 1 Dec (or with the browser's clock or
+     time zone set so). **Expect** it to open on FY27 Q3 and the month December 2026, and Export report's file to end "-2026-12-01.csv".
+577. **A new fiscal start month.** *(Still to see; on a test copy only.)* On Reporting settings change the start month from June to July and read
+     the confirmation. **Expect** it to say the trend by quarter, each client's change and the comparisons follow July at once, and that only the
+     Fiscal year list and a Leadership period's reads keep June's quarters until they are moved. Put it back to June afterwards.
+
+### Prompt 68: planning a session
+
+None of these has been seen on the real site. The automated record is `scripts/test-plan-limits.js` (each gap's test shown failing first); the
+decision is [docs/DECISIONS.md](docs/DECISIONS.md#planning-a-session-prompt-68).
+
+578. **Earlier days are greyed.** *(Still to see.)* Clients > a client > Add session, open Visit date. **Expect** every day before today greyed; a
+     click or the arrow keys cannot reach one; today is selectable and the calendar's Today selects it; the previous-month arrow is off when that
+     month is wholly before today; a screen reader says the earlier days are unavailable. Picture for the owner: the greyed calendar.
+579. **The trimmed time list, and the refusal at save.** *(Still to see.)* Choose today. **Expect** Start time to list times from the current quarter
+     hour only (at 4:20 PM, from 4:15 PM). Choose the first one, leave the drawer open past the next quarter hour, then Add session. **Expect** "Choose
+     a start time from ... on, or another date." beside Start time. Picture: the trimmed list.
+580. **The same date and time twice.** *(Still to see.)* Add a second session of the client at the date and time of an existing one. **Expect**
+     "The client already has a session at that date and time." beside Start time, and nothing written.
+581. **Not held.** *(Still to see.)* With a session planned on an earlier day that was never run, open the client's page and Today on that day.
+     **Expect** the pill "Not held" (in the Ended group on Today), below the upcoming ones, not counted as upcoming; Edit moves it to a later day.
+     Picture: the Not held pill.
+582. **Go live on another day.** *(Still to see; on a test copy.)* On Today pick a session planned for a later day and press Go live. **Expect** "This
+     session is planned for ... Go live now?" with "Go live and set its date to today" and "Go live, keep the planned date"; Cancel changes nothing.
+     With a session planned in the next quarter, choose the first: **Expect** the period sentence in the dialog, and the session's date and Period on
+     the client's page to be today's. Picture: the dialog.
+583. **Give access, yesterday.** *(Still to see.)* People > a person > Give access, End date. **Expect** yesterday greyed, and no way to give a
+     role that ends in the past.
+584. **Another zone.** *(Still to see.)* From a browser in another time zone (for example IST while the client team is on Central Time), open Add
+     session. **Expect** "Dates and times are in your time zone (IST)." under the date, and the limits by the browser's own day.
+585. **A greyed day with a screen reader.** *(Still to see.)* With NVDA or VoiceOver, open Add session's calendar and move onto yesterday. **Expect**
+     its name, then "not available, before" today's name; on Give access's end date the same.
+
+### Prompt 69: the access email's Send, the mail outbox and its flow
+
+**Superseded by Prompt 70** (below): the site is SharePoint Server, which a cloud flow cannot reach. Item 586 still stands (schema version 13 on a
+copy, now for the mail log); 587, 589, 590 and 592 are withdrawn (there is no flow); 588, 591, 593 and 594 are replaced by Prompt 70's items.
+The flow's recipe is in git history (`docs/MAIL-FLOW.md` at `b3c374b`).
+
+586. **Schema version 13 on a copy of the site first.** *(Still to do.)* Upload the new pages and open Setup on the copy as its owner: Show the
+     plan, Create, Mark the site as ready. **Expect** one new list, `PMSMailOutbox`, with its 13 columns and the indexes on AppId, RequestId and
+     ToEmail, and "Raised the lists from version 12 to version 13". Then Site groups and permissions, Apply, and Remove the site's groups.
+     **Expect** "PMS access managers" with "PMS add only" on the list and only the owners beside them. Open the list's Advanced settings:
+     **Expect** Read access "Read items that were created by the user". This is ASSUMED: if Setup could not set it, note the error and set it by
+     hand. **Expect** too that `Subject` was made with that internal name (not `Subject0`): it is a common SharePoint name; if Setup stopped on it,
+     note the words.
+587. **Build the flow and send a test.** *(Still to do.)* As the site owner, follow Setup's Email sending card step by step (or MAIL-FLOW.md), turn
+     the flow on, add a co-owner, then press Read the state and Send a test email. **Expect** "Queued. It should arrive within a minute.", then "Sent to *you* at *the
+     time*." within a minute, the message in your Inbox with the footer "Sent by the Pursuit Managed Services app for *you*", and the card's state
+     Ready. Picture for the owner: the card at Ready, and the message.
+588. **Send from People.** *(Still to see.)* As an Admin, Give access to a test person who is in People, tick Email them about this, save, then
+     Send. **Expect** Sent within a minute; the person receives it from the flow owner's mailbox with a copy to you; Reply goes to you; the
+     person's history says "Email queued to send". Press Send again at once: **Expect** it not offered until 2 minutes after Sent, then "Send again
+     sends a second copy."
+589. **The flow off.** *(Still to see; on a test copy.)* Turn the flow off and press Send. **Expect** "Queued", then after 3 minutes "Not confirmed
+     yet ..." and no Send again until 10 minutes. Turn it on again and note whether the queued row is then sent (a
+     trigger may or may not catch up on rows made while the flow was off); if not, Send again after 10 minutes sends it.
+590. **The flow refuses.** *(Still to see; on a test copy.)* With a second account that holds PMS add only, add a row by hand in the list to an
+     address that is not in People (or with Cc another person). **Expect** the row Failed with "Not a known person." and no mail sent: the flow's
+     check is the boundary. Try to edit the row by hand as that account: **Expect** SharePoint to refuse.
+591. **Each reads their own.** *(Still to see.)* As a second Admin, open the list in SharePoint. **Expect** only the rows they made (if item 586's
+     Read access was set). Setup as the owner lists every row.
+592. **A data-loss-prevention policy.** *(Still to see.)* If the tenant blocks the Office 365 Outlook connector in the environment, note the
+     message Power Automate gives. **Expect** the card to stay on Waiting for the flow and Open email draft and Copy message to still work.
+593. **Tidy up.** *(Still to see, after 30 days of use.)* On the Email sending card press Show what would go. **Expect** only Sent rows older than 30
+     days, never the newest Sent one, then Delete and the count.
+594. **A keyboard and a screen reader.** *(Still to see.)* Reach Send with Tab; press it. **Expect** the state line read out ("Queued ...", then
+     "Sent ..."), each with an icon and words, never colour alone.
+
+### Prompt 70: Send straight through SharePoint Server's own SendEmail
+
+What "sent" means, the farm's needs and the fallback: [docs/MAIL.md](docs/MAIL.md). Item 586 (above) first, if schema version 13 is not yet on the
+site; then 596.
+
+595. **The owner's console test.** *(Seen 17 Dec 2026 on PCOE.)* `POST {site}/_api/SP.Utilities.Utility.SendEmail` from the browser's console, as
+     the colleague's code does, to the sender's own address: 200 with the body `{"d":{"SendEmail":null}}` (the app takes null as accepted; only
+     false is a refusal), and the mail arrived in the Inbox within a minute, shown as sent by the signed-in user. It went to the same person who
+     sent it, so **the From another recipient sees is still not known** (item 597). On 4 Nov 2026 (item 329) the same call answered 403 for an
+     Admin who was not a site owner: see item 599.
+596. **Setup, Send a test email.** *(Still to see.)* As the site owner: Email sending, Read the state, then Send a test email. **Expect** "Sent to the
+     mail server for *you* at *the time*. It should arrive within a few minutes; check Junk if it does not.", the line "SharePoint Server version
+     *16.0...*." (write the version down here), the message in the Inbox or Junk, and the card's state Ready after Read the state. Note the From
+     the message shows. Picture for the owner: the card at Ready.
+597. **Send from People; the From and Reply-To.** *(Still to see.)* As the site owner, Give access to a test person who is in People (not
+     yourself), tick Email them about this, save, then Send. **Expect** "Sent to the mail server for *their address* at *the time*. ...", the
+     button "Sent", and after 2 minutes "Send again" with "Send again sends a second copy."; the person receives the message with the link; you
+     receive the copy; the audit line for the change has the Detail "Sent to mail server". **Record, either way**: the From the person sees (the farm's address,
+     or yours), and whether a reply from the person goes to you (Reply-To kept) or to the farm's address (Reply-To dropped).
+598. **The same from a client's team.** *(Still to see.)* Client > Session and team, add a person, Email them about this, Send. **Expect** the same
+     words and one message.
+599. **Who may send.** *(Still to see.)* As an Admin who is not a site owner, Send from People. **Expect**, if the farm still answers 403 as on
+     4 Nov 2026, "Not sent: SharePoint on this site lets only its owners send mail. Ask a site owner to send it, or use Open email draft." and the
+     draft buttons working; the log row Failed with SharePoint's own words. If it says Sent instead, write that down: the farm now lets Admins
+     send. As a Producer or a Designer, the email box is not shown; if a Producer reaches Send by any way, **Expect** "Your access does not allow
+     sending this." and nothing sent.
+600. **Each reads their own rows.** *(Still to see.)* As a second Admin, open `PMSMailOutbox` in SharePoint. **Expect** only the rows they made
+     (ReadSecurity 2, ASSUMED; if item 586 had to set it by hand, it was set there). Setup as the owner lists every row.
+601. **Outgoing e-mail off.** *(Still to see; on a test copy or a test farm only.)* With the web application's outgoing e-mail turned off, press
+     Send. **Expect** "Email sending is not set up on this server yet. Ask the farm administrator to turn on outgoing e-mail, or use Open email
+     draft." and the draft buttons working. Write down SharePoint's exact words in the log row's Error: the app treats a 500 that mentions e-mail or
+     SMTP as "not set up" (ASSUMED wording, server/send-email.js NOT_CONFIGURED_WORDS); if the words differ, the app says "Could not confirm"
+     instead, and the words must be added. On Setup, Send a test email: **Expect** "For the farm administrator" with the request and Copy the
+     request.
+602. **Two quick presses.** *(Still to see.)* Double-click Send, or press it twice before it answers. **Expect** one message, one log row, one
+     "Sent ..." line. Then, within 2 minutes, close the panel, open it again for the same change and press Send: **Expect** "This message is
+     already on its way." and no second message.
+603. **A slow or lost answer.** *(Still to see; hard to make on a real farm, so only if it happens.)* If the line says "Could not confirm that it was
+     sent. Check with *address* before you send it again.", note whether the message arrived: it tells how often Unconfirmed means "it went".
+604. **Tidy up.** *(Still to see, after 30 days of use.)* On the Email sending card press Show what would go. **Expect** only log rows older than 30
+     days, whatever their status, never the newest Sent one, then Delete and the count.
+605. **A keyboard and a screen reader.** *(Still to see.)* Reach Send with Tab; press it. **Expect** "Sending..." then the result read out, each
+     state with an icon and words, never colour alone; on Setup, Copy the request reachable by Tab.

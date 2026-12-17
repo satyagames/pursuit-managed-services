@@ -461,7 +461,8 @@ in `migration/src/`, not by editing them, so that what the tests measure stays w
   - **Dialogs** are real `<dialog>`s opened with `showModal()`; each gives focus back to what opened it, because Svelte removes
     the element and the browser cannot.
 - **Guests and QR** (`admin/AdminGuests.svelte`, `PrintSheet.svelte`; data in `adminData.ts` `loadGuestState` and
-  `refreshGuestState`) works on the LIVE session only (`provisionQrToken` and `provisionGuestCodes` refuse any other). Load is 4
+  `refreshGuestState`) works on the session picked in its Session field, upcoming, live or the latest ended (Prompt 66; it was the live session
+  only). Load is 4
   requests on SharePoint; a refresh every 15 s is 1, and 2 or more once a guest has joined (the answers are read to tell Joined
   from Completed). Status is real data: **No code** (no code that has not expired), **Not scanned**, **Joined** (a track exists, or
   the code was used), **Completed** (a settled answer to every question of every live activity: `completedTrackIds`), **Disabled**.
@@ -1528,8 +1529,10 @@ has met SharePoint Online**: QA-TESTING.md items 229 to 236. Boards 5 and 6 of t
   exports group by the session's id and only make a file name safe with it. An id is up to 58 characters now (51 before), so a read by many session
   ids takes 15 to an address (`NAME_SOURCE_SESSIONS` in `lib/admin/admin-results.js`, `SESSIONS_TO_A_READ` in `admin-clients.js`; 20 of the longer
   ids made 2,013 characters on the real site's address).
-- **The period** of a session is worked out from its date and `PMSAppSettings.FiscalYearStartMonth` (empty reads as June, ASSUMED) when it is
-  planned (`periodOf`): the fiscal year is named by the year it ends in (ASSUMED), a quarter is three months from the start month. A session made
+- **The period** of a session is worked out from its date and `PMSAppSettings.FiscalYearStartMonth` (empty reads as June) when it is
+  planned (`periodOf`): the fiscal year is named by the year it ends in, a quarter is three months from the start month (June: Deloitte's fiscal year
+  runs 1 June to 31 May and is named by the year it ends in, FY27 = June 2026 to May 2027; confirmed from Deloitte's published FY2026 results, year
+  ended 31 May 2026, on 16 Dec 2026, Prompt 67). A session made
   before version 6 shows its date's period.
 - **A client's page** (`admin/ClientWorkspace.svelte`, opened by **Sessions and team** on Clients) has the client's **Sessions**
   (`ClientSessions.svelte`: date and time, title, period, label, team; the latest day first, a day by start time, "1 of 2 today"), **New session** (a
@@ -1590,8 +1593,8 @@ one owner registry, `lib/access/owners.js`, both reading the role matrix; the da
    who see it.
 7. **Buttons show for the actions a role has.** Results offers Live display (`results.live`), Delete session (`results.delete`), the exports
    (`results.export`) and Remove or Restart a visit (`events.run`) only to those who have them, for that session.
-8. **A live session that is not theirs.** Today says "A session you have not been given is live" (the status 'elsewhere'), and Guests and QR says the same
-   in its own words; nothing of that session is read.
+8. **A live session that is not theirs.** Today says "A session you have not been given is live" (the status 'elsewhere'); Guests and QR offers only the
+   sessions of the clients and sessions the person holds (Prompt 66) and says so in its own words; nothing of that session is read.
 9. **A guest's group (schema version 7).** `PMSGuestList.GuestGroup` is optional text, not indexed until a screen filters on it (Phase 5). A paste may
    end a line with a bar or a tab and the group (`parseGuestList`); the form has a group, and `addGuests` takes `{ name, group }` as well as a name; a guest
    with no group is written exactly as before. Guests and QR narrows its list by group. `PMSClients.Industry` and `Region` are left to Phase 5 (the first
@@ -1609,14 +1612,17 @@ Results is a leader's view as well (boards 9 and 12): `admin/LeaderDashboard.sve
 `lib/results/index-math.js`, the figures `lib/results/dashboard-model.js`, their words `lib/results/metric-words.js`, the summary `lib/results/session-summary.js`.
 
 1. **An index is a ratio.** `indexOf(segment, baseline)` = segment / baseline x 100, null (never Infinity) when the baseline is zero, missing or not a number
-   (ASSUMED, open item 3: a ratio, not a difference). The **confidence index** is a group's mean After (every After score, each session weighed by its
-   Afters) over the baseline's; the **session index** is a session's mean After over its client's mean in view; the **priority index** is an option's share
+   (ASSUMED, open item 3: a ratio, not a difference). The **confidence index** is a group's mean After over the baseline's, with each session's mean
+   After taken as a share of its own scale (`meanAfter / scaleMax`, each session weighed by its Afters: `shareAfterOf`; Prompt 67), so sessions on scales
+   of different lengths compare by how far up their own scale guests ended, and with one scale in view the scale cancels; the **session index** is a
+   session's share over its client's in view; the trend and the change take the same shares; the **priority index** is an option's share
    of first choices (polls with no correct answer, and the option a ranking puts first; options grouped by label, case and spaces aside) over its share in
-   the baseline; **change** is now minus the quarter before, in points; the **pooled shift** is every paired guest's (After - Before) as a share of their
+   the baseline; **change** is now minus the period before (Prompt 67: as many quarters as the window, just before it), in points; the **pooled shift** is every paired guest's (After - Before) as a share of their
    session's scale (`confidence-shift.js`'s divisor); **moved to confident** adds the sessions' counts. **Low sample** is under `PMSAppSettings.MinSample`
    (10 when empty, ASSUMED); a low figure is shown and marked, never hidden (the manager's choice, QA item 278).
-2. **The baselines.** All-client average (the default: every summary the person may read, in the same days), the quarter before, the same quarter last
-   year (each quarter in view moved back), one chosen client. Quarters come from `FiscalYearStartMonth` (June when empty, ASSUMED) through `periodOf`,
+2. **The baselines.** All-client average (the default: every summary the person may read, in the same days), the quarter before (Prompt 67: the period
+   before, the window moved back by as many quarters as it covers: `baselinePeriods`), the same quarter last year (each quarter in view moved back four),
+   one chosen client; a session is in the quarter of its day (`periodFor`). Quarters come from `FiscalYearStartMonth` (June when empty) through `periodOf`,
    `periodRange` and `periodsBetween`. A person who holds one client sees its index against itself, 100 (ASSUMED: the baseline is what they may read).
 3. **The dashboard reads summaries.** `PMSSessionSummary` (schema version 8) holds one item for each session, keyed by the session's id: its totals, the
    check's counts and means, and SummaryJson (title, time, writer, the paired means and scale, moved, the Before and After steps, first choices, kinds of
@@ -1723,9 +1729,10 @@ Results is a leader's view as well (boards 9 and 12): `admin/LeaderDashboard.sve
    a Designer). The write guard asks it, and `lib/access/field-values.js`'s value rules, before anything is sent: another role is `AccessDenied`, a value
    out of range is refused in plain words (`invalid-value`). The participant page and Setup install no guard and write none of these columns.
 8. **What a new fiscal start month moves.** At once: the dashboard's year and quarter chips and the days each covers, which sessions are in view (by
-   date), the all-client and one-client baselines, the tiles, the index and shift by client, and the quarter of every session planned after. Kept: the
-   `Period` stored on each session when it was planned and copied into its summary, so the trend by quarter, a client's change since the quarter before,
-   the quarter-before and same-quarter-last-year baselines, the Fiscal year list and a Leadership period's reads keep the old quarters. The confirmation
+   date), the all-client and one-client baselines, the tiles, the index and shift by client, and the quarter of every session planned after; since
+   Prompt 67 also the trend by quarter, a client's change and the quarter-before and same-quarter-last-year baselines (each session in the quarter of
+   its day, `periodFor`). Kept: the `Period` stored on each session when it was planned and copied into its summary, so the Fiscal year list and a
+   Leadership period's reads keep the old quarters. The confirmation
    says both; the dashboard's Rebuild cannot move them (it writes only missing summaries and keeps a session's stored Period), so the screen offers
    **Move stored quarters** (`moveStoredPeriods`: each session's Period, each summary written again whole), only on the person's second yes.
 9. **The participant page does not change**, to the byte (`PHASE_22`: +0 B, the same Tailwind rules); the admin page within its allowance.
@@ -2281,7 +2288,8 @@ Setup.
   `styles/admin/` that writes colours.
 - **Today is a day at a time, and moving a day reads nothing** (`lib/admin/today-day.js`): the schedule filters the sessions Today read as it
   opened; readiness is read only for today's session before it goes live, and only its row shows Blocked, Warning or Ready. Session settings
-  are the selected session's and lock while it is live (D1 reversed by the owner): the writes refuse a locked session, not only the markup.
+  are the selected session's; Prompt 66 lets them change while it is upcoming or live, and an ended one's are read only: the writes refuse
+  an ended session, not only the markup.
 - **A session's end time is optional and after its start** (Phase 4, `lib/admin/session-plan.js` `END_BEFORE_START`): the Add and Edit session
   drawer says so in the data layer's own words, and the data layer refuses it again. It is fixed with the start once the session runs (Prompt 49's
   rule: a running session's date and time are fixed). An empty end on Edit clears it.
@@ -2299,7 +2307,7 @@ Setup.
   and no others. Nothing is written while the dialog is open.
 - **Save to client template only after its dialog, and only through `saveSessionAsTemplate`**: the new template is written first, the old one
   removed after; an old row a session still lists becomes that session's.
-- **Guests & QR still works on the live session only** (Phase 7, `lib/admin/guests-view.js`): Add and Edit guest are a drawer that writes the
+- **Guests & QR works on the session picked** (Phase 7, `lib/admin/guests-view.js`; the live session only until Prompt 66): Add and Edit guest are a drawer that writes the
   name, the group and the guest's Industry (one of `INDUSTRIES`, or a word already stored) and Region through `createVisitor` and
   `updateVisitor`; Add writes only the fields given, Edit only the fields that changed (`guestFields`, `guestChanges`), and a name already on
   the list is refused whatever its case (`guestProblems`).
@@ -2497,6 +2505,139 @@ The record is [REFACTOR-63.md](REFACTOR-63.md); the decisions are in
   past 9, never "0", nothing while loading; the day's name carries the number and the badge is `aria-hidden`. Today's counts come from the sessions
   it already holds, with the day list's own rules (`countSessionsByDate`): no request of their own.
 - **"Copy from existing client"** is in the Activities header beside the Session picker; the bar under the cards keeps Save to client template.
+
+## Rules from Prompt 65 (access management on Setup; keep them holding)
+
+The decisions are in [DECISIONS.md](DECISIONS.md#access-management-on-setup-prompt-65).
+
+- **`MATRIX` is the default and does not change** for a site's grid. The site's changes are cells that differ, in
+  `PMSAppSettings.AccessOverrides`; `applyOverrides` (`lib/access/access-overrides.js`) is the only reader of a stored value, and it clamps:
+  the Super admin column, the five locked rows (`LOCKED_ACTIONS`), a word an action does not allow (`ALLOWED_CELLS`) and a broken dependency
+  (`DEPENDS`) are ignored and listed, never applied. Unreadable or of another version is the defaults: never fail open.
+- **One effective matrix per page**: `can.js` reads `currentMatrix()`, set by `setMatrixOverrides` from the sign-in's own `$batch` and at
+  each recheck. Nothing else reads `MATRIX` to decide access; a screen asks `can()` or `canView()`, never `role === ...`.
+- **`access.configure` is No for every role**, and its column is nobody's on the admin page (`FIELD_WRITES.appsettings.accessOverrides`): the
+  grid is changed on Setup only, by the site owner.
+- **A View cell is a screen that shows and changes nothing**: Activities and Brand through `ViewOnly`, Today with the shared notice and no Go
+  live, Start or End, Guests & QR with every write off. A new screen with a write must say what View means for it before View is allowed for
+  its action (`VIEWABLE` in `lib/access/access-overrides.js`).
+- **Every save and Reset to defaults writes one audit line** (`access-grid`), and a save is refused when the stored `rev` moved.
+- **No request more**: the admin page's sign-in `$batch` carries the settings item; Setup reads only on Read the grid. The participant page's
+  build leaves the column out (`__PMS_PARTICIPANT__` in `migration/vite.config.ts`), so its requests and bytes do not change.
+
+## Rules from Prompt 66 (Go live, guests before live, settings while live; keep them holding)
+
+The decisions are in [DECISIONS.md](DECISIONS.md#go-live-guests-before-live-settings-while-live-prompt-66).
+
+- **A write names only what it changes.** `spMutate` (`lib/data/core.js`) reads the item for its ETag and MERGEs the changes alone; it never echoes
+  a column it read. A new update path does the same (`updateItemIfUnchanged`, `updateClientWith` and `spWrite` already did).
+- **A guarded column is asked only when it changes.** The write guard lets `PMSAppSettings.AccessOverrides` through when its value is the one the
+  page last read (`storedOverrides()` in `lib/access/can.js`), or empty with nothing stored; any other value is refused for every role, the Super
+  admin and the site owner too ("Only the site owner can change the access grid, on Setup."). The other guarded columns are checked as before.
+- **A Super admin can do every action but `access.configure`**, whatever the stored grid says, and the site owner with no row of their own is a
+  Super admin. No role is given `access.configure`.
+- **Guests and personal QR codes belong to a session of the client that is upcoming or live** (`guestSession` in `lib/data/records.js`):
+  `createVisitor`, `addGuests`, `provisionGuestCodes` and `provisionQrToken` refuse an ended session (`session-ended`), a missing one
+  (`session-missing`) and an archived client's (`client-archived`), and the write guard still holds each to the person's clients and sessions.
+- **Going live destroys nothing made beforehand**: the replaced live session's unscanned codes still expire; an upcoming session's codes are
+  never touched by another session going live or ending.
+- **A code scanned before its session is live** is refused before anything is written ("This session has not started yet. Please try again
+  when your host says it is time."): the code stays unused and no visit or iPad row is written; it works once the session goes live.
+- **Guests & QR picks a session** (`guestSessionChoices`, `pickGuestSession`): live first, then upcoming soonest first, then the latest ended;
+  the default is the live one, else the next upcoming, else the latest ended; the address keeps it (`#clients/<id>/guests?session=<id>`), and a
+  pick is remembered per client. Today's "Open Guests & QR" lands on the session it was about. With no session: "<Client> has no upcoming
+  session. Add one under Sessions & team." and a button to the client's page.
+- **The four Session settings change while the session is upcoming and while it is live** (`settingsState` in `lib/admin/today-day.js`),
+  for a person with `events.run`; an ended or missed session's are read only. Each write names only its own column. A switch to Staff
+  sign-in, and a switch to personal codes while live, asks first (`STAFF_SWITCH_CONFIRM`, `QR_SWITCH_CONFIRM`); neither deletes a guest, a
+  code, a visit or an answer: Staff sign-in expires the codes nobody scanned, and switching back does not bring them back.
+- **A switch is 32 px tall on a touch screen** (`.adm-switch` under `pointer: coarse`, `styles/admin/look-surfaces.css`): Today's switches
+  show while live on the iPad that runs the day, and `devices.spec.ts` measures them there.
+
+## Rules from Prompt 67 (the dashboard's calculations; keep them holding)
+
+The decisions are in [DECISIONS.md](DECISIONS.md#the-dashboards-calculations-prompt-67). No schema change, no request, no counting rule changed.
+
+- **Every index of confidence takes each session's mean After as a share of its scale** (`shareAfterOf` in `lib/results/index-math.js`:
+  `meanAfter / summary.scaleMax`, each session weighed by its Afters): the confidence index, a client's, a session's, the trend and the change.
+  A 5-point session at 4 and a 10-point one at 8 are alike (100 and 100). With one scale in view and in the baseline the scale cancels and every
+  figure is the ratio of the raw means, as before. A summary with no scale keeps its raw mean, as a scale of its own (`summaryOf` has written the
+  scale beside every mean After since summaries began: none is expected). `meanAfterOf` is the raw mean and gives the low-sample `n` (the Afters).
+- **"The quarter before" is the period before** (`baselinePeriods`): the window moved back by as many quarters as it covers, as long as it, just
+  before it, never overlapping: a quarter, or a month or days inside one, against the quarter before; FY27 against FY26; days over three quarters
+  against the three before them. A client's **change** is against the same period. "Same quarter last year" moves each quarter back four (FY27
+  against FY26); a custom range of more than four quarters would overlap its year-earlier window by the quarters past the fourth. The headline says
+  "the period before" when the window covers more than one quarter, "the quarter before" otherwise.
+- **A session is in the quarter of its day** for the moving baselines, the change and the trend (`periodFor`), as the window keeps it by day, so a new
+  fiscal start month moves them at once; only the Fiscal year list and a Leadership period's reads keep the stored `Period`. With one start month
+  the stored quarter is the day's (planning and Edit a session write both), so nothing moved.
+- **Today is the person's own calendar day** (`localDay` in `lib/results/fiscal-period.js`), never the UTC date: the dashboard's default quarter and
+  month and Export report's file name. (The leader report's and the summary pack's file names keep their UTC day: not part of the dashboard.)
+- **June is Deloitte's fiscal start**, no longer an assumption: the year runs 1 June to 31 May and is named by the year it ends in (FY27 = June 2026 to
+  May 2027), confirmed from Deloitte's published FY2026 results on 16 Dec 2026. The default and the setting did not change.
+- **The oracle recounts both rules by its own code** (`scripts/oracle-results.js`: scales of 3, 4, 5, 6, 7 and 10 points side by side, every score in
+  420ths of its scale; windows of a quarter, a year and two quarters, with each client's change), and `scripts/test-dashboard-calculations.js`
+  shows it catching a raw-mean index and an overlapping baseline.
+
+## Rules from Prompt 68 (planning a session; keep them holding)
+
+The decisions are in [DECISIONS.md](DECISIONS.md#planning-a-session-prompt-68). No schema change, no counting rule, no access cell changed.
+
+- **The day rule.** Planning uses the browser's own calendar day (`localDay` / `localDate`), never the UTC date; times are stored as planned,
+  with no zone, and never converted. The Add and Edit session drawer says so under the date: "Dates and times are in your time zone (IST)."
+- **Planning limits** (`lib/admin/plan-limits.js`). A session is planned from today to `PLAN_AHEAD_YEARS` (2) years ahead: the calendar greys
+  the other days (`min`, `max`; the previous-month arrow is off when that month is wholly past), and the form says "Choose today or a later
+  date." or "Choose a date within 2 years.". On today the start time list begins at the current quarter hour, floored, and an earlier time is
+  refused: "Choose a start time from 4:15 PM on, or another date.". A new date that refuses the chosen start time clears it. The form is checked
+  again with the clock of the moment Save is pressed.
+- **Edit session.** An Upcoming or Not held session keeps to the limits only when its date or time changes (it may be renamed where it is, or moved
+  to a later day); an Ended session may still be corrected to any day, with its confirmation; a Live or In progress one keeps its date and time.
+- **The backstop is the write guard** (`lib/access/guard.js`, admin page only): `planSession`'s create and `updateSessionPlan`'s move of a session
+  that has not ended are refused for a day before today or past the limit (`date-in-past`, the form's words). The data layer itself holds no date
+  limit, so the participant page does not carry one.
+- **One session of a client at one date and time**, on Add as on Edit (`SAME_TIME`, beside Start time). Two people adding the same at once: the
+  second is told "Another session was just added at that time. Choose another start time." (`session-time-taken`, by the write guard: it refuses
+  `<id>-2` when it knew `<id>` only as the same client, date and time, and allows it when it last knew `<id>` as another day or time, a moved
+  session); `lib/data/planning.js` is as Prompt 67 left it, so the participant page is byte for byte unchanged.
+- **The calendar says why a day is greyed** (`offWords`, `lib/admin/field-dates.js`): after the day's name, "not available, before {first day}"
+  or "not available, after {last day}", on every DatePicker with `min` or `max`.
+- **Not held.** A session planned on a day before today that nobody ran (not ended, live or in progress) is "Not held" on the screen
+  (`sessionStatus(session, liveId, today)`): in the client's Sessions list and in Today's schedule of a past day, with the ended look, in the Ended
+  group, never above Upcoming, never counted or picked as upcoming. Nothing is written; Edit and delete stay.
+- **Go live on another day.** When the selected session's date is not today, Go live asks first: "Go live and set its date to today" (written as
+  Edit session writes it, before it goes live) or "Go live, keep the planned date"; Cancel does nothing. Moving needs `clients.manage`; where it
+  cannot be done the dialog says why and offers only to keep the date.
+- **Give access.** The end date (`validUntil`) starts at today; one in the past is refused by the form and by `grants.js`. A Leadership period's
+  first and last day may be past. Results', the Audit's and Today's date pickers look back by design and keep every day.
+
+## Rules from Prompt 70 (the access email through SharePoint Server's own SendEmail; keep them holding)
+
+The decisions are in [DECISIONS.md](DECISIONS.md#the-access-email-is-sent-through-sharepoint-servers-own-sendemail-prompt-70); what Send does, the
+farm's needs and Setup's card in [MAIL.md](MAIL.md). Prompt 69's outbox and Power Automate flow are superseded: the site is SharePoint Server, which
+a cloud flow cannot reach. Schema version 13 is unchanged but for the words `PMSMailOutbox.Status` may hold; no access cell, counting rule or names
+rule changed.
+
+- **One request sends mail**: `sendEmail` (`lib/data/mail.js`, over `core.js`'s `spHttp`, passed on by the staff door `lib/data/staffService.js`), `POST /_api/SP.Utilities.Utility.SendEmail`
+  with the request digest. One To, the sender's copy or none, the header `content-type: text/html`, `Reply-To` the sender; never a `From`, never
+  a list of addresses. A stale digest is renewed once; nothing else is sent again, a 429 and a 503 included. No Power Automate, no Microsoft Graph,
+  no other address.
+- **What the answer means is fixed**: 200 with anything but `false` (PCOE answers `{"d":{"SendEmail":null}}`) is Sent; `false` or a 4xx is
+  Failed; a 500 about e-mail or SMTP, a 404 or a 410 is "not set up" (Failed); any other 5xx, a dropped connection, a time-out or a reply that is
+  not JSON is Unconfirmed.
+- **One module holds the rules** (`lib/access/mail-send.js`, handed the data service): who may send (`team.assign` or `users.manage`), the
+  recipient (a person in PMSUsers at that stored address; a test only to the sender), one address, the copy (the sender or no one), a one-line
+  subject of at most 200 characters, a body of at most 8,000, one message a RequestId (in the page's memory and the log), the two-minute rule unless
+  the earlier one Failed, and one log row after the answer (add only). The admin page's write guard holds the same at the request
+  (`checkSendEmail`, and `checkMail` for a log row: Sent, Failed or Unconfirmed), and refuses any update or delete of a log row.
+- **Never claim more than SharePoint said.** "Sent to the mail server", never "delivered" or "arrived"; the audit says "Sent to mail server", "Send
+  failed" or "Send unconfirmed". Send again: two minutes after Sent or Unconfirmed, at once after Failed. The panel's one tick goes through
+  `lib/common/page-watch.ts` and sends nothing.
+- **No PIN, QR code, participant link or another person's data in a message**: the access email names only the person's own role, places and dates.
+- **The participant page carries none of it** (the owner, 17 Dec 2026): the schema adds the list on the staff pages only (`STAFF`); `sendEmail` is
+  passed on by the staff pages' second door, `lib/data/staffService.js`, never by `dataService.js` (whose every name the participant page carries),
+  and nothing the participant page reaches imports that door (`scripts/test-data-modules.js` walks its imports, lazy ones included). `core.js`'s two
+  lines for sending are each one `if (typeof __PMS_PARTICIPANT__ === 'undefined' && ...)` statement, which its build drops whole. A call only the
+  staff pages make, if it needs a new data-layer name, goes on that door.
 
 ## Architecture (Prompt 44; keep it holding)
 

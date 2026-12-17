@@ -6,15 +6,16 @@
 //
 // ASSUMED (docs/history/RELEASE-21E.md): the baseline "All-client average" is every client the person may read, in the same days; a person who holds one
 // client sees its index against itself (100). The trend shows the four quarters up to the one in view, each against the mean over those quarters. The
-// change of a client is its index now less its index in the quarter before (against that quarter's all-client average). The steps Before and After add up
+// change of a client is its index now less its index in the period before (Prompt 67: as many quarters as the window covers, just before it, against
+// that period's all-client average). A session is in a quarter by its day, as in the window (index-math.js periodFor). The steps Before and After add up
 // the sessions of the most common scale. Facilitator is who wrote the summary; an activity type keeps the sessions that asked one; a guest group keeps the
 // sessions a guest of that group joined.
 
 import { csvCell } from './csv-cell.js';
-import { periodOf } from './fiscal-period.js';
+import { localDay, periodOf } from './fiscal-period.js';
 import {
-  BASELINES, MIN_SAMPLE, baselineOf, change, clientIndex, firstChoiceShares, lowSample, meanAfterOf, movedOf, pairedMeansByScale, periodRange, periodsBetween,
-  priorQuarter, priorityIndex, sessionIndex, shiftOf,
+  BASELINES, MIN_SAMPLE, baselineOf, baselinePeriods, change, clientIndex, firstChoiceShares, lowSample, meanAfterOf, movedOf, pairedMeansByScale, periodFor,
+  periodRange, periodsBetween, priorQuarter, priorityIndex, sessionIndex, shiftOf,
 } from './index-math.js';
 import { HIDE_NAMES_BY_DEFAULT } from './metric-words.js';
 import { poolAop } from './aop-math.js';
@@ -29,10 +30,11 @@ export const SPANS = Object.freeze([
 export const KIND_WORDS = Object.freeze({ graded: 'Quiz', choice: 'Poll', multi: 'Choose several', scale: 'Scale', ranking: 'Ranking', text: 'Survey feedback', matrix: 'Art of the Possible' });
 
 /**
- * The filters a dashboard opens with: the quarter of `period` (else today's), against the all-client average, every client, names as the setting says.
+ * The filters a dashboard opens with: the quarter of `period` (else today's, the person's own calendar day: Prompt 67), against the all-client average,
+ * every client, names as the setting says.
  * @param {{ period?: string, today?: string, startMonth?: number }} [from]
  */
-export function defaultFilters({ period, today = new Date().toISOString().slice(0, 10), startMonth = 6 } = {}) {
+export function defaultFilters({ period, today = localDay(), startMonth = 6 } = {}) {
   const quarter = period || periodOf(today, startMonth);
   const [year, q] = quarter.split('-');
   return {
@@ -93,10 +95,10 @@ const sessionWords = (each) => {
   return [m ? `${d} ${SHORT[m - 1]}` : '', words(each.summary?.startTime), words(each.summary?.title)].filter(Boolean).join(' ') || each.id;
 };
 
-/** The baseline's summaries for a choice: of every summary in reach, in the days in view (or the quarters a baseline moves to). */
-function baselineFor(all, window, filters) {
+/** The baseline's summaries for a choice: of every summary in reach, in the days in view (or, by day, in the quarters a baseline moves to). */
+function baselineFor(all, window, filters, startMonth) {
   const kind = BASELINES.some((each) => each.id === filters.compare) ? filters.compare : 'all';
-  if (kind === 'prior-quarter' || kind === 'last-year') return baselineOf(all, { kind, periods: window.periods });
+  if (kind === 'prior-quarter' || kind === 'last-year') return baselineOf(all, { kind, periods: window.periods, startMonth });
   const days = all.filter((each) => inDays({ sessionDate: dayOf(each) }, window));
   return kind === 'client' ? days.filter((each) => each.clientId === filters.compareClient) : days;
 }
@@ -124,8 +126,9 @@ export function shiftWords({ shift, moved }, guests) {
   };
 }
 
-const baselineWords = (filters, clientOf) => {
-  if (filters.compare === 'prior-quarter') return 'the quarter before';
+/** The baseline in the headline; "the period before" when the window covers more than one quarter (Prompt 67: then it is that many quarters). */
+const baselineWords = (filters, clientOf, window) => {
+  if (filters.compare === 'prior-quarter') return window.periods.length > 1 ? 'the period before' : 'the quarter before';
   if (filters.compare === 'last-year') return 'the same quarter last year';
   if (filters.compare === 'client') return words(clientOf.get(filters.compareClient)?.name) || 'the chosen client';
   return 'the all-client average';
@@ -167,7 +170,7 @@ export function dashboardOf({ summaries, clients, filters, startMonth = 6, minSa
   const window = windowOf(filters, startMonth);
   const days = summaries.filter((each) => inDays({ sessionDate: dayOf(each) }, window));
   const segment = filtered(days, filters, clientOf);
-  const baseline = baselineFor(summaries, window, filters);
+  const baseline = baselineFor(summaries, window, filters, startMonth);
   const index = clientIndex(segment, baseline);
   const afters = meanAfterOf(segment).n;
   const shift = shiftOf(segment);
@@ -189,9 +192,10 @@ export function dashboardOf({ summaries, clients, filters, startMonth = 6, minSa
       caption: moved.percent === null ? '' : `${moved.moved} of ${moved.started} who started not confident` },
   ];
 
-  // By client: each against the baseline, highest first, with the change since the quarter before and its sessions against its own average.
-  const priorWindow = { periods: window.periods.map(priorQuarter).filter(Boolean) };
-  const prior = summaries.filter((each) => priorWindow.periods.includes(each.period));
+  // By client: each against the baseline, highest first, with the change since the period before (as long as the window, just before it: Prompt 67)
+  // and its sessions against its own average.
+  const priorWindow = { periods: baselinePeriods('prior-quarter', window.periods) };
+  const prior = summaries.filter((each) => priorWindow.periods.includes(periodFor(each, startMonth)));
   const byClient = [...new Set(segment.map((each) => each.clientId))].map((clientId) => {
     const mine = segment.filter((each) => each.clientId === clientId);
     const own = clientIndex(mine, baseline);
@@ -209,9 +213,9 @@ export function dashboardOf({ summaries, clients, filters, startMonth = 6, minSa
   // The trend: the four quarters up to the last one in view, each against the mean over them.
   const last = window.periods.at(-1) ?? '';
   const quarters = last ? [priorQuarter(priorQuarter(priorQuarter(last))), priorQuarter(priorQuarter(last)), priorQuarter(last), last] : [];
-  const trendRows = filtered(summaries.filter((each) => quarters.includes(each.period)), filters, clientOf);
+  const trendRows = filtered(summaries.filter((each) => quarters.includes(periodFor(each, startMonth))), filters, clientOf);
   const trend = quarters.map((period) => {
-    const those = trendRows.filter((each) => each.period === period);
+    const those = trendRows.filter((each) => periodFor(each, startMonth) === period);
     const value = those.length ? clientIndex(those, trendRows) : null;
     return { period, index: value, low: value !== null && lowSample(meanAfterOf(those).n, min) };
   });
@@ -250,7 +254,7 @@ export function dashboardOf({ summaries, clients, filters, startMonth = 6, minSa
   else {
     const opening = `${plural(segment.length, 'session')} with ${plural(guests, 'guest')} at ${plural(clientCount, 'client')} in ${window.words}.`;
     const low = tiles[3].low ? ', low sample' : '';
-    const against = baselineWords(filters, clientOf);
+    const against = baselineWords(filters, clientOf, window);
     let confidence = 'Confidence was not measured in these sessions';
     if (index !== null) {
       const away = Math.round(index) - 100;
@@ -330,8 +334,11 @@ export function rebuildQuestion(count) {
     : `Rebuild the summaries of ${count} ended sessions? Each one reads that session's answers once and writes one summary, which can take a few seconds a session. Nothing else changes.`;
 }
 
-/** Export report's file: "dashboard-fy27-q2-2026-10-29.csv", named like the other exports (lib/exports/leader-report.js reportFileName). @param {string} windowWords @param {Date} [now] */
+/**
+ * Export report's file: "dashboard-fy27-q2-2026-10-29.csv", named like the other exports (lib/exports/leader-report.js reportFileName), with the person's
+ * own calendar day (Prompt 67, as the dashboard opens on). @param {string} windowWords @param {Date} [now]
+ */
 export function dashboardFileName(windowWords, now = new Date()) {
   const slug = String(windowWords).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  return `dashboard-${slug}-${new Date(now).toISOString().slice(0, 10)}.csv`;
+  return `dashboard-${slug}-${localDay(new Date(now))}.csv`;
 }

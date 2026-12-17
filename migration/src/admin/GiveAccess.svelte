@@ -4,16 +4,18 @@
   // lib/access/grants.js's (grantProblem says what is wrong in words, before anything is sent; grantRole writes the row and its audit line).
   // Prompt 56 (design pages 73 and 74): the shared dialog (admin/ui/Modal.svelte); the role and where it applies are segments of real radios.
   // All clients is always drawn, and can be chosen only when a Super admin gives Leadership (the rule is unchanged); its two days are then
-  // Start date and End date. Anywhere else the one date is End date (optional): the last day the access can be used.
+  // Start date and End date. Anywhere else the one date is End date (optional): the last day the access can be used. (Prompt 68) It starts at
+  // today, the browser's day: an end date in the past would end the access at once (grants.js refuses it too); a period's own days may be past.
   import Select from './ui/Select.svelte';
   import DatePicker from './ui/DatePicker.svelte';
   import * as dataService from '../lib/data/dataService.js';
-  import { can } from '../lib/access/can.js';
+  import { can, changedRoles } from '../lib/access/can.js';
   import { ROLE_SUMMARY } from '../lib/access/access-matrix.js';
   import { grantProblem, grantRole } from '../lib/access/grants.js';
   import { reachWords, sessionsOfClient } from '../lib/access/people.js';
   import { siteAccessNote } from '../lib/access/access-words.js';
   import { errorText } from '../lib/admin/session-notice.js';
+  import { localDate } from '../lib/admin/admin-today.js';
   import EmailBox from './EmailBox.svelte';
   import Modal from './ui/Modal.svelte';
 
@@ -89,7 +91,7 @@
           <label class="seg__option"><input type="radio" name="give-role" value={choice} bind:group={role} disabled={busy} data-autofocus={index === 0 ? '' : undefined} />{choice}</label>
         {/each}
       </div>
-      <span id="give-role-does" class="muted small" data-testid="role-does">{ROLE_SUMMARY[role as keyof typeof ROLE_SUMMARY] ?? ''}</span>
+      <span id="give-role-does" class="muted small" data-testid="role-does">{ROLE_SUMMARY[role as keyof typeof ROLE_SUMMARY] ?? ''}{changedRoles().includes(role) ? ' (changed on this site)' : ''}</span>
     </fieldset>
     <fieldset class="give__set" role="radiogroup" aria-labelledby="give-place-label" aria-describedby="give-place-note">
       <legend id="give-place-label" class="field__label">Applies to</legend>
@@ -120,7 +122,7 @@
       <label class="give__check"><input type="checkbox" bind:checked={editsActivities} disabled={busy} /> May also edit activities (a Designer edits the brand)</label>
     {/if}
     <label class="field"><span class="field__label">{place === 'period' ? 'Access ends on (optional)' : 'End date (optional)'}</span>
-      <DatePicker size={40} bind:value={validUntil} clearable disabled={busy} describedby="give-ends" />
+      <DatePicker size={40} bind:value={validUntil} min={localDate()} clearable disabled={busy} describedby="give-ends" />
       <span id="give-ends" class="muted small">The last day they can use it. Leave empty for no end date.</span>
     </label>
     {#if submitted && problem}<p class="error" role="alert">{problem}</p>{/if}

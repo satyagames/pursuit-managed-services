@@ -172,8 +172,10 @@ export const settingUnchanged = (session, key, value) =>
 /** The wall's address (Results' Live display as the wall) while something is live, else ''. @param {string} pathname @param {{ live: boolean, session?: { id: string } | null }} status */
 export const wallAddress = (pathname, status) => (status.live && status.session ? `${pathname}#live-display/${status.session.id}/wall` : '');
 
-/** The question before guests' codes stop working. */
-export const STAFF_SWITCH_CONFIRM = 'Switch to staff sign-in? Guest QR codes that nobody has scanned yet will stop working.';
+/** The question before guests' codes stop working (Prompt 66: also while live; records.js setSessionParticipationMode expires, never deletes). */
+export const STAFF_SWITCH_CONFIRM = 'Switch to staff sign-in? Guests already in keep their visit and answers. QR codes nobody has scanned yet, printed ones too, stop working, and switching back does not bring them back: you would generate new ones. Nothing is deleted.';
+/** The question before a live session changes to personal codes (Prompt 66). */
+export const QR_SWITCH_CONFIRM = 'Switch to personal QR codes while the session is live? People already in keep their visit and answers. Anyone who joins from now on needs their own code from Guests & QR. Nothing is deleted.';
 /** The question before End session. @param {string} owner */
 export const END_SESSION_CONFIRM = (owner) => `End the ${owner} session? iPads can't join or resume afterwards, and QR codes nobody has scanned stop working.`;
 /** @param {string} mode */

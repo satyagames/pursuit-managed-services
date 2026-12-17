@@ -50,7 +50,7 @@ test('Today (pages 3 to 10)', async ({ page, context, browserName }) => {
   // Kroger live today (page 3), Domino's ready with warnings at 11:00 (page 4) and blocked, with no activity, at 14:00 (page 5); Domino's again
   // tomorrow (page 8); nothing the day after (page 9); Kroger's visit on 11 Oct 2026 has ended (page 10).
   await onSite(built.fake, async (ds) => {
-    await ds.endSession(built.sessionId); // (the visit of 11 Oct 2026 ran and was ended, as page 10 draws it; a past day never ended is "Not run")
+    await ds.endSession(built.sessionId); // (the visit of 11 Oct 2026 ran and was ended, as page 10 draws it; a past day never ended is "Not held", Prompt 68)
     await ds.planSession({ ...plannedSession('c-kroger', 'kroger', today), startTime: '09:30', endTime: '10:00', title: 'Store leadership Q&A' });
     await ds.activateClient('c-kroger', today);
     await ds.planSession({ ...plannedSession('c-dominos', 'dominos', today), id: `dominos-${today}-1100`, startTime: '11:00', endTime: '11:45', title: 'Innovation walkthrough' });

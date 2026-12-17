@@ -37,7 +37,7 @@ export const PMS_GROUPS = groupNames('');
 /** A copy's list prefix, from its titles: what stands before PMSUsers ('' when the list was named otherwise). */
 export const prefixOf = (titles) => (String(titles?.users ?? '').endsWith(LISTS.users.title) ? String(titles.users).slice(0, -LISTS.users.title.length) : '');
 /** The lists a participant account must not be able to read. */
-export const SECRET_LISTS = Object.freeze(['adminusers', 'users', 'roleassignments', 'auditlog', 'sessionsummary']);
+export const SECRET_LISTS = Object.freeze(['adminusers', 'users', 'roleassignments', 'auditlog', 'sessionsummary', 'mailoutbox']);
 /** The scratch list and folder of the rehearsal. */
 const SCRATCH_LIST = 'PMSPermissionProbe';
 const SCRATCH_FOLDER = '_pms-probe';
@@ -87,6 +87,9 @@ export const GROUP_MATRIX = Object.freeze({
   // (Prompt 54, proposed for the owner: the brand templates are the admin page's alone. Staff hold Contribute, as on the content lists (the page
   // decides who may change one: templates.manage); participants and Leadership hold nothing, for neither page of theirs reads them.)
   brandtemplates: { staff: 'contribute' },
+  // (Prompt 69: the mail outbox. Only the access managers, the Super admins and Admins whom team.assign lets press Send, add a row; no one but the owners
+  // changes or deletes one (the flow's owner holds Full Control); Setup also sets Read access to each person's own items, so a sender reads their row.)
+  mailoutbox: { managers: 'add-only' },
   logoLibrary: content('read'),
   // (The folder the pages are in, never its library: the site holds other things. Staff read it too: new pages are a site owner's to upload.)
   pages: { participants: 'read', staff: 'read', leadership: 'read' },

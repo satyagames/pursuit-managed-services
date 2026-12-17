@@ -13,6 +13,8 @@
   import Breadcrumb from './ui/Breadcrumb.svelte';
   import AdminContent from './AdminContent.svelte';
   import AdminGuests from './AdminGuests.svelte';
+  import ViewOnly from './ViewOnly.svelte';
+  import { can } from '../lib/access/can.js';
   import { WORKSPACE_TABS, clientKey, workspaceHash, workspaceTabsFor } from '../lib/admin/workspace.js';
   import ClientTagChips from './ClientTagChips.svelte';
   import ClientWorkspace from './ClientWorkspace.svelte';
@@ -136,7 +138,12 @@
       {/if}
       {#if t.opened.includes('guests')}
         <div id="ws-panel-guests" role="tabpanel" aria-labelledby="ws-tab-guests" hidden={t.view !== 'guests'}>
-          <AdminGuests embedded clientId={client.id} access={t.access} onToast={t.onToast} onNavigate={t.onNavigate} onPrint={t.onPrint} />
+          <!-- (Prompt 65: a role whose cells of guests.manage and qr.manage are View looks at the guests and their codes and changes neither.) -->
+          <ViewOnly readOnly={Boolean(t.access) && !['guests.manage', 'qr.manage'].some((action) => can(t.access, action, { clientId: client.id }))} words={`Your role can look at ${client.name}'s guests and QR codes but not change them. Ask an admin if you need to.`}>
+            <AdminGuests embedded clientId={client.id} clientName={client.name} addressKey={clientKey(client)} access={t.access} onToast={t.onToast} onNavigate={t.onNavigate} onPrint={t.onPrint}
+              sessions={ownSessions[client.id] ?? t.sessions.filter((session) => session.clientId === client.id)} liveSessionId={(t.settingsRows[0] as { activeSessionId?: string | null } | undefined)?.activeSessionId ?? null}
+              sessionRequest={t.session} onSession={(id) => t.write(workspaceHash(clientKey(client), 'guests', null, id))} />
+          </ViewOnly>
         </div>
       {/if}
     {/key}

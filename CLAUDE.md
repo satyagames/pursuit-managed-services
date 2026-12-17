@@ -3,7 +3,7 @@
 Pursuit Managed Services (PMS): an interactive session app for Deloitte client visits. Participants answer short activities on iPads; a facilitator
 runs the day from an admin page and shows live results on a projector; leaders get a PDF report, a summary pack and CSVs. It is three single-file
 HTML pages (participant `index.html`, admin `admin.html`, `setup.html`), built with Svelte 5 from `migration/`, that run from one SharePoint document
-folder and keep everything in seventeen SharePoint lists, through the browser's own sign-in. No server, no CDN. A local Express + JSON server
+folder and keep everything in eighteen SharePoint lists, through the browser's own sign-in. No server, no CDN. A local Express + JSON server
 (`server/`) stands in for SharePoint in development and in the tests.
 
 `AGENTS.md` points here. The detail: [docs/RULES.md](docs/RULES.md) (the rule book, by part and phase), [docs/DECISIONS.md](docs/DECISIONS.md) (what
@@ -64,7 +64,7 @@ On the Windows checkout the system Node is 20: run Node 22 from `.local/node22/n
    (`DisplayName`); a list title only through `spTitle()` / `sharePointListTitles()`; schema version 11; the settings file is `pms-config.txt`.
    **Access** (Prompt 21): one check, `can()` in `lib/access/can.js`, over the reviewed role matrix (`lib/access/access-matrix.js`); the data layer
    asks the page's write guard before every write and throws `AccessDenied`; screens never decide access alone.
-6. **Only the data layer fetches** (`lib/data/core.js`; everything else imports `lib/data/dataService.js`), and `lib/settings/settings-file.js`, the settings file. Sounds and confetti only through
+6. **Only the data layer fetches** (`lib/data/core.js`; everything else imports `lib/data/dataService.js`, or for a call only the staff pages make, `lib/data/staffService.js`, which nothing the participant page reaches may import), and `lib/settings/settings-file.js`, the settings file. Sounds and confetti only through
    `lib/effects/effects.ts`. Saving answers only through `lib/participant/participantData.ts`. Motion only through `lib/motion/motion.ts`, its durations
    and curves only in `lib/motion/motion-tokens.css`.
 7. **Names are on the facilitator's view only**: never on the wall display, in the Live display's PDF, PowerPoint or summary CSV. Results' one **Hide names**

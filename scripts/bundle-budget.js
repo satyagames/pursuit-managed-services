@@ -34,8 +34,14 @@ export const BUDGET = Object.freeze({
    * PROPOSED at 891,051 B for Prompt 63 (15 Dec 2026: the Dec 15 design, drag to rank, the calendar's counts), when the admin page stood at
    * 884,186 B: by what Prompt 63 measured, 4,430 B, and no more (PHASE_63 says what the bytes are); for the owner to confirm. The way size is
    * measured is unchanged.
+   * Raised to 892,860 B for Prompt 66 (16 Dec 2026: a Super admin can always Go live; guests and QR codes before going live, with Guests &
+   * QR's session picker; settings editable while live), when the admin page stood at 892,147 B: by what Prompt 66 measured, 1,809 B, and no
+   * more (PHASE_66 says what the bytes are); the owner confirmed the raise on 16 Dec 2026. The way size is measured is unchanged.
+   * Raised to 895,005 B for Prompt 68 (16 Dec 2026: planning a session, no past dates or times, no clashes, Not held, Go live on another day,
+   * Give access's end date), when the admin page stood at 894,722 B: by what Prompt 68 measured, 2,145 B, and no more (PHASE_68 says what the
+   * bytes are); the owner said to raise it on 16 Dec 2026 ("Go ahead and increase the budget"). The way size is measured is unchanged.
    */
-  admin: 891_051,
+  admin: 895_005,
 });
 
 /**
@@ -794,4 +800,79 @@ export const PHASE_63 = Object.freeze({
   participantBefore: 195_220, participantAllowance: 2_188, participantAfter: 197_408,
   adminBefore: 884_186, adminAllowance: 4_430, adminAfter: 888_616, adminBudgetBefore: 886_621, setupAfter: 947_005,
   participantUtilities: PHASE_11A.participantUtilities,
+});
+
+/**
+ * Prompt 65 (15 Dec 2026): access management on Setup. The site owner's grid of what each role may do (setup/AccessManagementCard.svelte,
+ * lib/setup/access-grid.js) is Setup's alone; the admin page carries the rules that apply a stored grid (lib/access/access-overrides.js), the
+ * page's one effective matrix (can.js), the settings item in its sign-in $batch, and the screens' View modes (Today's notice, Guests & QR's
+ * writes off, Results' Download and Hide names by their cells): 888,616 B to 890,338 B gzip, +1,722 B, inside the 891,051 B budget, which is not
+ * raised. The participant page did not grow (197,408 B gzip, 504,015 B raw, as before): its build leaves the new column out (__PMS_PARTICIPANT__
+ * in migration/vite.config.ts) and no data-layer name was added; its bytes differ from Prompt 63's only in the schema version it asks for, 12 for 11. Setup is 955,772 B gzip after it (no budget of its own).
+ */
+export const PHASE_65 = Object.freeze({
+  participantBefore: 197_408, participantAfter: 197_408,
+  adminBefore: 888_616, adminAllowance: 1_722, adminAfter: 890_338, setupAfter: 955_772,
+  participantUtilities: PHASE_11A.participantUtilities,
+});
+
+/**
+ * Prompt 66 (16 Dec 2026): a Super admin can always Go live (core.js's MERGE names only what changed, the guard lets the grid's stored value
+ * through unchanged); guests and personal QR codes for any upcoming or live session (Guests & QR's session picker and its address, the head's
+ * stage, the data layer's guestSession check); the four session settings editable while upcoming and live (Today's lines and two confirmations, a 32 px switch on a touch screen).
+ * The admin page: 890,338 B to 892,147 B gzip, +1,809 B, 1,096 B past the 891,051 B budget, which is raised by what was measured (the owner
+ * confirmed it on 16 Dec 2026). The participant page did not grow: 197,408 B to 197,397 B gzip, -11 B (the refusal it no longer makes, the shorter
+ * MERGE, the scan's new words). Its Tailwind rules are the ones it had. Setup is 955,788 B gzip after it (no budget of its own).
+ */
+export const PHASE_66 = Object.freeze({
+  participantBefore: 197_408, participantAfter: 197_397,
+  adminBefore: 890_338, adminAllowance: 1_809, adminAfter: 892_147, adminBudgetBefore: 891_051, setupAfter: 955_788,
+  participantUtilities: PHASE_11A.participantUtilities,
+});
+
+/**
+ * Prompt 67 (16 Dec 2026): the dashboard's calculations. Each session's mean After as a share of its scale in every index of confidence; "The quarter
+ * before" as the period before, as long as the window (a client's change likewise, and "the period before" in the headline); the baselines, the
+ * change and the trend by each session's day; the person's own calendar day; the i words and the fiscal start's confirmation that say so.
+ * The admin page: 892,147 B to 892,577 B gzip, +430 B, inside the 892,860 B budget, which is not raised. The participant page is byte for byte what
+ * Prompt 66 left (197,397 B gzip, `participantSha256`). Setup is 955,862 B gzip after it (the fiscal start column's words; no budget of its own).
+ */
+export const PHASE_67 = Object.freeze({
+  participantBefore: 197_397, participantAfter: 197_397, participantSha256: 'a51bd1dba43b077434d48fdd963db74e591fd7d80cb42d929bc1e5b24313901f',
+  adminBefore: 892_147, adminAllowance: 430, adminAfter: 892_577, setupAfter: 955_862,
+});
+
+/**
+ * Prompt 68 (16 Dec 2026): planning a session. The planning limits (lib/admin/plan-limits.js) and the form's wiring (the calendar's min and max,
+ * the trimmed start times, the zone line), the clash on Add, Not held, Go live on another day (its dialog and the date move), Give access's end
+ * date, the calendar's reason for a greyed day, and the write guard's backstop (the dates, and the race of two people adding one time at once).
+ * The admin page: 892,577 B to 894,722 B gzip, +2,145 B, 1,862 B past the 892,860 B budget, which is raised by what was measured (the owner, 16
+ * Dec 2026). The participant page is byte for byte what Prompt 67 left (197,397 B gzip, PHASE_67.participantSha256): the owner chose to keep
+ * every new rule off it, so the backstop is the admin page's write guard, not the data layer. Setup is 956,107 B gzip after it (it carries
+ * grants.js's end-date rule and the guard; no budget of its own).
+ */
+export const PHASE_68 = Object.freeze({
+  participantBefore: 197_397, participantAfter: 197_397,
+  adminBefore: 892_577, adminAllowance: 2_145, adminAfter: 894_722, adminBudgetBefore: 892_860, setupAfter: 956_107,
+});
+
+/**
+ * Prompt 69 (16 Dec 2026): Send on the access email, through a SharePoint mail outbox (PMSMailOutbox, schema version 13) and one Power Automate
+ * flow. The admin page gains Send and its state line (admin/EmailPanel.svelte, lib/access/mail-queue.js, lib/access/mail-watch.ts) and the write
+ * guard's backstop for the outbox; Setup gains the Email sending card (the recipe, the test email, the tidy-up). The participant page is Prompt 68's,
+ * byte for byte, but for the schema version, which it checks against its lists: four places, 12 to 13 (test-bundle-budget.js puts them back and
+ * compares the result with PHASE_67.participantSha256). The new list and its columns are left out of its build (__PMS_PARTICIPANT__).
+ * NOT MEASURED in the prompt's session, whose agreement leaves the builds to the owner: participantAfter, adminAllowance, adminAfter and
+ * setupAfter are null until the owner's npm run test:bundle prints them. If the admin page then stands past the 895,005 B budget, raising it by
+ * what was measured is the owner's decision, as for every raise.
+ */
+export const PHASE_69 = Object.freeze({
+  participantBefore: 197_397, participantAfter: null,
+  adminBefore: 894_722, adminAllowance: null, adminAfter: null, adminBudgetBefore: 895_005, setupAfter: null,
+  /** Where the schema version stands in the participant page's build (its lists check and the settings item's version), and what it was. */
+  versionPlaces: Object.freeze([
+    [/wanted:13\}/g, 'wanted:12}'],
+    [/(\w+)!==13\)throw (\w+)\(\1<13\?`PMS-LST-011`/g, '$1!==12)throw $2($1<12?`PMS-LST-011`'],
+    [/\]<13&&(\w+)\(\{schemaVersion:/g, ']<12&&$1({schemaVersion:'],
+  ]),
 });

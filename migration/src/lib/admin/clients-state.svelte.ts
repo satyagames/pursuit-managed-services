@@ -47,7 +47,7 @@ export type ClientsProps = {
   /** Opens another tab (Today, from Guests & QR). */
   onNavigate?: (tab: string) => void;
   /** Opens the guests' QR sheet. */
-  onPrint?: () => void;
+  onPrint?: (sessionId: string) => void;
 };
 
 export function createClients(props: ClientsProps) {

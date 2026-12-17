@@ -194,7 +194,9 @@
       if (emptyStateOf({ reach, summaries: [] })?.kind === 'no-scope') return null;
       const settings = await dataService.getAppSettings().catch(() => null) as { fiscalYearStartMonth?: number | null; minSample?: number | null } | null;
       const month = Number(settings?.fiscalYearStartMonth);
-      const start = Number.isInteger(month) && month >= 1 && month <= 12 ? month : 6; // (ASSUMED June until the manager confirms it)
+      const start = Number.isInteger(month) && month >= 1 && month <= 12 ? month : 6;
+      // (June: Deloitte's fiscal year runs 1 June to 31 May and is named by the year it ends in (FY27 = June 2026 to May 2027); confirmed from Deloitte's
+      // published FY2026 results (year ended 31 May 2026), 16 Dec 2026.)
       const read = await readDashboard(access, { startMonth: start });
       return { read, startMonth: start, minSample: Number(settings?.minSample) > 0 ? Number(settings?.minSample) : null };
     },

@@ -410,6 +410,8 @@ export function createResults(props: ResultsProps) {
 
   /** Whether this role may do an action to a session (a role with no access, before there were roles, may do all). */
   const may = (action: string, session: Session) => !access || can(access, action, { clientId: session.clientId, sessionId: session.id, date: session.date });
+  /** (Prompt 65) Whether Download is offered before a session is chosen: the role may export somewhere. */
+  const mayExport = $derived(!access || can(access, 'results.export', {}));
 
   /** A card is opened: its session is read in full, with its codes and any names not on a track. */
   async function openCard(id: string) {
@@ -535,7 +537,7 @@ export function createResults(props: ResultsProps) {
     get deleting() { return deleting; }, get pageHeading() { return pageHeading; }, set pageHeading(value) { pageHeading = value; },
     get local() { return local; }, get namesHeld() { return namesHeld; }, get sourcesHeld() { return sourcesHeld; },
     get refreshAll() { return refreshAll; }, get loader() { return loader; }, get face() { return face; }, goToPage, choose, openRestart,
-    closeRestart, answeredIn, openRemove, closeRemove, confirmRemove, get removing() { return removing; }, openDelete, closeDelete, confirmDelete, confirmRestart, readRosterForFaces, may,
+    closeRestart, answeredIn, openRemove, closeRemove, confirmRemove, get removing() { return removing; }, openDelete, closeDelete, confirmDelete, confirmRestart, readRosterForFaces, may, get mayExport() { return mayExport; },
     get onToast() { return onToast; }, get onLiveDisplay() { return onLiveDisplay; }, get hideNames() { return hideNames; },
     get mayName() { return mayName; }, get onHideNames() { return onHideNames; }, get viewSwitch() { return viewSwitch; },
   };

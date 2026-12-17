@@ -1,6 +1,6 @@
 // The message a Super admin or Admin may send a person whose access changed (Prompt 28, Part 2): the words of each kind of change, as plain text, as
-// HTML for SharePoint's mail, and as an email draft (mailto:). Everything comes from the rows the screen holds: the person's stored email, the
-// signed-in account's, the role, its clients, its end date, the admin page's link. Nothing is typed and nothing is read; the app does not send it.
+// HTML for Send (Prompt 69; Prompt 70 sends it through the site's own SendEmail), and as an email draft (mailto:). Everything comes from the rows the screen holds: the person's stored email, the
+// signed-in account's, the role, its clients, its end date, the admin page's link. Nothing is typed and nothing is read; Send sends it (lib/access/mail-send.js).
 // A message never holds a PIN, a QR code, a participant link or anyone else's data, and a removal or a turn-off carries no link. Plain JS with no
 // DOM, so `node --test` holds the words (scripts/test-access-message.js); the admin page's alone.
 import { adminAddress } from '../common/admin-address.js';
@@ -10,8 +10,8 @@ import { dayWords } from './people.js';
 export const KINDS = Object.freeze(['given', 'changed', 'removed', 'off', 'on', 'team-added']);
 /** The longest email draft: a longer mailto: is cut or refused by some mail programs. */
 export const MAILTO_MAX = 1900;
-/** The audit line's Detail when the sender prepared the message (it says nothing of delivery). */
-export const ACCESS_EMAIL_DETAIL = Object.freeze({ draft: 'Draft opened', copy: 'Message copied' });
+/** The audit line's Detail: the sender prepared the message, or what SharePoint's mail server answered Send (never that it was delivered). */
+export const ACCESS_EMAIL_DETAIL = Object.freeze({ draft: 'Draft opened', copy: 'Message copied', sent: 'Sent to mail server', failed: 'Send failed', unconfirmed: 'Send unconfirmed' });
 
 /** What each role lets a person do: the words the People and Client team screens already use. */
 const MEANING = Object.freeze({
@@ -46,10 +46,11 @@ export const adminLink = (pageUrl) => adminAddress(pageUrl).replace(/#.*$/, '');
 const escapeHtml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /**
- * A message's text as HTML for SharePoint's mail: every character of it escaped, newlines as <br>, the link (when it is in the text) as an <a>.
+ * A message's text as HTML for the mail the outbox's flow sends (Prompt 69: Send sends the text as the sender left it): every character of it
+ * escaped, newlines as <br>, the link (when it is in the text) as an <a>.
  * @param {string} text @param {string} [link]
  */
-function htmlOf(text, link = '') {
+export function htmlOf(text, link = '') {
   const safe = escapeHtml(text).replace(/\r?\n/g, '<br>');
   if (!link) return safe;
   const shown = escapeHtml(link);

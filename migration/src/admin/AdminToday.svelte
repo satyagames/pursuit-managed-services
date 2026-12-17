@@ -2,7 +2,7 @@
   // Today (Prompt 52, v2 design pages 3 to 10): a day at a time. The head (Session management, the day's title and line, the date navigator and
   // the place's time zone), the stats strip (Total sessions, Live now, Upcoming, Ended), then the Day schedule (Live now, Upcoming, and on another
   // day Ended; its rows select a session; only the selected one shows its readiness, the owner, 9 Dec 2026) with Previous sessions under it, and
-  // beside them the selected session (live, ready to prepare with its checks, scheduled, or ended), its Session settings (locked while live) and
+  // beside them the selected session (live, ready to prepare with its checks, scheduled, or ended), its Session settings (changed while upcoming or live) and
   // Share session. Prompt 47's choosing is kept: the client picker is the "All clients" filter and the session picker the schedule's rows, the same
   // default selection and remembered pick (lib/admin/today-day.js openingPick); the date navigator filters what Today already read, so moving a day
   // costs no request. Its state and actions are lib/admin/today-state.svelte.ts, its rules lib/admin/today-day.js, today-view.js,
@@ -20,6 +20,7 @@
   import TodayReadiness from './TodayReadiness.svelte';
   import TodaySessions from './TodaySessions.svelte';
   import TodayShare from './TodayShare.svelte';
+  import ViewOnly from './ViewOnly.svelte';
   import { stickyIfFits } from '../lib/admin/sticky-fit.js';
 
   let props: TodayProps & {
@@ -32,10 +33,11 @@
 
   const zone = zoneShort();
   const zoneName = zoneWords();
-  const STAGE: Record<string, string> = { live: 'Live', upcoming: 'Upcoming', ended: 'Ended' };
+  // (Prompt 68: Not held, a session planned on an earlier day that nobody ran, in the Ended group with the ended look and its own word.)
+  const STAGE: Record<string, string> = { live: 'Live', upcoming: 'Upcoming', ended: 'Ended', 'not-held': 'Not held' };
   const PHASE_CHIP: Record<string, { kind: string; word: string }> = {
     live: { kind: 'live', word: 'Live' }, future: { kind: 'upcoming', word: 'Upcoming' }, ended: { kind: 'ended', word: 'Ended' },
-    missed: { kind: 'ended', word: 'Not run' },
+    missed: { kind: 'ended', word: 'Not held' },
   };
   const kind = $derived(dayKind(t.day, t.today));
   const scheduleItems = $derived(t.schedule.groups.flatMap((group) => group.items));
@@ -69,6 +71,8 @@
       {#if zoneName}<p class="muted small today__zone"><Icon name="clock" size={16} />{zoneName}</p>{/if}
     </div>
   </header>
+  <!-- (Prompt 65: a role given Today to look at, a View cell of events.run, sees the day; Go live, End, Reopen and the settings ask can() themselves.) -->
+  <ViewOnly readOnly={t.viewOnly} lock={false} words="Your role can look at today's sessions and their settings but not start or end them. Ask an admin if you need to." />
 
   {#if !t.loaded}
     <div class="today__grid" aria-hidden="true">
@@ -127,7 +131,7 @@
                 <ul class="slots__list" aria-labelledby="slots-{group.id}">
                   {#each group.items as item (item.session.id)}
                     {@const selected = item.session.id === t.sessionId}
-                    {@const chip = selected && t.chip ? t.chip : { kind: item.stage, word: STAGE[item.stage] }}
+                    {@const chip = selected && t.chip ? t.chip : { kind: item.stage === 'not-held' ? 'ended' : item.stage, word: STAGE[item.stage] }}
                     <li>
                       <button class="slot" class:slot--selected={selected} type="button" aria-current={selected ? 'true' : undefined} data-session={item.session.id} data-stage={item.stage}
                         onclick={() => { if (!selected) void t.select(item.session.clientId, item.session.id); }}>
@@ -183,11 +187,11 @@
               <div class="selected__actions">
                 {#if t.phase === 'prepare'}
                   <button class="btn" type="button" onclick={() => void t.recheckInputs({ everything: true })} disabled={t.busy || t.inputsBusy}><Icon name="refresh" size={16} />Check again</button>
-                  <button class="btn btn--primary" type="button" data-testid="go-live" onclick={() => void t.attempt(t.goLiveWanted())} disabled={!t.canGo} aria-describedby={t.why ? 'go-live-why' : undefined}>{goLiveLabel({ goingLive: t.goingLive, checking: t.checking, alreadyLive: t.alreadyLive })}</button>
+                  {#if t.mayRun}<button class="btn btn--primary" type="button" data-testid="go-live" onclick={() => void t.attempt(t.goLiveWanted())} disabled={!t.canGo} aria-describedby={t.why ? 'go-live-why' : undefined}>{goLiveLabel({ goingLive: t.goingLive, checking: t.checking, alreadyLive: t.alreadyLive })}</button>{/if}
                 {:else if PHASE_CHIP[t.phase]}
                   <span class="chip pill" data-kind={PHASE_CHIP[t.phase].kind} role="status" data-testid="session-pill"><span class="sr-only">Session status:</span> {PHASE_CHIP[t.phase].word}</span>
                 {/if}
-                {#if t.endable && t.phase === 'live'}<button class="btn btn--danger" type="button" data-testid="end-session" onclick={() => void t.endIt(t.endable!)} disabled={t.controlsBusy}>End session</button>{/if}
+                {#if t.endable && t.phase === 'live' && t.mayRun}<button class="btn btn--danger" type="button" data-testid="end-session" onclick={() => void t.endIt(t.endable!)} disabled={t.controlsBusy}>End session</button>{/if}
                 {#if t.phase === 'ended' && t.sessionWanted(t.target) !== null}<button class="btn" type="button" onclick={() => void t.reopenIt(t.target!)} disabled={t.busy}><Icon name="refresh" size={16} />Reopen</button>{/if}
               </div>
             </div>
@@ -220,7 +224,7 @@
                   <p>{scheduledWords(t.target, zone)}</p></div>
               </div>
             {/if}
-            {#if t.why && t.phase === 'prepare'}<p class="why" id="go-live-why" role="status" data-testid="go-live-why">{t.why}</p>{/if}
+            {#if t.why && t.phase === 'prepare' && t.mayRun}<p class="why" id="go-live-why" role="status" data-testid="go-live-why">{t.why}</p>{/if}
             {#if t.oneLive && t.phase === 'prepare'}<p class="why" data-testid="one-live">{t.oneLive}</p>{/if}
             {#if t.linkNotice}<p class="why" role="status" data-testid="link-notice">{t.linkNotice}</p>{/if}
             {#if t.verified}<p class="verified" role="status">{t.verified}</p>{/if}
@@ -255,9 +259,11 @@
     lead={t.confirmation.dialog.lead}
     points={t.confirmation.dialog.points}
     confirmLabel={t.confirmation.dialog.confirm}
+    otherLabel={t.confirmation.otherDay && t.confirmation.dialog.move ? t.confirmation.dialog.keep : ''}
+    onOther={() => void t.goLiveOnDay(false)}
     busy={t.goingLive}
     onCancel={() => { t.confirmation = null; }}
-    onConfirm={() => { if (t.confirmation) void t.execute(t.confirmation.wanted); }}
+    onConfirm={() => { if (t.confirmation?.otherDay) void t.goLiveOnDay(Boolean(t.confirmation.dialog.move)); else if (t.confirmation) void t.execute(t.confirmation.wanted); }}
   />
 {/if}
 

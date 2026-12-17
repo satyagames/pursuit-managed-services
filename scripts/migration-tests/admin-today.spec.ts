@@ -408,7 +408,7 @@ test('each readiness blocker disables Go live and says why; each warning shows a
   // today's can go live, so that warning is never drawn.)
 
   // Phase 9b (DI-1): the session is in staff mode, so the rule is on the screen (Prompt 46: once, in Readiness's Decision needed box; the card's
-  // "How people are identified" carries a marker). (Prompt 52, the owner on 9 Dec 2026: the settings are set before Go live, and locked while live.)
+  // "How people are identified" carries a marker). (Prompt 66: the settings are set before Go live, and can be changed while live.)
   const staffWarning = page.getByTestId('staff-mode-marker');
   await expect(staffWarning).toBeVisible();
   await expect(check(page, 'staff-signin')).toContainText("Staff mode: every person needs their own sign-in. iPads that share one sign-in must use Personal QR code, or two people's answers will be mixed.");
@@ -580,7 +580,7 @@ test.describe('capabilities that moved', () => {
     await expect(goLiveButton(page)).toHaveCount(0);
   });
 
-  // (Prompt 52, the owner on 9 Dec 2026: the settings are set before Go live and locked while live.)
+  // (Prompt 66, the owner, 16 Dec 2026: the settings are set before Go live and can still be changed while live.)
   test('visit mode, activity flow, end and reopen are controls on Today', async ({ page, browser }) => {
     await planToday('c-kroger', 'kroger');
     await openAdmin(page);
@@ -590,12 +590,14 @@ test.describe('capabilities that moved', () => {
     await page.getByRole('radio', { name: 'Any order' }).check();
     await expect.poll(async () => (await ds.getSession(`kroger-${today}`)).activityFlow).toBe('open');
     // Back to staff: guest codes nobody scanned stop working, so it asks.
-    page.once('dialog', (dialog) => { expect(dialog.message()).toContain('Guest QR codes that nobody has scanned yet will stop working'); void dialog.accept(); });
+    page.once('dialog', (dialog) => { expect(dialog.message()).toContain('QR codes nobody has scanned yet, printed ones too, stop working'); void dialog.accept(); });
     await page.getByRole('radio', { name: 'Staff sign-in' }).check();
     await expect.poll(async () => (await ds.getSession(`kroger-${today}`)).participationMode).toBe('staff');
     await goLiveButton(page).click();
     await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();
-    await expect(page.getByTestId('controls-summary')).toHaveAttribute('data-locked', 'true');
+    await expect(page.getByTestId('controls-summary')).toHaveCount(0);
+    await page.getByRole('radio', { name: 'In order' }).check();
+    await expect.poll(async () => (await ds.getSession(`kroger-${today}`)).activityFlow).toBe('sequential');
 
     // End session: participants are told, by themselves, at their next check; Reopen brings it back.
     const guest = await another(browser);

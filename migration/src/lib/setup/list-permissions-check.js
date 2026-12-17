@@ -2,7 +2,8 @@
 // each, what the site says each holds now, and Setup's probe of it. Moved out of list-permissions.js unchanged (Prompt 44), which passes these
 // names on and keeps the apply half. It only reads; the words name no site.
 
-export const PERMISSION_LISTS = Object.freeze({ users: 'managers', roleassignments: 'managers', auditlog: 'add-only' });
+// (Prompt 69: the mail outbox is add-only too, for the access managers alone: exactly the people team.assign lets press Send.)
+export const PERMISSION_LISTS = Object.freeze({ users: 'managers', roleassignments: 'managers', auditlog: 'add-only', mailoutbox: 'add-only' });
 /** The SharePoint group whose members may write the people lists: the Super admins and the Admins, who give team roles (ASSUMED name). */
 export const ACCESS_GROUP = 'PMS access managers';
 /** The custom permission level the site's members hold on the audit list: View and Add, no Edit, no Delete (ASSUMED name). */
@@ -34,6 +35,7 @@ export function permissionSteps(titles) {
     `${titles.users} and ${titles.roleassignments}: stop inheriting permissions; give "${ACCESS_GROUP}" Contribute and the site's members Read.`,
     `Make a permission level named "${ADD_ONLY_LEVEL}": View Items, Add Items and Open, and not Edit Items or Delete Items.`,
     `${titles.auditlog}: stop inheriting permissions; give the site's members "${ADD_ONLY_LEVEL}". Only the owners keep Full Control.`,
+    `${titles.mailoutbox}: stop inheriting permissions; give "${ACCESS_GROUP}" "${ADD_ONLY_LEVEL}"; in Advanced settings set Read access to "Read items that were created by the user". Only the owners keep Full Control.`,
   ];
 }
 
@@ -55,7 +57,7 @@ export function permissionFindings(read, titles) {
     }
     const loose = others.filter((binding) => holds(binding, EDIT | DELETE)).map(nameOf);
     if (loose.length) return { key, ok: false, words: `${joined(loose)} may change or delete lines of ${title}: give them "${ADD_ONLY_LEVEL}" instead.` };
-    if (!others.some((binding) => holds(binding, ADD))) return { key, ok: false, words: `No one but the owners can add lines to ${title}: the admin page cannot write its history.` };
+    if (!others.some((binding) => holds(binding, ADD))) return { key, ok: false, words: key === 'mailoutbox' ? `No one but the owners can add rows to ${title}: Send cannot queue an email.` : `No one but the owners can add lines to ${title}: the admin page cannot write its history.` };
     return { key, ok: true, words: `${title}: as planned.` };
   });
 }

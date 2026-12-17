@@ -40,16 +40,16 @@ export function workspaceOfHash(hash) {
 
 /**
  * The address of a client's tab (and its open activity). (Prompt 52, Phase 4) Under Activities, `session` names the session whose activities to
- * show, after the address: `?session=<id>`.
+ * show, after the address: `?session=<id>`; (Prompt 66) under Guests & QR, the session whose guests and codes to show.
  * @param {string} key @param {string} view @param {string | null} [activity] @param {string | null} [session]
  */
 export function workspaceHash(key, view, activity = null, session = null) {
   const segment = WORKSPACE_TABS.find((tab) => tab.id === view)?.segment ?? '';
   const activities = segment === 'activities';
-  return `#clients/${encodeURIComponent(key)}${segment ? `/${segment}` : ''}${activities && activity ? `/${encodeURIComponent(activity)}` : ''}${activities && session ? `?session=${encodeURIComponent(session)}` : ''}`;
+  return `#clients/${encodeURIComponent(key)}${segment ? `/${segment}` : ''}${activities && activity ? `/${encodeURIComponent(activity)}` : ''}${(activities || segment === 'guests') && session ? `?session=${encodeURIComponent(session)}` : ''}`;
 }
 
-/** (Prompt 52, Phase 4) The session an Activities address names, or null. @param {string} hash */
+/** (Prompt 52, Phase 4) The session an Activities (or, Prompt 66, a Guests & QR) address names, or null. @param {string} hash */
 export function sessionOfHash(hash) {
   const value = new URLSearchParams(hash.split('?')[1] ?? '').get('session');
   return value ? value : null;

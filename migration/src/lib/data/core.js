@@ -116,6 +116,8 @@ async function spHttp(method, resource, { body, headers = {}, digest = true, ide
     });
     const asked = [429, 503, 504].includes(response.status) ? retryAfterMs(response) : undefined;
     const retryAfter = Number.isFinite(asked) ? asked : undefined; // handed to the caller if every try fails
+    // (Prompt 70) A message is never sent again but for a stale token: its 429 is the caller's. The participant page's build drops this line.
+    if (typeof __PMS_PARTICIPANT__ === 'undefined' && response.status === 429 && resource === '/SP.Utilities.Utility.SendEmail') attempt = 3;
     if (response.status === 429 || ((method === 'GET' || idempotent) && [503, 504].includes(response.status))) {
       if (attempt < 3) {
         const delay = asked ?? 300 * 2 ** attempt;
@@ -142,6 +144,7 @@ async function spHttp(method, resource, { body, headers = {}, digest = true, ide
         ? spError(response.ok ? 401 : response.status, 'SharePoint returned a sign-in page or non-JSON response. Open the site, sign in, then reload this app.')
         : Object.assign(spError(duplicate ? 409 : response.status, `SharePoint (${response.status}): ${message ?? response.statusText}`),
           { sharePointStatus: response.status }, retryAfter === undefined ? {} : { retryAfter });
+      if (typeof __PMS_PARTICIPANT__ === 'undefined' && signInPage) error.unreadable = response.ok; // (Prompt 70: an OK that could not be read; dropped as above)
       if (kind !== 'session' || !ladder) throw error;
       outcome = await spRefused(error, { method, resource, response, code, message, outcome, sentAgain, safe: method === 'GET' || resource === '/contextinfo' });
       sentAgain = true;
@@ -294,16 +297,14 @@ async function spMerge(list, found, changes, etag = found.etag) {
   return { ...found.item, ...changes };
 }
 
-async function spMutate(list, id, initial, change, allowCreate = true) {
+// (Prompt 66: the MERGE names only the fields changed. It merged the whole item read back, so every write named every column the read returned, a
+// guarded one too, empty or not: the write guard refused a Super admin's Go live for AccessOverrides, a Producer's for MinSample.)
+async function spMutate(list, id, changes) {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const found = await spFind(list, id);
-    if (!found && !allowCreate) throw Object.assign(spError(404, `No ${list} item with ${ID} ${id}.`), { code: 'item-missing' });
-    const item = found?.item ?? structuredClone(initial);
-    const value = change(item);
+    if (!found) throw Object.assign(spError(404, `No ${list} item with ${ID} ${id}.`), { code: 'item-missing' });
     try {
-      if (found) await spMerge(list, found, item);
-      else await spCreate(list, id, item);
-      return value;
+      return await spMerge(list, found, changes);
     } catch (error) {
       if (![409, 412].includes(error.status) || attempt === 4) throw error;
       await pause(30 * (attempt + 1));
@@ -333,7 +334,7 @@ async function spSend(method, path, { body, headers = {} }) {
     return { data: await spCreate(list, appId, { ...body, id: appId }) };
   }
   if (method === 'PATCH' && !headers['If-Match']) {
-    return { data: await spMutate(list, id, {}, (item) => Object.assign(item, body), false) };
+    return { data: await spMutate(list, id, body) };
   }
   const found = await spFind(list, id);
   if (!found) throw Object.assign(spError(404, `No ${list} item with ${ID} ${id}.`), { code: 'item-missing' });

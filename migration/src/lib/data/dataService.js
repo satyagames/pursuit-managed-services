@@ -36,6 +36,9 @@
  *                     dashboard's read of those a role holds, by client, session or fiscal period
  *    templates.js     section 16 (Prompt 54), the brand templates: the industry looks read whole and written one at a time, a picture's bytes
  *                     read by its address, and the apply path, the one write of a client's look for a person who may only apply looks
+ *    mail.js          section 17 (Prompt 70), one email through the site's own SendEmail (SharePoint Server): the request and what its answer
+ *                     means. NOT passed on here: the staff pages' second door, staffService.js, passes it on, so the participant page, which
+ *                     carries every name of this door, does not carry it (the owner's choice, 17 Dec 2026)
  *
  * Since Phase 10c-1 it belongs to the pages in migration/ alone. Until then the legacy pages were built from this same file, so it
  * was only ever allowed to grow; they left the branch (the tag legacy-final holds them), that rule went with them, and so did the

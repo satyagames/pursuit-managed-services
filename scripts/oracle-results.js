@@ -734,19 +734,25 @@ export function compareCheck(fixture, truth, app) {
 
 // ---- The Leadership dashboard's indexes (Prompt 21, Phase 5) ---------------------------------------------------------------------------------
 //
-// A seed of its own makes 2 to 5 clients and 3 to 15 sessions over eight quarters, each session with its raw After scores, its paired Before and After
-// on a scale of 3 to 6, and the labels its guests chose first (one option spelt several ways). indexOracle() works every index out again from those raw
-// numbers, in whole numbers where it can (a ratio of sums, a quarter by its year and number), and compareIndexes() asks lib/results/index-math.js the
-// same of the summaries the sessions would have (their counts and means).
+// A seed of its own makes 2 to 5 clients and 3 to 15 sessions over twelve quarters, each session with its raw After scores, its paired Before and After
+// on a scale of 3, 4, 5, 6, 7 or 10 points (Prompt 67: scales of different lengths side by side; one seed in four puts every session on one scale), and
+// the labels its guests chose first (one option spelt several ways). indexOracle() works every index out again from those raw numbers, in whole numbers
+// where it can (a ratio of sums, every score in 420ths of its scale, a quarter by its year and number), and compareIndexes() asks
+// lib/results/index-math.js the same of the summaries the sessions would have (their counts and means). Prompt 67 added windows of a year and of two
+// quarters, with the period before and the same quarters a year before, and each client's change.
 
-const QUARTERS = ['FY26-Q1', 'FY26-Q2', 'FY26-Q3', 'FY26-Q4', 'FY27-Q1', 'FY27-Q2', 'FY27-Q3', 'FY27-Q4'];
+const QUARTERS = ['FY25-Q1', 'FY25-Q2', 'FY25-Q3', 'FY25-Q4', 'FY26-Q1', 'FY26-Q2', 'FY26-Q3', 'FY26-Q4', 'FY27-Q1', 'FY27-Q2', 'FY27-Q3', 'FY27-Q4'];
+const SCALES = [3, 4, 5, 6, 7, 10];
+/** A whole number every scale divides: a score of s on a t-point scale is s x (420 / t) 420ths of it. */
+const UNIT = 420;
 const FIRST_LABELS = [['Speed', ' speed', 'SPEED '], ['Cost', 'cost'], ['Trust'], ['Data  quality', 'data quality']];
 
 export function generateIndexes(seed) {
   const rand = random(seed * 104729 + 21);
   const clients = Array.from({ length: rand.int(2, 5) }, (_, at) => `c${at}`);
+  const one = rand.chance(0.25) ? rand.pick(SCALES) : null;
   const sessions = Array.from({ length: rand.int(3, 15) }, (_, at) => {
-    const top = rand.int(3, 6);
+    const top = one ?? rand.pick(SCALES);
     const afters = Array.from({ length: rand.chance(0.15) ? 0 : rand.int(1, 40) }, () => rand.int(1, top));
     const pairs = Array.from({ length: rand.int(0, 20) }, () => [rand.int(1, top), rand.int(1, top)]);
     const firsts = Array.from({ length: rand.int(0, 30) }, () => rand.pick(rand.pick(FIRST_LABELS)));
@@ -759,14 +765,12 @@ export function indexOracle(fixture) {
   const sum = (values) => values.reduce((total, value) => total + value, 0);
   const key = (label) => label.toLowerCase().split(' ').filter(Boolean).join(' ');
   const ratio = (top, bottom) => (bottom === 0 ? null : (top * 100) / bottom);
-  const [, year, quarter] = /^FY(\d\d)-Q(\d)$/.exec(fixture.period).map(Number);
-  const name = (y, q) => `FY${String(y).padStart(2, '0')}-Q${q}`;
-  const prior = quarter === 1 ? name(year - 1, 4) : name(year, quarter - 1);
-  const lastYear = name(year - 1, quarter);
   const inPeriod = (period) => fixture.sessions.filter((session) => session.period === period);
-  // (A mean of means weighed by count is the plain mean of every score: sum over count.)
+  // (Prompt 67: a session's mean as a share of its scale, weighed by its Afters, is the plain mean over every After of score / scale: each score in
+  // 420ths of its scale, summed, over the count.)
+  const scoresOf = (group) => group.flatMap((s) => s.afters.map((score) => score * (UNIT / s.top)));
   const meanIndex = (group, base) => {
-    const [groupSum, groupN, baseSum, baseN] = [sum(group.flatMap((s) => s.afters)), group.flatMap((s) => s.afters).length, sum(base.flatMap((s) => s.afters)), base.flatMap((s) => s.afters).length];
+    const [groupSum, groupN, baseSum, baseN] = [sum(scoresOf(group)), scoresOf(group).length, sum(scoresOf(base)), scoresOf(base).length];
     if (!groupN || !baseN || !baseSum) return null;
     return ratio(groupSum * baseN, groupN * baseSum);
   };
@@ -786,20 +790,37 @@ export function indexOracle(fixture) {
     for (const [label] of everyone.counts) {
       truth.priority[`${client}/${label}`] = own.total ? ratio((own.counts.get(label) ?? 0) * everyone.total, own.total * everyone.counts.get(label)) : null;
     }
-    truth.baselines[`${client}/prior-quarter`] = meanIndex(mine, inPeriod(prior));
-    truth.baselines[`${client}/last-year`] = meanIndex(mine, inPeriod(lastYear));
+  }
+  // (Prompt 67) The windows: the quarter, its year, and it with the quarter after. A quarter is numbered year x 4 + quarter - 1; a window of n quarters
+  // from a to b is compared with a - n to a - 1 (the period before) and with a - 4 to b - 4 (the same quarters a year before). A client's change is its
+  // index in the window less its index in the period before, each against that span's every session.
+  const number = (period) => { const [, y, q] = /^FY(\d\d)-Q(\d)$/.exec(period).map(Number); return y * 4 + q - 1; };
+  const at = number(fixture.period);
+  const sessionsIn = (from, to) => fixture.sessions.filter((session) => number(session.period) >= from && number(session.period) <= to);
+  truth.windows = {};
+  for (const [label, from, to] of [['quarter', at, at], ['year', at - (at % 4), at - (at % 4) + 3], ['two quarters', at, at + 1]]) {
+    const span = to - from + 1;
+    const [inView, before, yearBefore] = [sessionsIn(from, to), sessionsIn(from - span, from - 1), sessionsIn(from - 4, to - 4)];
+    const own = {};
+    for (const client of fixture.clients) {
+      const mine = inView.filter((session) => session.clientId === client);
+      const index = meanIndex(mine, inView);
+      const then = meanIndex(before.filter((session) => session.clientId === client), before);
+      own[client] = { 'prior-quarter': meanIndex(mine, before), 'last-year': meanIndex(mine, yearBefore), change: index === null || then === null ? null : index - then };
+    }
+    truth.windows[label] = { from, to, clients: own };
   }
   const pairs = now.flatMap((session) => session.pairs.map(([before, after]) => ({ before, after, top: session.top })));
   truth.shift = pairs.length ? sum(pairs.map((pair) => ((pair.after - pair.before) * 100) / pair.top)) / pairs.length : null;
   // "Not confident" is 5 x score <= 2 x top, "confident" 5 x score >= 4 x top (as checkOracle above).
   const started = pairs.filter((pair) => 5 * pair.before <= 2 * pair.top);
   truth.moved = started.length ? (started.filter((pair) => 5 * pair.after >= 4 * pair.top).length * 100) / started.length : null;
-  // Prompt 22: each client's and each session's shift and moved, guest by guest, in whole numbers: every move counted in sixtieths of a percent point
-  // (60 is a multiple of every scale of 3 to 6), divided once at the end.
+  // Prompt 22: each client's and each session's shift and moved, guest by guest, in whole numbers: every move counted in 420ths of a percent point
+  // (UNIT, a multiple of every scale; it was 60 for scales of 3 to 6 until Prompt 67), divided once at the end.
   const pairsOf = (group) => group.flatMap((session) => session.pairs.map(([before, after]) => ({ before, after, top: session.top })));
   const shiftIn = (group) => {
     const all = pairsOf(group);
-    return all.length ? sum(all.map((pair) => (pair.after - pair.before) * 100 * (60 / pair.top))) / (60 * all.length) : null;
+    return all.length ? sum(all.map((pair) => (pair.after - pair.before) * 100 * (UNIT / pair.top))) / (UNIT * all.length) : null;
   };
   const movedIn = (group) => {
     const low = pairsOf(group).filter((pair) => 5 * pair.before <= 2 * pair.top);
@@ -922,7 +943,16 @@ export function compareIndexes(fixture, truth, app) {
     for (const label of Object.keys(truth.priority).filter((entry) => entry.startsWith(`${client}/`)).map((entry) => entry.slice(client.length + 1))) {
       seen(`${client}'s priority index of "${label}"`, truth.priority[`${client}/${label}`], math.priorityIndex(label, mine, now));
     }
-    for (const kind of ['prior-quarter', 'last-year']) seen(`${client} against ${kind}`, truth.baselines[`${client}/${kind}`], math.clientIndex(mine, math.baselineOf(summaries, { kind, periods: [fixture.period] })));
+    // (Prompt 67: each window's baselines and change, as lib/results/dashboard-model.js asks them: the quarters in view, in order, the index against
+    // the window's every session, and against the baseline's.)
+    for (const [label, window] of Object.entries(truth.windows)) {
+      const periods = Array.from({ length: window.to - window.from + 1 }, (_, step) => window.from + step).map((n) => `FY${String(Math.floor(n / 4)).padStart(2, '0')}-Q${(n % 4) + 1}`);
+      const inView = math.baselineOf(summaries, { kind: 'all', periods });
+      const own = inView.filter((each) => each.clientId === client);
+      for (const kind of ['prior-quarter', 'last-year']) seen(`${client} in the ${label} against ${kind}`, window.clients[client][kind], math.clientIndex(own, math.baselineOf(summaries, { kind, periods })));
+      const before = math.baselineOf(summaries, { kind: 'prior-quarter', periods });
+      seen(`${client}'s change in the ${label}`, window.clients[client].change, math.change(math.clientIndex(own, inView), math.clientIndex(before.filter((each) => each.clientId === client), before)));
+    }
     // (Prompt 22: what the dashboard shows beside each client's bar and in each session's row, from the same two calls.)
     seen(`${client}'s shift`, truth.clientShift[client], math.shiftOf(mine).percent);
     seen(`${client}'s moved to confident`, truth.clientMoved[client], math.movedOf(mine).percent);

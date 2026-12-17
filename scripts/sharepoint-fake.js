@@ -83,6 +83,7 @@
 
 import { LIBRARY, LISTS, VERSION } from '../migration/src/lib/schema/pms-schema.js';
 import { META, columnNamesAt, columnsOf } from '../migration/src/lib/schema/pms-schema-meta.js';
+import { SEND_EMAIL_PATH, createSendEmailStandIn } from '../server/send-email.js';
 
 export const SITE_URL = 'https://tenant.example/sites/cec';
 
@@ -184,7 +185,7 @@ export const ALL_TRAPS = Object.freeze({ richText: 'default', uniqueNeedsIndex: 
 /** SharePoint's settings of a list made by hand or through REST: attachments on, content approval off, version history on. */
 const NEW_LIST = Object.freeze({ EnableAttachments: true, EnableModeration: false, EnableVersioning: true, Description: '' });
 /** The settings of a list a request may change (a MERGE on the list, or the body that creates it). */
-const LIST_SETTINGS = ['EnableAttachments', 'EnableModeration', 'EnableVersioning', 'Description'];
+const LIST_SETTINGS = ['EnableAttachments', 'EnableModeration', 'EnableVersioning', 'Description', 'ReadSecurity'];
 /** What a MERGE on a column may change: Setup only ever adds an index or uniqueness (and a test may make a column required). */
 const FIELD_SETTINGS = ['Indexed', 'EnforceUniqueValues', 'Required'];
 const XML_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
@@ -203,10 +204,14 @@ export const PHASE_21E_COLUMNS = Object.freeze(['clients.Industry', 'clients.Reg
 export const PHASE_23_COLUMNS = Object.freeze(['questions.Criteria', 'visitorroster.PictureUrl']);
 /** The columns schema version 10 added (Prompt 52, Phase 3), as 'key.Column': a site Setup made for version 9 lacks them. */
 export const PHASE_52_COLUMNS = Object.freeze(['sessions.EndTime', 'sections.SessionId', 'visitorroster.Industry', 'visitorroster.Region']);
+/** The column schema version 12 added (Prompt 65), as 'key.Column': a site Setup made for version 11 lacks the access grid's place. */
+export const PHASE_65_COLUMNS = Object.freeze(['appsettings.AccessOverrides']);
 /** The list schema version 8 added (Prompt 21, Phase 5), by key: PMSSessionSummary. */
 export const PHASE_21E_LISTS = Object.freeze(Object.keys(LISTS).filter((key) => META[key].since === 8));
 /** The list schema version 11 added (Prompt 54), by key: PMSBrandTemplates. A site Setup made for version 10 lacks it. */
 export const PHASE_54_LISTS = Object.freeze(Object.keys(LISTS).filter((key) => META[key].since === 11));
+/** The list schema version 13 added (Prompt 69), by key: PMSMailOutbox. A site Setup made for version 12 lacks it. */
+export const PHASE_69_LISTS = Object.freeze(Object.keys(LISTS).filter((key) => META[key].since === 13));
 /** The columns schema version 4 added (Phase 20), as 'key.Column': what a site Setup made for an earlier version lacks. */
 export const PHASE_20_COLUMNS = Object.freeze(['sections.Kind', 'sessions.ConfidenceCheck']);
 
@@ -453,7 +458,9 @@ function sitePermissionsFake({ handmade = [], rootFolders = [], levels: moreLeve
   return { route, look };
 }
 
-export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Casey Example' }, ownerGroupId = 3, siteUrl = SITE_URL, prefix = SUITE_PREFIX, lists: named = {}, logoLibrary, addresses = {}, listsVersion = VERSION, schemaVersion = listsVersion, keepColumns = [], traps = {}, strict = true, leavesOut = TENANT_LEAVES_OUT, refusesByName = TENANT_REFUSES_BY_NAME, duplicateStatus = 500, duplicateCode = false, realShape = null, directory = [], pickerStatus = null, sitePermissions = null } = {}) {
+export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Casey Example' }, ownerGroupId = 3, siteUrl = SITE_URL, prefix = SUITE_PREFIX, lists: named = {}, logoLibrary, addresses = {}, listsVersion = VERSION, schemaVersion = listsVersion, keepColumns = [], traps = {}, strict = true, leavesOut = TENANT_LEAVES_OUT, refusesByName = TENANT_REFUSES_BY_NAME, duplicateStatus = 500, duplicateCode = false, realShape = null, directory = [], pickerStatus = null, sitePermissions = null, sendEmail = 'send' } = {}) {
+  /** (Prompt 70) SharePoint Server's own SendEmail as server/send-email.js answers it: `fake.mail.mode` changes the answer, `fake.mail.sent` is what went. */
+  const mail = createSendEmailStandIn({ mode: sendEmail, digestOk: (digest) => digest === 'digest-token' });
   /** (Prompt 27: `sitePermissions` turns on the site's groups and permissions; see sitePermissionsFake.) */
   const groupsAndRoles = sitePermissions ? sitePermissionsFake(sitePermissions, { ownerGroupId, currentUser: user }) : null;
   const fields = new Map();
@@ -714,7 +721,9 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
       if (said) return said;
     }
     if (path.endsWith('/_api/$batch') && !entry.batched) return method === 'POST' ? batch(request, headers, entry) : error(405, 'The batch endpoint only accepts POST.');
-    if (path.endsWith('/contextinfo')) return ok({ GetContextWebInformation: { FormDigestValue: 'digest-token', FormDigestTimeoutSeconds: 1800 } });
+    if (path.endsWith(`/_api${SEND_EMAIL_PATH}`) && method === 'POST') return mail.answer({ headers, body: request.body });
+    // (Prompt 70: LibraryVersion, the farm's version, as SharePoint Server 2019 gives it, ASSUMED until PCOE's is read.)
+    if (path.endsWith('/contextinfo')) return ok({ GetContextWebInformation: { FormDigestValue: 'digest-token', FormDigestTimeoutSeconds: 1800, LibraryVersion: '16.0.0.0' } });
     // (`user` may be a function, asked on every request: the local site's personas, Phase 12.)
     if (path.endsWith('/web/currentuser')) return ok(typeof user === 'function' ? user() : user);
     // The site's owners group (Prompt 21: a member of it is a site owner, and so a Super admin): its id, which a signed-in account's groups are compared with.
@@ -998,6 +1007,7 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
       method: options.method ?? 'GET', url: String(url), headers: options.headers ?? {},
       body: binary ? null : options.body ?? null, bodyBuffer: binary ? Buffer.from(await options.body.arrayBuffer()) : undefined,
     });
+    if (result.drop) throw new TypeError('fetch failed'); // (Prompt 70: a connection that closed with no answer)
     return new Response(result.status === 204 ? null : result.body, { status: result.status, headers: result.headers });
   }
 
@@ -1043,6 +1053,8 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
     add,
     handle,
     fetch: fetchLike,
+    /** (Prompt 70) The SendEmail stand-in: its `mode` (server/send-email.js SEND_EMAIL_MODES) and the messages `sent`. */
+    mail,
     /** Requests so far; with a filter (a predicate, or `{ method, list }`), those that match. */
     count: (filter) => select(filter).length,
     select,

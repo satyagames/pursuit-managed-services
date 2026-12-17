@@ -6,8 +6,9 @@
 //      styles/, assets/ and unsupported/ hold no code of the layers and anyone may use them;
 //   2. the participant page reaching the admin's code: nothing reachable from main.ts is in admin/, lib/admin, lib/exports or lib/setup;
 //   3. the admin's screens (admin/) importing components/, pager/ or routes/ other than through the door, preview/index.ts;
-//   4. a file outside lib/data importing a part of it: only dataService.js, and the two helpers with no state that are not parts
-//      (read-groups.js, session.js: docs/DECISIONS.md, "The data layer");
+//   4. a file outside lib/data importing a part of it: only dataService.js, the staff pages' door staffService.js (Prompt 70), and the two helpers
+//      with no state that are not parts (read-groups.js, session.js: docs/DECISIONS.md, "The data layer"); the participant page reaches neither
+//      staffService.js nor what it alone passes on (STAFF_DATA);
 //   5. an import cycle;
 //   6. a .js or .ts module without the header comment scripts/module-header.js reads.
 // Exceptions are in ALLOWED below, each with its reason; a listed exception that no longer happens fails too, so the list only shrinks.
@@ -41,7 +42,9 @@ export const ADMIN_ONLY = ['admin', 'lib/admin', 'lib/exports', 'lib/setup'];
 /** The participant's own pieces, which the admin reaches only through preview/. */
 export const PARTICIPANT_UI = ['components', 'pager', 'routes'];
 /** What a file outside lib/data may import from it. */
-export const DATA_DOORS = ['lib/data/dataService.js', 'lib/data/read-groups.js', 'lib/data/session.js'];
+export const DATA_DOORS = ['lib/data/dataService.js', 'lib/data/staffService.js', 'lib/data/read-groups.js', 'lib/data/session.js'];
+/** (Prompt 70) The staff pages' door and the part only it passes on: the participant page must never carry them (rule 2). */
+export const STAFF_DATA = ['lib/data/staffService.js', 'lib/data/mail.js'];
 
 /**
  * The exceptions, each one an edge `from -> to` (paths under migration/src) and why it is allowed. Each is a module placed in a higher layer than
@@ -120,7 +123,7 @@ export function breaches(graph) {
       if (theirs === undefined) found.push(`${from} -> ${to}: imports a file in no layer`);
       if (own != null && theirs != null && theirs > own) note(from, to, `a lower layer (${areaOf(from)}) imports a higher one (${areaOf(to)})`);
       if (areaOf(from) === 'admin' && PARTICIPANT_UI.includes(areaOf(to))) note(from, to, 'the admin reaches the participant\'s pieces only through preview/index.ts');
-      if (to.startsWith('lib/data/') && !from.startsWith('lib/data/') && !DATA_DOORS.includes(to)) note(from, to, 'only lib/data/dataService.js is the data layer\'s door');
+      if (to.startsWith('lib/data/') && !from.startsWith('lib/data/') && !DATA_DOORS.includes(to)) note(from, to, 'only lib/data/dataService.js (or the staff door) is the data layer\'s door');
     }
   }
   // 2. What main.ts reaches, statically or by import().
@@ -128,7 +131,7 @@ export function breaches(graph) {
   const visit = (file, trail) => {
     if (seen.has(file)) return;
     seen.add(file);
-    if (ADMIN_ONLY.includes(areaOf(file))) found.push(`the participant page reaches ${file} (${trail.join(' -> ')})`);
+    if (ADMIN_ONLY.includes(areaOf(file)) || STAFF_DATA.includes(file)) found.push(`the participant page reaches ${file} (${trail.join(' -> ')})`);
     for (const { to } of graph.get(file) ?? []) {
       if (isAllowed(file, to) && areaOf(to) === 'dev') { used.add(`${file} -> ${to}`); continue; }
       visit(to, [...trail, to]);
@@ -215,6 +218,9 @@ describe('the boundaries of migration/src', () => {
     assert.match(found.join('\n'), /admin\/AdminToday\.svelte -> routes\/Quiz\.svelte: the admin reaches/);
     assert.match(found.join('\n'), /admin\/AdminToday\.svelte -> lib\/data\/core\.js: only lib\/data\/dataService\.js/);
     assert.match(found.join('\n'), /the participant page reaches lib\/exports\/resultsExport\.js/);
+    // (Prompt 70) The participant page reaching the staff door, by any path, is a breach.
+    const staff = breaches(new Map([['main.ts', [{ to: 'lib/access/x.js', dynamic: false }]], ['lib/access/x.js', [{ to: 'lib/data/staffService.js', dynamic: true }]], ['lib/data/staffService.js', []]])).found;
+    assert.deepEqual(staff, ['the participant page reaches lib/data/staffService.js (main.ts -> lib/access/x.js -> lib/data/staffService.js)']);
     assert.equal(cyclesOf(new Map([['a', [{ to: 'b' }]], ['b', [{ to: 'a' }]]])).length, 1);
     assert.equal(cyclesOf(new Map([['a', [{ to: 'b', dynamic: true }]], ['b', [{ to: 'a' }]]])).length, 0, 'an import() makes no cycle at load');
   });

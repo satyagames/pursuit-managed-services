@@ -19,6 +19,7 @@
   import OverviewCard from './setup/OverviewCard.svelte';
   import ListsCard from './setup/ListsCard.svelte';
   import AdminsCard from './setup/AdminsCard.svelte';
+  import EmailSendingCard from './setup/EmailSendingCard.svelte';
   import SampleClientsCard from './setup/SampleClientsCard.svelte';
   import StarterTemplatesCard from './setup/StarterTemplatesCard.svelte';
   import SelfTestCard from './setup/SelfTestCard.svelte';
@@ -31,6 +32,7 @@
   import BackupCard from './setup/BackupCard.svelte';
   import PinListCard from './setup/PinListCard.svelte';
   import ActivityCard from './setup/ActivityCard.svelte';
+  import AccessManagementCard from './setup/AccessManagementCard.svelte';
   import { manageGate } from './lib/setup/destructive.js';
   import SessionBanner from './admin/SessionBanner.svelte';
 
@@ -77,7 +79,7 @@
   const facts = $derived({
     local, blocked, version: page.version.state, check: checkFacts(), admins: page.admins ? page.admins.length : null,
     sizes: page.sizes?.lists ?? null, selfTest: page.selfTest,
-    templates: page.templates ? { ...page.templates, total: STARTERS.length } : null,
+    templates: page.templates ? { ...page.templates, total: STARTERS.length } : null, access: page.accessGrid, mail: page.mail,
     manage: { allowed: !blocked && manageGate({ local, owner: page.owner }).allowed, read: sessionsRead, clients: clientsRead, orphans, backup: page.backupAt !== null, activity: page.activity.length, without: page.ownActivities?.count ?? null },
   });
   const statuses = $derived(areaStatuses(facts));
@@ -132,6 +134,7 @@
         <CopyPanel rows={copy} {trouble} {ways} config={local || !found.known ? null : configText(found)} />
         <ListsCard {local} {blocked} {titles} />
         <AdminsCard {local} {blocked} folder={folderPath} />
+        <EmailSendingCard {local} {blocked} {titles} siteUrl={found.settings?.siteUrl ? String(found.settings.siteUrl) : null} />
         <SampleClientsCard siteUrl={found.settings?.siteUrl ? String(found.settings.siteUrl) : null} />
         <StarterTemplatesCard {blocked} />
         <SelfTestCard {blocked} {named} />
@@ -152,6 +155,7 @@
       <!-- (Phase B) Manage: after Set up, so that today's cards keep their places; the rail leads to it. -->
       <div class="setup-group" role="group" aria-labelledby="group-manage">
         <p id="group-manage" class="setup-group__label">Manage</p>
+        <AccessManagementCard {local} {blocked} />
         <SessionsCard {local} {blocked} onRead={() => { sessionsRead = true; }} />
         <OwnActivitiesCard {local} {blocked} />
         <ClientsCard {local} {blocked} onRead={() => { clientsRead = true; }} />

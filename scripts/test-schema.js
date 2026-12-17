@@ -80,6 +80,8 @@ export const PMS_TITLES = Object.freeze({
   sessionsummary: 'PMSSessionSummary',
   // (Prompt 54.)
   brandtemplates: 'PMSBrandTemplates',
+  // (Prompt 69.)
+  mailoutbox: 'PMSMailOutbox',
 });
 export const PMS_LIBRARY = 'PMSClientImages';
 /** Exactly the columns a request filters on, besides AppId (what the recorded requests say: see the last test of this file). */
@@ -90,7 +92,9 @@ const FILTERED = ['sessions.ClientId', 'sections.ClientId', 'options.QuestionId'
   // (Prompt 21, Phase 5: the dashboard reads the summaries of the clients a role holds, or of the periods it holds.)
   'sessionsummary.ClientId', 'sessionsummary.Period',
   // (Prompt 52, Phase 3: a session's own activities, by the session's id.)
-  'sections.SessionId'];
+  'sections.SessionId',
+  // (Prompt 69, Prompt 70: Send's check for a press already sent, by its request id, and for the same message to the same person, by the address.)
+  'mailoutbox.RequestId', 'mailoutbox.ToEmail'];
 
 export const CHANGES = [
   ['the lists are named PMS and a meaningful name, and the picture library PMSClientImages', (shape) => {
@@ -241,6 +245,33 @@ export const CHANGES = [
     ] };
     return shape;
   }],
+  // (Prompt 65, schema version 12: access management. One column on the settings item, several lines of plain text; and a word of the audit list.)
+  ['(Prompt 65, v12) PMSAppSettings.AccessOverrides, the site owner\'s changes to the role matrix as JSON; PMSAuditLog.Action\'s words gain access-grid', (shape) => {
+    shape.lists.appsettings.columns.push({ column: 'AccessOverrides', field: 'accessOverrides', kind: 'plain', type: 'Note', indexed: false, unique: false, mustExist: true, required: false, format: null, values: null });
+    const action = shape.lists.auditlog?.columns.find((column) => column.column === 'Action');
+    if (action) action.values = [...action.values, 'access-grid'];
+    return shape;
+  }],
+  // (Prompt 69, schema version 13: the mail outbox. One list, indexed on RequestId and ToEmail, which queueMail filters on.)
+  ['(Prompt 69, v13) PMSMailOutbox, the access emails Send queues and one Power Automate flow sends: Status and Kind are words, BodyHtml and Error several lines, two dates', (shape) => {
+    const plain = { indexed: false, unique: false, mustExist: true, required: false, format: null, values: null };
+    const text = (column, field, more = {}) => ({ column, field, kind: 'plain', type: 'Text', ...plain, ...more });
+    const note = (column, field) => ({ column, field, kind: 'plain', type: 'Note', ...plain });
+    const date = (column, field) => ({ column, field, kind: 'date', type: 'DateTime', ...plain, format: 'Date & Time' });
+    shape.lists.mailoutbox = { title: 'PMSMailOutbox', local: 'mailoutbox', columns: [
+      { ...text(ID, 'id'), indexed: true, unique: true, required: true }, text('RequestId', 'requestId', { indexed: true }), text('ToEmail', 'toEmail', { indexed: true }),
+      text('CcEmail', 'ccEmail'), text('Subject', 'subject'), note('BodyHtml', 'bodyHtml'),
+      text('Kind', 'kind', { values: ['given', 'changed', 'removed', 'off', 'on', 'team-added', 'test'] }), text('TargetUser', 'targetUser'), text('RequestedBy', 'requestedBy'),
+      date('RequestedAt', 'requestedAt'), text('Status', 'status', { values: ['Queued', 'Sending', 'Sent', 'Failed'] }), date('SentAt', 'sentAt'), note('Error', 'error'),
+    ] };
+    return shape;
+  }],
+  // (Prompt 70, no new version: the outbox is the log of what SharePoint Server's own SendEmail answered. The flow's Queued and Sending went with the flow.)
+  ['(Prompt 70) PMSMailOutbox\'s Status is Sent, Failed or Unconfirmed', (shape) => {
+    const status = shape.lists.mailoutbox?.columns.find((column) => column.column === 'Status');
+    if (status) status.values = ['Sent', 'Failed', 'Unconfirmed'];
+    return shape;
+  }],
 ];
 
 describe('the snapshot of the old schema, with this phase\'s changes, is the schema file', () => {
@@ -261,7 +292,7 @@ describe('the snapshot of the old schema, with this phase\'s changes, is the sch
   it('the titles are the ones VJR chose, the library is PMSClientImages, and the logical keys are what they were', () => {
     assert.deepEqual(Object.fromEntries(Object.entries(LISTS).map(([key, list]) => [key, list.title])), { ...PMS_TITLES, ...Object.fromEntries(Object.keys(LISTS).map((key) => [key, PMS_TITLES[key]])) });
     assert.deepEqual(Object.keys(LISTS).sort(), Object.keys(PMS_TITLES).sort());
-    assert.deepEqual(Object.keys(LISTS), [...Object.keys(snapshot.schema.lists), 'users', 'roleassignments', 'auditlog', 'sessionsummary', 'brandtemplates'], 'the keys, in the order they always had, then Prompt 21\'s three, its Phase 5\'s one and Prompt 54\'s one');
+    assert.deepEqual(Object.keys(LISTS), [...Object.keys(snapshot.schema.lists), 'users', 'roleassignments', 'auditlog', 'sessionsummary', 'brandtemplates', 'mailoutbox'], 'the keys, in the order they always had, then Prompt 21\'s three, its Phase 5\'s one, Prompt 54\'s one and Prompt 69\'s one');
     assert.equal(LIBRARY, PMS_LIBRARY);
     assert.equal(LIBRARY_META.title, LIBRARY);
   });
@@ -287,7 +318,9 @@ describe('the snapshot of the old schema, with this phase\'s changes, is the sch
       // (Prompt 21.)
       'PMSUsers.Status', 'PMSUsers.Source', 'PMSRoleAssignments.Role', 'PMSRoleAssignments.ScopeType', 'PMSAuditLog.Action',
       // (Prompt 54.)
-      'PMSBrandTemplates.Industry', 'PMSBrandTemplates.Status', 'PMSBrandTemplates.Kind']);
+      'PMSBrandTemplates.Industry', 'PMSBrandTemplates.Status', 'PMSBrandTemplates.Kind',
+      // (Prompt 69.)
+      'PMSMailOutbox.Kind', 'PMSMailOutbox.Status']);
   });
 });
 

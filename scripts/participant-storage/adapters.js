@@ -198,7 +198,8 @@ describe('openQrScan refuses with these codes and these words, and a claim write
     'no-visitor': ['visitor-token-required', 'This code is not assigned to a visitor. Ask your facilitator for a visitor-specific code.'],
     'visitor-off': ['visitor-missing', 'This visitor code is no longer enabled. Ask your facilitator for help.'],
     'stray-visitor': ['unexpected-visitor', 'This visitor code is not valid for the active session mode.'],
-    'other-session': ['session-not-active', 'This code is for a different session. Ask your facilitator for the current check-in code.'],
+    // (Prompt 66: a code made ahead for a session not yet live says so, and waits; it was 'This code is for a different session. ...'.)
+    'other-session': ['session-not-active', 'This session has not started yet. Please try again when your host says it is time.'],
     'ended-unretired': ['token-expired', 'This QR code has expired because the session has ended.'],
     expired: ['token-expired', 'This QR code has expired because the session has ended.'],
   };

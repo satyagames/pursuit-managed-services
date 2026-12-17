@@ -155,14 +155,19 @@ describe('the selected session (design pages 3 to 5, 8 and 10)', () => {
   });
 });
 
-describe('Session settings lock while the session is live (owner, 9 Dec 2026, reversing D1; design pages 3, 4, 8, 10)', () => {
-  it('can be changed only for today\'s session before it goes live, by a person who may run it', () => {
-    assert.deepEqual(settingsState('prepare', true), { editable: true, line: 'Changes save automatically. Settings lock when this session goes live.' });
-    assert.deepEqual(settingsState('live', true), { editable: false, line: 'Settings are locked while this session is live.' });
-    assert.deepEqual(settingsState('future', true), { editable: false, line: 'Review the settings for this upcoming session.' });
+describe('Session settings are editable before and while the session is live (Prompt 66, the owner, 16 Dec 2026; design pages 3, 4, 8, 10)', () => {
+  it('can be changed while the session is upcoming (today or another day) and while it is live, by a person who may run it; never once it has ended', () => {
+    assert.deepEqual(settingsState('prepare', true), { editable: true, line: 'Changes save automatically.' });
+    assert.deepEqual(settingsState('future', true), { editable: true, line: 'Changes save automatically.' });
+    assert.deepEqual(settingsState('live', true), { editable: true, line: 'Changes save automatically and reach guests within about 25 seconds, or about 75 seconds for someone on a question. Animations change when a page next loads.' });
     assert.deepEqual(settingsState('ended', true), { editable: false, line: 'Settings used for this session.' });
     assert.deepEqual(settingsState('missed', true), { editable: false, line: 'Settings used for this session.' });
-    assert.equal(settingsState('prepare', false).editable, false, 'without events.run they are read, not changed');
+  });
+  it('without events.run (a View cell) they are read, not changed, whatever the session\'s phase', () => {
+    assert.deepEqual(settingsState('prepare', false), { editable: false, line: 'Review the settings for this upcoming session.' });
+    assert.deepEqual(settingsState('future', false), { editable: false, line: 'Review the settings for this upcoming session.' });
+    assert.deepEqual(settingsState('live', false), { editable: false, line: 'Review the settings for this live session.' });
+    assert.deepEqual(settingsState('ended', false), { editable: false, line: 'Settings used for this session.' });
   });
 });
 

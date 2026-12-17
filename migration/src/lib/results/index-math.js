@@ -4,17 +4,21 @@
 //
 // It reads session summaries (PMSSessionSummary, lib/results/session-summary.js), never answers. The rules (docs/RULES.md, "The Leadership dashboard"):
 //   Index            = segment / baseline x 100 (null when the baseline is nothing: zero, missing, not a number). A ratio, ASSUMED (open item 3).
-//   Confidence index = the mean After of a group's sessions (each session weighed by its Afters) / the baseline's, x 100
-//   Session index    = a session's mean After / its client's mean After, x 100 (against the client's own average)
+//   Confidence index = the mean, over a group's sessions, of each session's mean After as a share of its scale (meanAfter / scaleMax, each session
+//                      weighed by its Afters) / the same for the baseline, x 100 (Prompt 67: a 5-point and a 10-point session at 80% of their scales are
+//                      alike; with one scale in view the scale cancels and every figure is the ratio of the raw means, as before)
+//   Session index    = a session's mean After as a share of its scale / its client's, x 100 (against the client's own average)
 //   Priority index   = an option's share of the first choices in the group / its share in the baseline, x 100 (options grouped by their label)
-//   Change           = now - then, in index points
+//   Change           = now - then, in index points (then: the period of the same length just before the window, Prompt 67)
 //   Low sample       = fewer than the minimum (PMSAppSettings.MinSample, else 10)
 //   Pooled shift     = over every paired guest of every session, (After - Before) as a share of that session's scale, x 100: for the whole view, for
 //                      each client and for each session alike (Prompt 22). It is the change on the scale itself: no baseline is asked, whatever "Compare with" says.
-// Baselines: the average of all clients in reach for the same periods (the default), the quarter before, the same quarter a year before, one chosen client.
+// Baselines: the average of all clients in reach for the same periods (the default), the period before (as many quarters as the window covers, just before
+// it: the quarter before a quarter, the year before a year; never overlapping it), the same quarters a year before, one chosen client. A session is in a
+// quarter by its day under the start month in use (periodFor), the way the window keeps it (Prompt 67); a summary with no day keeps its stored Period.
 
 import { MIN_SAMPLE as CHECK_MIN_SAMPLE } from './confidence-shift.js';
-import { periodOf } from './fiscal-period.js';
+import { periodOf, safeDay } from './fiscal-period.js';
 
 /** The fewest answers a figure is shown for without a "low sample" mark when PMSAppSettings.MinSample is empty (ASSUMED 10, open item 3). */
 export const MIN_SAMPLE = CHECK_MIN_SAMPLE;
@@ -57,21 +61,46 @@ export const lowSample = (n, min = MIN_SAMPLE) => n < (Number.isInteger(Number(m
  * @param {Summary[]} summaries @returns {{ mean: number | null, n: number }}
  */
 export function meanAfterOf(summaries) {
+  return weighedByAfters(summaries, (each) => each.meanAfter);
+}
+
+/** The mean of `valueOf` over some sessions, each weighed by its Afters; a session with no After, or no value, adds nothing. */
+function weighedByAfters(summaries, valueOf) {
   let total = 0; let n = 0;
   for (const each of summaries) {
     const count = Number(each.afterCount) || 0;
-    if (count <= 0 || !finite(each.meanAfter)) continue;
-    total += count * /** @type {number} */ (each.meanAfter);
+    const value = valueOf(each);
+    if (count <= 0 || !finite(value)) continue;
+    total += count * /** @type {number} */ (value);
     n += count;
   }
   return { mean: n ? total / n : null, n };
 }
 
+/**
+ * A session's mean After as a share of its scale (Prompt 67): meanAfter / summary.scaleMax. A summary with no scale keeps its raw mean, as a scale of its
+ * own (summaryOf has written the scale beside every mean After since summaries began, Prompt 21 Phase 5, so none is expected). @param {Summary} each
+ */
+function shareOfScale(each) {
+  const scaleMax = each.summary?.scaleMax;
+  if (!finite(each.meanAfter)) return null;
+  return finite(scaleMax) && scaleMax > 0 ? /** @type {number} */ (each.meanAfter) / scaleMax : each.meanAfter;
+}
+
+/**
+ * What every index of confidence divides (Prompt 67): each session's mean After as a share of its scale, weighed by its Afters, and how many Afters it
+ * rests on (meanAfterOf's `n`). @param {Summary[]} summaries @returns {{ share: number | null, n: number }}
+ */
+function shareAfterOf(summaries) {
+  const { mean, n } = weighedByAfters(summaries, shareOfScale);
+  return { share: mean, n };
+}
+
 /** A client's (or any group's) confidence index against the baseline's summaries. @param {Summary[]} group @param {Summary[]} baseline */
-export const clientIndex = (group, baseline) => indexOf(meanAfterOf(group).mean, meanAfterOf(baseline).mean);
+export const clientIndex = (group, baseline) => indexOf(shareAfterOf(group).share, shareAfterOf(baseline).share);
 
 /** A session's index against its client's own average (all the client's sessions in view). @param {Summary} session @param {Summary[]} clientSessions */
-export const sessionIndex = (session, clientSessions) => indexOf(Number(session.afterCount) > 0 ? session.meanAfter : null, meanAfterOf(clientSessions).mean);
+export const sessionIndex = (session, clientSessions) => indexOf(Number(session.afterCount) > 0 ? shareOfScale(session) : null, shareAfterOf(clientSessions).share);
 
 /** An option's label as the priority index groups it: trimmed, its spaces single, in lower case. */
 const labelKey = (label) => String(label ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -177,13 +206,19 @@ export function movedOf(summaries) {
 const PERIOD = /^FY(\d{2})(?:-Q([1-4]))?$/;
 const two = (value) => String(((value % 100) + 100) % 100).padStart(2, '0');
 
-/** The quarter before a quarter: FY27-Q1 gives FY26-Q4. '' for anything else. @param {string} period */
-export function priorQuarter(period) {
+/**
+ * The quarter `count` quarters before a quarter: FY27-Q1 and 1 give FY26-Q4, FY27-Q3 and 4 give FY26-Q3. '' for anything else.
+ * @param {string} period @param {number} count
+ */
+function quartersBack(period, count) {
   const match = PERIOD.exec(String(period ?? ''));
-  if (!match?.[2]) return '';
-  const [year, quarter] = [Number(match[1]), Number(match[2])];
-  return quarter === 1 ? `FY${two(year - 1)}-Q4` : `FY${two(year)}-Q${quarter - 1}`;
+  if (!match?.[2] || !Number.isInteger(count) || count < 0) return '';
+  const at = Number(match[1]) * 4 + Number(match[2]) - 1 - count;
+  return `FY${two(Math.floor(at / 4))}-Q${(((at % 4) + 4) % 4) + 1}`;
 }
+
+/** The quarter before a quarter: FY27-Q1 gives FY26-Q4. '' for anything else. @param {string} period */
+export const priorQuarter = (period) => quartersBack(period, 1);
 
 /** The same quarter a year before: FY27-Q2 gives FY26-Q2. '' for anything else. @param {string} period */
 export function sameQuarterLastYear(period) {
@@ -193,7 +228,7 @@ export function sameQuarterLastYear(period) {
 
 /**
  * The first and last day of a fiscal year (FY27) or quarter (FY27-Q2), from the start month (lib/results/fiscal-period.js periodOf names a year by the year it
- * ends in, ASSUMED). FY years are read as 20xx. Null for anything else.
+ * ends in: Deloitte's FY27 is June 2026 to May 2027). FY years are read as 20xx. Null for anything else.
  * @param {string} period @param {number} startMonth 1 to 12
  * @returns {{ from: string, to: string } | null}
  */
@@ -233,15 +268,39 @@ export function periodsBetween(from, to, startMonth) {
 }
 
 /**
- * The summaries a baseline is made of. `periods` are the quarters in view (null: every period); `clientId` is the one client a "One client" baseline names.
- * The quarter before and the same quarter last year shift each period in view (a period that is not a quarter shifts to nothing). An unknown kind is "all".
- * @param {Summary[]} summaries every summary in reach
- * @param {{ kind: string, periods: string[] | null, clientId?: string }} choice
+ * The quarters a moving baseline reads, from the quarters in view (Prompt 67). "The quarter before" ('prior-quarter') is the period before: the window
+ * moved back by as many quarters as it covers, so it is as long, just before and never overlapping (FY27-Q3 gives FY27-Q2; FY27's four quarters give
+ * FY26's; a month or days inside one quarter give the quarter before; days over three quarters the three before them). "Same quarter last year"
+ * ('last-year') moves each quarter back four, as it always has: FY27 gives FY26; a window of more than four quarters (only a custom range makes one)
+ * would overlap its year-earlier one by the quarters past the fourth. Any other kind, and a period that is not a quarter, gives nothing.
+ * @param {string} kind @param {string[]} periods the quarters in view, in order (periodsBetween's)
  */
-export function baselineOf(summaries, { kind, periods, clientId }) {
-  const within = (wanted) => (wanted === null ? summaries : summaries.filter((each) => wanted.includes(each.period)));
-  if (kind === 'prior-quarter') return within((periods ?? []).map(priorQuarter).filter(Boolean));
-  if (kind === 'last-year') return within((periods ?? []).map(sameQuarterLastYear).filter(Boolean));
+export function baselinePeriods(kind, periods) {
+  const quarters = (periods ?? []).filter((period) => Boolean(PERIOD.exec(String(period))?.[2]));
+  const back = kind === 'prior-quarter' ? quarters.length : kind === 'last-year' ? 4 : 0;
+  return back ? quarters.map((period) => quartersBack(period, back)) : [];
+}
+
+/**
+ * The quarter a summary counts in (Prompt 67): its day's under `startMonth`, the way the dashboard's window keeps sessions by day, so a new fiscal start
+ * month moves the baselines and the trend with the window; without a start month, or for a summary with no day, the Period stored on it.
+ * @param {Summary & { sessionDate?: string }} summary @param {number} [startMonth]
+ */
+export function periodFor(summary, startMonth) {
+  const day = String(summary?.sessionDate ?? '').slice(0, 10);
+  return startMonth !== undefined && safeDay(day) ? periodOf(day, startMonth) : String(summary?.period ?? '');
+}
+
+/**
+ * The summaries a baseline is made of. `periods` are the quarters in view (null: every period); `clientId` is the one client a "One client" baseline names.
+ * The quarter before and the same quarter last year read baselinePeriods's quarters. With `startMonth` a summary is in the quarter of its day (periodFor),
+ * else in its stored Period. An unknown kind is "all".
+ * @param {Summary[]} summaries every summary in reach
+ * @param {{ kind: string, periods: string[] | null, clientId?: string, startMonth?: number }} choice
+ */
+export function baselineOf(summaries, { kind, periods, clientId, startMonth }) {
+  const within = (wanted) => (wanted === null ? summaries : summaries.filter((each) => wanted.includes(periodFor(each, startMonth))));
+  if (kind === 'prior-quarter' || kind === 'last-year') return within(baselinePeriods(kind, periods ?? []));
   if (kind === 'client') return within(periods).filter((each) => each.clientId === clientId);
   return within(periods);
 }

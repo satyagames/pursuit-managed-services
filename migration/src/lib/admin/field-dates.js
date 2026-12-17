@@ -84,4 +84,10 @@ export const countBadge = (count) => (!count || count < 1 ? '' : count > 9 ? '9+
  * A calendar day's name with its count in words ("Wednesday, 9 December 2026, 3 sessions"), the badge itself being hidden from a screen reader.
  * @param {string} iso @param {number | undefined} count @param {((count: number) => string) | undefined} countLabel
  */
+/**
+ * (Prompt 68) Why a day outside `min` and `max` cannot be chosen, after its name in the calendar ('not available, before Wednesday, 16 December
+ * 2026'); '' for a day in range. @param {string} iso @param {string} [min] @param {string} [max]
+ */
+export const offWords = (iso, min = '', max = '') => (min && iso < min ? `not available, before ${cellWords(min)}` : max && iso > max ? `not available, after ${cellWords(max)}` : '');
+
 export const countedDayWords = (iso, count, countLabel) => (count && count > 0 && countLabel ? `${cellWords(iso)}, ${countLabel(count)}` : cellWords(iso));

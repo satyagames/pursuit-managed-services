@@ -146,7 +146,7 @@
     </form>
     {#if pending}
       <div class="reporting__move" role="status">
-        <p>{pending.moves.sessions.length + pending.moves.summaries.length} stored {pending.moves.sessions.length + pending.moves.summaries.length === 1 ? 'quarter keeps' : 'quarters keep'} the old start month. The trend and the quarter-before comparisons use them until they are moved.</p>
+        <p>{pending.moves.sessions.length + pending.moves.summaries.length} stored {pending.moves.sessions.length + pending.moves.summaries.length === 1 ? 'quarter keeps' : 'quarters keep'} the old start month. The Fiscal year list and a Leadership period's reads use them until they are moved.</p>
         <button class="btn btn--small" type="button" onclick={askMove} disabled={Boolean(moving)}>{moving || 'Move stored quarters'}</button>
       </div>
     {/if}

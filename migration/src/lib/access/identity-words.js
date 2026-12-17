@@ -69,13 +69,17 @@ function reachOfRole(grants, names, roleLength) {
 /** How long is left of a role ending soon, as a word: "today", "1 day", "9 days"; '' when it is further off. */
 const leftWords = (days) => (days === null || days > ENDS_SOON_DAYS ? '' : days === 0 ? 'today' : plural(days, 'day'));
 
+/** (Prompt 65) What a View cell lets a person do, where the action's own words would claim too much: said with "(view only)". */
+const SEES = Object.freeze({ 'events.run': 'see today\'s sessions', 'guests.manage': 'see guests', 'qr.manage': 'see QR codes', 'content.edit': 'see activities', 'brand.edit': 'see the brand' });
+
 /** The matrix's words for what the grants may do: one action of each module in turn, up to four lines. */
 function canDoOf(grants) {
-  const allowed = (action) => grants.some((grant) => allowsIn(grant, action, action.endsWith('.view') ? ['yes', 'view'] : ['yes']));
-  const byModule = MODULES.map((module) => Object.keys(ACTIONS).filter((action) => ACTIONS[action].module === module && allowed(action)));
+  const may = (action, cells) => grants.some((grant) => allowsIn(grant, action, cells));
+  const wordsOf = (action) => (may(action, ['yes']) || (action.endsWith('.view') && may(action, ['view'])) ? ACTIONS[action].what : SEES[action] && may(action, ['view']) ? `${SEES[action]} (view only)` : '');
+  const byModule = MODULES.map((module) => Object.keys(ACTIONS).filter((action) => ACTIONS[action].module === module && wordsOf(action)));
   const lines = [];
   for (let round = 0; lines.length < CAN_DO_MAX && byModule.some((actions) => actions.length > round); round += 1) {
-    for (const actions of byModule) if (actions[round] && lines.length < CAN_DO_MAX) lines.push(capital(ACTIONS[actions[round]].what));
+    for (const actions of byModule) if (actions[round] && lines.length < CAN_DO_MAX) lines.push(capital(wordsOf(actions[round])));
   }
   return lines;
 }

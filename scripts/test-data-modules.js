@@ -26,9 +26,15 @@ export const MAX_LINES = 600;
  * the table of refusals and the ladder's rules (Prompt 19), plain functions with no state that core.js runs and the tests read.
  */
 const NOT_PARTS = ['read-groups.js', 'session.js'];
+/**
+ * (Prompt 70, the owner's choice: the participant page does not grow) The staff pages' second door: the names the admin page and Setup alone
+ * use, which the participant page, importing dataService.js whole, must not carry. Nothing the participant page reaches imports it.
+ */
+const STAFF_DOOR = 'staffService.js';
+const DOORS = ['dataService.js', STAFF_DOOR];
 
 const text = (file) => readFile(file, 'utf8').then((value) => value.replace(/\r\n/g, '\n'));
-const parts = async () => (await readdir(DATA)).filter((name) => name.endsWith('.js') && name !== 'dataService.js' && !NOT_PARTS.includes(name)).sort();
+const parts = async () => (await readdir(DATA)).filter((name) => name.endsWith('.js') && !DOORS.includes(name) && !NOT_PARTS.includes(name)).sort();
 const withoutComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
 /** The names a module exports: `export function x`, `export const x`, `export { a, b }`. */
 function exportsOf(code) {
@@ -111,6 +117,7 @@ describe('the data layer is a facade over parts, with its state in core.js (Phas
     }
     const surface = JSON.parse(await readFile(path.join(ROOT, 'scripts', 'data-surface.json'), 'utf8')).map((entry) => entry.name);
     assert.deepEqual([...passed.keys()].sort(), surface.sort(), 'exactly the public surface');
+    for (const [name, from] of passedBy(await text(path.join(DATA, STAFF_DOOR)))) passed.set(name, from); // (the staff door's names are passed on too)
     const imported = new Set();
     const exported = {};
     for (const name of await parts()) {
@@ -132,10 +139,26 @@ describe('the data layer is a facade over parts, with its state in core.js (Phas
       const code = await text(file);
       for (const [, target] of code.matchAll(/from ['"]([^'"]*lib\/data\/[\w-]+\.js|\.\.?\/(?:\.\.\/)*data\/[\w-]+\.js)['"]/g)) {
         const name = path.basename(target);
-        if (name !== 'dataService.js' && !NOT_PARTS.includes(name)) offenders.push(`${path.relative(ROOT, file).split(path.sep).join('/')} imports ${target}`);
+        if (!DOORS.includes(name) && !NOT_PARTS.includes(name)) offenders.push(`${path.relative(ROOT, file).split(path.sep).join('/')} imports ${target}`);
       }
     }
     assert.deepEqual(offenders, []);
+  });
+
+  it('(Prompt 70) the staff door holds no code, passes on only sendEmail, which dataService.js does not, and nothing the participant page reaches imports it', async () => {
+    const door = await text(path.join(DATA, STAFF_DOOR));
+    assert.equal(withoutComments(door).replace(/export \{[^}]*\} from '\.\/[\w-]+\.js';/g, '').trim(), '', 'nothing in staffService.js but comments and `export { ... } from` its parts');
+    assert.deepEqual([...passedBy(door)], [['sendEmail', 'mail.js']]);
+    const surface = JSON.parse(await readFile(path.join(ROOT, 'scripts', 'data-surface.json'), 'utf8')).map((entry) => entry.name);
+    assert.ok(!surface.includes('sendEmail'), 'dataService.js does not pass it on: every page carries every name it does');
+    // Every file the participant page's entry reaches, lazy imports included (they are in its build too).
+    const graph = await importGraph({ lazy: true });
+    const reached = new Set();
+    const walk = (file) => { if (reached.has(file)) return; reached.add(file); for (const next of graph.get(file) ?? []) walk(next); };
+    walk(path.join(SRC, 'main.ts'));
+    const names = [...reached].map((file) => path.relative(ROOT, file).split(path.sep).join('/'));
+    assert.ok(names.includes('migration/src/lib/data/core.js') && names.includes('migration/src/App.svelte'), 'the walk reaches the app and the data layer');
+    assert.deepEqual(names.filter((name) => /lib\/data\/(staffService|mail)\.js$|lib\/access\/mail-send\.js$/.test(name)), [], 'the participant page reaches no part of sending');
   });
 
   it('nothing under migration/src imports in a cycle, and core.js imports nothing of the parts that use it', async () => {
@@ -154,7 +177,7 @@ describe('the data layer is a facade over parts, with its state in core.js (Phas
 
   it(`no part of lib/data is over ${MAX_LINES} lines, and each has a header saying what it owns`, async () => {
     const problems = [];
-    for (const name of [...await parts(), 'dataService.js']) {
+    for (const name of [...await parts(), ...DOORS]) {
       const code = await text(path.join(DATA, name));
       const lines = code.split('\n').length;
       if (lines > MAX_LINES) problems.push(`${name} is ${lines} lines`);
@@ -175,8 +198,16 @@ async function sourceFiles(dir) {
   return out;
 }
 
-/** file -> the files it imports statically (dynamic import() is left out: it is lazy on purpose and cannot make a cycle at load). */
-async function importGraph() {
+/** The [name, part] pairs a door passes on with `export { ... } from './part.js'`. */
+function passedBy(door) {
+  return new Map([...door.matchAll(/export \{([^}]*)\} from '\.\/([\w-]+\.js)';/g)].flatMap(([, list, from]) => list.split(',').map((part) => part.trim()).filter(Boolean).map((name) => [name, from])));
+}
+
+/**
+ * file -> the files it imports statically (dynamic import() is left out: it is lazy on purpose and cannot make a cycle at load). `lazy`: with
+ * the files a literal import() names too (what a page's build carries).
+ */
+async function importGraph({ lazy = false } = {}) {
   const graph = new Map();
   for (const file of await sourceFiles(SRC)) {
     const code = withoutComments(await text(file));
@@ -186,6 +217,13 @@ async function importGraph() {
       const base = path.resolve(path.dirname(file), spec.replace(/\?.*$/, ''));
       const found = [base, base.replace(/\.js$/, '.ts'), `${base}.ts`, `${base}.js`, path.join(base, 'index.ts')].find((candidate) => existsSync(candidate) && /\.(js|ts|svelte)$/.test(candidate));
       if (found) targets.push(found);
+    }
+    if (lazy) {
+      for (const [, spec] of code.matchAll(/\bimport\(\s*['"](\.[^'"]+)['"]\s*\)/g)) {
+        const base = path.resolve(path.dirname(file), spec.replace(/\?.*$/, ''));
+        const found = [base, base.replace(/\.js$/, '.ts'), `${base}.ts`, `${base}.js`].find((candidate) => existsSync(candidate));
+        if (found) targets.push(found);
+      }
     }
     graph.set(file, targets);
   }

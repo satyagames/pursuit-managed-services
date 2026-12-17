@@ -211,8 +211,9 @@ The admin page installs the write guard after sign-in (`lib/access/guard.js`); s
    a session it has not found to be readable. A live session the person does not hold is status 'elsewhere'.
 3. **Content.** `AdminContent` sends `[appsettings, clients, sections]` for a global role (three plain reads in one `$batch`) and the same lists by `id` and
    `ClientId` for a scoped one; each view is `edit`, `view` (read only, `ViewOnly`) or `none` for the picked client (`contentModes`).
-4. **Guests and QR.** A scoped role first reads its sessions (`readQueries`), which teaches the guard whose each is; the live session and its roster, codes,
-   visits and answers are then read by session. A live session that is not theirs throws `AccessDenied`, which the screen says in words.
+4. **Guests and QR.** A scoped role first reads its sessions (`readQueries`), which teaches the guard whose each is; the session picked (Prompt 66: upcoming,
+   live or the latest ended; the live one only before) and its roster, codes, visits and answers are then read by session. A session that is not theirs
+   throws `AccessDenied`, which the screen says in words. A guest or a code is written for an upcoming or live session only (`guestSession`).
 5. **Results.** `readBasics` lists the sessions and clients for a scoped role by `readQueries`, filters the sessions to the ones the role may see
    (a period of Leadership by date), and reads the codes of those sessions fifteen to an address; a global role reads `listSessions`, `listClients`
    and `listQrTokens` as always.
