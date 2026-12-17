@@ -88,8 +88,12 @@ describe('the Sessions & team page\'s counts and live line (design page 17)', ()
   it('names the live session, this client\'s or another\'s, and the rule', () => {
     const live = { activeSessionId: 'c', activeClientId: 'c-kroger' };
     assert.equal(liveLine({ settings: live, sessions, client: kroger, clients: [kroger] }), 'Live: Kroger · 30 Nov 2026. Only one session can be live at a time. A Producer starts sessions from Today.');
-    assert.equal(liveLine({ settings: { activeSessionId: 'x-1', activeClientId: 'c-dominos' }, sessions, client: kroger, clients: [kroger, { id: 'c-dominos', name: 'Domino’s' }] }),
+    // (Prompt 71: another client's live session is named when the page holds it, as Clients' own read does, and it has not ended.)
+    const dominos = { id: 'x-1', clientId: 'c-dominos', date: '2026-11-30', status: 'in-progress' };
+    assert.equal(liveLine({ settings: { activeSessionId: 'x-1', activeClientId: 'c-dominos' }, sessions: [...sessions, dominos], client: kroger, clients: [kroger, { id: 'c-dominos', name: 'Domino’s' }] }),
       'Live: Domino’s. Only one session can be live at a time. A Producer starts sessions from Today.');
+    assert.equal(liveLine({ settings: { activeSessionId: 'x-1', activeClientId: 'c-dominos' }, sessions: [...sessions, { ...dominos, status: 'completed' }], client: kroger, clients: [kroger, { id: 'c-dominos', name: 'Domino’s' }] }),
+      'Only one session can be live at a time. A Producer starts sessions from Today.', 'ended: AppSettings still names it, but it is not live');
     assert.equal(liveLine({ settings: null, sessions, client: kroger, clients: [kroger] }), 'Only one session can be live at a time. A Producer starts sessions from Today.');
   });
 });

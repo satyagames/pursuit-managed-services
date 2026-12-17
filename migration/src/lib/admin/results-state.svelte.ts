@@ -114,7 +114,8 @@ export function createResults(props: ResultsProps) {
   let liveHeld: LiveStructure | null = null;
   let namesHeld = $state.raw(new Map<string, string>());
   let tokensHeld: Token[] = [];
-  let settingsHeld: { activeSessionId?: string | null } | null = null;
+  // (Prompt 71: held as state, since the Sessions list and the card take their word from it: the live session, by the one rule.)
+  let settingsHeld = $state.raw<{ activeSessionId?: string | null } | null>(null);
   // A person is named by lib/results/participant-names.js, the rule the leader report uses, so the screen and the PDF agree. A track carries a
   // guest's QR name itself; a staff sign-in name is in the session's visit log and a roster name in its roster, which are read with
   // the session (only for a session with a track that has no name of its own) and again, for the live session, when somebody who joined in
@@ -535,7 +536,7 @@ export function createResults(props: ResultsProps) {
     get restartSectionId() { return restartSectionId; }, set restartSectionId(value) { restartSectionId = value; },
     get restartIn() { return restartIn; }, get busy() { return busy; },
     get deleting() { return deleting; }, get pageHeading() { return pageHeading; }, set pageHeading(value) { pageHeading = value; },
-    get local() { return local; }, get namesHeld() { return namesHeld; }, get sourcesHeld() { return sourcesHeld; },
+    get local() { return local; }, get namesHeld() { return namesHeld; }, get sourcesHeld() { return sourcesHeld; }, get liveId() { return settingsHeld?.activeSessionId ?? null; },
     get refreshAll() { return refreshAll; }, get loader() { return loader; }, get face() { return face; }, goToPage, choose, openRestart,
     closeRestart, answeredIn, openRemove, closeRemove, confirmRemove, get removing() { return removing; }, openDelete, closeDelete, confirmDelete, confirmRestart, readRosterForFaces, may, get mayExport() { return mayExport; },
     get onToast() { return onToast; }, get onLiveDisplay() { return onLiveDisplay; }, get hideNames() { return hideNames; },

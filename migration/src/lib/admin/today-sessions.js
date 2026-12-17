@@ -1,7 +1,7 @@
 // Prompt 47 (design pages 1 and 2): what Today offers in its Client and Session fields. Today chooses among sessions that exist (they are planned
 // in Clients, Session and team, Add session); it never makes one. The client list in three groups, Live now, Upcoming (soonest first), Other
 // clients (by name), each with a chip ("Live", "Next: 12 Dec"); the client's sessions, Live first then upcoming by date and time, as "Session name
-// | Date & Time" with a status (Upcoming, Live | N participants, In progress, Ended; Prompt 68: Not held, given the day); the default selection; the choice kept per signed-in
+// | Date & Time" with a status (Upcoming, Live | N participants, In progress, Ended; Prompt 68: Not held; Prompt 71: Left open); the default selection; the choice kept per signed-in
 // person; the addresses (#today?session=<id>, and the old ?client= and ?date=); the listbox's keys. `mayRun(target)` is the page's
 // can(access, 'events.run', target) (lib/access/can.js), so a list holds only what the person may run. Plain JS, no DOM
 // (scripts/test-today-sessions.js). Reads nothing and writes nothing.
@@ -13,7 +13,7 @@ import { recall, remember } from './admin-defaults.js';
 /** The empty state: the Session field's placeholder, the open list's one row, and why Go live is off. */
 export const NO_SESSIONS = Object.freeze({ placeholder: 'No upcoming sessions', add: 'Add a session in Clients', why: 'Pick a session to go live.' });
 
-const WORDS = { upcoming: 'Upcoming', 'in-progress': 'In progress', ended: 'Ended', 'not-held': 'Not held' };
+const WORDS = { upcoming: 'Upcoming', 'in-progress': 'In progress', 'left-open': 'Left open', ended: 'Ended', 'not-held': 'Not held' };
 
 /** "11:00 AM" from "11:00"; '' for no time. @param {unknown} value HH:mm */
 export function timeWords(value) {
@@ -33,26 +33,39 @@ export const sessionName = (session, clientName) => sessionTitle(session) || `${
 export const sessionOptionLabel = (session, clientName) => [sessionName(session, clientName), whenWords(session)].filter(Boolean).join(' | ');
 
 /**
- * 'live' (the session AppSettings names, whatever its stored status), 'upcoming', 'in-progress' or 'ended' (an ended session is never live); ''
- * for none. (Prompt 68) With `today` (the local day), 'not-held' for a session planned on an earlier day that nobody ran: not ended, not live, not
- * in progress. A word on the screen only: nothing is written. @param {any} session @param {string | null | undefined} liveId @param {string} [today]
+ * A session's status: the one rule every screen says (Prompt 71, the owner, 17 Dec 2026). In this order: 'ended' (stored Status completed; an
+ * ended session is never live and never left open); 'live' (the session AppSettings names); a started one (stored in-progress) is 'left-open' once
+ * its day has passed, else 'in-progress' (it can still be continued); otherwise 'not-held' on a day before `today` (Prompt 68: planned, never run),
+ * else 'upcoming'. '' for none. `today` is the local day and has no default: a screen that leaves it out must not fall back on a wrong word
+ * (scripts/test-session-status.js holds every call to three arguments; '' only where the day cannot matter). A word only: nothing is written.
+ * @param {any} session @param {string | null | undefined} liveId @param {string} today
  */
-export function sessionStatus(session, liveId, today = '') {
+export function sessionStatus(session, liveId, today) {
   if (!session) return '';
   if (session.status === 'completed') return 'ended';
   if (liveId && session.id === liveId) return 'live';
-  if (session.status === 'in-progress') return 'in-progress';
-  return today && session.date && session.date < today ? 'not-held' : 'upcoming';
+  const past = Boolean(today && session.date && session.date < today);
+  if (session.status === 'in-progress') return past ? 'left-open' : 'in-progress';
+  return past ? 'not-held' : 'upcoming';
 }
 
 /** The pill's words. @param {string} kind sessionStatus() @param {number} [participants] */
 export const statusWords = (kind, participants = 0) => (kind === 'live' ? `Live | ${participants} participant${participants === 1 ? '' : 's'}` : WORDS[kind] ?? '');
 
+/**
+ * The word every screen but Today's pill shows (Live without its count): Today's rows, Clients, Results, Previous sessions.
+ * @param {any} session @param {string | null | undefined} liveId @param {string} today
+ */
+export const statusWord = (session, liveId, today) => { const kind = sessionStatus(session, liveId, today); return kind === 'live' ? 'Live' : statusWords(kind); };
+
+/** Live or In progress: the Results refresh note and the wall's Live mark (never Left open, never Ended). @param {string} kind sessionStatus() */
+export const isRunning = (kind) => kind === 'live' || kind === 'in-progress';
+
 const targetOf = (session) => ({ clientId: session.clientId, sessionId: session.id, date: session.date });
 const whenKey = (session) => `${session.date ?? ''}T${session.startTime || '00:00'}`;
 const soonest = (a, b) => whenKey(a).localeCompare(whenKey(b)) || String(a.id).localeCompare(String(b.id));
 /** Not started, not live, and not dated before today. */
-const isUpcoming = (session, liveId, today) => sessionStatus(session, liveId) === 'upcoming' && !(session.date && session.date < today);
+const isUpcoming = (session, liveId, today) => sessionStatus(session, liveId, today) === 'upcoming';
 
 /**
  * The sessions the person may run (of a client not archived, but the picked one), with what the lists need: live, upcoming.
@@ -102,7 +115,7 @@ export function sessionOptions({ clients, sessions, liveId = null, today, mayRun
   const chosen = own.find((session) => session.id === selectedId && session.clientId === clientId);
   if (chosen && !listed.includes(chosen)) listed.push(chosen);
   return listed.map((session) => {
-    const kind = sessionStatus(session, liveId);
+    const kind = sessionStatus(session, liveId, today);
     return { id: session.id, label: sessionOptionLabel(session, name), kind, chip: statusWords(kind, participants) };
   });
 }

@@ -7,7 +7,7 @@
 
 import { MAX_GUEST_GROUP, MAX_GUEST_NAME, collapse, guestKey, tidyGroup } from './admin-guests.js';
 import { dayWords } from '../access/people.js';
-import { sessionStatus, timeWords } from './today-sessions.js';
+import { sessionStatus, statusWord, timeWords } from './today-sessions.js';
 import { recall, remember } from './admin-defaults.js';
 
 const WORDS = Object.freeze({ none: 'No code yet', waiting: 'Unused', joined: 'Scanned', completed: 'Completed', disabled: 'Disabled' });
@@ -52,19 +52,20 @@ const whenKey = (session) => `${session.date ?? ''}T${session.startTime || '00:0
 
 /**
  * (Prompt 66) The session picker's choices among a client's sessions: its live one, then those not ended and not dated before today, soonest first,
- * then its latest ended one; each "15 Dec 2026 · 3:00 PM · Upcoming". Guests and codes may be made for the first two kinds; an ended one is read only.
+ * then its latest ended one; each "15 Dec 2026 · 3:00 PM · Upcoming" (Prompt 71: the one rule's word, so In progress for one started today). Guests
+ * and codes may be made for the first two kinds; an ended one is read only. A Left open session (an earlier day) is not offered, as before.
  * @param {any[]} sessions @param {{ clientId: string, liveId?: string | null, today: string }} context
  * @returns {{ value: string, label: string, stage: 'live' | 'upcoming' | 'ended' }[]}
  */
 export function guestSessionChoices(sessions, { clientId, liveId = null, today }) {
   const own = sessions.filter((session) => session.clientId === clientId);
-  const stageOf = (session) => { const status = sessionStatus(session, liveId); return status === 'live' || status === 'ended' ? status : 'upcoming'; };
+  const stageOf = (session) => { const status = sessionStatus(session, liveId, today); return status === 'live' || status === 'ended' ? status : 'upcoming'; };
   const soonest = (a, b) => whenKey(a).localeCompare(whenKey(b));
   const live = own.filter((session) => stageOf(session) === 'live');
   const upcoming = own.filter((session) => stageOf(session) === 'upcoming' && !(session.date && session.date < today)).sort(soonest);
   const ended = own.filter((session) => stageOf(session) === 'ended').sort(soonest).slice(-1);
   return [...live, ...upcoming, ...ended].map((session) => ({
-    value: session.id, label: [dayWords(session.date), timeWords(session.startTime), STAGES[stageOf(session)]].filter(Boolean).join(' · '), stage: stageOf(session),
+    value: session.id, label: [dayWords(session.date), timeWords(session.startTime), statusWord(session, liveId, today)].filter(Boolean).join(' · '), stage: stageOf(session),
   }));
 }
 

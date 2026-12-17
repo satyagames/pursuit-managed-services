@@ -26,6 +26,7 @@
   } from '../lib/admin/guests-view.js';
   import { pageStorage, prefsKeyOf } from '../lib/admin/admin-defaults.js';
   import { localDate } from '../lib/admin/admin-today.js';
+  import { sessionStatus } from '../lib/admin/today-sessions.js';
   import { loadGuestState, refreshGuestState, type GuestState, type GuestToken, type GuestVisitor } from '../lib/admin/adminData.js';
   import { copyText, participantPageUrl, qrImage, todayHash } from '../lib/admin/admin-links.js';
   import { isAccessDenied } from '../lib/access/access-denied.js';
@@ -74,7 +75,8 @@
   const choices = $derived(clientId ? guestSessionChoices(sessions, { clientId, liveId, today: localDate() }) : []);
   /** The session picked: '' until the first read chooses, and when the client has none to offer. */
   let pickedId = $state('');
-  const stage = $derived(choices.find((choice) => choice.value === pickedId)?.stage ?? (guestState?.session?.status === 'completed' ? 'ended' : guestState?.session?.id === liveId ? 'live' : 'upcoming'));
+  // (Prompt 71: the banner's stage from the one rule, lib/admin/today-sessions.js; Live, Ended, else Upcoming as Prompt 66 drew it.)
+  const stage = $derived(choices.find((choice) => choice.value === pickedId)?.stage ?? ({ live: 'live', ended: 'ended' } as Record<string, 'live' | 'ended'>)[sessionStatus(guestState?.session, liveId, localDate())] ?? 'upcoming');
   /** The guest drawer: Add guest, or Edit guest of one guest; its fields. */
   let form = $state<{ mode: 'add' } | { mode: 'edit'; visitor: GuestVisitor } | null>(null);
   let visitorName = $state('');

@@ -129,7 +129,9 @@ describe('Today: the session list (Prompt 47)', () => {
   it('a session chosen in Previous sessions (in progress or ended) joins the list with its own status', () => {
     const list = sessionOptions({ ...base, clientId: 'c-kroger', selectedId: 'k-ended' });
     assert.deepEqual(list.map((option) => [option.id, option.chip]), [['k-live', 'Live | 0 participants'], ['k-next', 'Upcoming'], ['k-ended', 'Ended']]);
-    assert.deepEqual(sessionOptions({ ...base, clientId: 'c-acme', selectedId: 'a-prog' }).map((option) => option.chip), ['In progress']);
+    // (Prompt 71, the owner, 17 Dec 2026: 'a-prog' was started on 30 Nov and never ended; seen on 7 Dec it is Left open, no longer In progress.)
+    assert.deepEqual(sessionOptions({ ...base, clientId: 'c-acme', selectedId: 'a-prog' }).map((option) => option.chip), ['Left open']);
+    assert.deepEqual(sessionOptions({ ...base, today: '2026-11-30', clientId: 'c-acme', selectedId: 'a-prog' }).map((option) => option.chip), ['In progress'], 'on its own day');
   });
 
   it('only the sessions the person may run', () => {

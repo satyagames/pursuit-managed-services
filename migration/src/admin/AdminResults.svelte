@@ -4,6 +4,8 @@
   // People as panels on the warm ground; Restart, Remove and the files are dialogs). Its state and actions are
   // lib/admin/results-state.svelte.ts (Prompt 51, Phase D), its rules lib/admin/admin-results.js; this file is its markup and its sheet.
   import Select from './ui/Select.svelte';
+  import { isRunning, sessionStatus } from '../lib/admin/today-sessions.js';
+  import { localDay } from '../lib/results/fiscal-period.js';
   import * as dataService from '../lib/data/dataService.js';
   import Icon from './Icon.svelte';
   import ResultsHead from './ResultsHead.svelte';
@@ -44,6 +46,9 @@
   }
   const time = (value?: string | null) => (value ? new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
   const twoDigits = (index: number) => String(index + 1).padStart(2, '0');
+  // (Prompt 71: a session's word, its chip's look and the refresh note come from the one rule, lib/admin/today-sessions.js, given the live session
+  // as this screen already reads it and the local day: Live and In progress run; Left open and Ended do not.)
+  const today = localDay();
 </script>
 
 <section class="panel sessions-panel" aria-busy={t.face.loading || t.busy}>
@@ -74,11 +79,12 @@
         <ul class="session-list__items">
           {#each t.visible as row (row.id)}
             {@const held = t.cards.find((card) => card.results.session.id === row.id)}
+            {@const running = isRunning(sessionStatus(row, t.liveId, today))}
             <li>
               <button class="session-list__item" type="button" data-open-session={row.id} aria-current={row.id === t.shownId ? 'true' : undefined} onclick={() => void t.choose(row.id)}>
                 <!-- (The client and the status's chip; the session's title; then its day and, once read, its answers.) -->
                 <span class="session-list__name">{t.namesHeld.get(row.clientId) ?? row.clientId}</span>
-                <span class="chip session-list__status" class:chip--ok={row.status === 'in-progress'} class:chip--idle={row.status !== 'in-progress'}>{sessionWord(row.status)}</span>
+                <span class="chip session-list__status" class:chip--ok={running} class:chip--idle={!running}>{sessionWord(row, t.liveId, today)}</span>
                 {#if sessionTitle(row)}<span class="session-list__title">{sessionTitle(row)}</span>{/if}
                 <span class="session-list__meta"><span>{dayWords(row.date)}</span>{#if held}<span class="session-list__answers">· {answersWords(held)}</span>{/if}</span>
               </button>
@@ -122,6 +128,7 @@
 {#snippet sessionCard(card: SessionCard)}
       {@const session = card.results.session}
       {@const answered = answerCounts(card.results.sections.flatMap((section) => section.questions))}
+      {@const running = isRunning(sessionStatus(session, t.liveId, today))}
       <article class="card" data-session={session.id} aria-busy={t.deleting?.working && t.deleting.card.results.session.id === session.id}>
         <section class="adm-card chosen">
           <header class="card__head chosen__head">
@@ -130,14 +137,14 @@
               <strong class="session__title" data-card-title tabindex="-1">{card.owner}</strong>
               <span class="muted chosen__day">{[sessionTitle(session), longDay(session.date) || (session.date ?? '')].filter(Boolean).join(' · ')}</span>
             </div>
-            <span class="chip chosen__status" class:chip--ok={session.status === 'in-progress'} class:chip--idle={session.status !== 'in-progress'}>{#if session.status === 'in-progress'}<span class="chosen__dot" aria-hidden="true"></span>{/if}{sessionWord(session.status)}</span>
+            <span class="chip chosen__status" class:chip--ok={running} class:chip--idle={!running}>{#if running}<span class="chosen__dot" aria-hidden="true"></span>{/if}{sessionWord(session, t.liveId, today)}</span>
             {#if t.may('results.live', session)}<button class="btn btn--small session__live" type="button" onclick={() => t.onLiveDisplay(session.id)}>Live display<Icon name="external" size={16} /></button>{/if}
           </header>
           <h3 class="chosen__glance" id={`glance-${session.id}`}>At a glance</h3>
           <ul class="glance" aria-labelledby={`glance-${session.id}`}>
             {#each glanceOf(card.tracks, answered) as each (each.key)}<li class="glance__item" data-glance={each.key}><span class="glance__label">{each.label}</span><span class="glance__figure">{each.figure}</span></li>{/each}
           </ul>
-          {#if session.status === 'in-progress'}<p class="chosen__live" data-testid="live-refresh-note"><span class="chosen__dot" aria-hidden="true"></span>Live results refresh every 15 seconds on SharePoint, and every few seconds locally.</p>{/if}
+          {#if running}<p class="chosen__live" data-testid="live-refresh-note"><span class="chosen__dot" aria-hidden="true"></span>Live results refresh every 15 seconds on SharePoint, and every few seconds locally.</p>{/if}
           {#if card.unreadable}<p class="chosen__unreadable" role="status" data-testid="unreadable-notice"><Icon name="alert-triangle" size={18} /><strong>{card.unreadable}</strong></p>{/if}
         </section>
         <!-- (Phase 12, F-08: the charts before the people. Prompt 34: open unless folded, the confidence check first.) -->

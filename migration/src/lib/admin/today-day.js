@@ -4,7 +4,7 @@
 // Session settings' rule (Prompt 66: changed while upcoming or live, read only once ended or without events.run). Prompt 47's rules stay
 // (lib/admin/today-sessions.js): Today chooses among sessions that exist, and `mayRun` is the page's can(access, 'events.run', target).
 // Plain JS, no DOM (scripts/test-today-day.js). Reads nothing and writes nothing.
-import { sessionStatus, timeWords } from './today-sessions.js';
+import { sessionStatus, statusWords, timeWords } from './today-sessions.js';
 import { monthOf, validDay } from './field-dates.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -82,6 +82,19 @@ export function timeRange(session) {
 /** "to 10:00 AM" under a row's start, or ''. @param {{ endTime?: string }} session */
 export const toLine = (session) => (timeWords(session?.endTime) ? `to ${timeWords(session.endTime)}` : '');
 
+/** The schedule's group of each stage (sessionStatus()). */
+const GROUP = { live: 'live', upcoming: 'upcoming', 'in-progress': 'upcoming', ended: 'ended', 'not-held': 'ended', 'left-open': 'ended' };
+
+/**
+ * A schedule row's chip: its look and the rule's word (statusWords; Live without its count). Not held has the ended look (Prompt 68); Left open the
+ * warning look, as it waits for someone to end it; In progress the upcoming look. The word carries the meaning, never the colour alone.
+ * @param {string} stage sessionStatus()
+ */
+export const stageChip = (stage) => ({ kind: { 'not-held': 'ended', 'left-open': 'warning', 'in-progress': 'upcoming' }[stage] ?? stage, word: stage === 'live' ? 'Live' : statusWords(stage) });
+
+/** The selected session's chip, by its phase (selectedPhase); null for 'prepare' (its readiness and Go live instead) or none. @param {string} phase */
+export const phaseChip = (phase) => (phase && phase !== 'prepare' ? stageChip({ future: 'upcoming', missed: 'not-held' }[phase] ?? phase) : null);
+
 const byTime = (a, b) => `${a.startTime || '99:99'}|${String(a.sequence ?? 0).padStart(4, '0')}|${a.id}`
   .localeCompare(`${b.startTime || '99:99'}|${String(b.sequence ?? 0).padStart(4, '0')}|${b.id}`);
 
@@ -97,13 +110,10 @@ export function daySchedule({ sessions, nameOf, day, today, liveId, clientId, ma
   const items = sessions
     .filter((session) => session.date === day && shown(session))
     .sort(byTime)
-    .map((session) => {
-      const status = sessionStatus(session, liveId, today);
-      const stage = status === 'live' || status === 'not-held' ? status : status === 'ended' || day < today ? 'ended' : 'upcoming';
-      return { session, clientName: nameOf(session.clientId), stage };
-    });
-  // (Prompt 68: a Not held session, planned on an earlier day and never run, is in the Ended group with its own pill; it is never upcoming.)
-  const of = (stage) => items.filter((item) => item.stage === stage || (stage === 'ended' && item.stage === 'not-held'));
+    .map((session) => ({ session, clientName: nameOf(session.clientId), stage: sessionStatus(session, liveId, today) }));
+  // (Prompt 68: a Not held session, planned on an earlier day and never run, is in the Ended group with its own pill; it is never upcoming. Prompt
+  // 71: the stage is the rule's word and nothing else; Left open sits in the Ended group too, and In progress, today's, with Upcoming.)
+  const of = (group) => items.filter((item) => GROUP[item.stage] === group);
   const counts = { total: items.length, live: of('live').length, upcoming: of('upcoming').length, ended: of('ended').length };
   const groups = [
     { id: 'live', label: 'Live now', items: of('live') },
@@ -156,7 +166,7 @@ export function scheduleLine(kind, counts) {
 /** The session a day opens on: its live one, else its first upcoming, else its first; null for an empty day. */
 export function firstOfDay(schedule) {
   const all = [...schedule.groups.flatMap((group) => group.items), ...schedule.previous];
-  return (all.find((item) => item.stage === 'live') ?? all.find((item) => item.stage === 'upcoming') ?? all[0])?.session ?? null;
+  return (all.find((item) => item.stage === 'live') ?? all.find((item) => GROUP[item.stage] === 'upcoming') ?? all[0])?.session ?? null;
 }
 
 /**
@@ -192,18 +202,16 @@ export function landing({ sessions, nameOf, today, liveId, mayRun, shown, keep, 
 }
 
 /**
- * The selected session's phase: 'live'; 'prepare' (today's, not started: readiness and Go live); 'future' (a later day: its scheduled start);
- * 'ended'; 'missed' (an earlier day, never run); '' for none.
+ * The selected session's phase: 'live'; 'prepare' (today's, not live: readiness and Go live, which also continues one in progress); 'future' (a
+ * later day: its scheduled start); 'ended'; 'left-open' (Prompt 71: started on an earlier day, never ended: End session); 'missed' (Prompt 68's
+ * Not held: an earlier day, never run); '' for none. The rule is sessionStatus()'s, given today.
  * @param {{ session: any, liveId: string | null, today: string }} input
  */
 export function selectedPhase({ session, liveId, today }) {
-  if (!session) return '';
-  const status = sessionStatus(session, liveId);
-  if (status === 'live') return 'live';
-  if (status === 'ended') return 'ended';
-  if (session.date && session.date > today) return 'future';
-  if (session.date && session.date < today) return 'missed';
-  return 'prepare';
+  const status = sessionStatus(session, liveId, today);
+  if (!status || status === 'live' || status === 'ended' || status === 'left-open') return status;
+  if (status === 'not-held') return 'missed';
+  return session.date && session.date > today ? 'future' : 'prepare';
 }
 
 /** The selected row's chip from its checks, or null while they run. @param {{ inputsBusy: boolean, blockers: number, warnings: number }} counts */
@@ -224,14 +232,15 @@ const SETTINGS_LINES = {
   live: ['Changes save automatically and reach guests within about 25 seconds, or about 75 seconds for someone on a question. Animations change when a page next loads.', 'Review the settings for this live session.'],
   ended: [USED, USED],
   missed: [USED, USED],
+  'left-open': [USED, USED],
 };
 
 /**
  * Whether Session settings can be changed, and the card's line: while the session is upcoming or live, by a person who may run it (events.run);
- * never once it has ended. @param {string} phase selectedPhase() @param {boolean} mayChange
+ * never once it has ended, was left open or was not held. @param {string} phase selectedPhase() @param {boolean} mayChange
  */
 export function settingsState(phase, mayChange) {
-  const editable = mayChange && phase in SETTINGS_LINES && phase !== 'ended' && phase !== 'missed';
+  const editable = mayChange && phase in SETTINGS_LINES && SETTINGS_LINES[phase][0] !== USED;
   return { editable, line: SETTINGS_LINES[phase]?.[mayChange ? 0 : 1] ?? '' };
 }
 
@@ -270,3 +279,10 @@ export function scheduledWords(session, zone) {
   const range = timeRange(session);
   return `Scheduled for ${longDay(String(session?.date))}${range ? `, ${zoned(range, zone)}` : ''}.`;
 }
+
+/**
+ * (Prompt 71) A Left open session's line: "Scheduled for Wednesday, 16 December, 4:00 PM CT. 3 guests joined. No one ended it." Only what the page
+ * holds: the guests who joined when it knows them (`joined`), else the line without them.
+ * @param {{ date?: string, startTime?: string, endTime?: string }} session @param {string} zone @param {number | null} [joined]
+ */
+export const leftOpenWords = (session, zone, joined = null) => [scheduledWords(session, zone), joined === null ? '' : `${joined} guest${joined === 1 ? '' : 's'} joined.`, 'No one ended it.'].filter(Boolean).join(' ');

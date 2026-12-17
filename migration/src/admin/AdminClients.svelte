@@ -125,7 +125,7 @@
     {#key client.id}
       {#if t.opened.includes('team')}
         <div id="ws-panel-team" role="tabpanel" aria-labelledby="ws-tab-team" hidden={t.view !== 'team'}>
-          <ClientWorkspace {client} clients={t.clients} access={t.access} onToast={t.onToast} onEditingSession={(on) => { t.editingSession = on; }} onReveal={() => { t.view = 'team'; }} onSessions={(rows) => { ownSessions = { ...ownSessions, [client.id]: rows }; }}
+          <ClientWorkspace {client} clients={t.clients} others={t.sessions} access={t.access} onToast={t.onToast} onEditingSession={(on) => { t.editingSession = on; }} onReveal={() => { t.view = 'team'; }} onSessions={(rows) => { ownSessions = { ...ownSessions, [client.id]: rows }; }}
             onActivities={t.tabsOf.some((tab) => tab.id === 'activities') ? (id) => t.write(workspaceHash(clientKey(client), 'activities', null, id)) : undefined} />
         </div>
       {/if}

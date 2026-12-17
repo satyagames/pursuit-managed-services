@@ -157,9 +157,12 @@ describe('"Not held": planned on an earlier day, never run (display only; gap 5)
     assert.equal(sessionStatus(of('x', '2026-12-10', '09:00'), null, TODAY), 'not-held');
     assert.equal(sessionStatus(of('x', TODAY, '09:00'), null, TODAY), 'upcoming', 'today\'s, even past its time, is still upcoming');
     assert.equal(sessionStatus(of('x', '2026-12-10', '09:00', { status: 'completed' }), null, TODAY), 'ended');
-    assert.equal(sessionStatus(of('x', '2026-12-10', '09:00', { status: 'in-progress' }), null, TODAY), 'in-progress');
+    // (Prompt 71, the owner, 17 Dec 2026: a session started on an earlier day and never ended is Left open, never Not held; and today has no
+    // default, so a screen cannot leave it out and fall back on a wrong word: scripts/test-session-status.js holds every call to it.)
+    assert.equal(sessionStatus(of('x', '2026-12-10', '09:00', { status: 'in-progress' }), null, TODAY), 'left-open');
+    assert.equal(sessionStatus(of('x', TODAY, '09:00', { status: 'in-progress' }), null, TODAY), 'in-progress');
     assert.equal(sessionStatus(of('x', '2026-12-10', '09:00'), 'x', TODAY), 'live');
-    assert.equal(sessionStatus(of('x', '2026-12-10', '09:00'), null), 'upcoming', 'without a day given, as before');
+    assert.equal(sessionStatus.length, 3, 'today is required');
     assert.equal(statusWords('not-held'), 'Not held');
   });
   it('the client\'s Sessions list: Not held sorts with Ended, never above Upcoming, and keeps Edit', () => {

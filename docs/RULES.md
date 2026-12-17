@@ -2639,6 +2639,30 @@ rule changed.
   lines for sending are each one `if (typeof __PMS_PARTICIPANT__ === 'undefined' && ...)` statement, which its build drops whole. A call only the
   staff pages make, if it needs a new data-layer name, goes on that door.
 
+## Rules from Prompt 71 (one rule for a session's status; keep them holding)
+
+The decisions are in [DECISIONS.md](DECISIONS.md#one-rule-for-a-sessions-status-left-open-prompt-71) (the owner, 17 Dec 2026).
+
+- **One rule.** A session's status is `sessionStatus(session, liveId, today)` (`lib/admin/today-sessions.js`) and nothing else, in this order:
+  Ended (stored `completed`; never live, never left open), Live (the session `PMSAppSettings` names), Left open (stored `in-progress`, its day
+  before today) or In progress (stored `in-progress`, today, later or no date), Not held (before today) or Upcoming. The words: Live | N
+  participants (Today's pill), Live, In progress, Left open, Ended, Not held, Upcoming (`statusWords`, `statusWord`). `today` is the browser's
+  day and has no default: every call gives it (`''` only where the day cannot matter, as Copy activities' refusal). A screen that shows a
+  session's status takes it from here; a new comparison of the stored Status is a data rule, listed in `scripts/test-session-status.js`.
+- **Left open.** Started on an earlier day and never ended. Today: in the Ended group with the warning look, counted in "Ended"; its card says
+  "This session was started but not ended" and "Scheduled for {day}, {time}. No one ended it." (the guests who joined only where the page holds
+  them; Today does not, and reads nothing more), its settings are read only ("Settings used for this session."), no Go live, no readiness, and
+  End session for a person with `events.run`. The client's page: sorted with the ended ones, never above Upcoming, counted in "Past sessions"
+  (with Ended; never Not held), Edit for the title only. Results: its word, no refresh note. The wall: no Live mark.
+- **Nothing is written by itself.** No session is ended, and no pointer cleared, without a person pressing End session. Ending a left-open session
+  leaves what is live as it is (`endIt` replaces Today's live state only for the session `PMSAppSettings` names).
+- **Live is the rule's, never the raw pointer.** End session leaves `PMSAppSettings` naming the ended session, so every "is live" asks the rule
+  or `liveStatus` (`lib/admin/admin-today.js`): the Clients line says "Live: ..." only for a session it holds that has not ended; Today's
+  one-live words and Go live's switch dialog use `liveStatus`; the Clients list's "live now" too.
+- **Data, not words**: the places that compare the stored Status to decide what may be written, read, counted or refused (the data layer, the
+  write guard, Copy activities' refusal, the delete dialog's point, the Leadership dashboard's ended sessions, the leader report's own line,
+  Setup's tools) are listed with their reasons in `scripts/test-session-status.js` and are not the status a screen shows.
+
 ## Architecture (Prompt 44; keep it holding)
 
 A refactor of structure only: the pages were compared with `pms-43`'s, picture by picture and byte by byte, after every step. The record is

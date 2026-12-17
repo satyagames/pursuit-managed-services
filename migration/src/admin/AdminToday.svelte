@@ -12,7 +12,9 @@
   import { notLiveText } from '../lib/admin/admin-today.js';
   import { NO_SESSIONS, sessionName } from '../lib/admin/today-sessions.js';
   import { goLiveLabel, sinceText } from '../lib/admin/today-view.js';
-  import { dayKind, fullDay, navDay, passedWords, scheduleLine, scheduledWords, sessionsWords, shiftDay, startWords, timeRange, toLine, zoneShort, zoneWords } from '../lib/admin/today-day.js';
+  import {
+    dayKind, fullDay, leftOpenWords, navDay, passedWords, phaseChip, scheduleLine, scheduledWords, sessionsWords, shiftDay, stageChip, startWords, timeRange, toLine, zoneShort, zoneWords,
+  } from '../lib/admin/today-day.js';
   import { createToday, type Client, type Session, type TodayProps } from '../lib/admin/today-state.svelte.js';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import TodayControls from './TodayControls.svelte';
@@ -33,13 +35,10 @@
 
   const zone = zoneShort();
   const zoneName = zoneWords();
-  // (Prompt 68: Not held, a session planned on an earlier day that nobody ran, in the Ended group with the ended look and its own word.)
-  const STAGE: Record<string, string> = { live: 'Live', upcoming: 'Upcoming', ended: 'Ended', 'not-held': 'Not held' };
-  const PHASE_CHIP: Record<string, { kind: string; word: string }> = {
-    live: { kind: 'live', word: 'Live' }, future: { kind: 'upcoming', word: 'Upcoming' }, ended: { kind: 'ended', word: 'Ended' },
-    missed: { kind: 'ended', word: 'Not held' },
-  };
+  // (Prompt 68: Not held in the Ended group with the ended look. Prompt 71: every row's and the card's word is the one rule's, lib/admin/today-day.js
+  // stageChip and phaseChip; Left open, started on an earlier day and never ended, in the Ended group with the warning look.)
   const kind = $derived(dayKind(t.day, t.today));
+  const cardChip = $derived(phaseChip(t.phase));
   const scheduleItems = $derived(t.schedule.groups.flatMap((group) => group.items));
   /** In the schedule the arrows move between its rows (each a button; Enter or a click selects). */
   function onRowsKey(event: KeyboardEvent) {
@@ -131,7 +130,7 @@
                 <ul class="slots__list" aria-labelledby="slots-{group.id}">
                   {#each group.items as item (item.session.id)}
                     {@const selected = item.session.id === t.sessionId}
-                    {@const chip = selected && t.chip ? t.chip : { kind: item.stage === 'not-held' ? 'ended' : item.stage, word: STAGE[item.stage] }}
+                    {@const chip = selected && t.chip ? t.chip : stageChip(item.stage)}
                     <li>
                       <button class="slot" class:slot--selected={selected} type="button" aria-current={selected ? 'true' : undefined} data-session={item.session.id} data-stage={item.stage}
                         onclick={() => { if (!selected) void t.select(item.session.clientId, item.session.id); }}>
@@ -188,10 +187,11 @@
                 {#if t.phase === 'prepare'}
                   <button class="btn" type="button" onclick={() => void t.recheckInputs({ everything: true })} disabled={t.busy || t.inputsBusy}><Icon name="refresh" size={16} />Check again</button>
                   {#if t.mayRun}<button class="btn btn--primary" type="button" data-testid="go-live" onclick={() => void t.attempt(t.goLiveWanted())} disabled={!t.canGo} aria-describedby={t.why ? 'go-live-why' : undefined}>{goLiveLabel({ goingLive: t.goingLive, checking: t.checking, alreadyLive: t.alreadyLive })}</button>{/if}
-                {:else if PHASE_CHIP[t.phase]}
-                  <span class="chip pill" data-kind={PHASE_CHIP[t.phase].kind} role="status" data-testid="session-pill"><span class="sr-only">Session status:</span> {PHASE_CHIP[t.phase].word}</span>
+                {:else if cardChip}
+                  <span class="chip pill" data-kind={cardChip.kind} role="status" data-testid="session-pill"><span class="sr-only">Session status:</span> {cardChip.word}</span>
                 {/if}
-                {#if t.endable && t.phase === 'live' && t.mayRun}<button class="btn btn--danger" type="button" data-testid="end-session" onclick={() => void t.endIt(t.endable!)} disabled={t.controlsBusy}>End session</button>{/if}
+                <!-- (End session: the live session, or a Left open one (Prompt 71); for a person who may run sessions, events.run, never an Admin.) -->
+                {#if t.endable && t.mayRun}<button class="btn btn--danger" type="button" data-testid="end-session" onclick={() => void t.endIt(t.endable!)} disabled={t.controlsBusy}>End session</button>{/if}
                 {#if t.phase === 'ended' && t.sessionWanted(t.target) !== null}<button class="btn" type="button" onclick={() => void t.reopenIt(t.target!)} disabled={t.busy}><Icon name="refresh" size={16} />Reopen</button>{/if}
               </div>
             </div>
@@ -220,8 +220,8 @@
             {:else}
               <div class="state">
                 <Icon name="clock" size={18} />
-                <div><p class="state__label">Session status</p><strong>{t.phase === 'ended' ? 'This session has ended' : 'This session did not go live'}</strong>
-                  <p>{scheduledWords(t.target, zone)}</p></div>
+                <div><p class="state__label">Session status</p><strong>{t.phase === 'ended' ? 'This session has ended' : t.phase === 'left-open' ? 'This session was started but not ended' : 'This session did not go live'}</strong>
+                  <p>{t.phase === 'left-open' ? leftOpenWords(t.target, zone) : scheduledWords(t.target, zone)}</p></div>
               </div>
             {/if}
             {#if t.why && t.phase === 'prepare' && t.mayRun}<p class="why" id="go-live-why" role="status" data-testid="go-live-why">{t.why}</p>{/if}

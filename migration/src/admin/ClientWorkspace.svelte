@@ -18,12 +18,14 @@
 
   type Client = { id: string; name: string; slug?: string; status?: string; logoUrl?: string | null; industry?: string | null; region?: string | null };
 
-  let { client, clients = [], access = null, onToast, onEditingSession, onReveal, onActivities, onSessions = () => {} }: {
+  let { client, clients = [], others = [], access = null, onToast, onEditingSession, onReveal, onActivities, onSessions = () => {} }: {
     /** (Prompt 52, Phase 5) The client's sessions as this page last read them: Activities' session picker lists them. */
     onSessions?: (sessions: any[]) => void;
     client: Client;
     /** Every client Clients read: the live line names another client's live session by its name. */
     clients?: Client[];
+    /** (Prompt 71) The sessions Clients read, every client's it may see: the live line names a live session only when it is held and has not ended. */
+    others?: any[];
     /** The signed-in person's access (lib/access); null where nobody is signed in (the local server's PIN gives a legacy admin's). */
     access?: any;
     onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
@@ -89,7 +91,7 @@
       <div class="ws-stat"><dt>Past sessions</dt><dd data-testid="past-sessions">{two(counts.past)}</dd></div>
       <div class="ws-stat"><dt>Client team members</dt><dd data-testid="team-members">{two(counts.team)}</dd></div>
     </dl>
-    <p class="ws-live" data-testid="one-live-limit"><Icon name="info" size={16} />{liveLine({ settings, sessions, client, clients })}</p>
+    <p class="ws-live" data-testid="one-live-limit"><Icon name="info" size={16} />{liveLine({ settings, sessions: [...sessions, ...others], client, clients })}</p>
     <ClientSessions {client} {access} {sessions} {settings} {users} {assignments} {fiscalStartMonth} bind:open={planning} onPlanned={(words, id, ownTeam) => void planned(words, id, ownTeam)}
       onSaved={changed} onStale={loader.refresh} onEditing={onEditingSession} {onReveal} {onToast} {onActivities} />
     <ClientTeam {client} {access} {sessions} {users} {assignments} preset={teamFor} bind:open={teaming} onChanged={(words) => void changed(words)} {onToast} />
