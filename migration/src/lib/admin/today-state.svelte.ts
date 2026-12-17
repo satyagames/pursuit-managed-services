@@ -150,8 +150,9 @@ export function createToday(props: TodayProps) {
     inputsBusy: inputsBusy, blockers: counts.blockers, warnings: counts.warnings, passed: rows.filter((row: { level: string }) => row.level === 'pass').length,
   }));
   /** The live session that End session ends (it sits in the readiness card's head while something is live). */
-  // (Prompt 47, design pages 1 and 2: the ready card offers End session only while the selected session is the live one; else Go live.)
-  const endable = $derived(alreadyLive && controlSession && controlSession.status !== 'completed' ? controlSession : null);
+  // (Prompt 47, design pages 1 and 2: the ready card offers End session only while the selected session is the live one; else Go live. Prompt 71:
+  // and on a Left open session, started on an earlier day and never ended; nothing ends it by itself.)
+  const endable = $derived(alreadyLive && controlSession && controlSession.status !== 'completed' ? controlSession : pillKind === 'left-open' ? target : null);
 
   const nameOf = (id: string) => clients.find((entry) => entry.id === id)?.name ?? id;
   const isArchived = (id: string) => clients.find((entry) => entry.id === id)?.status === 'archived';
@@ -526,8 +527,10 @@ export function createToday(props: TodayProps) {
     try {
       const ended = await dataService.endSession(session.id) as Session;
       if (!alive) return;
-      sessions = upsert(sessions, { ...session, ...ended, status: 'completed' });
-      status = liveStatus({ settings: settings, session: { ...session, ...ended, status: 'completed' }, clients: clients } as never);
+      const next = { ...session, ...ended, status: 'completed' };
+      sessions = upsert(sessions, next);
+      // (Prompt 71: a Left open session is not the live one; ending it leaves what is live as it is.)
+      if (session.id === settings?.activeSessionId) status = liveStatus({ settings: settings, session: next, clients: clients } as never);
       verified = '';
       props.onToast('Session ended', 'success');
       // (Prompt 21, Phase 5) its summary for the Leadership dashboard, from its answers as they are now: one more read of the session and one write. A

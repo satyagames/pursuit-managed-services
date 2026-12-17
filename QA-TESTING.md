@@ -93,6 +93,8 @@
 47. Items **595 to 605** (Prompt 70: the owner's console test (done), Setup's test email, Send from People and its sender, Reply-To, who may send,
    each reading their own rows, outgoing e-mail off, two quick presses, the tidy-up, a keyboard and a screen reader). At the end of this file.
    Item 586 first (schema version 13 on a copy), then 596.
+48. Items **606 to 611** (Prompt 71: "Left open" on every screen for AT&T "Check Session 400", End session on it, an Admin with no button,
+   no stale "Live:" on Clients, In progress until the next day, Past sessions). At the end of this file.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2661,3 +2663,24 @@ site; then 596.
      days, whatever their status, never the newest Sent one, then Delete and the count.
 605. **A keyboard and a screen reader.** *(Still to see.)* Reach Send with Tab; press it. **Expect** "Sending..." then the result read out, each
      state with an icon and words, never colour alone; on Setup, Copy the request reachable by Tab.
+
+### Prompt 71: one rule for a session's status ("Left open")
+
+The rule and its words: [docs/RULES.md](docs/RULES.md#rules-from-prompt-71-one-rule-for-a-sessions-status-keep-them-holding). Nothing is written
+by itself; only End session changes a status.
+
+606. **AT&T "Check Session 400" on every screen.** *(Still to see.)* As a Super admin, open Results, Clients > AT&T > Sessions & team, Today on
+     16 Dec (its row and its card) and Today on 17 Dec. **Expect** "Left open" on Results (list and card, no "Live results refresh" note), on the
+     client's Sessions list (with the ended ones, below Upcoming) and on Today's row (in the Ended group) and card; the card says "This session was
+     started but not ended" and "Scheduled for Wednesday, 16 December, 4:00 PM ... No one ended it.", with an End session button and no Go live.
+     Picture: the card. (The 3 guests are not said on Today: it does not read a past session's guests.)
+607. **End it.** *(Still to see.)* Press End session on that card and confirm. **Expect** every screen of item 606 to say "Ended" (Results after
+     Refresh), Reopen on Today's card, and whatever is live still live (Today's head and the Live now group unchanged).
+608. **An Admin sees no button.** *(Still to see.)* As an Admin (no Producer role), open the same card. **Expect** the words of item 606 and no
+     End session button.
+609. **No stale "Live:".** *(Still to see.)* With Solventum ended and nothing gone live since, open Clients > AT&T and Clients > Solventum.
+     **Expect** the line "Only one session can be live at a time. A Producer starts sessions from Today." alone, never "Live: Solventum".
+610. **In progress until tomorrow.** *(Still to see; needs two days.)* Go live with a session today, let a guest join, then go live with another
+     session. **Expect** the first "In progress" on Today, Clients and Results today, and "Left open" on each the next day.
+611. **Past sessions.** *(Still to see.)* On Clients > AT&T, read the "Past sessions" count. **Expect** it counts the ended sessions and the left-open
+     one, and not a session that was never started (Not held).

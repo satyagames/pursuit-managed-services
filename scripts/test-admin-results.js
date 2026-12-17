@@ -234,11 +234,16 @@ describe('Results: Charts or Downloads first (Prompt 45, decision D6; design pag
 // Prompt 51, Phase D: the words and small rules AdminResults.svelte wrote inline until its state moved to lib/admin/results-state.svelte.ts.
 describe('Results: its words, out of the screen (Prompt 51)', () => {
   const { answersWords, codeCounts, codeStates, guestGroups, rowStatusClass, rowStatusText, sessionWord } = adminResults;
-  it('a session\u2019s status in a word; an unknown one as it is, none as "Status unknown"', () => {
-    assert.deepEqual(['in-progress', 'not-started', 'completed', 'planned', 'scheduled'].map(sessionWord), ['In progress', 'Not started', 'Ended', 'Planned', 'Planned']);
-    assert.equal(sessionWord('paused'), 'paused');
-    assert.equal(sessionWord(null), 'Status unknown');
-    assert.equal(sessionWord(''), 'Status unknown');
+  // (Prompt 71, the owner, 17 Dec 2026: Results says the one rule's word, lib/admin/today-sessions.js, given the live session and the day; its own
+  // copy, which read the stored Status alone and called a session left open "In progress", is gone. scripts/test-session-status.js has every case.)
+  it('a session\u2019s status in a word, by the one rule; none as "Status unknown"', () => {
+    const today = '2026-12-17';
+    const at = (status, date = today, id = 's') => ({ id, status, date });
+    assert.deepEqual([at('in-progress'), at('not-started'), at('completed'), at('planned', '2026-12-18'), at('in-progress', '2026-12-16'), at('not-started', '2026-12-16')]
+      .map((session) => sessionWord(session, null, today)), ['In progress', 'Upcoming', 'Ended', 'Upcoming', 'Left open', 'Not held']);
+    assert.equal(sessionWord(at('not-started'), 's', today), 'Live');
+    assert.equal(sessionWord(at('completed'), 's', today), 'Ended', 'AppSettings still naming an ended session does not make it live');
+    assert.equal(sessionWord(null, null, today), 'Status unknown');
   });
 
   it('a row\u2019s status in a word, and its pill', () => {

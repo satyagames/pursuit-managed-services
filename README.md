@@ -106,8 +106,10 @@ flowchart LR
 | Stage | What it means | Who moves it |
 |---|---|---|
 | **Upcoming** | Planned on the client's page with a date, a start time and a title. Its date, time and title can still be edited. | Admin plans and edits it |
+| **Not held** | Was planned for an earlier day and never started (Prompt 68). A word on the screen only; Edit moves it to a later day | Admin plans and edits it |
 | **Live** | Today's session: guests see this client's welcome screen. Only **one** session is live at a time; starting another replaces it for guests and ends nothing. A live session's title can be edited, its date and time are fixed. | Producer, on **Today** |
-| **In progress** | Was started, is no longer the live one (another took its place) and has not ended; its answers are kept | Producer |
+| **In progress** | Was started today, is no longer the live one (another took its place) and has not ended; its answers are kept. Go live continues it | Producer |
+| **Left open** | Was started on an earlier day and never ended; its answers are kept. Nothing ends it by itself: a Producer or a Super admin presses **End session** on **Today** | Producer, Super admin |
 | **Ended** | The session was ended: guests see "This session has ended. Thank you. Your answers are saved." Its results stay for reports. | Producer, on **Today** (it can be reopened) |
 
 **What a guest experiences**

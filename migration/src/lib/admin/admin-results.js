@@ -3,6 +3,7 @@ import { MAX_WRONG_TRIES, isRecordSettled } from '../participant/pager-logic.js'
 import { nameParticipants, withNamesHidden } from '../results/participant-names.js';
 import { checkSummary } from '../results/confidence-shift.js';
 import { answerCounts } from '../results/chart-answers.js';
+import { statusWord } from './today-sessions.js';
 
 // What Admin → Results works out for each iPad of a session: the name it shows, and where it has got to. Plain JS with JSDoc and no
 // DOM, so scripts/test-participant-names.js can hold the screen's names equal to the leader report's, on both adapters.
@@ -265,10 +266,13 @@ export const visitHistory = (track) => (track.resumeCount ? `Resumed ${track.res
 // ---- (Prompt 51, Phase D) The words and small rules AdminResults.svelte wrote inline, out of it unchanged; its state is
 // lib/admin/results-state.svelte.ts. ----
 
-/** @type {Record<string, string>} */
-const SESSION_WORDS = { 'in-progress': 'In progress', 'not-started': 'Not started', completed: 'Ended', planned: 'Planned', scheduled: 'Planned' };
-/** A session's status in a word (its chip in the list and on its card). @param {string | null | undefined} status */
-export const sessionWord = (status) => SESSION_WORDS[String(status)] ?? (status ? String(status) : 'Status unknown');
+/**
+ * A session's status in a word (its chip in the list and on its card): the one rule every screen says (Prompt 71, lib/admin/today-sessions.js
+ * statusWord), so Live, In progress, Left open, Ended, Not held or Upcoming; "Status unknown" for none. `liveId` is the session AppSettings names, as
+ * Results already reads it (none locally); `today` the local day.
+ * @param {any} session @param {string | null | undefined} liveId @param {string} today
+ */
+export const sessionWord = (session, liveId, today) => (session ? statusWord(session, liveId, today) : 'Status unknown');
 
 /** A row's status in a word (its pill). @param {string} status */
 export const rowStatusText = (status) => (status === 'in-progress' ? 'In progress' : status === 'completed' ? 'Completed' : status === 'used' ? 'Scanned'

@@ -1,6 +1,6 @@
 // What the client's page decides about its sessions (Prompt 21, Phase 3; wireframe board 5): the fiscal period of a date (lib/results/fiscal-period.js's, passed on),
 // a planned session's id, the New session form's rules and what it plans, the day's sessions in order ("1 of 2 today"), the words Upcoming, Live,
-// In progress and Ended for the existing Status values (Prompt 68: Not held), the planning limits (lib/admin/plan-limits.js) and what Go live on
+// In progress and Ended for the existing Status values (Prompt 68: Not held; Prompt 71: Left open), the planning limits (lib/admin/plan-limits.js) and what Go live on
 // another day asks, and the one-live-session limit in plain words. Plain JS with JSDoc and no DOM (scripts/test-sessions-plan.js);
 // the Clients workspace and Today import it. Reads nothing and writes nothing: the data layer's planSession() and startSession() do.
 //
@@ -10,7 +10,7 @@ import { effectiveSlug } from './admin-clients.js';
 import { dayWords, sessionLabel, sessionTitle } from '../access/people.js';
 import { TEAM_ROLES } from '../access/team.js';
 import { timeRange } from './today-day.js';
-import { sessionStatus, statusWords } from './today-sessions.js';
+import { sessionStatus, statusWord } from './today-sessions.js';
 import { DEFAULT_FISCAL_START, localDay, periodLabel, periodOf, safeDay, text } from '../results/fiscal-period.js';
 import { limitProblems } from './plan-limits.js';
 
@@ -53,15 +53,13 @@ export function sequenceWords(session, sessions) {
 }
 
 /**
- * Upcoming, Live, In progress or Ended (Prompt 47: the words of Today's pills, lib/admin/today-sessions.js), labels only for the existing Status
- * values. Live is the session PMSAppSettings names (one at a time). (Prompt 68) Not held: planned on a day before `today` and never run.
+ * Upcoming, Live, In progress, Left open or Ended (Prompt 47: the words of Today's pills; Prompt 71: the one rule, lib/admin/today-sessions.js
+ * statusWord), labels only for the existing Status values. Live is the session PMSAppSettings names (one at a time). (Prompt 68) Not held: planned
+ * on a day before `today` and never run. (Prompt 71) Left open: started on a day before `today` and never ended.
  * @param {{ id: string, status?: string, date?: string }} session @param {{ activeSessionId?: string | null } | null} settings @param {string} [today] the local day
  * @returns {string}
  */
-export const stageOf = (session, settings, today = localDay()) => {
-  const kind = sessionStatus(session, settings?.activeSessionId, today);
-  return kind === 'live' ? 'Live' : statusWords(kind);
-};
+export const stageOf = (session, settings, today = localDay()) => statusWord(session, settings?.activeSessionId, today);
 
 /** The known limit of this release, as the screens say it. */
 export const ONE_LIVE_LIMIT = 'One session can be live at a time: starting a session takes the place of the live one for participants, and ends nothing.';
@@ -119,8 +117,8 @@ export const SAME_TIME = 'The client already has a session at that date and time
 /** (Prompt 68) The data layer's words when two people add a session of one client at the same date and time at once (lib/data/planning.js). */
 export const TIME_TAKEN = 'Another session was just added at that time. Choose another start time.';
 
-/** The fields a stage lets a person change: a session that is running keeps its date and time. @param {string} stage stageOf() */
-export const editableFields = (stage) => (stage === 'Live' || stage === 'In progress' ? ['title'] : ['date', 'startTime', 'title']);
+/** The fields a stage lets a person change: a session that is running, or ran and was left open (Prompt 71), keeps its date and time. @param {string} stage stageOf() */
+export const editableFields = (stage) => (stage === 'Live' || stage === 'In progress' || stage === 'Left open' ? ['title'] : ['date', 'startTime', 'title']);
 
 /** Whether the form's date or time differ from the session's. @param {any} session @param {{ date: string, startTime: string }} form */
 const moved = (session, form) => form.date !== (session.date ?? '') || form.startTime !== (session.startTime ?? '');
@@ -196,7 +194,8 @@ export function otherDayDialog({ session, sessions, today, fiscalStartMonth = DE
  * The rows of a client's Sessions list (Prompt 47): the live one, then the upcoming ones soonest first, then the rest the latest day first; a day's
  * sessions by start time. Each: { session, when, day, time, sequence, title, period, stage } (Prompt 52, Phase 4: the day and the time range apart,
  * "29 Oct 2026" and "9:30–10:00 AM", for the two lines of the design's Date & time).
- * (Prompt 68) A session planned on an earlier day that nobody ran is Not held, and sorts with the ended ones, never above Upcoming.
+ * (Prompt 68) A session planned on an earlier day that nobody ran is Not held, and sorts with the ended ones, never above Upcoming; so does a Left
+ * open one (Prompt 71), started on an earlier day and never ended.
  * @param {any[]} sessions @param {{ clientId: string, settings: any, fiscalStartMonth?: unknown, today?: string }} context
  */
 export function sessionRows(sessions, { clientId, settings, fiscalStartMonth = DEFAULT_FISCAL_START, today = localDay() }) {
@@ -213,29 +212,30 @@ export function sessionRows(sessions, { clientId, settings, fiscalStartMonth = D
 }
 
 /**
- * (Prompt 52, Phase 4; design page 17) The Sessions & team page's two counts: the client's sessions that have ended, and the people with a team role
- * on the client (on the whole client or on one of its sessions), each counted once.
- * @param {{ sessions: any[], settings: any, assignments: any[], clientId: string }} input
+ * (Prompt 52, Phase 4; design page 17) The Sessions & team page's two counts: the client's past sessions, those that ran (Prompt 71: Ended and Left
+ * open; never Not held, which never ran), and the people with a team role on the client (on the whole client or on one of its sessions), each counted once.
+ * @param {{ sessions: any[], settings: any, assignments: any[], clientId: string, today?: string }} input
  */
-export function workspaceCounts({ sessions, settings, assignments, clientId }) {
+export function workspaceCounts({ sessions, settings, assignments, clientId, today = localDay() }) {
   const own = sessions.filter((session) => session.clientId === clientId);
   const ids = new Set(own.map((session) => session.id));
   const people = new Set(assignments.filter((row) => TEAM_ROLES.includes(row.role)
     && ((row.scopeType === 'client' && row.clientId === clientId) || (row.scopeType === 'session' && ids.has(row.sessionId)))).map((row) => row.userKey));
-  return { past: own.filter((session) => stageOf(session, settings) === 'Ended').length, team: people.size };
+  return { past: own.filter((session) => ['Ended', 'Left open'].includes(stageOf(session, settings, today))).length, team: people.size };
 }
 
 /**
  * (Prompt 52, Phase 4; design page 17) The line across the page: which session is live (this client's with its day, another client's by its name),
- * and the one-live rule. The rule alone when nothing is live.
+ * and the one-live rule. The rule alone when nothing is live. (Prompt 71) Live is the one rule's: the session AppSettings names, found among the
+ * sessions the page holds (this client's and the others Clients read) and not ended; End leaves AppSettings naming it, so an ended one is not said.
  * @param {{ settings: any, sessions: any[], client: { id: string, name: string }, clients: { id: string, name: string }[] }} input
  */
 export function liveLine({ settings, sessions, client, clients }) {
   const rule = 'Only one session can be live at a time. A Producer starts sessions from Today.';
   const id = settings?.activeSessionId;
-  if (!id) return rule;
-  const own = sessions.find((session) => session.id === id && session.clientId === client.id);
-  if (own) return `Live: ${client.name}${own.date ? ` · ${dayWords(own.date)}` : ''}. ${rule}`;
-  const other = clients.find((each) => each.id === settings.activeClientId);
+  const live = sessions.find((session) => session.id === id);
+  if (!id || sessionStatus(live, id, '') !== 'live') return rule;
+  if (live.clientId === client.id) return `Live: ${client.name}${live.date ? ` · ${dayWords(live.date)}` : ''}. ${rule}`;
+  const other = clients.find((each) => each.id === live.clientId);
   return other ? `Live: ${other.name}. ${rule}` : rule;
 }

@@ -16,7 +16,7 @@
   // Prompt 56, Phase 2 (the 11 Dec design, page 18): View activities and Edit share one column, headed Actions; Edit is the word alone.
   // Prompt 68 (the owner, 16 Dec 2026): the date from today (the browser's day) to two years ahead, on today a start from the current quarter
   // hour (lib/admin/plan-limits.js), and no second session at the same date and time; checked again with the clock of the moment Save is pressed.
-  // An Ended session keeps its freedom to correct its date; a planned one that was never run is Not held, and Edit moves it to a later day.
+  // An Ended session keeps its freedom to correct its date; a planned one that was never run is Not held, and Edit moves it to a later day. (Prompt 71) A Left open one, started on an earlier day and never ended, keeps its date: Edit changes its title only.
   import { onMount, tick } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { focusHeading } from '../lib/common/focus.js';
@@ -262,7 +262,7 @@
               <td><span class="sessions__day">{row.day || row.when}</span>{#if row.time}<span class="sessions__time">{row.time}</span>{/if}{#if mark}<span class="sessions__new">{mark}</span>{/if}{#if row.sequence}<span class="muted small sessions__order">{row.sequence}</span>{/if}</td>
               <td>{row.title || '—'}</td>
               <td class="sessions__period">{row.period || '—'}</td>
-              <td><span class="chip" data-kind={row.stage === 'Live' ? 'live' : row.stage === 'Upcoming' ? 'upcoming' : row.stage === 'Ended' || row.stage === 'Not held' ? 'ended' : undefined}>{row.stage}</span></td>
+              <td><span class="chip" data-kind={({ Live: 'live', Upcoming: 'upcoming', Ended: 'ended', 'Not held': 'ended', 'Left open': 'warning' } as Record<string, string>)[row.stage]}>{row.stage}</span></td>
               <td>{sessionTeamWords(assignments, users, row.session)}</td>
               <!-- (Prompt 56, design page 18: one Actions cell, View activities then Edit, the word alone.) -->
               {#if onActivities || mayEdit}<td><div class="sessions__actions">
