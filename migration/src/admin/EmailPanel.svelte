@@ -6,6 +6,7 @@
   // sent to the mail server (never "delivered"), not sent, not confirmed, not set up. Each press writes one access-email line to the audit list. Not
   // shown to anyone who cannot give a role. Nothing is read on a timer: a minute's tick only offers Send again after two minutes.
   import * as dataService from '../lib/data/dataService.js';
+  import * as staffService from '../lib/data/staffService.js';
   import { APP_NAME } from '../lib/common/app-name.js';
   import { can } from '../lib/access/can.js';
   import { writeAudit } from '../lib/access/audit.js';
@@ -49,7 +50,7 @@
     result = null;
     stopClock();
     try {
-      const sent = await sendMail(dataService, access, {
+      const sent = await sendMail({ ...dataService, ...staffService }, access, {
         requestId: newRequestId(), kind: mail.kind, person: { key: mail.person.key, email: mail.person.email }, cc: sender.email, subject: made.subject,
         bodyHtml: htmlOf(text, adminLink(window.location.href)),
       });

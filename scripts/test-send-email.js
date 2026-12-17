@@ -41,12 +41,30 @@ async function pageOn(options = {}) {
     return fake.fetch(url, init);
   };
   page += 1;
-  const ds = await import(`../migration/src/lib/data/dataService.js?send=${page}`);
+  // (The staff door, lib/data/staffService.js, has sendEmail; dataService.js the rest. The same tag: one page, one core.js.)
+  const ds = { ...await import(`../migration/src/lib/data/dataService.js?send=${page}`), ...await import(`../migration/src/lib/data/staffService.js?send=${page}`) };
   ds.configure({ sharePoint: fake.settings });
   const sends = () => seen.filter((entry) => SEND.test(entry.url));
   return { fake, ds, seen, sends };
 }
 const failure = async (promise) => { try { await promise; } catch (error) { return error; } assert.fail('it did not throw'); };
+
+describe('the participant page carries none of it (Prompt 70, the owner\'s choice: it does not grow)', () => {
+  it('dataService.js passes on no sendEmail; the staff door does; core.js\'s spHttp is as at Prompt 69 but for two statements its build drops', async () => {
+    const door = await import('../migration/src/lib/data/dataService.js?out=1');
+    const staff = await import('../migration/src/lib/data/staffService.js?out=1');
+    assert.equal('sendEmail' in door, false, 'every page carries every name dataService.js passes on');
+    assert.equal(typeof staff.sendEmail, 'function');
+    const core = (await readFile(new URL('../migration/src/lib/data/core.js', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+    assert.ok(core.includes('async function spHttp(method, resource, { body, headers = {}, digest = true, idempotent = false, ladder = true, signal = undefined } = {}) {'), 'the signature of Prompt 69');
+    assert.ok(core.includes("    if (response.status === 429 || ((method === 'GET' || idempotent) && [503, 504].includes(response.status))) {"), 'the retry of Prompt 69');
+    assert.ok(core.includes("        ? spError(response.ok ? 401 : response.status, 'SharePoint returned a sign-in page or non-JSON response. Open the site, sign in, then reload this app.')"), 'the error of Prompt 69');
+    // Each line of core.js that serves sending is a statement the participant build (which defines __PMS_PARTICIPANT__) folds away whole.
+    const staffLines = core.split('\n').filter((line) => /SendEmail|unreadable/.test(line) && !/^\s*(\/\/|\*|\/\*)/.test(line));
+    assert.equal(staffLines.length, 2, staffLines.join('\n'));
+    for (const line of staffLines) assert.match(line, /^\s+if \(typeof __PMS_PARTICIPANT__ === 'undefined' && /);
+  });
+});
 
 describe('the request SharePoint Server\'s SendEmail takes (the colleague\'s reference, adapted)', () => {
   it('one POST with the write token, verbose JSON, one To, the copy, the subject, the body, the HTML content-type header and Reply-To; never a From', async () => {
@@ -229,7 +247,7 @@ describe('the local server\'s stand-in (server/send-email.js through server/inde
     const server = app.listen(0);
     await once(server, 'listening');
     after(async () => { server.close(); await rm(sentFile, { force: true }); });
-    const ds = await import(`../migration/src/lib/data/dataService.js?local=${page}`);
+    const ds = { ...await import(`../migration/src/lib/data/dataService.js?local=${page}`), ...await import(`../migration/src/lib/data/staffService.js?local=${page}`) };
     ds.configure({ baseUrl: `http://127.0.0.1:${server.address().port}/api` });
     return { ds, standIn, sentFile };
   }

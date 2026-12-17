@@ -6,6 +6,7 @@
   // the one safety pattern (a count first, then the button that says what it deletes), never the newest Sent one. Nothing is read until Read the
   // state. A site owner's only (the Manage cards' gate). The rules are lib/access/mail-send.js; docs/MAIL.md says the rest.
   import * as dataService from '../lib/data/dataService.js';
+  import * as staffService from '../lib/data/staffService.js';
   import { APP_NAME } from '../lib/common/app-name.js';
   import { resolveAccess } from '../lib/access/resolve.js';
   import { FARM_REQUEST, MAIL_WORDS, emailSendingState, listMail, logToDelete, mailView, refusalWords, sendMail, testMail } from '../lib/access/mail-send.js';
@@ -76,7 +77,7 @@
       if (!(await ensureOwner(local))) { show(''); return; }
       const access = local ? { person: LOCAL_PERSON, owner: true, legacy: false, user: null, assignments: [] } : await resolveAccess(dataService);
       if (!access?.person?.email) { show('Your account has no email address, so a test cannot be sent to you.', 'error'); return; }
-      test = await sendMail(dataService, access, testMail(access, { appName: APP_NAME }), { farm: true });
+      test = await sendMail({ ...dataService, ...staffService }, access, testMail(access, { appName: APP_NAME }), { farm: true });
       show(test.status === 'Sent' ? `A test email to ${test.toEmail} went to the mail server.` : `The test email to ${test.toEmail} did not go.`, test.status === 'Sent' ? 'success' : 'error');
       record('Send a test email', `${test.status} to ${test.toEmail}`, test.status === 'Sent' ? 'ok' : 'failed');
       rows = await readRows().catch(() => rows ?? null);

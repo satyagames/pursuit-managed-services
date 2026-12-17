@@ -314,7 +314,8 @@ describe('what a send costs on the mocked SharePoint', () => {
   it('one $batch for the person, one for the log\'s two indexed reads (naming their columns), the message, one log row (and the list\'s columns once)', async () => {
     const fake = createSharePointFake();
     fake.install();
-    const ds = await import('../migration/src/lib/data/dataService.js?mail=1');
+    // (Both doors with one tag: dataService.js and the staff door, staffService.js, whose sendEmail the participant page does not carry.)
+    const ds = { ...await import('../migration/src/lib/data/dataService.js?mail=1'), ...await import('../migration/src/lib/data/staffService.js?mail=1') };
     ds.configure({ sharePoint: fake.settings });
     await ds.addAccessRecord('users', { id: 'sam@deloitte.com', email: 'sam@deloitte.com', fullName: 'Sam', status: 'Active' });
     fake.reset();

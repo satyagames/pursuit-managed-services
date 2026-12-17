@@ -2617,7 +2617,7 @@ farm's needs and Setup's card in [MAIL.md](MAIL.md). Prompt 69's outbox and Powe
 a cloud flow cannot reach. Schema version 13 is unchanged but for the words `PMSMailOutbox.Status` may hold; no access cell, counting rule or names
 rule changed.
 
-- **One request sends mail**: `sendEmail` (`lib/data/mail.js`, over `core.js`'s `spHttp` with `once`), `POST /_api/SP.Utilities.Utility.SendEmail`
+- **One request sends mail**: `sendEmail` (`lib/data/mail.js`, over `core.js`'s `spHttp`, passed on by the staff door `lib/data/staffService.js`), `POST /_api/SP.Utilities.Utility.SendEmail`
   with the request digest. One To, the sender's copy or none, the header `content-type: text/html`, `Reply-To` the sender; never a `From`, never
   a list of addresses. A stale digest is renewed once; nothing else is sent again, a 429 and a 503 included. No Power Automate, no Microsoft Graph,
   no other address.
@@ -2633,8 +2633,11 @@ rule changed.
   failed" or "Send unconfirmed". Send again: two minutes after Sent or Unconfirmed, at once after Failed. The panel's one tick goes through
   `lib/common/page-watch.ts` and sends nothing.
 - **No PIN, QR code, participant link or another person's data in a message**: the access email names only the person's own role, places and dates.
-- **The participant page does not carry the list**: the schema adds it on the staff pages only (`STAFF`). It carries `sendEmail`, the data
-  layer's one mail call, as every page carries every public name of the data service.
+- **The participant page carries none of it** (the owner, 17 Dec 2026): the schema adds the list on the staff pages only (`STAFF`); `sendEmail` is
+  passed on by the staff pages' second door, `lib/data/staffService.js`, never by `dataService.js` (whose every name the participant page carries),
+  and nothing the participant page reaches imports that door (`scripts/test-data-modules.js` walks its imports, lazy ones included). `core.js`'s two
+  lines for sending are each one `if (typeof __PMS_PARTICIPANT__ === 'undefined' && ...)` statement, which its build drops whole. A call only the
+  staff pages make, if it needs a new data-layer name, goes on that door.
 
 ## Architecture (Prompt 44; keep it holding)
 

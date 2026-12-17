@@ -1,5 +1,5 @@
 // The access email's Send (Prompt 70; Prompt 69 queued it for a Power Automate flow, which an on-premises site cannot have): the admin page sends
-// it at once through the site's own SharePoint Server SendEmail (the data layer's sendEmail, lib/data/mail.js), then writes one row to the mail log
+// it at once through the site's own SharePoint Server SendEmail (the data layer's sendEmail, lib/data/mail.js, through the staff pages' door staffService.js), then writes one row to the mail log
 // (PMSMailOutbox, add only) saying what SharePoint answered: Sent (accepted for its mail server, which is not "delivered"), Failed (refused, with the
 // reason) or Unconfirmed (no answer that can be read: it may have gone). This file checks a message first (a known person at their stored address, the
 // sender's own copy, one address each, no line break that could start a header, the lengths), sends a press of Send once (its RequestId, in this
@@ -101,7 +101,7 @@ const sameRecently = (results, { toEmail, kind, subject }, now) => results.some(
  * read); and, in words with a `code`, a kind it does not know ('kind'), not one address ('address'), a copy to anyone but the sender ('cc'), a long or
  * two-line subject or a long body ('too-long'), a person not in PMSUsers at that stored address ('unknown-person'; a test goes only to the sender), the
  * same message within two minutes ('duplicate'). The write guard's own refusals are passed on as they are.
- * @param {{ readAccessRows: Function, readLists: Function, addAccessRecord: Function, sendEmail: Function }} api the data service
+ * @param {{ readAccessRows: Function, readLists: Function, addAccessRecord: Function, sendEmail: Function }} api the data service's two doors, dataService.js and staffService.js
  * @param {any} access the signed-in person's access
  * @param {{ requestId: string, kind: string, person: { key: string, email: string }, cc?: string, subject: string, bodyHtml: string, requestedBy?: string }} message
  * @param {{ now?: Date, memory?: ReturnType<typeof newMailMemory>, farm?: boolean }} [options] `farm`: also read the farm's version (Setup)

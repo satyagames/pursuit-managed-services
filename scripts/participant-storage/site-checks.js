@@ -380,7 +380,6 @@ describe('the boundaries this phase relies on', () => {
     // (Prompt 54: the brand templates, a picture's bytes to copy, and a client's look applied; lib/data/templates.js.)
     'applyClientLook', 'createBrandTemplate', 'deleteBrandTemplate', 'listBrandTemplates', 'readPictureBytes', 'updateBrandTemplate',
     // (Prompt 70: one email through the site's own SharePoint Server SendEmail; lib/data/mail.js.)
-    'sendEmail',
   ].sort();
   // The seven that no page called, and which tests of the pages used as set-up or as a reference until those tests were given the calls the
   // pages use (DROPS-10C2A.md, part 3, in git history at 7347c72).
@@ -404,7 +403,7 @@ describe('the boundaries this phase relies on', () => {
     // import, Setup's alone, went to migration/src/lib/setup/setup-import.js. Still 103. Phase 10j: prepareWrites, 104. Phase 15: updateClientWith, 105. Phase 16: listItemKeys and deleteByKey, for
     // lib/admin/session-delete.js, 107. Prompt 19: the page's SharePoint sign-in (lib/data/session-calls.js), setSessionRenewer, onSessionChange,
     // sessionEvidence, lastAnswerAt and checkSession, 112. Prompt 21: setAccessGuard and lib/data/access-reads.js's four, 117; Phase 2: three of lib/data/access-people.js, 120; Phase 3: planSession and startSession, lib/data/planning.js, 122; Phase 5: readSessionSummaries and saveSessionSummary, lib/data/summaries.js, 124. Prompt 49: updateSessionPlan, lib/data/planning.js, 131.)
-    assert.equal(EXPORTS.length, 137); // (136 until Prompt 70, its sendEmail; 130 until Prompt 54, its six of lib/data/templates.js; 124 until Prompt 23; 127 until Prompt 26; 131 until Prompt 52, Phase 3, when addSectionsToLiveSession left: nothing joins a session's activities by itself)
+    assert.equal(EXPORTS.length, 136); // (Prompt 70's sendEmail is the staff door's, lib/data/staffService.js, not this page's; 130 until Prompt 54, its six of lib/data/templates.js; 124 until Prompt 23; 127 until Prompt 26; 131 until Prompt 52, Phase 3, when addSectionsToLiveSession left: nothing joins a session's activities by itself)
     assert.equal(GONE.length, 30);
     for (const name of GONE) assert.ok(!(name in ds), `${name} is back`);
   });

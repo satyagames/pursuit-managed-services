@@ -1,11 +1,11 @@
 // Section 17 (Prompt 70): one email, through the site's own SharePoint Server SendEmail (POST /_api/SP.Utilities.Utility.SendEmail, verbose JSON,
 // the write token), docs/MAIL.md. It shapes the request (one To, the copy, the subject, the HTML body, the content-type header, Reply-To; never a
 // From: the farm sends from its own outgoing address) and says what the answer means. The request itself is core.js's spHttp (the one fetch, the
-// write token, its one renewal on a stale-token 403) with `once`: no other try, for a second could mail twice. On the local server it is the same
-// call to server/send-email.js's stand-in. No state here.
+// write token, its one renewal on a stale-token 403); core.js sends this one request no other time (a 429 is refused, not waited out), for a
+// second could mail twice. On the local server it is the same call to server/send-email.js's stand-in. No state here.
 //
-// The rules (who, to whom, how long, the log row, a press sent once) are lib/access/mail-send.js's, which is handed the data service: every page
-// carries this part, so it is the transport alone.
+// Passed on by the staff pages' door, staffService.js, not by dataService.js: the participant page carries none of it. The rules (who, to whom,
+// how long, the log row, a press sent once) are lib/access/mail-send.js's, which is handed both doors.
 import { request, send, sharePoint, spHttp } from './core.js';
 
 const SEND_EMAIL = '/SP.Utilities.Utility.SendEmail';
@@ -59,7 +59,7 @@ export async function sendEmail({ to, cc = '', replyTo = '', subject, bodyHtml }
   const farmVersion = version ? { farmVersion: String(version) } : {};
   let reply;
   try {
-    reply = sharePoint ? (await spHttp('POST', SEND_EMAIL, { body: { properties }, headers: { Accept: VERBOSE }, ladder: false, once: true })).data : await sendLocally({ properties });
+    reply = sharePoint ? (await spHttp('POST', SEND_EMAIL, { body: { properties }, headers: { Accept: VERBOSE }, ladder: false })).data : await sendLocally({ properties });
   } catch (error) {
     throw Object.assign(outcomeOf(error), farmVersion);
   }

@@ -11,7 +11,8 @@ The list's columns are in [SHAREPOINT-LISTS.md](../SHAREPOINT-LISTS.md).
 
 ## What Send does
 
-The code is `migration/src/lib/data/mail.js` (the one request and what its answer means), `migration/src/lib/access/mail-send.js` (the rules and
+The code is `migration/src/lib/data/mail.js` (the one request and what its answer means; passed on by the staff pages' door
+`migration/src/lib/data/staffService.js`, not by `dataService.js`, so the participant page carries none of it), `migration/src/lib/access/mail-send.js` (the rules and
 words), `migration/src/admin/EmailPanel.svelte` (the admin page's panel) and `migration/src/setup/EmailSendingCard.svelte` (Setup's card).
 
 **A press of Send** (`sendMail`), for a person who may give access (`team.assign` or `users.manage`: Super admins and Admins):
