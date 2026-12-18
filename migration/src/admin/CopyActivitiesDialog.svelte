@@ -26,7 +26,7 @@
   type Progress = { written: number; total: number; activity: string; activityIndex: number; activities: number };
   type Result = Parameters<typeof copyIntoWords>[0] & { added: { source: Section; section: Section }[]; updated: { source: Section; section: Section }[] };
 
-  let { target, clients, sections, session = null, owned, where, hint = '', liveSessionId = null, access = null, onDone, onClose }: {
+  let { target, clients, sections, session = null, owned, where, hint = '', access = null, onDone, onClose }: {
     target: Client;
     clients: Client[];
     /** Every activity the page holds: which clients have any. */
@@ -48,7 +48,7 @@
 
   const STEPS = ['Choose source & activities', 'Review', 'Copy'];
   const sources = $derived(clients.filter((client) => client.id !== target.id && client.status !== 'archived' && sections.some((section) => section.clientId === client.id)));
-  const refusal = $derived(copyRefusal({ client: target, session, settings: { activeSessionId: liveSessionId }, access }));
+  const refusal = $derived(copyRefusal({ client: target, session, access }));
 
   let sourceId = $state(untrack(() => sources[0]?.id ?? ''));
   let source = $state<Source | null>(null);

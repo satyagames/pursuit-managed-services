@@ -3,7 +3,7 @@ import { readSessionResults } from '../results/session-results.js';
 import { confirmedTheme } from './sample-notice.js';
 import { activitiesOf } from './session-activities.js';
 import { withMotion } from '../brand/client-theme.js';
-import { livePointer } from './today-sessions.js';
+import { heldLive } from './today-sessions.js';
 
 /**
  * One participant's answer to one question, as dataService.readSessionResponses() returns it from
@@ -117,7 +117,7 @@ export function orphanNote({ answers, unreadable }: { answers: number; unreadabl
 
 // ---- Guests and QR: a session's roster, codes, tracks and answers (Prompt 66: any session of a client) -------------
 
-type GuestSession = { id: string; clientId: string; date?: string; startTime?: string; status: string; participationMode?: string };
+type GuestSession = { id: string; clientId: string; date?: string; startTime?: string; status: string; isLive?: boolean | null; liveSince?: string | null; liveUntil?: string | null; participationMode?: string };
 type GuestClient = { id: string; name: string };
 export type GuestVisitor = { id: string; sessionId: string; displayName: string; enabled?: boolean; guestGroup?: string | null; pictureUrl?: string | null; industry?: string | null; region?: string | null };
 export type GuestToken = { id: string; sessionId: string; visitorId?: string | null; used?: boolean; expiredAt?: string | null; createdAt?: string };
@@ -125,8 +125,7 @@ type GuestTrack = { id: string; visitorId?: string | null; createdAt?: string };
 type GuestVisit = { id: string; sessionId?: string | null; entryMode?: string; displayName?: string; visitorName?: string; visitedAt?: string };
 type GuestSection = { id: string; enabled?: boolean; questionIds?: string[] };
 export type GuestState = {
-  /** The session that is live as the read found it (null: none); the session shown may be another. */
-  activeSessionId: string | null;
+  /** The session shown, as the last read found its row (Prompt 72: whether it is live is on the row). */
   session: GuestSession | null;
   client: GuestClient | null;
   visitors: GuestVisitor[];
@@ -138,8 +137,6 @@ export type GuestState = {
   responses: AdminResponse[];
 };
 
-type Settings = { id: string; activeSessionId?: string | null; activeClientId?: string | null };
-
 /** The answers of a session when a guest has joined, and none otherwise (nobody to finish anything). */
 async function guestResponses(sessionId: string, visitors: GuestVisitor[], tracks: GuestTrack[]): Promise<AdminResponse[]> {
   const known = new Set(visitors.map((visitor) => visitor.id));
@@ -148,33 +145,27 @@ async function guestResponses(sessionId: string, visitors: GuestVisitor[], track
 
 /**
  * Everything the Guests and QR screen and the print sheet show, for one session (Prompt 66: any session of a client, upcoming, live or ended; the
- * live one when none is named): two $batch requests on SharePoint (AppSettings and the session; then the roster, codes, tracks, entries, the
+ * one that went live last when none is named): two $batch requests on SharePoint (the session; then the roster, codes, tracks, entries, the
  * client's activities and the client), and one more for the answers once a guest has joined. Null when no session is named and nothing is live.
  */
 export async function loadGuestState(sessionId: string | null = null): Promise<GuestState | null> {
   // (Prompt 72, Phase 2: live is the session's own row. With no session named, the sessions marked live are read in the place of the one named.)
-  const [settingRows, rows] = await dataService.readLists([{ list: 'appsettings' }, { list: 'sessions', where: sessionId ? { id: sessionId } : { isLive: true } }]) as unknown as [Settings[], GuestSession[]];
-  const named = sessionId ? rows : undefined;
-  const settings = livePointer(settingRows.find((row) => row.id === 'default') ?? null, rows as never[]) as Settings;
-  const activeSessionId = settings?.activeSessionId ?? null;
-  const id = sessionId ?? activeSessionId;
+  const [rows] = await dataService.readLists([{ list: 'sessions', where: sessionId ? { id: sessionId } : { isLive: true } }]) as unknown as [GuestSession[]];
+  const session = (sessionId ? rows[0] : heldLive(rows)[0] as GuestSession | undefined) ?? null;
+  const id = sessionId ?? session?.id;
   if (!id) return null;
-  const known = named?.[0] ?? null;
-  // (The live session's client is the one AppSettings names: Go live writes it beside the session. A named session names its own.)
-  const clientId = sessionId ? known?.clientId ?? null : settings?.activeClientId ?? null;
+  const clientId = session?.clientId ?? null;
   const read = await dataService.readLists([
-    ...(sessionId ? [] : [{ list: 'sessions', where: { id } }]),
     { list: 'visitorroster', where: { sessionId: id } },
     { list: 'qrtokens', where: { sessionId: id } },
     { list: 'tracks', where: { sessionId: id } },
     { list: 'uservisitlogs', where: { sessionId: id } },
     ...(clientId ? [{ list: 'sections', where: { clientId } }, { list: 'clients', where: { id: clientId } }] : []),
   ]) as unknown as unknown[][];
-  const session = sessionId ? known : (read.shift() as GuestSession[])[0] ?? null;
   const [visitors, tokens, tracks, visits, sections = [], clients = []] = read as [GuestVisitor[], GuestToken[], GuestTrack[], GuestVisit[], GuestSection[]?, GuestClient[]?];
   return {
     // (Prompt 52, Phase 3: a guest has finished when the SESSION's live activities are done; the read is of the client's rows, the session's are the ones it lists.)
-    activeSessionId, session, client: clients[0] ?? null, visitors, tokens, tracks, visits, sections: activitiesOf(sections, session ?? { sectionIds: [] }),
+    session, client: clients[0] ?? null, visitors, tokens, tracks, visits, sections: activitiesOf(sections, session ?? { sectionIds: [] }),
     responses: session ? await guestResponses(session.id, visitors, tracks) : [],
   };
 }
@@ -192,6 +183,5 @@ export async function refreshGuestState(state: GuestState): Promise<GuestState |
     { list: 'qrtokens', where: { sessionId: id } },
     { list: 'tracks', where: { sessionId: id } },
   ]) as unknown as [GuestSession[], GuestVisitor[], GuestToken[], GuestTrack[]];
-  const activeSessionId = livePointer(null, sessionRows as never[]).activeSessionId;
-  return { ...state, activeSessionId, visitors, tokens, tracks, responses: await guestResponses(id, visitors, tracks) };
+  return { ...state, session: sessionRows[0] ?? state.session, visitors, tokens, tracks, responses: await guestResponses(id, visitors, tracks) };
 }

@@ -51,6 +51,7 @@
       "scripts/test-multi-live.js",
       "scripts/test-go-live.js",
       "scripts/test-participant-live.js",
+      "scripts/test-live-now.js",
       "scripts/test-field-rules.js",
       "scripts/test-dec15-admin.js",
       "scripts/test-info-popover.js",

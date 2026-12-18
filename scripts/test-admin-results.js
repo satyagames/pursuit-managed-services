@@ -240,10 +240,12 @@ describe('Results: its words, out of the screen (Prompt 51)', () => {
     const today = '2026-12-17';
     const at = (status, date = today, id = 's') => ({ id, status, date });
     assert.deepEqual([at('in-progress'), at('not-started'), at('completed'), at('planned', '2026-12-18'), at('in-progress', '2026-12-16'), at('not-started', '2026-12-16')]
-      .map((session) => sessionWord(session, null, today)), ['In progress', 'Upcoming', 'Ended', 'Upcoming', 'Left open', 'Not held']);
-    assert.equal(sessionWord(at('not-started'), 's', today), 'Live');
-    assert.equal(sessionWord(at('completed'), 's', today), 'Ended', 'AppSettings still naming an ended session does not make it live');
-    assert.equal(sessionWord(null, null, today), 'Status unknown');
+      .map((session) => sessionWord(session, today)), ['In progress', 'Upcoming', 'Ended', 'Upcoming', 'Left open', 'Not held']);
+    // (Prompt 72: live is the session's own row; the rule was handed the id the settings item named until then.)
+    const live = { isLive: true, liveUntil: '2999-12-31T23:59:59Z' };
+    assert.equal(sessionWord({ ...at('not-started'), ...live }, today), 'Live');
+    assert.equal(sessionWord({ ...at('completed'), ...live }, today), 'Ended', 'the live mark still on an ended session does not make it live');
+    assert.equal(sessionWord(null, today), 'Status unknown');
   });
 
   it('a row\u2019s status in a word, and its pill', () => {

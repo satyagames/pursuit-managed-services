@@ -5,7 +5,7 @@
 
 import { STAFF_MODE_WARNING, isStaffMode, localDate } from './admin-today.js';
 import { errorText } from './session-notice.js';
-import { NO_SESSIONS, pointerStatus, pointerWord } from './today-sessions.js';
+import { NO_SESSIONS, statusOf, wordOf } from './today-sessions.js';
 
 /**
  * "Live since": the time on today's date, the date and time on another, "not recorded" when there is none or it cannot be read.
@@ -62,11 +62,11 @@ export function readinessHead({ inputsBusy, blockers, warnings, passed }) {
 /**
  * A row of Previous sessions (Prompt 45): the session's state in a word and its button, both from the one rule (Prompt 71, lib/admin/today-sessions.js
  * statusWord): Ended, Reopen; Left open, End session; In progress, Continue; Not held or Upcoming, Make live; Live, none.
- * @param {{ id?: string, status?: string, date?: string }} session @param {string | null | undefined} liveId @param {string} today
+ * @param {{ id?: string, status?: string, date?: string }} session @param {string} today
  */
-export function sessionRowWords(session, liveId, today) {
-  const kind = pointerStatus(session, liveId, today);
-  return { state: pointerWord(session, liveId, today), action: { ended: 'Reopen', 'left-open': 'End session', 'in-progress': 'Continue', live: '' }[kind] ?? 'Make live' };
+export function sessionRowWords(session, today) {
+  const kind = statusOf(session, today);
+  return { state: wordOf(session, today), action: { ended: 'Reopen', 'left-open': 'End session', 'in-progress': 'Continue', live: '' }[kind] ?? 'Make live' };
 }
 
 /**
@@ -85,10 +85,10 @@ export const goLiveWhy = ({ loaded, client, session, hasClients = true, inputsBu
 export const goLiveLabel = ({ goingLive, checking, alreadyLive }) => (goingLive ? 'Going live...' : checking ? 'Checking...' : alreadyLive ? 'Already live' : 'Go live');
 
 /**
- * The sessions of "All sessions": every session but the live one while it is live, the newest date first, then the later id.
- * @template {{ id: string, date?: string }} S @param {S[]} sessions @param {string | null | undefined} activeSessionId @param {boolean} live @returns {S[]}
+ * The sessions of "All sessions": every session that is not live now, the newest date first, then the later id.
+ * @template {{ id: string, date?: string }} S @param {S[]} sessions @param {string} today @returns {S[]}
  */
-export const otherSessionsOf = (sessions, activeSessionId, live) => [...sessions].filter((session) => session.id !== activeSessionId || !live)
+export const otherSessionsOf = (sessions, today) => [...sessions].filter((session) => statusOf(session, today) !== 'live')
   .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id));
 
 /**
@@ -148,9 +148,9 @@ export const keptPick = ({ clientId, sessionId, sessions }, fallback) =>
 /** @param {string} name */
 export const verifiedText = (name) => `Verified: participants now see ${name}`;
 
-/** Go live wrote, but the settings item names another client now. @param {{ list: string, now: string, name: string }} words */
-export const notVerifiedText = ({ list, now, name }) =>
-  `Not verified: ${list} now names ${now}, not ${name}. Another admin may have switched it. Check the status above.`;
+/** Go live wrote, but the session's row does not read back live (Prompt 72: live is on the row). @param {{ list: string, name: string }} words */
+export const notVerifiedText = ({ list, name }) =>
+  `Not verified: ${list} does not show the ${name} session as live. Another admin may have stopped or ended it. Check the status above.`;
 
 /**
  * What a readiness row's button does: open Session settings, reopen the session chosen (only with one), or go to a tab; null for nothing.

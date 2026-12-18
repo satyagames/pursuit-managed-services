@@ -34,12 +34,13 @@
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import Drawer from './ui/Drawer.svelte';
 
-  let { open = $bindable(false), client, access = null, sessions, settings, users, assignments, fiscalStartMonth, onPlanned, onSaved, onStale, onEditing, onReveal, onToast, onActivities }: {
+  let { open = $bindable(false), client, access = null, sessions, joined = null, users, assignments, fiscalStartMonth, onPlanned, onSaved, onStale, onEditing, onReveal, onToast, onActivities }: {
     client: { id: string; name: string; slug?: string; status?: string };
     access?: any;
     /** The client's sessions. */
     sessions: any[];
-    settings: any;
+    /** (Prompt 72) How many joined each of its live sessions, once read. */
+    joined?: Record<string, number> | null;
     users: any[];
     assignments: any[];
     fiscalStartMonth: unknown;
@@ -70,11 +71,11 @@
   let confirming = $state<string[] | null>(null);
 
   const mayPlan = $derived(!access || can(access, 'clients.manage', { clientId: client.id }));
-  const rows = $derived(sessionRows(sessions, { clientId: client.id, settings, fiscalStartMonth }));
+  const rows = $derived(sessionRows(sessions, { clientId: client.id, fiscalStartMonth, counts: joined }));
   const archived = $derived(client.status === 'archived');
   const mayEdit = $derived(mayPlan && !archived);
   const editing = $derived(editingId ? sessions.find((each) => each.id === editingId) ?? null : null);
-  const stage = $derived(editing ? stageOf(editing, settings) : '');
+  const stage = $derived(editing ? stageOf(editing) : '');
   const editable = $derived(editing ? editableFields(stage) : ['date', 'startTime', 'title']);
   const formOpen = $derived(open || Boolean(editing));
 
@@ -262,7 +263,7 @@
               <td><span class="sessions__day">{row.day || row.when}</span>{#if row.time}<span class="sessions__time">{row.time}</span>{/if}{#if mark}<span class="sessions__new">{mark}</span>{/if}{#if row.sequence}<span class="muted small sessions__order">{row.sequence}</span>{/if}</td>
               <td>{row.title || '—'}</td>
               <td class="sessions__period">{row.period || '—'}</td>
-              <td><span class="chip" data-kind={({ Live: 'live', Upcoming: 'upcoming', Ended: 'ended', 'Not held': 'ended', 'Left open': 'warning' } as Record<string, string>)[row.stage]}>{row.stage}</span></td>
+              <td><span class="chip" data-kind={({ Live: 'live', Upcoming: 'upcoming', Ended: 'ended', 'Not held': 'ended', 'Left open': 'warning' } as Record<string, string>)[row.stage]}>{row.stageWords}</span></td>
               <td>{sessionTeamWords(assignments, users, row.session)}</td>
               <!-- (Prompt 56, design page 18: one Actions cell, View activities then Edit, the word alone.) -->
               {#if onActivities || mayEdit}<td><div class="sessions__actions">

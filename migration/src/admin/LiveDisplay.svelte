@@ -11,7 +11,7 @@
   import LiveStage from './LiveStage.svelte';
   import { createLive, type LiveProps } from '../lib/admin/live-state.svelte.js';
   // (Prompt 71: the wall's Live mark by the one rule, lib/admin/today-sessions.js: a session started today and not ended; never Left open or Ended.)
-  import { isRunning, pointerStatus } from '../lib/admin/today-sessions.js';
+  import { isRunning, statusOf } from '../lib/admin/today-sessions.js';
   import { localDay } from '../lib/results/fiscal-period.js';
 
   let props: LiveProps = $props();
@@ -42,7 +42,7 @@
   {#if !t.presenting}<Breadcrumb parts={[{ label: 'Results', onclick: t.onBack }, { label: t.crumbLabel }, { label: 'Live' }]} />{/if}
   <header class="live__head">
     <LiveHead
-      wallLook={t.wallLook} onWallLook={(look) => { t.wallLook = look; }} brand={t.brand} failedLogo={t.failedLogo} clientName={t.structure ? t.brand.name : APP_NAME} wallPage={t.wallPage} meta={t.metaLine} phase={t.phase} presenting={t.presenting} live={isRunning(pointerStatus(t.results?.session, null, localDay()))} session={t.results?.session ?? null}
+      wallLook={t.wallLook} onWallLook={(look) => { t.wallLook = look; }} brand={t.brand} failedLogo={t.failedLogo} clientName={t.structure ? t.brand.name : APP_NAME} wallPage={t.wallPage} meta={t.metaLine} phase={t.phase} presenting={t.presenting} live={Boolean(t.results?.session) && isRunning(statusOf(t.results!.session, localDay()))} session={t.results?.session ?? null}
       onLogoFailed={() => { t.failedLogo = t.brand.logoUrl ?? ''; }} onEnter={() => void t.enter()} onLeave={() => t.leave()}
     />
   </header>

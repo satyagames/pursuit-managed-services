@@ -4,7 +4,8 @@
 // Session settings' rule (Prompt 66: changed while upcoming or live, read only once ended or without events.run). Prompt 47's rules stay
 // (lib/admin/today-sessions.js): Today chooses among sessions that exist, and `mayRun` is the page's can(access, 'events.run', target).
 // Plain JS, no DOM (scripts/test-today-day.js). Reads nothing and writes nothing.
-import { pointerStatus, statusWords, timeWords } from './today-sessions.js';
+import { statusOf, statusWords, timeWords } from './today-sessions.js';
+import { isHeldLive } from '../schema/live-rule.js';
 import { monthOf, validDay } from './field-dates.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -102,15 +103,15 @@ const byTime = (a, b) => `${a.startTime || '99:99'}|${String(a.sequence ?? 0).pa
  * The day's sessions the person may run, by time, in groups. Today: Live now and Upcoming, the ended ones in `previous` (the Previous sessions
  * card). Another day: Upcoming or Ended in the schedule itself, nothing in `previous`. `counts` is the strip's (for the client shown). An
  * archived client's sessions are left out unless one is live (Prompt 47: an archived client is not chosen on Today).
- * @param {{ sessions: any[], nameOf: (id: string) => string, day: string, today: string, liveId: string | null, clientId: string,
+ * @param {{ sessions: any[], nameOf: (id: string) => string, day: string, today: string, clientId: string,
  *   mayRun: (target: object) => boolean, archived?: (clientId: string) => boolean }} input
  */
-export function daySchedule({ sessions, nameOf, day, today, liveId, clientId, mayRun, archived = () => false }) {
-  const shown = onSchedule({ clientId, liveId, mayRun, archived });
+export function daySchedule({ sessions, nameOf, day, today, clientId, mayRun, archived = () => false }) {
+  const shown = onSchedule({ clientId, mayRun, archived });
   const items = sessions
     .filter((session) => session.date === day && shown(session))
     .sort(byTime)
-    .map((session) => ({ session, clientName: nameOf(session.clientId), stage: pointerStatus(session, liveId, today) }));
+    .map((session) => ({ session, clientName: nameOf(session.clientId), stage: statusOf(session, today) }));
   // (Prompt 68: a Not held session, planned on an earlier day and never run, is in the Ended group with its own pill; it is never upcoming. Prompt
   // 71: the stage is the rule's word and nothing else; Left open sits in the Ended group too, and In progress, today's, with Upcoming.)
   const of = (group) => items.filter((item) => GROUP[item.stage] === group);
@@ -126,10 +127,10 @@ export function daySchedule({ sessions, nameOf, day, today, liveId, clientId, ma
 /**
  * Whether the Day schedule shows a session (on its day): the client filter's, the person may run it (Prompt 47's `mayRun`), and an archived
  * client's only while it is live. The calendar's counts use the same rule, so the two never disagree.
- * @param {{ clientId?: string, liveId?: string | null, mayRun: (target: object) => boolean, archived?: (clientId: string) => boolean }} scope
+ * @param {{ clientId?: string, mayRun: (target: object) => boolean, archived?: (clientId: string) => boolean }} scope
  */
-const onSchedule = ({ clientId = '', liveId = null, mayRun, archived = () => false }) => (session) => (!clientId || session.clientId === clientId)
-  && (!archived(session.clientId) || session.id === liveId)
+const onSchedule = ({ clientId = '', mayRun, archived = () => false }) => (session) => (!clientId || session.clientId === clientId)
+  && (!archived(session.clientId) || isHeldLive(session))
   && mayRun({ clientId: session.clientId, sessionId: session.id, date: session.date });
 
 /**
@@ -137,7 +138,7 @@ const onSchedule = ({ clientId = '', liveId = null, mayRun, archived = () => fal
  * by the session's own yyyy-mm-dd (a day is a day: no time zone moves it); a day with none is absent, never 0; with `month` (yyyy-mm) only that
  * month's days. A date that is not a real day is not counted.
  * @param {{ date?: string, clientId: string, id: string }[]} sessions
- * @param {{ month?: string, clientId?: string, liveId?: string | null, mayRun: (target: object) => boolean, archived?: (clientId: string) => boolean }} scope
+ * @param {{ month?: string, clientId?: string, mayRun: (target: object) => boolean, archived?: (clientId: string) => boolean }} scope
  * @returns {Record<string, number>}
  */
 export function countSessionsByDate(sessions, scope) {
@@ -173,13 +174,13 @@ export function firstOfDay(schedule) {
  * The day the page opens on and what is selected there: always today (Prompt 55, the owner on 10 Dec 2026; the navigator goes to other days).
  * Prompt 47's pick (live, else the next upcoming, else the remembered one) is kept when it is today's; else today's own first session is
  * selected; when today has none nothing is selected (the remembered pick stays in storage), the empty day any date can show.
- * @param {{ sessions: any[], nameOf: (id: string) => string, today: string, liveId: string | null, mayRun: (target: object) => boolean,
+ * @param {{ sessions: any[], nameOf: (id: string) => string, today: string, mayRun: (target: object) => boolean,
  *   pick: { clientId: string, sessionId: string } }} input
  */
-export function openingPick({ sessions, nameOf, today, liveId, mayRun, pick }) {
+export function openingPick({ sessions, nameOf, today, mayRun, pick }) {
   const picked = sessions.find((session) => session.id === pick.sessionId);
   if (picked?.date === today) return { day: today, pick };
-  const first = firstOfDay(daySchedule({ sessions, nameOf, day: today, today, liveId, clientId: '', mayRun }));
+  const first = firstOfDay(daySchedule({ sessions, nameOf, day: today, today, clientId: '', mayRun }));
   if (first) return { day: today, pick: { clientId: first.clientId, sessionId: first.id } };
   return { day: today, pick: { clientId: '', sessionId: '' } };
 }
@@ -188,27 +189,27 @@ export function openingPick({ sessions, nameOf, today, liveId, mayRun, pick }) {
  * Where a load lands (Prompt 55). A re-check with nothing held, while the person is on another day, keeps that day (its first session, if one
  * has appeared, else nothing; a held session is kept by keptPick before this is asked). An address that names a session or a client opens on
  * that session's day. Else openingPick: today.
- * @param {{ sessions: any[], nameOf: (id: string) => string, today: string, liveId: string | null, mayRun: (target: object) => boolean,
+ * @param {{ sessions: any[], nameOf: (id: string) => string, today: string, mayRun: (target: object) => boolean,
  *   shown: string, keep: boolean, linked: boolean, pick: { clientId: string, sessionId: string } }} input
  */
-export function landing({ sessions, nameOf, today, liveId, mayRun, shown, keep, linked, pick }) {
+export function landing({ sessions, nameOf, today, mayRun, shown, keep, linked, pick }) {
   if (keep && shown !== today) {
-    const first = firstOfDay(daySchedule({ sessions, nameOf, day: shown, today, liveId, clientId: '', mayRun }));
+    const first = firstOfDay(daySchedule({ sessions, nameOf, day: shown, today, clientId: '', mayRun }));
     return { day: shown, pick: first ? { clientId: first.clientId, sessionId: first.id } : { clientId: '', sessionId: '' } };
   }
   const asked = linked ? sessions.find((session) => session.id === pick.sessionId) : undefined;
   if (asked) return { day: asked.date || today, pick };
-  return openingPick({ sessions, nameOf, today, liveId, mayRun, pick });
+  return openingPick({ sessions, nameOf, today, mayRun, pick });
 }
 
 /**
  * The selected session's phase: 'live'; 'prepare' (today's, not live: readiness and Go live, which also continues one in progress); 'future' (a
  * later day: its scheduled start); 'ended'; 'left-open' (Prompt 71: started on an earlier day, never ended: End session); 'missed' (Prompt 68's
  * Not held: an earlier day, never run); '' for none. The rule is sessionStatus()'s, given today.
- * @param {{ session: any, liveId: string | null, today: string }} input
+ * @param {{ session: any, today: string }} input
  */
-export function selectedPhase({ session, liveId, today }) {
-  const status = pointerStatus(session, liveId, today);
+export function selectedPhase({ session, today }) {
+  const status = statusOf(session, today);
   if (!status || status === 'live' || status === 'ended' || status === 'left-open') return status;
   if (status === 'not-held') return 'missed';
   return session.date && session.date > today ? 'future' : 'prepare';

@@ -1,6 +1,6 @@
 <script lang="ts">
   // Today (Prompt 52, v2 design pages 3 to 10): a day at a time. The head (Session management, the day's title and line, the date navigator and
-  // the place's time zone), the stats strip (Total sessions, Live now, Upcoming, Ended), then the Day schedule (Live now, Upcoming, and on another
+  // the place's time zone), the stats strip (Total sessions, Live now, Upcoming, Ended), the Live now panel (Prompt 72: every live session, whatever the day), then the Day schedule (Live now, Upcoming, and on another
   // day Ended; its rows select a session; only the selected one shows its readiness, the owner, 9 Dec 2026) with Previous sessions under it, and
   // beside them the selected session (live, ready to prepare with its checks, scheduled, or ended), its Session settings (changed while upcoming or live) and
   // Share session. Prompt 47's choosing is kept: the client picker is the "All clients" filter and the session picker the schedule's rows, the same
@@ -9,7 +9,6 @@
   // today-sessions.js and admin-today.js; this file is its markup and its sheet.
   import DatePicker from './ui/DatePicker.svelte';
   import Icon from './Icon.svelte';
-  import { notLiveText } from '../lib/admin/admin-today.js';
   import { NO_SESSIONS, sessionName } from '../lib/admin/today-sessions.js';
   import { goLiveLabel, sinceText } from '../lib/admin/today-view.js';
   import {
@@ -18,6 +17,7 @@
   import { createToday, type Client, type Session, type TodayProps } from '../lib/admin/today-state.svelte.js';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import TodayControls from './TodayControls.svelte';
+  import TodayLive from './TodayLive.svelte';
   import TodayPicker from './TodayPicker.svelte';
   import TodayReadiness from './TodayReadiness.svelte';
   import TodaySessions from './TodaySessions.svelte';
@@ -57,7 +57,6 @@
       <p class="today__eyebrow">Session management</p>
       <h2 data-testid="today-title">{t.pageView.title}</h2>
       <p class="muted page-desc" data-testid="today-line">{t.pageView.line}</p>
-      {#if t.loaded && !t.loadError && kind === 'today' && !t.status.live && t.status.reason !== 'no-session'}<p class="muted small">{notLiveText(t.status)}</p>{/if}
       {#if t.pollError}<p class="muted small" role="status">Could not refresh just now ({t.pollError}). Trying again in a few seconds.</p>{/if}
     </div>
     <div class="today__when">
@@ -91,10 +90,16 @@
   {:else}
     <dl class="stats" data-testid="today-stats">
       <div><dt>Total sessions</dt><dd>{t.schedule.counts.total}</dd></div>
-      <div class="stats__live"><dt>Live now</dt><dd>{t.schedule.counts.live}</dd></div>
+      <div class="stats__live"><dt>Live now</dt><dd>{t.liveCount}</dd></div>
       <div><dt>Upcoming</dt><dd>{t.schedule.counts.upcoming}</dd></div>
       <div><dt>Ended</dt><dd>{t.schedule.counts.ended}</dd></div>
     </dl>
+
+    <!-- (Prompt 72: every session that is live, whatever day is shown; the strip's Live now counts them all.) -->
+    {#if t.liveNow.length > 0}
+      <TodayLive cards={t.liveNow as never} all={t.allLive} selectedId={t.sessionId} busy={t.controlsBusy} onAll={() => { t.allLive = true; }}
+        onOpen={(card) => t.openLive(card.session as Session)} onDisplay={(card) => props.onLiveDisplay(card.id)} onEnd={(card) => void t.endIt(card.session as Session)} />
+    {/if}
 
     <div class="today__grid">
       <div class="today__main">
@@ -176,7 +181,7 @@
             {#if t.linkNotice}<p class="why" role="status" data-testid="link-notice">{t.linkNotice}</p>{/if}
           </section>
         {:else}
-          <section class="card-panel selected" aria-labelledby="golive-heading" data-live={t.status.live} data-phase={t.phase}>
+          <section class="card-panel selected" aria-labelledby="golive-heading" data-live={t.alreadyLive} data-phase={t.phase}>
             <div class="tcard__head">
               <div>
                 <p class="today__eyebrow">Selected session</p>
@@ -200,7 +205,7 @@
               <div class="state state--live" data-testid="readiness-summary" data-tone="live">
                 <Icon name="check" size={18} />
                 <div><p class="state__label">In progress</p><strong>This session is live</strong>
-                  <p>Started at {sinceText(t.status.since, t.today)}{zone ? ` ${zone}` : ''} · {t.participants} participant{t.participants === 1 ? '' : 's'}. Share the participant link or open the room display below.</p></div>
+                  <p>Started at {sinceText(t.target.liveSince ?? null, t.today)}{zone ? ` ${zone}` : ''} · {t.participants} participant{t.participants === 1 ? '' : 's'}. Share the participant link or open the room display below.</p></div>
               </div>
             {:else if t.phase === 'prepare'}
               <div class="ready__head" data-testid="readiness-summary" data-tone={t.ready.tone}>
@@ -225,7 +230,6 @@
               </div>
             {/if}
             {#if t.why && t.phase === 'prepare' && t.mayRun}<p class="why" id="go-live-why" role="status" data-testid="go-live-why">{t.why}</p>{/if}
-            {#if t.oneLive && t.phase === 'prepare'}<p class="why" data-testid="one-live">{t.oneLive}</p>{/if}
             {#if t.linkNotice}<p class="why" role="status" data-testid="link-notice">{t.linkNotice}</p>{/if}
             {#if t.verified}<p class="verified" role="status">{t.verified}</p>{/if}
             {#if t.problem}<p class="error" role="alert">{t.problem}</p>{/if}
@@ -245,7 +249,7 @@
               <h3 id="share-heading">Share session</h3>
               <p class="muted card-sub">These links are for {sessionName(t.target, t.client?.name ?? '')} only.</p>
             </div>
-            <TodayShare sessionId={t.target.id} name={sessionName(t.target, t.client?.name ?? '')} shareUrl={t.shareUrl} live={t.phase === 'live'} onLive={() => props.onLiveDisplay(t.target!.id)} onToast={props.onToast} />
+            <TodayShare sessionId={t.target.id} name={sessionName(t.target, t.client?.name ?? '')} live={t.phase === 'live'} onLive={() => props.onLiveDisplay(t.target!.id)} onToast={props.onToast} />
           </section>
         {/if}
       </div>

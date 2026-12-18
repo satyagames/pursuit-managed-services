@@ -7,7 +7,7 @@
 // test's stand-in (scripts/test-setup-sessions.js). Only the Setup page imports it.
 import * as dataService from '../data/dataService.js';
 import { INDEX_TOP } from '../common/paging.js';
-import { livePointer } from '../admin/today-sessions.js';
+import { latestLive } from './live-bridge.js';
 import { DELETE_SESSION, countsText, deleteSessionData, planSessionDelete } from '../admin/session-delete.js';
 import { previewWords } from './destructive.js';
 import { countsFrom } from './sessions-browser.js';
@@ -31,7 +31,7 @@ export async function readSessionsIndex({ data = dataService } = {}) {
   ]);
   const live = settings.find((/** @type {{ id: string }} */ item) => item.id === 'default');
   // (Prompt 72, Phase 2: live is the session's own row. Until Phase 5's Live sessions card this index marks one: the one that went live last.)
-  return { sessions, clients, liveId: String(livePointer(null, sessions).activeSessionId ?? ''), settings: live ?? null };
+  return { sessions, clients, liveId: String(latestLive(sessions)?.id ?? ''), settings: live ?? null };
 }
 
 /**

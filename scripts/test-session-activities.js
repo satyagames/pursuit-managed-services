@@ -433,7 +433,7 @@ describe('the admin\'s screens count and list one owner\'s activities (the owner
 
   it('the Clients list counts the client\'s template: "2 activities", "1 live", whatever its sessions hold', async () => {
     const { clientRows } = await import('../migration/src/lib/admin/admin-clients.js');
-    const [acme] = clientRows({ clients: [{ id: 'c-acme', name: 'Acme' }], sessions: [s1], sections: rows, liveClientId: null });
+    const [acme] = clientRows({ clients: [{ id: 'c-acme', name: 'Acme' }], sessions: [s1], sections: rows });
     assert.deepEqual([acme.activities, acme.liveActivities], [2, 1]);
   });
 

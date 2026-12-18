@@ -34,7 +34,7 @@
   // write goes through the data layer, and to the choice's own rows only. Content makes this view afresh for each client and keeps it while
   // another view shows (`shown` false).
   let { clients = $bindable(), sections = $bindable(), client, busy = $bindable(false), shown, look, onEditBrand, onToast, adminName = '', access = null,
-    sessions = [], sessionRequest = null, onSession = () => {}, liveSessionId = null }: {
+    sessions = [], sessionRequest = null, onSession = () => {} }: {
     /** The signed-in person's access (Phase 4): the activities are read for the places it holds. */
     access?: any;
     /** Every client, read by Content (the copy dialog lists them; a confirmed sample is written back). */
@@ -61,8 +61,7 @@
   } = $props();
 
   const clientId = untrack(() => client.id);
-  const settings = $derived({ activeSessionId: liveSessionId });
-  const choices = $derived(sessionChoices(sessions, { clientId, settings }));
+  const choices = $derived(sessionChoices(sessions, { clientId }));
   const askedOf = (request: string | null) => (request === 'template' ? TEMPLATE : request);
   let sessionId = $state(untrack(() => pickSession(choices, { asked: askedOf(sessionRequest) })));
   let selectedId = $state(untrack(() => ownedActivities(sections, clientId, sessionId)[0]?.id ?? ''));
@@ -519,7 +518,7 @@
     onConfirm={() => void saveTemplate()} onCancel={() => { saving = null; }} />
 {/if}
 {#if copyOpen}
-  <CopyActivitiesDialog target={client} {clients} {sections} {owned} {access} {liveSessionId} session={inSession ? sessions.find((entry) => entry.id === sessionId) ?? null : null}
+  <CopyActivitiesDialog target={client} {clients} {sections} {owned} {access} session={inSession ? sessions.find((entry) => entry.id === sessionId) ?? null : null}
     where={inSession ? `the ${(choice?.label ?? '').split(' · ')[0]} session` : 'the client template'}
     hint={!inSession && choices.length === 1 ? `${client.name} has no session yet. Plan one on Sessions & team and it starts with these activities.` : ''} onDone={copied} onClose={() => { copyOpen = false; }} />
 {/if}

@@ -6,7 +6,7 @@
 // service, or a test's stand-in (scripts/test-setup-orphans.js). Only the Setup page imports it.
 import * as dataService from '../data/dataService.js';
 import { INDEX_TOP } from '../common/paging.js';
-import { livePointer } from '../admin/today-sessions.js';
+import { latestLive } from './live-bridge.js';
 import { ORPHAN_RULES, findOrphans, orphanWords } from './orphans.js';
 
 /** How many ids one filtered read names. */
@@ -37,7 +37,7 @@ export async function scanOrphans({ data = dataService } = {}) {
   /** @type {Record<string, any[]>} */
   const index = { clients: answers[0] };
   read.forEach((rule, at) => { index[rule.list] = answers[at + 1]; });
-  const liveSessionId = String(livePointer(null, index.sessions ?? []).activeSessionId ?? ''); // (Prompt 72, Phase 2: by the sessions' own rows)
+  const liveSessionId = String(latestLive(index.sessions ?? [])?.id ?? ''); // (Prompt 72, Phase 2: by the sessions' own rows)
   const found = findOrphans(index, { liveSessionId });
   // (The answer items are read by the gone sessions' ids, so each one found is an orphan.)
   const responses = await keysOf(data, 'responses', 'sessionId', found.goneSessions);

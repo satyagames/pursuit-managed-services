@@ -9,6 +9,7 @@
 // replaces nothing; until then the replaced live session's unscanned codes expired); going live with the prepared session keeps its guests and codes.
 // Part 3: a code scanned before its session is live: the "This session is not live" words, the code not used up, no visit written; it works after Go live.
 // Part 4: the screen's rules: the session picker's order, labels and default, the address, the readiness link, the head's words, no dead end.
+import { liveAt } from './live-fixture.js';
 import './fresh-page.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -197,20 +198,20 @@ describe('Part 4: the screen\'s rules', () => {
     { id: GLOBEX, clientId: 'globex', date: TODAY, startTime: '09:00', status: 'in-progress' },
   ];
   it('the picker: this client\'s live session first, then upcoming soonest first, then the latest ended; "15 Dec 2026 · 3:00 PM · Upcoming"', () => {
-    const choices = guestSessionChoices(sessions, { clientId: 'kroger', liveId: 'kroger-2026-12-16-1500', today: TODAY });
+    const choices = guestSessionChoices(liveAt(sessions, 'kroger-2026-12-16-1500'), { clientId: 'kroger', today: TODAY });
     assert.deepEqual(choices.map((choice) => choice.value), ['kroger-2026-12-16-1500', UPCOMING, LATER, ENDED]);
     assert.deepEqual(choices.map((choice) => choice.label), ['16 Dec 2026 · 3:00 PM · Live', '18 Dec 2026 · 3:00 PM · Upcoming', '20 Dec 2026 · 9:00 AM · Upcoming', '1 Dec 2026 · 10:00 AM · Ended']);
     assert.deepEqual(choices.map((choice) => choice.stage), ['live', 'upcoming', 'upcoming', 'ended']);
-    const none = guestSessionChoices(sessions, { clientId: 'kroger', liveId: GLOBEX, today: TODAY });
+    const none = guestSessionChoices(liveAt(sessions, GLOBEX), { clientId: 'kroger', today: TODAY });
     assert.deepEqual(none.map((choice) => choice.value), ['kroger-2026-12-16-1500', UPCOMING, LATER, ENDED], 'another client live changes nothing here');
     assert.ok(!none.some((choice) => choice.value === GLOBEX), 'never another client\'s session');
   });
   it('the default: the live session, else the next upcoming, else the latest ended; the address\'s and the remembered pick when they are choices', () => {
-    const live = guestSessionChoices(sessions, { clientId: 'kroger', liveId: 'kroger-2026-12-16-1500', today: TODAY });
+    const live = guestSessionChoices(liveAt(sessions, 'kroger-2026-12-16-1500'), { clientId: 'kroger', today: TODAY });
     assert.equal(pickGuestSession(live), 'kroger-2026-12-16-1500');
-    const upcoming = guestSessionChoices(sessions, { clientId: 'kroger', liveId: null, today: TODAY });
+    const upcoming = guestSessionChoices(sessions, { clientId: 'kroger', today: TODAY });
     assert.equal(pickGuestSession(upcoming), 'kroger-2026-12-16-1500');
-    const ended = guestSessionChoices(sessions.filter((session) => session.status === 'completed'), { clientId: 'kroger', liveId: null, today: TODAY });
+    const ended = guestSessionChoices(sessions.filter((session) => session.status === 'completed'), { clientId: 'kroger', today: TODAY });
     assert.deepEqual(ended.map((choice) => choice.value), [ENDED]);
     assert.equal(pickGuestSession(ended), ENDED);
     assert.equal(pickGuestSession(upcoming, { asked: LATER }), LATER);

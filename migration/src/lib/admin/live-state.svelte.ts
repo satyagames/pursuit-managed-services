@@ -14,12 +14,11 @@ import { adminDelay } from '../common/poll-schedule.js';
 import { heldNameSources, leadFigures, resultRows } from './admin-results.js';
 import { wallAddress } from './live-wall.js';
 import {
-  LIVE_WORDS, crumbLabelOf, csvClientName, exportFailedText, liveBrand, metaLineOf, pagerStep, pickerMessage, presentScaleFor, sectionTitleOf,
+  LIVE_WORDS, crumbLabelOf, csvClientName, exportFailedText, liveBrand, metaLineOf, pagerStep, SEVERAL_LIVE, liveChoice, pickerMessage, presentScaleFor, sectionTitleOf,
   shownIndex, stepFrom, unreadableText as unreadableTextOf,
 } from './live-view.js';
 import { nextFit, scaleOf } from '../results/present-fit.js';
 import { answerCounts, answersOf, chartsOf, namesFor } from '../results/results-chart-model.js';
-import { livePointer } from './today-sessions.js';
 
 export type Session = { id: string; clientId: string; date?: string; status?: string };
 export type Client = { id: string; name: string };
@@ -154,8 +153,21 @@ export function createLive(props: LiveProps) {
   async function open() {
     try {
       let id = sessionId;
-      // (Prompt 72, Phase 2: the session that went live last; a role that holds only some clients picks one below, until Phase 4's picker.)
-      if (!id) id = livePointer(null, await (dataService.listLiveSessions() as Promise<never[]>).catch(() => [])).activeSessionId ?? '';
+      // (Prompt 72: one session live opens by itself; several are listed to choose from, as the display is one session's. A role that holds only
+      // some places is refused the plain read of live sessions by the data layer's read check, and chooses from the sessions it holds, below.)
+      if (!id) {
+        const choice = liveChoice(await (dataService.listLiveSessions() as Promise<Session[]>).catch(() => []), dataService.serverNow() as number);
+        id = choice.open ?? '';
+        if (choice.choose.length) {
+          const nextClients = await dataService.listClients() as Client[];
+          if (!active) return;
+          sessions = choice.choose;
+          clients = nextClients;
+          phase = 'picker';
+          message = SEVERAL_LIVE;
+          return;
+        }
+      }
       if (!id) {
         const [nextSessions, nextClients] = await Promise.all([dataService.listSessions() as Promise<Session[]>, dataService.listClients() as Promise<Client[]>]);
         if (!active) return;

@@ -6,8 +6,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import * as ds from '../../migration/src/lib/data/dataService.js';
 import {
-  STAFF_MODE_WARNING, blockedReason, evaluateReadiness, isCalendarDate, liveStatus, localDate, needsSwitchConfirmation, notLiveText,
-  startingClientId, switchDialog,
+  STAFF_MODE_WARNING, blockedReason, countsBySession, evaluateReadiness, isCalendarDate, localDate, startingClientId,
 } from '../../migration/src/lib/admin/admin-today.js';
 import {
   SLUG_PATTERN, clientProblems, clientRows, defaultEventTitle, effectiveSlug, formOf, slugProblem, themeForSave,
@@ -16,6 +15,7 @@ import { resolveClientTheme } from '../../migration/src/lib/brand/client-theme.j
 import { contrastRatio, deriveTheme } from '../../migration/src/lib/brand/theme.js';
 import { resolver } from '../admin-token-values.js';
 import { TITLE } from '../sharepoint-fake.js';
+import { heldLive, sessionStatus } from '../../migration/src/lib/admin/today-sessions.js';
 import { ROOT, DAY, client, section, question, option, goodInput, byId } from './fixtures.js';
 
 // ---- The rules --------------------------------------------------------------------------------------
@@ -42,28 +42,21 @@ describe('what is live', () => {
   const clients = [client(), client({ id: 'c-b', name: 'Beta', status: 'archived' })];
   const session = (extra = {}) => ({ id: 'alpha-2026-10-11', clientId: 'c-a', status: 'in-progress', ...extra });
 
-  it('follows the same rules as the participant page', () => {
-    const live = liveStatus({ settings: { activeSessionId: 'alpha-2026-10-11', activeClientId: 'c-a', activatedAt: '2026-10-11T09:00:00Z' }, session: session(), clients });
-    assert.equal(live.live, true);
-    assert.equal(live.client.name, 'Alpha');
-    assert.equal(live.since, '2026-10-11T09:00:00Z');
-    const reasons = (settings, found) => liveStatus({ settings, session: found, clients }).reason;
-    assert.equal(reasons(null, null), 'no-session');
-    assert.equal(reasons({ activeSessionId: 'x' }, null), 'session-missing');
-    assert.equal(reasons({ activeSessionId: 'x', activeClientId: 'c-a' }, session({ status: 'completed' })), 'session-ended');
-    assert.equal(reasons({ activeSessionId: 'x', activeClientId: 'c-nobody' }, session()), 'client-missing');
-    assert.equal(reasons({ activeSessionId: 'x', activeClientId: 'c-a' }, session({ clientId: 'c-b' })), 'client-missing', 'a session of another client than the one named');
-    assert.equal(reasons({ activeSessionId: 'x', activeClientId: 'c-b' }, session({ clientId: 'c-b' })), 'client-archived');
-    // No ActiveClientId: nothing is live. (Only the legacy admin wrote a session without its client; Go live writes both, and the
-    // participant page says the same: scripts/test-participant-storage.js.)
-    assert.equal(reasons({ activeSessionId: 'x' }, session()), 'client-missing');
-    assert.equal(liveStatus({ settings: { activeSessionId: 'x' }, session: session(), clients }).client, null);
-  });
-
-  it('says in words what participants see when nothing is live', () => {
-    assert.match(notLiveText({ reason: 'no-session' }), /opens the page sees "Today's experience isn't live yet"/);
-    assert.match(notLiveText({ reason: 'session-ended', client: { name: 'Alpha' } }), /The Alpha session has ended.*opens or reloads the page sees "This session has ended\.".*already open shows it within about 25 seconds/);
-    assert.match(notLiveText({ reason: 'client-archived', client: { name: 'Beta' } }), /Beta is archived/);
+  // (Prompt 72, the owner's decision of 18 Dec 2026: many sessions are live at once. Until then this checked liveStatus(), which read "the live
+  // session" off the settings item's pointer and gave one client and one "since". There is no such single answer now: whether a session is live is
+  // on its own row, by the one rule (lib/schema/live-rule.js, scripts/test-multi-live.js), and Today holds every live session and its count.)
+  it('holds every session that is live, each from its own row, and how many joined each', () => {
+    const now = Date.parse('2026-10-11T10:00:00Z');
+    const rows = [
+      session({ isLive: true, liveSince: '2026-10-11T09:00:00Z', liveUntil: '2026-10-11T23:59:59Z' }),
+      session({ id: 'beta-2026-10-11', clientId: 'c-b', isLive: true, liveSince: '2026-10-11T09:30:00Z', liveUntil: '2026-10-11T23:59:59Z' }),
+      session({ id: 'alpha-2026-10-10', isLive: true, liveSince: '2026-10-10T09:00:00Z', liveUntil: '2026-10-10T23:59:59Z' }),
+      session({ id: 'ended', status: 'completed', isLive: true }), session({ id: 'planned', status: 'not-started' }),
+    ];
+    assert.deepEqual(heldLive(rows).map((row) => row.id), ['beta-2026-10-11', 'alpha-2026-10-11', 'alpha-2026-10-10'], 'the latest started first; an ended or a planned session is not held live');
+    assert.deepEqual(heldLive(rows).map((row) => sessionStatus(row, { now, today: '2026-10-11' })), ['live', 'live', 'left-open']);
+    assert.deepEqual(countsBySession([{ sessionId: 'alpha-2026-10-11' }, { sessionId: 'alpha-2026-10-11' }, { sessionId: 'beta-2026-10-11' }]), { 'alpha-2026-10-11': 2, 'beta-2026-10-11': 1 });
+    assert.equal(clients.length, 2);
   });
 
   it('starts the picker on the asked-for client, else the live one, else the first active one by name', () => {
@@ -186,39 +179,11 @@ describe('readiness', () => {
   });
 });
 
-describe('switching away from a live client', () => {
-  const alpha = client();
-  const beta = client({ id: 'c-b', name: 'Beta' });
-  const live = { live: true, session: { id: 'alpha-2026-10-11', date: '2026-10-11', clientId: 'c-a' }, client: alpha };
-
-  it('asks only when a different session is live and people have joined it', () => {
-    assert.equal(needsSwitchConfirmation({ status: live, participants: 3, targetSessionId: 'beta-2026-10-11' }), true);
-    assert.equal(needsSwitchConfirmation({ status: live, participants: 0, targetSessionId: 'beta-2026-10-11' }), false);
-    assert.equal(needsSwitchConfirmation({ status: live, participants: 3, targetSessionId: 'alpha-2026-10-11' }), false, 'the same session again');
-    assert.equal(needsSwitchConfirmation({ status: { live: false, session: null }, participants: 3, targetSessionId: 'beta-2026-10-11' }), false);
-  });
-
-  it('names the client and the count, and says what an open participant page does, no more', () => {
-    const dialog = switchDialog({ from: alpha, to: beta, participants: 12, fromSession: live.session, date: '2026-10-11' });
-    assert.equal(dialog.title, 'Switch from Alpha to Beta?');
-    assert.equal(dialog.lead, 'Alpha is live now with 12 participants.');
-    const text = dialog.points.join(' ');
-    assert.match(text, /within about 25 seconds for someone on Welcome or the Activities hub/);
-    assert.match(text, /within about a minute and a half for someone with a question on screen/);
-    assert.match(text, /Beta Welcome screen, in that client's colours/);
-    assert.match(text, /partway through an activity is taken out of it/);
-    assert.match(text, /Answers already saved stay in the Alpha session and in its results/);
-    assert.match(text, /not ended/);
-    assert.match(text, /codes for Alpha that nobody has scanned yet stop working/);
-    assert.match(switchDialog({ from: alpha, to: beta, participants: 1, fromSession: live.session, date: DAY }).lead, /1 participant\./);
-    assert.equal(dialog.confirm, 'Switch to Beta');
-    const sameClient = switchDialog({ from: alpha, to: alpha, participants: 2, fromSession: live.session, date: '2026-10-12' });
-    assert.equal(sameClient.title, 'Switch Alpha to 2026-10-12?');
-    assert.match(sameClient.lead, /The Alpha session for 2026-10-11 is live now with 2 participants/);
-    assert.doesNotMatch(switchDialog({ from: client({ name: "Domino's" }), to: beta, participants: 1, fromSession: live.session, date: DAY }).points.join(' '), /'s's/, 'no doubled possessive');
-  });
-
-  it('the participant page really does what the confirmation says (read from its source, not guessed)', async () => {
+// (Prompt 72, decision D4 of the owner, 18 Dec 2026: Go live no longer replaces anything, so there is no switch to confirm. The two tests that
+// held needsSwitchConfirmation() and switchDialog() to their words went with those functions; what a participant page does when its own session
+// is taken off live is still read from its source, below.)
+describe('a participant page and its own session', () => {
+  it('the participant page follows its own session (read from its source, not guessed)', async () => {
     const app = await readFile(path.join(ROOT, 'migration/src/App.svelte'), 'utf8');
     // How often, and when not: lib/common/poll-schedule.js decides the wait, lib/common/page-watch.ts the rest, App.svelte what is checked.
     const schedule = await readFile(path.join(ROOT, 'migration/src/lib/common/poll-schedule.js'), 'utf8');
@@ -233,7 +198,7 @@ describe('switching away from a live client', () => {
     assert.match(app, /async function followFacilitator[\s\S]*clearTrack\(\);[\s\S]*navigateTo\('\/welcome'\)/, 'it drops the visit and lands on Welcome');
     // (Prompt 72, the owner's decision of 18 Dec 2026: many sessions are live at once. Until then: "a visit is dropped when the active session
     // is no longer its own", read from the one pointer. Another session going live is nothing to this page now; a visit starts again only
-    // when its OWN session is taken off live. The confirmation whose words this test checks goes with Phase 4 of that prompt.)
+    // when its OWN session is taken off live.)
     assert.match(app, /else if \(track && sessionOffLive\(session\)\) \{[\s\S]{0,260}void restoreParticipant\(\);/, 'a visit starts again when its own session is taken off live');
     assert.doesNotMatch(app, /activeSessionId/, 'and the page reads no pointer');
     const cache = await readFile(path.join(ROOT, 'migration/src/lib/participant/experience.svelte.ts'), 'utf8');
@@ -305,9 +270,10 @@ describe('clients', () => {
   it('the list derives its columns from existing data: status, activities, last live date, live now, slug lock', () => {
     const rows = clientRows({
       clients: [client({ id: 'c-b', name: 'Beta', status: 'archived' }), client()],
-      sessions: [{ id: 'a1', clientId: 'c-a', date: '2026-09-01' }, { id: 'a2', clientId: 'c-a', date: '2026-10-11' }],
+      // (Prompt 72: "live now" is read off the client's own sessions, by the one rule; it was the one client the settings item named.)
+      sessions: [{ id: 'a1', clientId: 'c-a', date: '2026-09-01' }, { id: 'a2', clientId: 'c-a', date: '2026-10-11', status: 'in-progress', isLive: true, liveUntil: '2026-10-11T23:59:59Z' }],
       sections: [section(), section({ id: 's2', enabled: false }), section({ id: 's3', clientId: 'c-b' })],
-      liveClientId: 'c-a',
+      now: Date.parse('2026-10-11T10:00:00Z'),
     });
     assert.deepEqual(rows.map((row) => row.client.name), ['Alpha', 'Beta']);
     assert.deepEqual(rows[0], { client: rows[0].client, archived: false, activities: 2, liveActivities: 1, lastLive: '2026-10-11', liveNow: true, sessionCount: 2, slugLocked: true });

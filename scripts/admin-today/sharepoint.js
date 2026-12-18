@@ -10,6 +10,7 @@ import {
 import { schemaSpecs } from '../../migration/src/lib/setup/setup-checks.js';
 import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
+import { heldLive } from '../../migration/src/lib/admin/today-sessions.js';
 import { TITLE, createSharePointFake, plainTitles } from '../sharepoint-fake.js';
 import {
   realFetch, DAY, measured, shape, freshPage, site, EARLIER, usageScene, usageFromWholeLists, usageIds, addressesOf, wholeListReads, client,
@@ -32,7 +33,7 @@ describe('on SharePoint (mocked)', () => {
       'POST /$batch [appsettings, clients, sessions, sections]',
       'POST /$batch [questions, options]',
     ], 'the lists beside the column check, then the picked client\'s questions and options');
-    assert.equal(idle.status.live, false);
+    assert.deepEqual(heldLive(idle.sessions), [], 'nothing is live');
     assert.equal(idle.pickedClientId, 'c-dominos', 'the first active client by name');
     assert.ok(idle.schema.report.every((entry) => entry.ready), 'the mocked site has every column');
     measured.push(['Today load, nothing live', fake.requests.length, 6]);
@@ -42,10 +43,11 @@ describe('on SharePoint (mocked)', () => {
     fake.reset();
     const live = await loadToday(other, { date: DAY });
     assert.equal(fake.requests.length, 4);
-    assert.equal(fake.requests.at(-1).parts.map((part) => part.list).join(), 'questions,options,tracks', "the live session's tracks ride in the same batch");
-    assert.equal(live.status.live, true);
+    assert.equal(fake.requests.at(-1).parts.map((part) => part.list).join(), 'questions,options,tracks', "the live sessions' tracks ride in the same batch");
+    // (Prompt 72: `status.live` and `participants` were the one live session's; every live session is on its own row with its own count.)
+    assert.deepEqual(heldLive(live.sessions).map((row) => row.clientId), ['c-kroger']);
     assert.equal(live.pickedClientId, 'c-kroger', 'the live client is picked');
-    assert.equal(live.participants, 0);
+    assert.deepEqual(live.counts, {});
     assert.equal(live.questions.length, 6, "the sample Kroger's two live activities' questions");
     measured.push(['Today load, a client live', fake.requests.length, 6]);
   });
@@ -74,7 +76,7 @@ describe('on SharePoint (mocked)', () => {
     let seen = null;
     const state = await loadToday(page, { choose: (held) => { seen = held; return { clientId: 'c-kroger', sessionId: session.id }; } });
     assert.deepEqual(fake.requests.map(shape), byDate, 'no request more, none other');
-    assert.ok(seen.clients.length > 0 && seen.sessions.some((entry) => entry.id === session.id) && seen.status.live, 'choose sees the clients, the sessions and who is live');
+    assert.ok(seen.clients.length > 0 && heldLive(seen.sessions).some((entry) => entry.id === session.id), 'choose sees the clients and the sessions, the live one marked on its own row');
     assert.equal(state.pickedClientId, 'c-kroger');
     assert.equal(state.pickedSessionId, session.id);
     assert.equal(state.target?.id, session.id, 'readiness is the chosen session\'s');
@@ -83,44 +85,45 @@ describe('on SharePoint (mocked)', () => {
     assert.equal(none.pickedSessionId, '');
   });
 
-  it('a poll is ONE request, and two when something else became live: never the whole page again', async () => {
+  // (Prompt 72, the owner's decision of 18 Dec 2026: many sessions are live at once. Until then a poll read the settings item's pointer, the one
+  // live session and its tracks, and a second request when the pointer moved. Now it is the sessions marked live and the tracks of those the
+  // page knows: ONE request always; when the set changed the screen loads again, which the load's own test counts.)
+  it('a poll is ONE request, with one session live and with two: never a request per session, never the whole page again', async () => {
     const fake = await site();
     await ds.activateClient('c-kroger', DAY);
     const page = await freshPage({ sharePoint: fake.settings });
     const state = await loadToday(page, { date: DAY });
+    const known = () => ({ liveIds: heldLive(state.sessions).map((row) => row.id) });
     fake.reset();
-    let next = await pollToday(page, state);
-    assert.deepEqual(fake.requests.map(shape), ['POST /$batch [appsettings, sessions, tracks]']);
-    assert.equal(next.status.live, true);
+    let next = await pollToday(page, known());
+    assert.deepEqual(fake.requests.map(shape), ['POST /$batch [sessions, tracks]']);
+    assert.deepEqual(next.sessions.map((row) => row.clientId), ['c-kroger']);
     assert.equal(next.changed, false);
     measured.push(['Poll, nothing changed', fake.requests.length, 2]);
     // A participant joins; the next poll counts them.
     await ds.beginVisit(crypto.randomUUID(), `kroger-${DAY}`, 'c-kroger');
     fake.reset();
-    next = await pollToday(page, state);
-    assert.equal(next.participants, 1);
+    next = await pollToday(page, known());
+    assert.equal(next.counts[`kroger-${DAY}`], 1);
     assert.equal(fake.requests.length, 1);
 
-    // Another admin goes live with another client. (Prompt 72, Phase 2: both are live; until Phase 4's Live now panel the status line
-    // follows the session that went live last.)
+    // Another admin goes live with another client: both are live, and the poll says the set changed, still in one request.
     await ds.activateClient('c-dominos', DAY);
     fake.reset();
-    next = await pollToday(page, state);
-    assert.deepEqual(fake.requests.map(shape), ['POST /$batch [appsettings, sessions, tracks]', 'POST /$batch [sessions, tracks, clients]']);
+    next = await pollToday(page, known());
+    assert.deepEqual(fake.requests.map(shape), ['POST /$batch [sessions, tracks]']);
     assert.equal(next.changed, true);
-    assert.equal(next.status.client.name, "Domino's");
+    assert.deepEqual(next.sessions.map((row) => row.clientId).sort(), ['c-dominos', 'c-kroger']);
     measured.push(['Poll, something else became live', fake.requests.length, 2]);
 
-    // Nothing live at all: one small read.
+    // Nothing live at all: one small read (a page that has sent nothing yet fetches its write token for it, once).
     const empty = createSharePointFake();
     empty.install();
     const bare = await freshPage({ sharePoint: empty.settings });
     empty.reset();
-    const quiet = await pollToday(bare, { settings: null, clients: [] });
-    // (Prompt 72, Phase 2: the poll also asks which sessions are live, so it is one batch where it was one plain read; a page that has sent
-    // nothing yet fetches its write token for it, once.)
-    assert.deepEqual(empty.requests.filter((entry) => !entry.path.endsWith('/contextinfo')).map(shape), ['POST /$batch [appsettings, sessions]']);
-    assert.equal(quiet.status.reason, 'no-session');
+    const quiet = await pollToday(bare, { liveIds: [] });
+    assert.deepEqual(empty.requests.filter((entry) => !entry.path.endsWith('/contextinfo')).map(shape), ['GET sessions']);
+    assert.deepEqual([quiet.sessions, quiet.changed], [[], false]);
   });
 
   it('Go live is activateClient: the session\'s own row says it is live, and nothing is read back or written to AppSettings (Prompt 72)', async () => {

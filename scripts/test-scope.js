@@ -361,11 +361,15 @@ describe('Today, Guests and Results read only the places held', () => {
     assert.doesNotThrow(() => guard.read('options', { questionId: ['qa'] }));
     assert.throws(() => guard.read('questions', { id: ['qg'] }), AccessDenied);
   });
-  it('a live session that is not theirs is said to be "elsewhere", not "missing"', async () => {
-    const { liveStatus, notLiveText } = await import('../migration/src/lib/admin/admin-today.js');
-    const status = liveStatus({ settings: { activeSessionId: 'globex-1', activeClientId: 'globex' }, session: null, clients: [], elsewhere: true });
-    assert.equal(status.reason, 'elsewhere');
-    assert.match(notLiveText(status), /A session you have not been given is live/);
-    assert.equal(liveStatus({ settings: { activeSessionId: 'x' }, session: null, clients: [] }).reason, 'session-missing', 'as before for a global role');
+  // (Prompt 72, the owner's decision of 18 Dec 2026: many sessions are live at once. Today said "A session you have not been given is live" when
+  // the one pointer named a session outside a person's places. There is no pointer: Today's Live now panel holds the live sessions a person may
+  // see, and says nothing of the others, so another client's session is never listed to someone who does not hold it.)
+  it('a live session that is not theirs is not on their Live now panel, and nothing is said of it', async () => {
+    const { liveCards } = await import('../migration/src/lib/admin/live-now.js');
+    const { canView } = await import('../migration/src/lib/access/can.js');
+    const live = (id, clientId) => ({ id, clientId, date: '2026-01-01', status: 'in-progress', isLive: true, liveSince: '2026-01-01T09:00:00Z', liveUntil: '2999-12-31T23:59:59Z' });
+    const cards = liveCards({ sessions: [live('acme-1', 'acme'), live('globex-1', 'globex')], nameOf: (id) => id, today: '2026-01-01',
+      maySee: (place) => canView(producerOnAcme, 'events.run', place, { now: NOW }) });
+    assert.deepEqual(cards.map((card) => card.id), ['acme-1']);
   });
 });

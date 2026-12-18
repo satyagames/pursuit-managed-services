@@ -151,8 +151,9 @@ describe('on the site as it was seen (ClientId left out of a read that names no 
     const again = await goLive(ds, { clientId: 'c-kroger', date: DAY });
     assert.equal(again.verified, true, 'the session read back is Kroger\'s');
     assert.equal(again.session.clientId, 'c-kroger');
-    const polled = await pollToday(ds, { settings: null, clients: [] });
-    assert.equal(polled.status.live, true);
+    // (Prompt 72: the poll gives the sessions marked live, each from its own row; it gave the one pointer's `status` until then.)
+    const polled = await pollToday(ds, { liveIds: [`kroger-${DAY}`] });
+    assert.deepEqual([polled.sessions.map((row) => row.clientId), polled.changed], [['c-kroger'], false]);
   });
 
   it('Results ties a session to its client', async () => {

@@ -1,43 +1,43 @@
 // The admin's Today screen, its state and actions (Prompt 51, Phase D: moved unchanged out of admin/AdminToday.svelte, which keeps its markup and
 // sheet). What the page holds, all of it read fresh as the screen opens (nothing is kept between page loads): the clients, sessions and activities,
 // the settings item, who is live, readiness's inputs for the session chosen, and the actions: pick a client and session (remembered per person),
-// Check again, Go live (asking first when it takes another live session's place), the live session's settings, End session and Reopen. The refresh
-// every POLL_MS (a timer of its own, as before, and on the tab shown again) brings who is live and how many joined. The rules are plain JS in
+// Check again, Go live (Prompt 72: several sessions are live together, up to Setup's limit; nothing is replaced), a session's settings, End session and
+// Reopen. The refresh every POLL_MS (a timer of its own, as before, and on the tab shown again) brings which sessions are live and how many joined each, in one request. The rules are plain JS in
 // lib/admin/today-view.js, today-sessions.js and admin-today.js. Only the admin page imports it.
 
 import { onMount, tick } from 'svelte';
 import * as dataService from '../data/dataService.js';
 import {
-  POLL_MS, blockedReason, evaluateReadiness, goLive, liveStatus, loadReadinessInputs, heldSchemaOf, holdSchema, loadToday, localDate, makeSessionLive,
-  needsSwitchConfirmation, pollToday, startPlannedSession, switchDialog,
+  POLL_MS, blockedReason, evaluateReadiness, goLive, loadReadinessInputs, heldSchemaOf, holdSchema, loadToday, localDate, makeSessionLive,
+  pollToday, startPlannedSession,
 } from './admin-today.js';
-import { oneLiveWords, otherDayDialog } from './session-plan.js';
+import { otherDayDialog } from './session-plan.js';
+import { atCap, liveCards } from './live-now.js';
 import { saveSessionEdit } from './session-edit.js';
 import { sessionTitle } from '../access/people.js';
-import { clientGroups, clientSessionDefault, linkPick, recallPick, rememberPick, sessionOptions, pointerStatus, todayParams } from './today-sessions.js';
+import { clientGroups, clientSessionDefault, heldLive, linkPick, recallPick, rememberPick, sessionOptions, statusOf, todayParams } from './today-sessions.js';
 import { pageStorage, prefsKeyOf } from './admin-defaults.js';
 import { clientKey } from './workspace.js';
 import { can, canView } from '../access/can.js';
-import { participantPageUrl, qrImage } from './admin-links.js';
 import {
-  END_SESSION_CONFIRM, QR_SWITCH_CONFIRM, STAFF_SWITCH_CONFIRM, canGoLive, failureText as failed, goLiveWhy, keptPick, levelCounts, modeToast, notVerifiedText, otherSessionsOf,
-  readinessHead, rowGoal, settingUnchanged, upsertSession as upsert, verifiedText, wallAddress,
+  END_SESSION_CONFIRM, QR_SWITCH_CONFIRM, STAFF_SWITCH_CONFIRM, canGoLive, failureText as failed, goLiveWhy, keptPick, levelCounts, modeToast, notVerifiedText,
+  readinessHead, rowGoal, settingUnchanged, upsertSession as upsert, verifiedText,
 } from './today-view.js';
 import { writeSummary } from './session-summaries.js';
 import { countSessionsByDate, daySchedule, firstOfDay, landing, pageLines, readinessChip, readyWords, selectedPhase, settingsState } from './today-day.js';
 
 export type Client = { id: string; name: string; status?: string; logoUrl?: string | null; theme?: { assets?: { logo?: string | null; hero?: string | null } } | null };
-export type Session = { id: string; clientId: string; date?: string; startTime?: string; endTime?: string; sequence?: number; title?: string; status?: string; participationMode?: string; activityFlow?: string; confidenceCheck?: boolean | null };
+export type Session = { id: string; clientId: string; date?: string; startTime?: string; endTime?: string; sequence?: number; title?: string; status?: string; isLive?: boolean | null; liveSince?: string | null; liveUntil?: string | null; participationMode?: string; activityFlow?: string; confidenceCheck?: boolean | null };
 type Section = { id: string; title: string; enabled?: boolean; clientId?: string | null; questionIds?: string[] };
-type Settings = { id?: string; activeSessionId?: string | null; activeClientId?: string | null; activatedAt?: string | null };
-type Status = ReturnType<typeof liveStatus>;
+type Settings = { id?: string; maxLiveSessions?: number | null; fiscalYearStartMonth?: number };
+type Dialog = NonNullable<ReturnType<typeof otherDayDialog>>;
 type Wanted = {
   sessionId: string;
   client: Client;
   date: string;
   /** (Prompt 68) The question of a session planned for another day has been answered. */
   dayAsked?: boolean;
-  run: () => Promise<{ session: Session; client: Client; settings: Settings | null; verified: boolean }>;
+  run: () => Promise<{ session: Session; client: Client; verified: boolean }>;
 };
 
 export type TodayProps = {
@@ -61,8 +61,10 @@ export function createToday(props: TodayProps) {
   let sections = $state<Section[]>([]);
   let settings = $state<Settings | null>(null);
   let schema = $state<{ report?: unknown[]; error?: string } | null>(null);
-  let status = $state<Status>({ live: false, reason: 'no-session', client: null, session: null, since: null });
-  let participants = $state(0);
+  /** (Prompt 72) How many joined each session that is live or was left open: one read for all of them, on the load and on every refresh. */
+  let joined = $state<Record<string, number>>({});
+  /** The Live now panel shows every card (more than six are live). */
+  let allLive = $state(false);
   let questions = $state<unknown[]>([]);
   let answerOptions = $state<unknown[]>([]);
   let roster = $state<{ id: string; enabled?: boolean }[] | null>(null);
@@ -83,11 +85,8 @@ export function createToday(props: TodayProps) {
   let controlsBusy = $state(false);
   let verified = $state('');
   let problem = $state('');
-  let confirmation = $state<{ dialog: ReturnType<typeof switchDialog> & { keep?: string; move?: boolean }; wanted: Wanted; otherDay?: boolean } | null>(null);
+  let confirmation = $state<{ dialog: Dialog & { keep?: string; move?: boolean }; wanted: Wanted; otherDay?: boolean } | null>(null);
   let pollError = $state('');
-  let shareUrl = $state('');
-  let shareQr = $state('');
-  let allSessions = $state(false);
   /** Prompt 43: the last session setting that could not be written, and how to write it again. */
   let saveError = $state('');
   let retrySetting = () => {};
@@ -113,16 +112,12 @@ export function createToday(props: TodayProps) {
   const maySee = (place: object) => !access() || canView(access(), 'events.run', place);
   /** Whether Today is only to look at: the person may run no session anywhere. */
   const viewOnly = $derived(!mayRunTarget({}));
-  const liveId = $derived(status.live ? status.session?.id ?? null : null);
-  const pickInput = $derived({ clients: clients, sessions: sessions, liveId: liveId, today: today, mayRun: maySee });
+  const pickInput = $derived({ clients: clients, sessions: sessions, today: today, mayRun: maySee });
   const groups = $derived(clientGroups({ ...pickInput, keepClientId: clientId }));
-  const options = $derived(client ? sessionOptions({ ...pickInput, clientId: clientId, participants: participants, selectedId: sessionId }) : []);
-  const pillKind = $derived(pointerStatus(target, liveId, today));
+  const options = $derived(client ? sessionOptions({ ...pickInput, clientId: clientId, counts: joined, selectedId: sessionId }) : []);
+  const pillKind = $derived(target ? statusOf(target, today) : '');
   const mayRun = $derived(!target || mayRunTarget({ clientId: target.clientId, sessionId: target.id, date: target.date }));
   const mayPlan = $derived(!access() || can(access(), 'clients.manage', { clientId: client?.id }));
-  const controlSession = $derived(sessions.find((session) => session.id === settings?.activeSessionId) ?? null);
-  /** The live session's client, for the Animations switch. */
-  const controlClient = $derived(controlSession ? clients.find((entry) => entry.id === controlSession!.clientId) ?? null : null);
   /** Whether the person may change the live session's settings (Prompt 43): without events.run for it, they are plain chips. */
   // (Prompt 52: the settings are the selected session's, so it is that session's client the person must be able to run.)
   const mayChange = $derived(!access() || can(access(), 'events.run', { clientId: target?.clientId }));
@@ -131,20 +126,22 @@ export function createToday(props: TodayProps) {
     sessions: sessions, clients: clients, target: target, roster: roster, schema: schema, mayPlan: mayPlan,
   } as never));
   const counts = $derived(levelCounts(rows));
-  const alreadyLive = $derived(status.live && status.session?.id === targetId);
+  const alreadyLive = $derived(pillKind === 'live');
+  /** How many joined the selected session. */
+  const participants = $derived(joined[targetId] ?? 0);
+  /** (Prompt 72) Every session that is live or was left open, whatever day the page shows; the Live now panel's cards are those the person may see. */
+  const lives = $derived(heldLive(sessions));
+  const liveNow = $derived(liveCards({ sessions: sessions, counts: joined, nameOf: nameOf, today: today, maySee: maySee, mayRun: mayRunTarget }));
+  /** The limit's words while the sessions live now are as many as Setup's limit and the selected one is not among them; else ''. */
+  const cap = $derived(atCap({ sessions: sessions, limit: dataService.liveLimit(settings), targetId: targetId, today: today }));
   const busy = $derived(checking || goingLive || controlsBusy);
   const why = $derived(goLiveWhy({
     loaded: loaded, client: client, session: target, hasClients: groups.length > 0, inputsBusy: inputsBusy, blockers: counts.blockers,
     reason: counts.blockers > 0 ? blockedReason(rows) : null, alreadyLive: alreadyLive, mayRun: mayRun,
-  }));
-  const canGo = $derived(canGoLive({
+  }) || (target && mayRun && !alreadyLive ? cap : ''));
+  const canGo = $derived(!cap && canGoLive({
     loaded: loaded, target: target, inputsBusy: inputsBusy, blockers: counts.blockers, alreadyLive: alreadyLive, busy: busy, mayRun: mayRun,
   }));
-  /** The known limit, said plainly when going live would take the place of another live session. */
-  const oneLive = $derived(targetId ? oneLiveWords(status, { id: targetId }) : '');
-  const otherSessions = $derived(otherSessionsOf(sessions, settings?.activeSessionId, status.live));
-  /** The wall's address in a new tab (Results' Live display as the wall), while something is live. */
-  const wallUrl = $derived(wallAddress(window.location.pathname, status));
   /** Prompt 45 (design pages 1 and 2): the readiness card's title and line, from the rows. */
   const head = $derived(readinessHead({
     inputsBusy: inputsBusy, blockers: counts.blockers, warnings: counts.warnings, passed: rows.filter((row: { level: string }) => row.level === 'pass').length,
@@ -152,15 +149,15 @@ export function createToday(props: TodayProps) {
   /** The live session that End session ends (it sits in the readiness card's head while something is live). */
   // (Prompt 47, design pages 1 and 2: the ready card offers End session only while the selected session is the live one; else Go live. Prompt 71:
   // and on a Left open session, started on an earlier day and never ended; nothing ends it by itself.)
-  const endable = $derived(alreadyLive && controlSession && controlSession.status !== 'completed' ? controlSession : pillKind === 'left-open' ? target : null);
+  const endable = $derived(alreadyLive || pillKind === 'left-open' ? target : null);
 
-  const nameOf = (id: string) => clients.find((entry) => entry.id === id)?.name ?? id;
+  function nameOf(id: string) { return clients.find((entry) => entry.id === id)?.name ?? id; }
   const isArchived = (id: string) => clients.find((entry) => entry.id === id)?.status === 'archived';
   /** Prompt 52: the day's schedule (its groups, Previous sessions and the strip's counts), the selected session's phase, the settings' lock. */
-  const schedule = $derived(daySchedule({ sessions: sessions, nameOf: nameOf, day: day, today: today, liveId: liveId, clientId: clientFilter, mayRun: maySee, archived: isArchived }));
+  const schedule = $derived(daySchedule({ sessions: sessions, nameOf: nameOf, day: day, today: today, clientId: clientFilter, mayRun: maySee, archived: isArchived }));
   /** Prompt 63, Part C: each day's sessions, as the schedule would list them, for the date picker's badges: from what Today read, no request. */
-  const dayCounts = $derived(countSessionsByDate(sessions, { clientId: clientFilter, liveId: liveId, mayRun: maySee, archived: isArchived }));
-  const phase = $derived(selectedPhase({ session: target, liveId: liveId, today: today }));
+  const dayCounts = $derived(countSessionsByDate(sessions, { clientId: clientFilter, mayRun: maySee, archived: isArchived }));
+  const phase = $derived(selectedPhase({ session: target, today: today }));
   const pageView = $derived(pageLines(day, today, schedule.counts.total));
   /** The readiness head before today's session goes live (design pages 4 and 5). */
   const ready = $derived(readyWords({ inputsBusy: inputsBusy, blockers: counts.blockers, warnings: counts.warnings }));
@@ -184,19 +181,6 @@ export function createToday(props: TodayProps) {
     };
   });
 
-  // The participant link and its QR image exist only while something is live.
-  $effect(() => {
-    const sessionId = status.live ? status.session?.id : null;
-    if (!sessionId) { shareUrl = ''; shareQr = ''; return; }
-    let current = true;
-    void participantPageUrl().then(async (url) => {
-      if (!current) return;
-      shareUrl = url;
-      try { const image = await qrImage(url); if (current) shareQr = image; } catch { if (current) shareQr = ''; }
-    });
-    return () => { current = false; };
-  });
-
   async function reload({ keepPicker = false } = {}) {
     const picked = pickVersion;
     try {
@@ -208,8 +192,7 @@ export function createToday(props: TodayProps) {
       sections = data.sections as Section[];
       settings = data.settings as Settings | null;
       schema = data.schema as { report?: unknown[]; error?: string } | null;
-      status = data.status;
-      participants = data.participants;
+      joined = data.counts;
       if (picked === pickVersion) { // (a choice made while this load was reading wins over what the load chose, and its own check reads its inputs)
         questions = data.questions;
         answerOptions = data.options;
@@ -230,8 +213,8 @@ export function createToday(props: TodayProps) {
    * The selection a load lands on (Prompt 47): on a re-check the one held, while its session still exists (else its client's default); on opening,
    * what the address asks for (#today?session=, or the old ?client= and ?date=), else the live session, the next upcoming, the remembered choice.
    */
-  function choosePick(held: { clients: Client[]; sessions: Session[]; status: Status }, keep: boolean) {
-    const input = { clients: held.clients, sessions: held.sessions, liveId: held.status.live ? held.status.session?.id ?? null : null, today: today, mayRun: maySee };
+  function choosePick(held: { clients: Client[]; sessions: Session[] }, keep: boolean) {
+    const input = { clients: held.clients, sessions: held.sessions, today: today, mayRun: maySee };
     if (keep && clientId) {
       return keptPick({ clientId: clientId, sessionId: sessionId, sessions: held.sessions }, () => clientSessionDefault({ ...input, clientId: clientId }));
     }
@@ -240,7 +223,7 @@ export function createToday(props: TodayProps) {
     linkNotice = result.notice;
     // (Prompt 52: an address that names a session or a client opens on its session's day. Prompt 55: else the page opens on today, and a re-check
     // keeps the day the person chose; lib/admin/today-day.js landing.)
-    const landed = landing({ sessions: held.sessions, nameOf: (id) => held.clients.find((entry) => entry.id === id)?.name ?? id, today: today, liveId: input.liveId, mayRun: maySee,
+    const landed = landing({ sessions: held.sessions, nameOf: (id) => held.clients.find((entry) => entry.id === id)?.name ?? id, today: today, mayRun: maySee,
       shown: day, keep: keep, linked: Boolean(params.session || params.client), pick: result.pick });
     day = landed.day;
     return landed.pick;
@@ -284,16 +267,23 @@ export function createToday(props: TodayProps) {
   /** Prompt 52: another day shown; its live session is selected, else its first upcoming, else its first; an empty day selects nothing. */
   function showDay(next: string) {
     day = next;
-    const first = firstOfDay(daySchedule({ sessions: sessions, nameOf: nameOf, day: next, today: today, liveId: liveId, clientId: clientFilter, mayRun: maySee, archived: isArchived }));
+    const first = firstOfDay(daySchedule({ sessions: sessions, nameOf: nameOf, day: next, today: today, clientId: clientFilter, mayRun: maySee, archived: isArchived }));
     if (first) void select(first.clientId, first.id);
     else { pickVersion += 1; clientId = ''; sessionId = ''; verified = ''; problem = ''; }
+  }
+
+  /** (Prompt 72) A card of the Live now panel opened: its session selected, on the day it is planned for (the schedule lists it there). */
+  function openLive(session: Session) {
+    if (session.date) day = session.date;
+    if (clientFilter && clientFilter !== session.clientId) clientFilter = '';
+    void select(session.clientId, session.id);
   }
 
   /** Prompt 52: the schedule kept to one client ('' for all); a selection it hides moves to the first it shows. */
   function filterClient(id: string) {
     clientFilter = id;
     if (!id || target?.clientId === id) return;
-    const first = firstOfDay(daySchedule({ sessions: sessions, nameOf: nameOf, day: day, today: today, liveId: liveId, clientId: id, mayRun: maySee, archived: isArchived }));
+    const first = firstOfDay(daySchedule({ sessions: sessions, nameOf: nameOf, day: day, today: today, clientId: id, mayRun: maySee, archived: isArchived }));
     if (first) void select(first.clientId, first.id);
   }
 
@@ -311,18 +301,15 @@ export function createToday(props: TodayProps) {
     polling = true;
     const began = epoch;
     try {
-      const next = await pollToday(dataService, { settings: settings, clients: clients, access: access() });
+      const next = await pollToday(dataService, { liveIds: lives.map((session) => session.id), access: access() });
       if (!alive || began !== epoch) return;
       pollError = '';
-      if (next.changed && next.settings?.activeSessionId !== settings?.activeSessionId) {
-        await reload({ keepPicker: true }); // something else became live: the sessions list is out of date too
+      if (next.changed) {
+        await reload({ keepPicker: true }); // a session went live, stopped or ended elsewhere: the sessions list is out of date too
         return;
       }
-      settings = next.settings as Settings | null;
-      clients = next.clients as Client[];
-      status = next.status;
-      participants = next.participants;
-      if (next.session) sessions = upsert(sessions, next.session as Session);
+      joined = next.counts;
+      for (const row of next.sessions as Session[]) sessions = upsert(sessions, row);
     } catch (cause) {
       if (alive) pollError = failed(cause, 'Could not refresh.');
     } finally {
@@ -353,27 +340,6 @@ export function createToday(props: TodayProps) {
       fiscalStartMonth: (settings as { fiscalYearStartMonth?: number } | null)?.fiscalYearStartMonth, mayPlan: !access() || can(access(), 'clients.manage', { clientId: planned.clientId, sessionId: planned.id }),
     });
     if (asked) { confirmation = { dialog: asked, wanted, otherDay: true }; return; }
-    epoch += 1;
-    problem = '';
-    verified = '';
-    checking = true;
-    try {
-      // Decide on what is true now, not on what was true at the last refresh: who is live, and how many are in it.
-      if (status.live && status.session?.id !== wanted.sessionId) await applyPoll();
-      const live = status;
-      if (needsSwitchConfirmation({ status: live, participants: participants, targetSessionId: wanted.sessionId } as never)) {
-        confirmation = {
-          dialog: switchDialog({ from: live.client, to: wanted.client, participants: participants, fromSession: live.session, date: wanted.date }),
-          wanted,
-        };
-        return;
-      }
-    } catch (cause) {
-      problem = failed(cause, 'Could not check who is live.');
-      return;
-    } finally {
-      checking = false;
-    }
     await execute(wanted);
   }
 
@@ -406,14 +372,12 @@ export function createToday(props: TodayProps) {
     await attempt(wanted);
   }
 
+  /** The refresh, applied at once (after Go live: how many are in a session that already existed). */
   async function applyPoll() {
-    const next = await pollToday(dataService, { settings: settings, clients: clients, access: access() });
+    const next = await pollToday(dataService, { liveIds: lives.map((session) => session.id), access: access() });
     if (!alive) return;
-    settings = next.settings as Settings | null;
-    clients = next.clients as Client[];
-    status = next.status;
-    participants = next.participants;
-    if (next.session) sessions = upsert(sessions, next.session as Session);
+    joined = next.counts;
+    for (const row of next.sessions as Session[]) sessions = upsert(sessions, row);
   }
 
   async function execute(wanted: Wanted) {
@@ -425,19 +389,16 @@ export function createToday(props: TodayProps) {
     try {
       const result = await wanted.run();
       if (!alive) return;
-      settings = result.settings;
       sessions = upsert(sessions, result.session);
       if (!clients.some((entry) => entry.id === result.client.id)) clients = [...clients, result.client];
-      status = liveStatus({ settings: result.settings, session: result.session, clients: clients } as never);
       // A session made a moment ago has nobody in it; one that already existed may, and one read says how many.
       if (existed) await applyPoll().catch(() => { /* the next refresh brings the count */ });
-      else participants = 0;
+      else joined = { ...joined, [result.session.id]: 0 };
       if (result.verified) {
         verified = verifiedText(result.client.name);
         props.onToast(`${result.client.name} is live`, 'success');
       } else {
-        const now = settings?.activeClientId ? nameOf(settings.activeClientId) : 'another session';
-        problem = notVerifiedText({ list: dataService.sharePointListTitles().appsettings, now, name: result.client.name });
+        problem = notVerifiedText({ list: dataService.sharePointListTitles().sessions, name: result.client.name });
       }
     } catch (cause) {
       problem = failed(cause, 'Could not go live.');
@@ -527,10 +488,8 @@ export function createToday(props: TodayProps) {
     try {
       const ended = await dataService.endSession(session.id) as Session;
       if (!alive) return;
-      const next = { ...session, ...ended, status: 'completed' };
+      const next = { ...session, ...ended, status: 'completed', isLive: false };
       sessions = upsert(sessions, next);
-      // (Prompt 71: a Left open session is not the live one; ending it leaves what is live as it is.)
-      if (session.id === settings?.activeSessionId) status = liveStatus({ settings: settings, session: next, clients: clients } as never);
       verified = '';
       props.onToast('Session ended', 'success');
       // (Prompt 21, Phase 5) its summary for the Leadership dashboard, from its answers as they are now: one more read of the session and one write. A
@@ -555,7 +514,6 @@ export function createToday(props: TodayProps) {
       if (!alive) return;
       const next = { ...session, ...reopened };
       sessions = upsert(sessions, next);
-      if (session.id === settings?.activeSessionId) status = liveStatus({ settings: settings, session: next, clients: clients } as never);
       props.onToast('Session reopened', 'success');
     } catch (cause) {
       if (alive) { problem = failed(cause, 'Could not reopen the session.'); props.onToast(problem, 'error'); }
@@ -591,22 +549,21 @@ export function createToday(props: TodayProps) {
   // admin page carries 452 B less than with the same state as class fields (measured).
   return {
     get loaded() { return loaded; }, set loaded(value) { loaded = value; }, get loadError() { return loadError; },
-    get clients() { return clients; }, set clients(value) { clients = value; }, get status() { return status; },
+    get clients() { return clients; }, set clients(value) { clients = value; }, get liveNow() { return liveNow; }, get liveCount() { return liveNow.filter((card) => !card.leftOpen).length; },
+    get allLive() { return allLive; }, set allLive(value) { allLive = value; },
     get participants() { return participants; }, get clientId() { return clientId; }, get sessionId() { return sessionId; },
     get linkNotice() { return linkNotice; }, get inputsBusy() { return inputsBusy; }, get checking() { return checking; },
     get goingLive() { return goingLive; }, get controlsBusy() { return controlsBusy; }, get verified() { return verified; },
     get problem() { return problem; }, get confirmation() { return confirmation; }, set confirmation(value) { confirmation = value; },
-    get pollError() { return pollError; }, get shareUrl() { return shareUrl; }, get shareQr() { return shareQr; },
-    get allSessions() { return allSessions; }, set allSessions(value) { allSessions = value; }, get saveError() { return saveError; },
+    get pollError() { return pollError; }, get saveError() { return saveError; },
     get retrySetting() { return retrySetting; }, get today() { return today; }, get client() { return client; }, get target() { return target; },
     get groups() { return groups; }, get options() { return options; }, get pillKind() { return pillKind; },
-    get controlSession() { return controlSession; }, get controlClient() { return controlClient; }, get mayChange() { return mayChange; }, get viewOnly() { return viewOnly; }, get mayRun() { return mayRun; },
+    get mayChange() { return mayChange; }, get viewOnly() { return viewOnly; }, get mayRun() { return mayRun; },
     get rows() { return rows; }, get alreadyLive() { return alreadyLive; }, get busy() { return busy; }, get why() { return why; },
-    get canGo() { return canGo; }, get oneLive() { return oneLive; }, get otherSessions() { return otherSessions; },
-    get wallUrl() { return wallUrl; }, get head() { return head; }, get endable() { return endable; }, nameOf, reload, recheckInputs, select,
+    get canGo() { return canGo; }, get cap() { return cap; }, get head() { return head; }, get endable() { return endable; }, nameOf, reload, recheckInputs, select,
     get day() { return day; }, get clientFilter() { return clientFilter; }, get schedule() { return schedule; }, get dayCounts() { return dayCounts; }, get phase() { return phase; },
-    get settingsView() { return settingsView; }, get chip() { return chip; }, get filterClients() { return filterClients; }, showDay, filterClient,
-    get pageView() { return pageView; }, get ready() { return ready; }, get liveId() { return liveId; }, get counts() { return counts; },
+    get settingsView() { return settingsView; }, get chip() { return chip; }, get filterClients() { return filterClients; }, showDay, filterClient, openLive,
+    get pageView() { return pageView; }, get ready() { return ready; }, get counts() { return counts; },
     pickClient, pickSession, goLiveWanted, attempt, goLiveOnDay, execute, setMode, setFlow, setCheck, endIt, reopenIt, sessionWanted, rowAction,
   };
 }

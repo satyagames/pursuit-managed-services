@@ -20,11 +20,10 @@ import {
   archiveConfirm, clientProblems, clientRows, clientUsage, clientUsedBy, createClientRecord, defaultEventTitle, formOf, isClientLive, qrAddress,
   qrFailureText, recentCodes, setClientStatus, slugProblem, statusToast, tabHeadingId, updateClientRecord, usedByText,
 } from './admin-clients.js';
-import { liveStatus } from './admin-today.js';
 import { copyText, participantPageUrl, qrImage } from './admin-links.js';
 import { filterRows } from './clients-list.js';
 import { cleanTag, saveClientTags } from './client-tags.js';
-import { livePointer } from './today-sessions.js';
+import { liveClientOf } from './today-sessions.js';
 
 export type Client = {
   id: string; name: string; slug?: string; status?: string; logoUrl?: string | null; primaryColor?: string; secondaryColor?: string; createdAt?: string;
@@ -35,7 +34,7 @@ export type Section = { id: string; clientId?: string | null; enabled?: boolean 
 export type Track = { clientId: string };
 export type Token = { id: string; clientId: string; sessionId: string; used?: boolean; expiredAt?: string | null; createdAt?: string };
 export type CreatedToken = { id: string; sessionId: string };
-export type ClientRead = [{ id: string; activeSessionId?: string; activeClientId?: string }[], Client[], Session[], Section[]];
+export type ClientRead = [{ id: string }[], Client[], Session[], Section[]];
 
 export type ClientsProps = {
   onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
@@ -181,7 +180,7 @@ export function createClients(props: ClientsProps) {
     void tick().then(() => document.getElementById(`ws-tab-${tabsOf[next].id}`)?.focus({ preventScroll: true }));
   }
 
-  const rows = $derived(clientRows({ clients, sessions, sections, liveClientId }));
+  const rows = $derived(clientRows({ clients, sessions, sections }));
   /** Whether the role adds, edits and archives clients (the old Clients tab's action); a Designer or a Producer opens their clients' workspaces only. */
   const tabAllowedHere = $derived(!access || tabAllowed(access, 'clients'));
   /** (Prompt 52) The rows the search and the filters leave; the pager pages them. */
@@ -245,12 +244,9 @@ export function createClients(props: ClientsProps) {
     clients = clientRowsRead;
     sessions = sessionRows;
     sections = sectionRows;
-    // (Prompt 72, Phase 2: live is read off the sessions' own rows; the screens below still take it as the pointer, until Phase 4.)
-    const settings = livePointer(settingRows.find((row) => row.id === 'default') ?? null, sessionRows);
-    settingsRows = [settings];
-    const active = settings?.activeSessionId ? sessionRows.find((session) => session.id === settings.activeSessionId) ?? null : null;
-    const status = liveStatus({ settings, session: active, clients: clientRowsRead } as never);
-    liveClientId = status.live ? status.client.id : null;
+    settingsRows = settingRows;
+    // (Prompt 72: live is each session's own row; several clients can be live. The page opens by default on the client that went live last.)
+    liveClientId = liveClientOf(sessionRows, clientRowsRead);
   }
 
   function openEditor(client: Client | null) {

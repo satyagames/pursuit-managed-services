@@ -1,6 +1,7 @@
 // Phase 17: what the admin's Today screen works out for itself before it draws (lib/admin/today-view.js): the words of its status, its Go live
 // button and its readiness line, the clients it offers, the order of its other sessions, and how a changed session joins the list. These were
 // written inside AdminToday.svelte until Phase 17 moved them out unchanged; each case here is what that screen showed.
+import { liveAt } from './live-fixture.js';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -126,11 +127,13 @@ describe("the admin's Today screen, worked out before it draws (Phase 17)", () =
   // (Prompt 47: the clients offered are lib/admin/today-sessions.js clientGroups', tested in scripts/test-today-sessions.js: archived ones left out but
   // the picked one, by group then by name. pickableClients went with the native select.)
 
-  it('the other sessions: newest date first, then the later id; the live one left out only while it is live', () => {
+  // (Prompt 72: a session is live by its own row, so every live one is left out; the rule was handed the one live session's id until then.)
+  it('the other sessions: newest date first, then the later id; every live one left out while it is live', () => {
     const sessions = [{ id: 's1', date: '2026-10-20' }, { id: 's3', date: '2026-10-22' }, { id: 's2', date: '2026-10-22' }, { id: 's0' }];
-    assert.deepEqual(otherSessionsOf(sessions, 's3', true).map((s) => s.id), ['s2', 's1', 's0']);
-    assert.deepEqual(otherSessionsOf(sessions, 's3', false).map((s) => s.id), ['s3', 's2', 's1', 's0']);
-    assert.deepEqual(otherSessionsOf(sessions, null, true).map((s) => s.id), ['s3', 's2', 's1', 's0']);
+    assert.deepEqual(otherSessionsOf(liveAt(sessions, 's3'), '2026-10-22').map((s) => s.id), ['s2', 's1', 's0']);
+    assert.deepEqual(otherSessionsOf(liveAt(sessions, ['s3', 's1']), '2026-10-22').map((s) => s.id), ['s2', 's0']);
+    assert.deepEqual(otherSessionsOf(liveAt(sessions, 's3').map((s) => (s.id === 's3' ? { ...s, status: 'completed' } : s)), '2026-10-22').map((s) => s.id), ['s3', 's2', 's1', 's0'], 'ended: not live any more');
+    assert.deepEqual(otherSessionsOf(sessions, '2026-10-22').map((s) => s.id), ['s3', 's2', 's1', 's0']);
     assert.equal(sessions[0].id, 's1', 'the list it was given is not reordered');
   });
 
@@ -187,8 +190,9 @@ describe("the admin's Today screen, its rules out of the component (Prompt 51)",
 
   it('the words of going live, verified or not', () => {
     assert.equal(verifiedText('Kroger'), 'Verified: participants now see Kroger');
-    assert.equal(notVerifiedText({ list: 'PMS_AppSettings', now: 'Dominos', name: 'Kroger' }),
-      'Not verified: PMS_AppSettings now names Dominos, not Kroger. Another admin may have switched it. Check the status above.');
+    // (Prompt 72: Go live writes the session's own row and nothing names "the" live client; the words said the settings item named another.)
+    assert.equal(notVerifiedText({ list: 'PMS_Sessions', name: 'Kroger' }),
+      'Not verified: PMS_Sessions does not show the Kroger session as live. Another admin may have stopped or ended it. Check the status above.');
   });
 
   it('a readiness row’s action: Session settings, Reopen (only with a session chosen), or a tab', () => {

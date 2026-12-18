@@ -3,37 +3,38 @@
   // design pages 3, 4, 8, 10): the participant link, with Show QR code (a dialog with the code and the link) and Copy link; then the room display,
   // the wall for this session (Results' Live display as the wall), with Copy display link and Open display, and while it is live Live display in
   // Results. The design draws the participant link only; the room display is kept from Prompt 45 because the facilitator needs it on the day.
-  // The participant link is one for every session (the participant page joins the live one): it is read when it is first wanted, so showing the
-  // card costs no request; while a session is live AdminToday has it already. The QR library loads only when a code is shown.
-  import { copyText, participantPageUrl, qrImage } from '../lib/admin/admin-links.js';
+  // The participant link is the session's own (Prompt 72: the participant page's address with ?s=<session id>, lib/participant/session-link.js): several
+  // sessions are live together and each has its link and code. The page's address is read when it is first wanted, so showing the card costs
+  // no request. The QR library loads only when a code is shown.
+  import { copyText, sessionPageUrl, qrImage } from '../lib/admin/admin-links.js';
   import Icon from './Icon.svelte';
   import Modal from './ui/Modal.svelte';
 
-  let { sessionId, name = '', shareUrl = '', live, onLive, onToast }: {
+  let { sessionId, name = '', live, onLive, onToast }: {
     /** The selected session. */
     sessionId: string;
     /** Its name as Today shows it (the QR dialog's line, v2 design page 7). */
     name?: string;
-    /** The participant link when AdminToday has it (while live), else ''. */
-    shareUrl?: string;
-    /** The selected session is the live one. */
+    /** The selected session is live. */
     live: boolean;
     /** Opens the Live display of the selected session in Results. */
     onLive: () => void;
     onToast: (message: string, kind?: 'info' | 'success' | 'error', detail?: string) => void;
   } = $props();
 
-  let url = $state('');
+  /** This session's own link, once it has been asked for (and for which session). */
+  let held = $state({ id: '', url: '' });
   let qr = $state('');
   let showing = $state(false);
   let shareField = $state<HTMLInputElement>();
   let wallField = $state<HTMLInputElement>();
-  const link = $derived(shareUrl || url);
+  const link = $derived(held.id === sessionId ? held.url : '');
   const wallAddress = $derived(new URL(`${window.location.pathname}#live-display/${encodeURIComponent(sessionId)}/wall`, window.location.href).href);
 
   async function participantLink() {
-    if (!link) url = await participantPageUrl();
-    return link;
+    const id = sessionId;
+    if (held.id !== id) held = { id, url: await sessionPageUrl(id) };
+    return held.url;
   }
 
   async function copyLink() {

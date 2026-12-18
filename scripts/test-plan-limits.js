@@ -169,13 +169,13 @@ describe('"Not held": planned on an earlier day, never run (display only; gap 5)
   });
   it('the client\'s Sessions list: Not held sorts with Ended, never above Upcoming, and keeps Edit', () => {
     const list = [of('stale', '2026-12-10', '09:00'), of('soon', '2026-12-20', '09:00'), of('done', '2026-12-12', '09:00', { status: 'completed' })];
-    const rows = sessionRows(list, { clientId: 'c-kroger', settings: null, today: TODAY });
+    const rows = sessionRows(list, { clientId: 'c-kroger', today: TODAY });
     assert.deepEqual(rows.map((row) => [row.session.id, row.stage]), [['soon', 'Upcoming'], ['done', 'Ended'], ['stale', 'Not held']]);
-    assert.equal(stageOf(list[0], null, TODAY), 'Not held');
+    assert.equal(stageOf(list[0], TODAY), 'Not held');
   });
   it('Today\'s schedule of an earlier day: the Not held pill, in the Ended group, never counted as upcoming', () => {
     const sessions = [of('stale', '2026-12-10', '09:00'), of('done', '2026-12-10', '11:00', { status: 'completed' })];
-    const view = daySchedule({ sessions, nameOf: () => 'Kroger', day: '2026-12-10', today: TODAY, liveId: null, clientId: '', mayRun: () => true });
+    const view = daySchedule({ sessions, nameOf: () => 'Kroger', day: '2026-12-10', today: TODAY, clientId: '', mayRun: () => true });
     assert.deepEqual(view.groups.map((group) => [group.id, group.items.map((item) => [item.session.id, item.stage])]), [['ended', [['stale', 'not-held'], ['done', 'ended']]]]);
     assert.equal(view.counts.upcoming, 0);
     assert.equal(view.counts.ended, 2);

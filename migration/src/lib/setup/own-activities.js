@@ -14,7 +14,7 @@
 // (scripts/test-setup-own-activities.js). No DOM. Only the Setup page imports it.
 import * as dataService from '../data/dataService.js';
 import { INDEX_TOP } from '../common/paging.js';
-import { livePointer } from '../admin/today-sessions.js';
+import { latestLive } from './live-bridge.js';
 import { copyTemplateToSession, templateOf } from '../admin/session-activities.js';
 import { DANGER } from './destructive.js';
 import { sessionRows } from './sessions-browser.js';
@@ -114,7 +114,7 @@ export async function readOwnActivities({ data = dataService } = {}) {
     if (session.status === 'completed' || owners.has(session.id)) continue;
     if (await answeredNow(data, session.id)) answered.push(session.id);
   }
-  return planOwnActivities({ sessions, clients, sections, answered, liveId: livePointer(null, sessions).activeSessionId ?? null }); // (Prompt 72, Phase 2: by the sessions' own rows)
+  return planOwnActivities({ sessions, clients, sections, answered, liveId: latestLive(sessions)?.id ?? null }); // (Prompt 72, Phase 2: by the sessions' own rows)
 }
 
 /**

@@ -150,9 +150,10 @@ export function updateClientRecord(api, client, form, { slugLocked }) {
 /**
  * The list's rows: status, activities (the client's template: "5 activities", "5 live"), when it last went live and whether it is live now. Everything
  * is derived from lists the page has read; no column was added for it.
- * @param {{ clients: any[], sessions: any[], sections: any[], liveClientId: string | null }} input
+ * (Prompt 72) A client is live now while any of its sessions is, by the one rule on the session's own row; several clients can be.
+ * @param {{ clients: any[], sessions: any[], sections: any[], now?: number }} input
  */
-export function clientRows({ clients, sessions, sections, liveClientId }) {
+export function clientRows({ clients, sessions, sections, now = Date.now() }) {
   return [...clients].sort((a, b) => a.name.localeCompare(b.name)).map((client) => {
     // (Prompt 52, Phase 3: the count is of the client's template. Its sessions' own copies come in the same read, and are not counted.)
     const owned = sections.filter((section) => section.clientId === client.id && !section.sessionId);
@@ -163,7 +164,7 @@ export function clientRows({ clients, sessions, sections, liveClientId }) {
       activities: owned.length,
       liveActivities: owned.filter((section) => section.enabled === true).length,
       lastLive: own.map((session) => session.date ?? '').filter(Boolean).sort().at(-1) ?? null,
-      liveNow: liveClientId === client.id,
+      liveNow: own.some((session) => isLiveNow(session, now)),
       sessionCount: own.length,
       slugLocked: own.length > 0,
     };

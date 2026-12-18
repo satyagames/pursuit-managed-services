@@ -26,7 +26,7 @@
   } from '../lib/admin/guests-view.js';
   import { pageStorage, prefsKeyOf } from '../lib/admin/admin-defaults.js';
   import { localDate } from '../lib/admin/admin-today.js';
-  import { pointerStatus } from '../lib/admin/today-sessions.js';
+  import { statusOf } from '../lib/admin/today-sessions.js';
   import { loadGuestState, refreshGuestState, type GuestState, type GuestToken, type GuestVisitor } from '../lib/admin/adminData.js';
   import { copyText, participantPageUrl, qrImage, todayHash } from '../lib/admin/admin-links.js';
   import { isAccessDenied } from '../lib/access/access-denied.js';
@@ -38,7 +38,7 @@
 
   type QrDisplay = { visitor: GuestVisitor; url: string; image: string };
   type Progress = { label: string; done: number; total: number };
-  let { access = null, onToast, onNavigate, onPrint, embedded = false, clientId = null, clientName = '', addressKey = '', sessions = [], liveSessionId = null,
+  let { access = null, onToast, onNavigate, onPrint, embedded = false, clientId = null, clientName = '', addressKey = '', sessions = [],
     sessionRequest = null, onSession = () => {} }: {
     /** (Prompt 45) Drawn as a client's Guests & QR tab: the workspace's header stands for this screen's. */
     embedded?: boolean;
@@ -47,9 +47,8 @@
     /** (Prompt 66) The client's name and its key in the address (#clients/<key>), for the empty state's words and its button. */
     clientName?: string;
     addressKey?: string;
-    /** (Prompt 66) The client's sessions as the workspace read them (no read of its own for the picker), and the live one as it last read it. */
+    /** (Prompt 66) The client's sessions as the workspace read them (no read of its own for the picker). */
     sessions?: any[];
-    liveSessionId?: string | null;
     /** (Prompt 66) The session the address names (?session=), and what keeps a pick in the address. */
     sessionRequest?: string | null;
     onSession?: (id: string) => void;
@@ -69,14 +68,14 @@
   // the codes beforehand, or its latest ended one, read only (the data layer refuses a guest or a code for an ended session or an archived client).
   // Whether another client is live does not matter here. Every status is read from the roster, the codes, the tracks and the answers.
   let guestState = $state<GuestState | null>(null);
-  /** The live session's id, as the workspace read it and then as this screen's reads find it. */
-  let liveId = $state<string | null>(untrack(() => liveSessionId));
   const prefsKey = $derived(prefsKeyOf(access?.person ?? null));
-  const choices = $derived(clientId ? guestSessionChoices(sessions, { clientId, liveId, today: localDate() }) : []);
+  /** (Prompt 72) The workspace's sessions with the row of the one shown as this screen last read it: whether it is live is on its own row. */
+  const fresh = $derived(guestState?.session ? sessions.map((row) => (row.id === guestState!.session!.id ? { ...row, ...guestState!.session } : row)) : sessions);
+  const choices = $derived(clientId ? guestSessionChoices(fresh, { clientId, today: localDate() }) : []);
   /** The session picked: '' until the first read chooses, and when the client has none to offer. */
   let pickedId = $state('');
   // (Prompt 71: the banner's stage from the one rule, lib/admin/today-sessions.js; Live, Ended, else Upcoming as Prompt 66 drew it.)
-  const stage = $derived(choices.find((choice) => choice.value === pickedId)?.stage ?? ({ live: 'live', ended: 'ended' } as Record<string, 'live' | 'ended'>)[pointerStatus(guestState?.session, liveId, localDate())] ?? 'upcoming');
+  const stage = $derived(choices.find((choice) => choice.value === pickedId)?.stage ?? ({ live: 'live', ended: 'ended' } as Record<string, 'live' | 'ended'>)[guestState?.session ? statusOf(guestState.session, localDate()) : ''] ?? 'upcoming');
   /** The guest drawer: Add guest, or Edit guest of one guest; its fields. */
   let form = $state<{ mode: 'add' } | { mode: 'edit'; visitor: GuestVisitor } | null>(null);
   let visitorName = $state('');
@@ -153,7 +152,7 @@
         return null;
       }
     },
-    adopt: (state) => { guestState = state; if (state) liveId = state.activeSessionId; },
+    adopt: (state) => { guestState = state; },
     words: 'Could not load Guests & QR.',
   });
 
@@ -174,7 +173,6 @@
     if (!guestState) return;
     const next = await refreshGuestState(guestState);
     guestState = next ?? await loadGuestState(pickedId || null);
-    if (guestState) liveId = guestState.activeSessionId;
   }
 
   /** (Prompt 66) Another session in the picker: its guests and codes, read again; the pick is kept in the address and for next time. */

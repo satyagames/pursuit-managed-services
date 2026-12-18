@@ -9,7 +9,7 @@
 
 import { can } from '../access/can.js';
 import { writeAudit } from '../access/audit.js';
-import { livePointer, pointerStatus } from './today-sessions.js';
+import { statusOf } from './today-sessions.js';
 
 const CHECK_KIND = 'confidence-check';
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
@@ -84,13 +84,13 @@ export function planCopyInto(data, { source, picked, target, toClientId, toSessi
 /**
  * Why this target cannot receive a copy, in words; '' when it can. `session` null is the client's own set. `access` is the signed-in person's
  * (none on a page with no roles: nothing is refused for a role).
- * @param {{ client: { id: string, name: string, status?: string }, session: any, settings: any, access?: any }} input
+ * @param {{ client: { id: string, name: string, status?: string }, session: any, access?: any }} input
  */
-export function copyRefusal({ client, session, settings, access = null }) {
+export function copyRefusal({ client, session, access = null }) {
   if (access && !can(access, 'content.edit', { clientId: client.id, ...(session ? { sessionId: session.id } : {}) })) return `Your role cannot change ${client.name}'s activities. Ask an admin if you need to.`;
   if (client.status === 'archived') return `${client.name} is archived. Restore it on Clients before adding activities.`;
   // (Prompt 71: the day cannot matter here, so none is given: a started session, In progress or Left open, keeps its activities on any day.)
-  const stage = session ? pointerStatus(session, settings?.activeSessionId, '') : '';
+  const stage = session ? statusOf(session, '') : '';
   if (stage === 'live') return 'A live session cannot receive a copy. Choose another session, or the client template.';
   if (stage === 'ended') return 'This session has ended. An ended session keeps its activities as they were.';
   if (stage === 'in-progress') return 'This session has started. A session that has started keeps its activities as they are.';
@@ -181,14 +181,14 @@ async function updateOne(data, row, held, { concurrency, gapMs, signal, tick }) 
  * @param {{ from: { id: string, name: string }, toClientId: string, toSessionId?: string, content: { sections: any[], questions: any[], options: any[] }, picked: string[], access?: any, concurrency?: number, gapMs?: number | null, signal?: AbortSignal | null, onProgress?: (step: { written: number, total: number, activity: string, activityIndex: number, activities: number }) => void }} input
  */
 export async function copyInto(data, { from, toClientId, toSessionId = '', content, picked, access = null, concurrency, gapMs = null, signal = null, onProgress = () => {} }) {
-  const [clients, sessions, settingsRows, all] = await data.readLists([
-    { list: 'clients', where: { id: [toClientId] } }, { list: 'sessions', where: { clientId: toClientId } }, { list: 'appsettings' }, { list: 'sections', where: { clientId: toClientId } },
+  const [clients, sessions, all] = await data.readLists([
+    { list: 'clients', where: { id: [toClientId] } }, { list: 'sessions', where: { clientId: toClientId } }, { list: 'sections', where: { clientId: toClientId } },
   ]);
   const client = clients[0];
   if (!client) throw failure('client-missing', 'That client no longer exists.');
   const session = toSessionId ? sessions.find((entry) => entry.id === toSessionId) ?? null : null;
   if (toSessionId && !session) throw failure('session-missing', 'That session no longer exists.');
-  const refusal = copyRefusal({ client, session, settings: livePointer(settingsRows[0] ?? null, session ? [session] : []), access });
+  const refusal = copyRefusal({ client, session, access });
   if (refusal) throw failure('copy-refused', refusal);
 
   const mine = all.filter((section) => (toSessionId ? section.sessionId === toSessionId : !section.sessionId));

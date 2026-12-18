@@ -370,3 +370,52 @@ What changes, by kind:
   before this prompt: Prompt 69 left its numbers for the owner to measure, and the admin page stands over its budget there.)
 - **Tests, failing first**: `scripts/test-participant-live.js` (10 tests; at first run 8 failed, the two that passed being Phase 2's data
   layer). No request baseline moved in this phase.
+
+### Phase 4: the admin screens
+
+- **No screen is handed "the live session".** Every rule that took the settings item or a live id (`liveId`, `settings`, `liveClientId`) now reads
+  the session's own row through `statusOf` and `wordOf` (`migration/src/lib/admin/today-sessions.js`), which are `sessionStatus` and `statusWord`
+  by this device's clock; `heldLive(sessions)` is every session that is live or was left open, the latest started first, and `liveClientOf` the
+  client Clients and Content open on by default. `livePointer`, `pointerStatus`, `pointerWord`, `liveStatus`, `notLiveText`,
+  `needsSwitchConfirmation`, `switchDialog`, `ONE_LIVE_LIMIT` and `oneLiveWords` are gone.
+- **Today** (`migration/src/admin/AdminToday.svelte`, `migration/src/lib/admin/today-state.svelte.ts`): the Live now panel
+  (`migration/src/admin/TodayLive.svelte`, its rules `migration/src/lib/admin/live-now.js`) has a card for every live session the person may
+  see, whatever day is shown: client, title, "since 9:30", "N participants", Open, Live display, and End for a person who may run it; a session
+  left open says so and offers End; more than six draws six and "Show all (N)". The strip's Live now counts them all. Go live starts the
+  selected session and replaces nothing: the switch question is gone. At the limit Go live is disabled and says the limit's words
+  (`atCap`, `capWords`); the data layer refuses with the same sentence when this page could not see every live session.
+- **Today's requests**: the load is four requests as before, with the tracks of every live session in the round it already made
+  (`liveTrackQueries`: the SessionId column alone, fifteen sessions to a read, all in the one batch). The refresh (`pollToday`) is ONE request,
+  the sessions marked live and those tracks, whether one session is live or thirty; when the set of live sessions changed the screen loads
+  again. Before: one request, and a second when the pointer moved. `scripts/test-live-now.js` counts one request with one live and with ten.
+- **A session's own link**: Today's Share session and the Previous sessions links are `index.html?s=<id>` (`sessionPageUrl` in
+  `migration/src/lib/admin/admin-links.ts`), for any chosen session.
+- **Clients**: the list marks every client with a session live now (`clientRows`); the workspace's line is "Live now: {n} sessions." with this
+  client's own, or "Nothing is live. A Producer starts sessions from Today." (`liveLine`); each live row of Sessions says "Live | N
+  participants", the counts read in the batch the page already sent. Content no longer reads the settings item.
+- **Guests & QR** works on any picked session; whether it is live is the row the screen's own reads return (`loadGuestState` no longer reads
+  the settings item; with no session named it opens the one that went live last).
+- **Results**: every live session is marked "Live | N" (`liveWord`). The settings item is no longer read. On the 15 second timer the shown
+  session's card is read the lean way while it is live (one request, as before) and, when other sessions are live too, ONE more request
+  carries the sessions marked live and how many joined each: one request with one session live, two with two or with thirty, never one per
+  session. Of the sessions on a page, the one that went live last opens by itself; the others open on a click.
+- **Live display** with no session named: one live session opens by itself; several are listed to choose from ("Several sessions are live.
+  Choose one."); none lists every session, as before. A role that holds only some places chooses from the sessions it holds.
+- **Setup** still asks "which session is live" in four tools; until Phase 5 they take the one that went live last from
+  `migration/src/lib/setup/live-bridge.js`.
+- **Tests, failing first**: `scripts/test-live-now.js` (16 tests). On the commit before, it cannot load (`heldLive`, `live-now.js` and the
+  rest do not exist): 0 of 16 pass.
+- **Tests that pinned one live session, changed with the code** (each says why in a comment beside it):
+  `scripts/admin-today/rules.js` (liveStatus and notLiveText's tests are now the rows' test; needsSwitchConfirmation and switchDialog's two
+  tests went with the switch question, decision D4; clientRows reads live from the rows), `scripts/admin-today/local-server.js` and
+  `scripts/admin-today/sharepoint.js` (the load's and the poll's `status` and `participants` are every live session and its count; the poll
+  is one request, never two), `scripts/test-today-day.js`, `scripts/test-today-sessions.js`, `scripts/test-today-view.js`,
+  `scripts/test-session-status.js`, `scripts/test-sessions-plan.js`, `scripts/test-plan-limits.js`, `scripts/test-session-end.js`,
+  `scripts/test-guests-before-live.js`, `scripts/test-activities-view.js`, `scripts/test-copy-into.js`, `scripts/test-admin-results.js`,
+  `scripts/test-session-activities.js`, `scripts/test-named-reads.js` (a fixture's `liveId` or settings item became a row marked live,
+  `scripts/live-fixture.js`; the words "Only one session can be live at a time" and "takes the place of" became the Live now line and went),
+  and `scripts/test-scope.js` (Today no longer says "A session you have not been given is live": a session a person does not hold is not on
+  their panel, and nothing is said of it).
+- **Request baselines**: amended with `--amend --code`, test by test. Requests in the changed entries: `test-admin-today` 204 to 202,
+  `test-named-reads` 5 to 3. No other suite moved.
+- **The browser specs** (`scripts/migration-tests/`) still hold the pointer in their fixtures and words; they are brought over after Phase 5.

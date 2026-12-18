@@ -1,6 +1,7 @@
 // Prompt 52, Phase 2: Today as the v2 design draws it (pages 3 to 10): a day at a time, its schedule, the selected session's phase and the
 // settings' lock. The rules are lib/admin/today-day.js (plain JS, no DOM). Run: node --test scripts/test-today-day.js (also part of npm test)
 
+import { liveAt } from './live-fixture.js';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -56,7 +57,7 @@ describe('the day schedule (design pages 3 and 8 to 10)', () => {
   const mayRun = (target) => target.clientId !== 'x';
 
   it('today: Live now, then Upcoming by time; the ended ones go to Previous sessions; counts for the strip', () => {
-    const day = daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-08', liveId: 'd-1', clientId: '', mayRun });
+    const day = daySchedule({ sessions: liveAt(sessions, 'd-1'), nameOf, day: '2026-12-08', today: '2026-12-08', clientId: '', mayRun });
     assert.deepEqual(day.groups.map((group) => [group.label, group.items.map((item) => item.session.id)]), [['Live now', ['d-1']], ['Upcoming', ['d-2', 'k-1']]]);
     assert.deepEqual(day.previous.map((item) => item.session.id), ['k-0']);
     assert.deepEqual(day.counts, { total: 4, live: 1, upcoming: 2, ended: 1 });
@@ -65,27 +66,27 @@ describe('the day schedule (design pages 3 and 8 to 10)', () => {
   });
 
   it('keeps to one client when filtered, and leaves out what the person may not run', () => {
-    const day = daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-08', liveId: null, clientId: 'k', mayRun });
+    const day = daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-08', clientId: 'k', mayRun });
     assert.deepEqual(day.groups.flatMap((group) => group.items.map((item) => item.session.id)), ['k-1']);
     assert.equal(day.counts.total, 2);
-    assert.ok(!JSON.stringify(daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-08', liveId: null, clientId: '', mayRun })).includes('x-1'));
+    assert.ok(!JSON.stringify(daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-08', clientId: '', mayRun })).includes('x-1'));
   });
 
   // (Prompt 47 pinned it, and Phase 8 found the schedule had lost it: an archived client is not chosen on Today. Its sessions leave the schedule,
   // unless one is live, which an archived client cannot be unless someone else made it so.)
   it("leaves out an archived client's sessions, unless one is live", () => {
     const archived = (id) => id === 'd';
-    const day = daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-08', liveId: null, clientId: '', mayRun, archived });
+    const day = daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-08', clientId: '', mayRun, archived });
     assert.deepEqual(day.groups.flatMap((group) => group.items.map((item) => item.session.id)), ['k-1']);
-    const live = daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-08', liveId: 'd-1', clientId: '', mayRun, archived });
+    const live = daySchedule({ sessions: liveAt(sessions, 'd-1'), nameOf, day: '2026-12-08', today: '2026-12-08', clientId: '', mayRun, archived });
     assert.deepEqual(live.groups.flatMap((group) => group.items.map((item) => item.session.id)), ['d-1', 'k-1']);
   });
 
   it('a past day lists its sessions under Ended (none under Previous); a future day under Upcoming', () => {
-    const past = daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-10', liveId: null, clientId: '', mayRun });
+    const past = daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-10', clientId: '', mayRun });
     assert.deepEqual(past.groups.map((group) => group.label), ['Ended']);
     assert.equal(past.previous.length, 0);
-    const future = daySchedule({ sessions, nameOf, day: '2026-12-09', today: '2026-12-08', liveId: null, clientId: '', mayRun });
+    const future = daySchedule({ sessions, nameOf, day: '2026-12-09', today: '2026-12-08', clientId: '', mayRun });
     assert.deepEqual(future.groups.map((group) => [group.label, group.items.length]), [['Upcoming', 1]]);
   });
 
@@ -97,11 +98,11 @@ describe('the day schedule (design pages 3 and 8 to 10)', () => {
   });
 
   it('moving to a day selects its live session, else its first upcoming, else its first', () => {
-    const day = daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-08', liveId: null, clientId: '', mayRun });
+    const day = daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-08', clientId: '', mayRun });
     assert.equal(firstOfDay(day)?.id, 'd-1');
-    assert.equal(firstOfDay(daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-08', liveId: 'k-1', clientId: '', mayRun }))?.id, 'k-1');
-    assert.equal(firstOfDay(daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-10', liveId: null, clientId: '', mayRun }))?.id, 'k-0');
-    assert.equal(firstOfDay(daySchedule({ sessions, nameOf, day: '2026-12-20', today: '2026-12-08', liveId: null, clientId: '', mayRun })), null);
+    assert.equal(firstOfDay(daySchedule({ sessions: liveAt(sessions, 'k-1'), nameOf, day: '2026-12-08', today: '2026-12-08', clientId: '', mayRun }))?.id, 'k-1');
+    assert.equal(firstOfDay(daySchedule({ sessions, nameOf, day: '2026-12-08', today: '2026-12-10', clientId: '', mayRun }))?.id, 'k-0');
+    assert.equal(firstOfDay(daySchedule({ sessions, nameOf, day: '2026-12-20', today: '2026-12-08', clientId: '', mayRun })), null);
   });
 });
 
@@ -110,27 +111,27 @@ describe('the page opens on today (Prompt 47\'s default pick, kept inside the da
   const mayRun = () => true;
   const none = { clientId: '', sessionId: '' };
   it('keeps the pick when it is today\'s; else selects today\'s first', () => {
-    assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-08', liveId: null, mayRun, pick: { clientId: 'k', sessionId: 'a' } }), { day: '2026-12-08', pick: { clientId: 'k', sessionId: 'a' } });
-    assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-08', liveId: null, mayRun, pick: { clientId: 'k', sessionId: 'b' } }), { day: '2026-12-08', pick: { clientId: 'k', sessionId: 'a' } });
+    assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-08', mayRun, pick: { clientId: 'k', sessionId: 'a' } }), { day: '2026-12-08', pick: { clientId: 'k', sessionId: 'a' } });
+    assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-08', mayRun, pick: { clientId: 'k', sessionId: 'b' } }), { day: '2026-12-08', pick: { clientId: 'k', sessionId: 'a' } });
   });
 
   // (Prompt 55, the owner on 10 Dec 2026: Today always opens on today's date. This case pinned the old rule, "a day with nothing keeps the pick
   // and shows its day", which opened on the remembered session's day: "Wednesday, 2 December" for an old Kroger session on 10 December.)
   it('a day with nothing opens on today with nothing selected', () => {
-    assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-10', liveId: null, mayRun, pick: { clientId: 'k', sessionId: 'b' } }), { day: '2026-12-10', pick: none });
-    assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-10', liveId: null, mayRun, pick: { clientId: 'k', sessionId: 'a' } }), { day: '2026-12-10', pick: none });
-    assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-20', liveId: null, mayRun, pick: none }), { day: '2026-12-20', pick: none });
+    assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-10', mayRun, pick: { clientId: 'k', sessionId: 'b' } }), { day: '2026-12-10', pick: none });
+    assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-10', mayRun, pick: { clientId: 'k', sessionId: 'a' } }), { day: '2026-12-10', pick: none });
+    assert.deepEqual(openingPick({ sessions, nameOf, today: '2026-12-20', mayRun, pick: none }), { day: '2026-12-20', pick: none });
   });
 
   it('an address that names a session (or a client) still opens on that session\'s day', () => {
-    const where = { sessions, nameOf, today: '2026-12-10', liveId: null, mayRun, shown: '2026-12-10', keep: false };
+    const where = { sessions, nameOf, today: '2026-12-10', mayRun, shown: '2026-12-10', keep: false };
     assert.deepEqual(landing({ ...where, linked: true, pick: { clientId: 'k', sessionId: 'a' } }), { day: '2026-12-08', pick: { clientId: 'k', sessionId: 'a' } });
     assert.deepEqual(landing({ ...where, linked: true, pick: { clientId: 'k', sessionId: 'b' } }), { day: '2026-12-12', pick: { clientId: 'k', sessionId: 'b' } });
     assert.deepEqual(landing({ ...where, linked: false, pick: { clientId: 'k', sessionId: 'b' } }), { day: '2026-12-10', pick: none }, 'a remembered pick is not a link');
   });
 
   it('a re-check keeps the day the person chose: nothing selected on an empty day, else that day\'s first', () => {
-    const where = { sessions, nameOf, today: '2026-12-10', liveId: null, mayRun, keep: true, linked: false, pick: none };
+    const where = { sessions, nameOf, today: '2026-12-10', mayRun, keep: true, linked: false, pick: none };
     assert.deepEqual(landing({ ...where, shown: '2026-12-15' }), { day: '2026-12-15', pick: none });
     assert.deepEqual(landing({ ...where, shown: '2026-12-12' }), { day: '2026-12-12', pick: { clientId: 'k', sessionId: 'b' } });
     assert.deepEqual(landing({ ...where, shown: '2026-12-10' }), { day: '2026-12-10', pick: none }, 'on today: the opening rule');
@@ -139,12 +140,12 @@ describe('the page opens on today (Prompt 47\'s default pick, kept inside the da
 
 describe('the selected session (design pages 3 to 5, 8 and 10)', () => {
   it('is live, to prepare (today, not started), upcoming on a later day, ended, or missed (a past day, never run)', () => {
-    assert.equal(selectedPhase({ session: s('a', 'k', '2026-12-08', '09:00'), liveId: 'a', today: '2026-12-08' }), 'live');
-    assert.equal(selectedPhase({ session: s('a', 'k', '2026-12-08', '09:00'), liveId: null, today: '2026-12-08' }), 'prepare');
-    assert.equal(selectedPhase({ session: s('a', 'k', '2026-12-09', '09:00'), liveId: null, today: '2026-12-08' }), 'future');
-    assert.equal(selectedPhase({ session: s('a', 'k', '2026-12-08', '09:00', { status: 'completed' }), liveId: null, today: '2026-12-08' }), 'ended');
-    assert.equal(selectedPhase({ session: s('a', 'k', '2026-12-07', '09:00'), liveId: null, today: '2026-12-08' }), 'missed');
-    assert.equal(selectedPhase({ session: null, liveId: null, today: '2026-12-08' }), '');
+    assert.equal(selectedPhase({ session: liveAt([s('a', 'k', '2026-12-08', '09:00')], 'a')[0], today: '2026-12-08' }), 'live');
+    assert.equal(selectedPhase({ session: s('a', 'k', '2026-12-08', '09:00'), today: '2026-12-08' }), 'prepare');
+    assert.equal(selectedPhase({ session: s('a', 'k', '2026-12-09', '09:00'), today: '2026-12-08' }), 'future');
+    assert.equal(selectedPhase({ session: s('a', 'k', '2026-12-08', '09:00', { status: 'completed' }), today: '2026-12-08' }), 'ended');
+    assert.equal(selectedPhase({ session: s('a', 'k', '2026-12-07', '09:00'), today: '2026-12-08' }), 'missed');
+    assert.equal(selectedPhase({ session: null, today: '2026-12-08' }), '');
   });
 
   it('only the selected row shows readiness (owner, 9 Dec 2026): Blocked, Warning or Ready', () => {
@@ -248,9 +249,9 @@ describe('countSessionsByDate (Prompt 63, Part C)', async () => {
   it('left out exactly as the Day schedule leaves it out: an archived client\'s (unless it is live)', () => {
     const sessions = [s('a', 'arch', '2026-12-09', '10:00'), s('live', 'arch', '2026-12-09', '11:00'), s('b', 'k', '2026-12-09', '12:00')];
     const archived = (id) => id === 'arch';
-    const counts = countSessionsByDate(sessions, scope({ archived, liveId: 'live' }));
+    const counts = countSessionsByDate(liveAt(sessions, 'live'), scope({ archived }));
     assert.deepEqual(counts, { '2026-12-09': 2 });
-    const schedule = daySchedule({ sessions, nameOf, day: '2026-12-09', today: '2026-12-01', liveId: 'live', clientId: '', mayRun: all, archived });
+    const schedule = daySchedule({ sessions: liveAt(sessions, 'live'), nameOf, day: '2026-12-09', today: '2026-12-01', clientId: '', mayRun: all, archived });
     assert.equal(counts['2026-12-09'], schedule.counts.total, 'the calendar and the Day schedule agree');
   });
 

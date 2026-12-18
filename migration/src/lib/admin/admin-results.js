@@ -3,7 +3,7 @@ import { MAX_WRONG_TRIES, isRecordSettled } from '../participant/pager-logic.js'
 import { nameParticipants, withNamesHidden } from '../results/participant-names.js';
 import { checkSummary } from '../results/confidence-shift.js';
 import { answerCounts } from '../results/chart-answers.js';
-import { pointerWord } from './today-sessions.js';
+import { wordOf } from './today-sessions.js';
 
 // What Admin → Results works out for each iPad of a session: the name it shows, and where it has got to. Plain JS with JSDoc and no
 // DOM, so scripts/test-participant-names.js can hold the screen's names equal to the leader report's, on both adapters.
@@ -268,11 +268,19 @@ export const visitHistory = (track) => (track.resumeCount ? `Resumed ${track.res
 
 /**
  * A session's status in a word (its chip in the list and on its card): the one rule every screen says (Prompt 71, lib/admin/today-sessions.js
- * statusWord), so Live, In progress, Left open, Ended, Not held or Upcoming; "Status unknown" for none. `liveId` is the session AppSettings names, as
- * Results already reads it (none locally); `today` the local day.
- * @param {any} session @param {string | null | undefined} liveId @param {string} today
+ * statusWord), so Live, In progress, Left open, Ended, Not held or Upcoming; "Status unknown" for none. `today` is the local day.
+ * @param {any} session @param {string} today
  */
-export const sessionWord = (session, liveId, today) => (session ? pointerWord(session, liveId, today) : 'Status unknown');
+/**
+ * (Prompt 72) A live session's word with how many joined it, "Live | 12"; any other session's word alone, and a live one's until its count is read.
+ * @param {any} session @param {string} today @param {number | null | undefined} [joined]
+ */
+export const liveWord = (session, today, joined) => {
+  const word = sessionWord(session, today);
+  return word === 'Live' && Number.isInteger(joined) ? `Live | ${joined}` : word;
+};
+
+export const sessionWord = (session, today) => (session ? wordOf(session, today) : 'Status unknown');
 
 /** A row's status in a word (its pill). @param {string} status */
 export const rowStatusText = (status) => (status === 'in-progress' ? 'In progress' : status === 'completed' ? 'Completed' : status === 'used' ? 'Scanned'

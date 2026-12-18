@@ -8,6 +8,7 @@
 // Live and Ended; the Client team (registered people only, whole client or selected sessions, a Designer's "may also edit activities", removing);
 // and Today's new flow: an Admin plans, a Producer starts (the only thing that makes a session live), and one session is live at a time, said
 // plainly. What the real site answers is QA-TESTING.md's.
+import { LIVE_ROW, liveAt } from './live-fixture.js';
 import './fresh-page.js';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -19,7 +20,7 @@ import { writeGuard } from '../migration/src/lib/access/guard.js';
 import { sessionLabel, sessionTitle } from '../migration/src/lib/access/people.js';
 import { TEAM_ROLES, addToTeam, teamCandidates, teamProblems, teamRows } from '../migration/src/lib/access/team.js';
 import {
-  ONE_LIVE_LIMIT, daySessionsOf, oneLiveWords, periodLabel, periodOf, planProblems, planSessionFor, plannedSessionId, sequenceWords, sessionRows, stageOf,
+  daySessionsOf, liveLine, periodLabel, periodOf, planProblems, planSessionFor, plannedSessionId, sequenceWords, sessionRows, stageOf,
 } from '../migration/src/lib/admin/session-plan.js';
 import { checkDeleteRefusal } from '../migration/src/lib/admin/admin-content.js';
 import { evaluateReadiness, loadReadinessInputs, startPlannedSession } from '../migration/src/lib/admin/admin-today.js';
@@ -225,14 +226,16 @@ describe('the New session form', () => {
 });
 
 describe('Upcoming, Live, In progress and Ended: labels of the existing Status values (Prompt 47: the words of the pills on Today)', () => {
-  const settings = { activeSessionId: 'b' };
-  it('Ended once ended, Live while it is the live session, In progress once visited, Upcoming otherwise', () => {
-    assert.equal(stageOf({ id: 'a', status: 'not-started' }, settings), 'Upcoming');
-    assert.equal(stageOf({ id: 'b', status: 'not-started' }, settings), 'Live');
-    assert.equal(stageOf({ id: 'b', status: 'in-progress' }, settings), 'Live');
-    assert.equal(stageOf({ id: 'b', status: 'completed' }, settings), 'Ended');
-    assert.equal(stageOf({ id: 'a', status: 'completed' }, settings), 'Ended');
-    assert.equal(stageOf({ id: 'a', status: 'in-progress' }, settings), 'In progress', 'visited once, no longer live, not ended');
+  // (Prompt 72: a session is live by its own row; until then the rule was handed the settings item, which named the one live session.)
+  const live = (session) => ({ ...session, ...LIVE_ROW() });
+  it('Ended once ended, Live while its row says so, In progress once visited, Upcoming otherwise', () => {
+    assert.equal(stageOf({ id: 'a', status: 'not-started' }), 'Upcoming');
+    assert.equal(stageOf(live({ id: 'b', status: 'not-started' })), 'Live');
+    assert.equal(stageOf(live({ id: 'b', status: 'in-progress' })), 'Live');
+    assert.equal(stageOf(live({ id: 'c', status: 'in-progress' })), 'Live', 'a second session live beside the first');
+    assert.equal(stageOf(live({ id: 'b', status: 'completed' })), 'Ended');
+    assert.equal(stageOf({ id: 'a', status: 'completed' }), 'Ended');
+    assert.equal(stageOf({ id: 'a', status: 'in-progress' }), 'In progress', 'visited once, no longer live, not ended');
   });
 
   it('the Sessions table: the live one, then upcoming soonest first, then the rest newest first (Prompt 47)', () => {
@@ -245,18 +248,24 @@ describe('Upcoming, Live, In progress and Ended: labels of the existing Status v
       { id: 'other', clientId: 'x', date: '2026-12-10', status: 'not-started' },
     ];
     // (Prompt 68: the list is read on 8 Dec, before 'soon'; from 10 Dec on an unrun 'soon' is Not held, scripts/test-plan-limits.js.)
-    const rows = sessionRows(list, { clientId: 'c', settings: { activeSessionId: 'live' }, today: '2026-12-08' });
+    const rows = sessionRows(liveAt(list, 'live'), { clientId: 'c', today: '2026-12-08' });
     assert.deepEqual(rows.map((row) => [row.session.id, row.stage]), [['live', 'Live'], ['soon', 'Upcoming'], ['later', 'Upcoming'], ['newer', 'Ended'], ['old', 'Ended']]);
   });
 });
 
-describe('the one-live-session limit, said plainly', () => {
-  it('ONE_LIVE_LIMIT says it, and Today says what going live with another session does', () => {
-    assert.match(ONE_LIVE_LIMIT, /One session can be live at a time/);
-    const status = { live: true, session: { id: 'kroger-2026-10-29-0900', clientId: 'c-kroger', date: DAY, startTime: '09:00' }, client: { id: 'c-kroger', name: 'Kroger' } };
-    assert.equal(oneLiveWords(status, { id: 'dominos-2026-10-29-1000' }), 'One session can be live at a time. Going live with this one takes the place of Kroger, 29 Oct 2026, 09:00 for participants; that session is not ended.');
-    assert.equal(oneLiveWords(status, { id: 'kroger-2026-10-29-0900' }), '', 'the live one itself');
-    assert.equal(oneLiveWords({ live: false }, { id: 'x' }), '');
+// (Prompt 72, the owner's decision of 18 Dec 2026: many sessions are live at once, up to Setup's limit. ONE_LIVE_LIMIT ("One session can be live
+// at a time") and oneLiveWords() ("Going live with this one takes the place of ...") went with the rule they described; the page now says how
+// many are live. The limit's own words are scripts/test-live-now.js and scripts/test-go-live.js.)
+describe('how many sessions are live, said plainly', () => {
+  it('the client\'s page counts the live sessions and names its own', () => {
+    const sessions = liveAt([
+      { id: 'kroger-2026-10-29-0900', clientId: 'c-kroger', date: DAY, startTime: '09:00', status: 'in-progress' },
+      { id: 'dominos-2026-10-29-1000', clientId: 'c-dominos', date: DAY, startTime: '10:00', status: 'not-started' },
+      { id: 'kroger-2026-10-29-1400', clientId: 'c-kroger', date: DAY, startTime: '14:00', status: 'not-started' },
+    ], ['kroger-2026-10-29-0900', 'dominos-2026-10-29-1000']);
+    assert.equal(liveLine({ sessions, client: { id: 'c-kroger', name: 'Kroger' }, today: DAY }), 'Live now: 2 sessions. Kroger: 29 Oct 2026 · 9:00 AM.');
+    assert.equal(liveLine({ sessions, client: { id: 'c-acme', name: 'Acme' }, today: DAY }), 'Live now: 2 sessions.');
+    assert.equal(liveLine({ sessions: sessions.slice(2), client: { id: 'c-kroger', name: 'Kroger' }, today: DAY }), 'Nothing is live. A Producer starts sessions from Today.');
   });
 });
 

@@ -15,6 +15,7 @@ export const PEOPLE_INDEX = Object.freeze([
 
 /** Results: every session a person may read, without their activities' lists; the clients' names. */
 export const RESULTS_INDEX = Object.freeze([
-  { list: 'sessions', columns: SESSION_COLUMNS },
+  // (Prompt 72: whether a session is live is on its own row, so the index names the three columns that say it.)
+  { list: 'sessions', columns: [...SESSION_COLUMNS, 'isLive', 'liveSince', 'liveUntil'] },
   { list: 'clients', columns: ['name'] },
 ]);

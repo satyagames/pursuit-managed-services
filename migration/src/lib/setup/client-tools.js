@@ -7,7 +7,7 @@
 // page imports it.
 import * as dataService from '../data/dataService.js';
 import { INDEX_TOP } from '../common/paging.js';
-import { livePointer } from '../admin/today-sessions.js';
+import { latestLive } from './live-bridge.js';
 import { isHeldLive } from '../schema/live-rule.js';
 import { clientRows, clientWords, liveClientWords, ownPictures } from './clients-browser.js';
 import { previewSessionDelete, runSessionDelete } from './session-tools.js';
@@ -19,7 +19,7 @@ const plural = (/** @type {number} */ count, /** @type {string} */ one) => `${co
 
 /** The client of the session that went live last (Prompt 72, Phase 2: from the sessions' own rows; Phase 5 marks every live one): none when no session is live. @param {any[]} _settings @param {any[]} sessions */
 function liveClientOf(_settings, sessions) {
-  return String(livePointer(null, sessions).activeClientId ?? '');
+  return String(latestLive(sessions)?.clientId ?? '');
 }
 
 /** The items of `list` whose `field` is one of `values`, read GROUP values at a time. @param {any} data @param {string} list @param {string} field @param {string[]} values */
