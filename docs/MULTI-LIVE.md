@@ -1,0 +1,264 @@
+# Many sessions live at the same time (Prompt 72)
+
+The owner's request and decisions of 18 Dec 2026 (D1 to D8): any number of sessions can be live together, up to a limit set in Setup (default 10),
+proved for 10 sessions of 50 iPads; the same client may have several; each live session has its own link and QR code; a session left live
+overnight stops taking guests after its day and says "Left open" until a person presses End; Go live adds and replaces nothing; who may do what is
+unchanged; the plain participant link opens the one live session, waits when there is none, and says so (with no list) when there are several;
+nothing is ended or cleaned up automatically.
+
+This document is the plan (Phase 0, written before any code), then the record of each phase. **State of the code: the plan below is not built
+until the phase that builds it is recorded under "The record".**
+
+## Phase 0: what the code does today (read on `main` at a3c63f6, schema version 13)
+
+### Findings that contradict the prompt, and the default taken
+
+| # | The prompt says | The code says | Default taken (the one that writes less and refuses more) |
+|---|---|---|---|
+| 1 | The participant page reads no settings row at all (4.4, 4.6). | The lists' version check (`PMS-LST-010` to `012`) rides on the settings item: `versioned()` in `lib/data/records.js` is asked by `getAppSettings`, `readLists` and `readParticipantWatch`. A page that never reads the item never stops on lists of another version (`scripts/test-schema-version.js` pins the stop). | The participant page reads the settings item **once, as it opens** (the same request it makes today, so the boot's count does not change), for the version only. Its **timer never reads it**, and nothing on the page reads the pointer. A page left open across an Apply stops at its next reload, not at its next look. |
+| 2 | Go live "writes one audit line as today" (4.3). | No Go live writes an audit line today: none of `activateClient`, `activateSession`, `startSession` or Today's screen calls `writeAudit`. | No audit line is added (it would be a new write on every Go live). For the owner: say if one is wanted. |
+| 3 | The cap is counted with one indexed read, `isLive eq 1`, top limit+1 (4.3). | A session left open keeps `IsLive` until a person ends it (D4, D8), so the rows that read returns are live and left-open ones mixed, and the first limit+1 of them say nothing certain about how many are live. | The read is the same indexed filter with one page (200 rows), and the cap counts the sessions that are **live by the one rule** (not ended, not past their day). Left-open sessions do not use up the limit: they take no guests. |
+| 4 | `goLive({ sessionId })` replaces the three copies. | `activateClient(clientId, date)` also **makes** the day's session when there is none (with its copy of the template; two admins at once end with one session). Tests pin that, and `npm run go-live` uses it; Today has not made a session since Prompt 47. | `activateClient` stays as "find or make the day's session, then the one `goLive`"; it writes no pointer. `activateSession` and `startSession`, which only made an existing session live, are removed for `goLive`. |
+| 5 | Filter `isLive eq 1` on a Yes/No column. | No request has filtered on a Yes/No column since Phase 10c-2a ("nothing rests on how SharePoint compares a Yes/No column with a quoted word", `lib/data/records.js`). | The filter is written as SharePoint's REST documents it for a Yes/No column, `IsLive eq 1`, unquoted; the fake answers exactly that form. **Unproven on the PCOE farm until Apply and one Go live are tried there** (QA-TESTING.md). |
+| 6 | Results refreshes the live sessions' counts "without a request per session", inside the 15 s cadence. | Results' timer is one request today: the live session's feed (`readLiveFeed`). | The selected live session keeps its one feed request; the list's counts are **one more batched request** for all live sessions together. Two requests a tick with 1 live session and with 10: flat, but one more than today. |
+| 7 | The base is `main` with green tests. | On `main` `npm test` has 39 failing entries before any change: the bundle tests (`PHASE_69` is still unmeasured, and the admin page stands at 899,651 B against its 895,005 B budget), `docs/MODULES.md` stale, `scripts/test-mail-send.js` (one request more than it pins, and through it `scripts/test-list-namespace.js`), and `scripts/test-activities-view.js` (a fixture dated 4 Dec 2026, now in the past). | Not touched by this prompt, except `docs/MODULES.md` (regenerated in Phase 7, as the prompt asks). Listed in the pull request so that they are not read as this work's. |
+
+### The "Phase 0:" questions
+
+- **Can `core.js` expose the server's time cheaply?** Yes. `spHttp` and the batch already hold each `Response`; its `Date` header is readable on a
+  same-origin request. One number (the difference between that header and the device's clock, taken on every answer) is kept in `core.js`, where
+  all the data layer's state lives, and one function gives "now by the server". Tolerance: the header has whole seconds and the answer's travel
+  time is not subtracted, so the server's now is right to about a second plus the network delay (a few seconds on a slow venue network). Where the
+  header is missing or unreadable the device's own clock is used. A session's day ends at the facilitator's local midnight, when nobody is in a
+  session, so a few seconds either way matter to nobody.
+- **The session id in a link.** Ids are `<slug>-<yyyy-mm-dd>` (the day's session), `<slug>-<yyyy-mm-dd>-<hhmm>` (a planned one), `-2` to `-9` on a
+  clash, where the slug is `[a-z0-9-]` (`slugify`, `lib/data/today.js`); none of that needs escaping in a query. Older and hand-made ids exist
+  (the seed's is `s-kroger-kickoff`) and an id is opaque by decision (Prompt 21), so the link is written with `encodeURIComponent` and read with
+  `URLSearchParams`, whatever the id holds.
+- **The Live display's address.** `admin.html#live-display/<sessionId>` (and `/wall`), `lib/admin/router.ts`; `#live-display` with no id asks the
+  settings item for "the" live session (`lib/admin/live-state.svelte.ts`). Each window is its own page with its own data-layer state, and the admin
+  page keeps nothing about a session in browser storage (only the person's Today pick, `pms.prefs`), so two windows for two sessions share nothing.
+  Opened with no session it will list the live sessions the person may open.
+- **Request counts now** (SharePoint, where the site can batch):
+
+  | Journey | Requests today | What they carry |
+  |---|---|---|
+  | The participant page's look, waiting or on a question | 1 | one `$batch`: the settings item, the session, the track (and on the hub the activities' stamps) |
+  | The participant page opening on the plain link | 5 or 6 in two rounds | the settings item and the signed-in user; then the client, the session, the client's activities and the session's visits |
+  | The participant page opening on `?t=` | 6 | the settings item, the visit and its answers; then the client, the session, the activities |
+  | A first QR scan | 8 (9 for a session's first device) | `lib/participant/boot.js`'s header |
+  | Today's refresh (every 10 s) | 1 (2 when what is live changed) | one `$batch`: the settings item, the live session, its visits |
+  | Results' refresh (every 15 s) | 1 | the live session's feed |
+
+- **What 500 devices opening within one minute cost.** Each opens with one page download (about 197 kB gzip) and at most 8 API requests
+  (`scripts/test-participant-waits.js`): 500 downloads (about 99 MB) and up to 4,000 requests in the minute, about 67 a second if they are spread
+  evenly and more at the peak. Once open, 500 waiting pages make about 25 requests a second (3 a minute each); with a question on screen about 8 a
+  second plus the answers they save.
+
+### The design, corrected by what the code says
+
+1. **Live is on the session's row** (schema version 14): `PMSClientSessions.IsLive` (Yes/No, indexed), `LiveSince`, `LiveUntil`;
+   `PMSAppSettings.MaxLiveSessions` (1 to 30; empty reads as 10). `ActiveSessionId`, `ActiveClientId` and `ActivatedAt` stay in the schema, read
+   only by Setup's one-time stamp and its health check, written by nothing; they are not retired yet.
+2. **One rule**: a session is live now when it is not `completed`, `IsLive` is Yes and now is before `LiveUntil`. `sessionStatus(session,
+   { now, today })` says, in order: ended; live; left open (`IsLive` and past `LiveUntil`); left open (stored in-progress on an earlier day,
+   Prompt 71); in progress; not held; upcoming. `LiveUntil` is the end of the facilitator's local day when Go live was pressed.
+3. **Go live** is one write to the session's own row with its ETag (finding 3 for the cap, finding 2 for the audit line); it touches no other
+   session, no other session's QR codes and not the settings item. **End** also sets `IsLive` No and expires only its own unscanned codes. **Stop
+   live** (Setup) sets `IsLive` No and ends nothing.
+4. **The participant page** is bound to one session: the one its link names (`?s=`), its personal QR code's, or its visit's. The plain link opens
+   the one live session, waits when none is live, and says "Several sessions are live. Use the link or QR code your facilitator gave you." when
+   several are. Its look is the session, the visit and the stamps: one request, one read fewer (finding 1).
+5. **The admin page and Setup** take live from the sessions they already read, and refresh every live session in one batch.
+
+### Every reader and writer of the pointer, and what changes
+
+`activeSessionId`, `activeClientId`, `activatedAt`, `liveId` and `liveSessionId` under `migration/src` (file, how many lines, which lines on `main`):
+
+| File | Lines | Where |
+|---|---|---|
+| `migration/src/App.svelte` | 1 | 342 |
+| `migration/src/admin/AdminClients.svelte` | 1 | 144 |
+| `migration/src/admin/AdminContent.svelte` | 5 | 20, 58, 123, 127, 173 |
+| `migration/src/admin/AdminGuests.svelte` | 7 | 41, 52, 73, 75, 79, 156, 177 |
+| `migration/src/admin/AdminResults.svelte` | 4 | 82, 87, 131, 140 |
+| `migration/src/admin/ContentActivities.svelte` | 4 | 37, 60, 64, 522 |
+| `migration/src/admin/CopyActivitiesDialog.svelte` | 3 | 29, 42, 51 |
+| `migration/src/lib/admin/admin-clients.js` | 4 | 179, 180, 181, 206 |
+| `migration/src/lib/admin/admin-results.js` | 3 | 271, 273, 275 |
+| `migration/src/lib/admin/admin-today.js` | 16 | 79, 81, 84, 107, 110, 113, 182, 207, 217, 219, 228, 229, 233, 256, 276, 295 |
+| `migration/src/lib/admin/adminData.ts` | 8 | 128, 140, 156, 157, 161, 174, 192, 193 |
+| `migration/src/lib/admin/clients-state.svelte.ts` | 2 | 37, 249 |
+| `migration/src/lib/admin/copy-into.js` | 1 | 93 |
+| `migration/src/lib/admin/guests-view.js` | 4 | 57, 60, 62, 68 |
+| `migration/src/lib/admin/live-state.svelte.ts` | 1 | 156 |
+| `migration/src/lib/admin/results-state.svelte.ts` | 9 | 55, 118, 397, 399, 442, 468, 484, 504, 539 |
+| `migration/src/lib/admin/session-delete.js` | 2 | 35, 121 |
+| `migration/src/lib/admin/session-plan.js` | 3 | 59, 62, 235 |
+| `migration/src/lib/admin/today-day.js` | 18 | 105, 108, 109, 113, 129, 131, 132, 140, 176, 179, 182, 191, 194, 196, 201, 208, 210, 211 |
+| `migration/src/lib/admin/today-sessions.js` | 18 | 41, 43, 46, 57, 59, 68, 72, 74, 79, 80, 88, 90, 91, 109, 111, 112, 118, 132 |
+| `migration/src/lib/admin/today-state.svelte.ts` | 18 | 32, 116, 117, 120, 123, 145, 160, 162, 163, 234, 243, 287, 296, 317, 439, 533, 558, 609 |
+| `migration/src/lib/admin/today-view.js` | 6 | 65, 67, 68, 69, 89, 91 |
+| `migration/src/lib/data/content-copy.js` | 1 | 324 |
+| `migration/src/lib/data/planning.js` | 5 | 67, 77, 89, 90, 94 |
+| `migration/src/lib/data/qr-scan.js` | 4 | 159, 160, 189, 268 |
+| `migration/src/lib/data/records.js` | 2 | 280, 350 |
+| `migration/src/lib/data/today-clients.js` | 3 | 80, 81, 85 |
+| `migration/src/lib/data/today.js` | 9 | 103, 105, 109, 130, 133, 135, 136, 137, 147 |
+| `migration/src/lib/participant/boot.js` | 4 | 114, 117, 129, 153 |
+| `migration/src/lib/participant/experience.svelte.ts` | 3 | 41, 89, 136 |
+| `migration/src/lib/schema/pms-schema-meta.js` | 3 | 163, 164, 165 |
+| `migration/src/lib/schema/pms-schema.js` | 1 | 119 |
+| `migration/src/lib/setup/cleanup-tools.js` | 2 | 39, 40 |
+| `migration/src/lib/setup/client-tools.js` | 2 | 21, 22 |
+| `migration/src/lib/setup/orphans.js` | 5 | 32, 43, 46, 56, 57 |
+| `migration/src/lib/setup/overview.js` | 4 | 154, 159, 160, 161 |
+| `migration/src/lib/setup/own-activities.js` | 4 | 45, 49, 51, 116 |
+| `migration/src/lib/setup/session-tools.js` | 5 | 32, 126, 127, 139, 140 |
+| `migration/src/lib/setup/sessions-browser.js` | 6 | 10, 13, 14, 26, 29, 32 |
+| `migration/src/lib/setup/setupData.ts` | 5 | 66, 91, 93, 96, 97 |
+| `migration/src/setup/LiveFixes.svelte` | 2 | 21, 27 |
+| `migration/src/setup/SessionsCard.svelte` | 1 | 61 |
+
+What changes, by group:
+
+- **Writers** (`lib/data/today.js` `activateClient`, `lib/data/today-clients.js` `activateSession`, `lib/data/planning.js` `startSession`,
+  `lib/setup/session-tools.js` `clearLiveSession`): no pointer write is left. The three blocks that expired the replaced session's unscanned QR
+  codes go.
+- **The participant's readers** (`lib/data/today.js` `getLiveExperience`, `lib/data/watch.js`, `lib/data/qr-scan.js`, `lib/data/records.js`,
+  `lib/participant/boot.js`, `lib/participant/experience.svelte.ts`, `App.svelte`): the session and the one rule, never the pointer.
+- **The admin's readers** (`lib/admin/*`, `admin/*.svelte`): `liveId` becomes the clock (`{ now, today }`) wherever a status is said, and "the live
+  session" becomes "the live sessions" (Today's panel and refresh, Clients' banner, Guests & QR's picker, Results' list, the Live display's picker,
+  Delete session's refusal, Copy activities' refusal).
+- **Setup's readers** (`lib/setup/*`, `setup/*.svelte`): the Live sessions card, Stop live for one session, the health checks; the one-time stamp
+  and the health check are the only code that reads the pointer.
+
+### Every test and script that pins one live session
+
+Files under `scripts/` and `server/` that name the pointer, a Go live call that is replaced, or the words of "one live at a time" (file, how many
+lines, which lines on `main`; the request and schema baselines are left out: they are amended with the tool, never by hand). The pull request
+lists each test that changed with its reason.
+
+| File | Lines | Where |
+|---|---|---|
+| `scripts/admin-today/fixtures.js` | 4 | 40, 42, 46, 55 |
+| `scripts/admin-today/local-server.js` | 3 | 12, 73, 122 |
+| `scripts/admin-today/rules.js` | 10 | 46, 52, 53, 54, 55, 56, 57, 59, 60, 234 |
+| `scripts/admin-today/sharepoint.js` | 21 | 6, 40, 67, 88, 105, 123, 130, 150, 170, 180, 181, 182, 187, 195, 203, 206, 208, 211, 213, 390, 454 |
+| `scripts/data-surface.json` | 2 | 15, 20 |
+| `scripts/go-live.js` | 1 | 24 |
+| `scripts/leader-report-fixtures.js` | 1 | 131 |
+| `scripts/local-site/results-design.js` | 1 | 85 |
+| `scripts/local-site/scenarios.js` | 10 | 4, 178, 256, 272, 285, 371, 422, 456, 464, 495 |
+| `scripts/local-site/shoot.js` | 2 | 384, 553 |
+| `scripts/migration-tests/a11y-support.ts` | 1 | 91 |
+| `scripts/migration-tests/a11y.spec.ts` | 1 | 262 |
+| `scripts/migration-tests/admin-content.spec.ts` | 9 | 84, 89, 98, 108, 195, 198, 240, 634, 668 |
+| `scripts/migration-tests/admin-full-width.spec.ts` | 2 | 38, 39 |
+| `scripts/migration-tests/admin-guests.spec.ts` | 2 | 21, 528 |
+| `scripts/migration-tests/admin-related.spec.ts` | 1 | 33 |
+| `scripts/migration-tests/admin-sharepoint.spec.ts` | 2 | 111, 146 |
+| `scripts/migration-tests/admin-today.spec.ts` | 18 | 241, 264, 297, 347, 470, 492, 501, 566, 628, 664, 704, 799, 854, 872, 929, 930, 936, 944 |
+| `scripts/migration-tests/admin-wide.spec.ts` | 4 | 257, 299, 317, 328 |
+| `scripts/migration-tests/alignment.spec.ts` | 1 | 65 |
+| `scripts/migration-tests/aop-calm-screen.spec.ts` | 1 | 38 |
+| `scripts/migration-tests/aop-tap-menu.spec.ts` | 1 | 36 |
+| `scripts/migration-tests/art-of-the-possible.spec.ts` | 1 | 34 |
+| `scripts/migration-tests/brand-smoke.spec.ts` | 1 | 98 |
+| `scripts/migration-tests/brand-studio.spec.ts` | 5 | 557, 859, 950, 987, 1009 |
+| `scripts/migration-tests/client-sessions.spec.ts` | 4 | 172, 174, 179, 286 |
+| `scripts/migration-tests/clients.spec.ts` | 7 | 122, 220, 305, 311, 317, 321, 328 |
+| `scripts/migration-tests/content-brand.spec.ts` | 2 | 18, 60 |
+| `scripts/migration-tests/contrast.spec.ts` | 1 | 273 |
+| `scripts/migration-tests/design-compare-56.spec.ts` | 1 | 102 |
+| `scripts/migration-tests/design-compare.spec.ts` | 1 | 55 |
+| `scripts/migration-tests/devices.spec.ts` | 1 | 93 |
+| `scripts/migration-tests/explain-support.ts` | 1 | 25 |
+| `scripts/migration-tests/fixtures.ts` | 1 | 24 |
+| `scripts/migration-tests/foundation.spec.ts` | 1 | 21 |
+| `scripts/migration-tests/live-display-smoke.spec.ts` | 2 | 18, 74 |
+| `scripts/migration-tests/live-display.spec.ts` | 4 | 31, 341, 638, 703 |
+| `scripts/migration-tests/motion-perf.spec.ts` | 1 | 31 |
+| `scripts/migration-tests/motion.spec.ts` | 1 | 100 |
+| `scripts/migration-tests/participant.spec.ts` | 3 | 135, 609, 614 |
+| `scripts/migration-tests/refactor-baseline.spec.ts` | 1 | 148 |
+| `scripts/migration-tests/refactor-site.ts` | 2 | 28, 29 |
+| `scripts/migration-tests/results-order.spec.ts` | 3 | 24, 25, 26 |
+| `scripts/migration-tests/sample-pictures.spec.ts` | 2 | 42, 120 |
+| `scripts/migration-tests/session-delete.spec.ts` | 5 | 32, 34, 40, 227, 228 |
+| `scripts/migration-tests/settings-file.spec.ts` | 1 | 265 |
+| `scripts/migration-tests/setup-manage-activity.spec.ts` | 1 | 21 |
+| `scripts/migration-tests/setup-manage-backup.spec.ts` | 1 | 26 |
+| `scripts/migration-tests/setup-manage-clients.spec.ts` | 1 | 25 |
+| `scripts/migration-tests/setup-manage.spec.ts` | 4 | 27, 29, 164, 165 |
+| `scripts/migration-tests/setup-provision.spec.ts` | 1 | 280 |
+| `scripts/migration-tests/setup.spec.ts` | 2 | 70, 71 |
+| `scripts/migration-tests/sharepoint.spec.ts` | 1 | 427 |
+| `scripts/migration-tests/sharepoint.ts` | 1 | 51 |
+| `scripts/migration-tests/template-use.spec.ts` | 1 | 29 |
+| `scripts/migration-tests/today-pickers.spec.ts` | 3 | 34, 117, 194 |
+| `scripts/participant-storage/adapters.js` | 24 | 2, 122, 125, 155, 202, 209, 237, 239, 255, 321, 325, 326, 327, 334, 335, 337, 345, 354, 355, 357, 365, 368, 381, 388 |
+| `scripts/participant-storage/budgets.js` | 3 | 108, 125, 127 |
+| `scripts/participant-storage/fixtures.js` | 1 | 37 |
+| `scripts/participant-storage/phase-9a.js` | 7 | 32, 72, 73, 75, 126, 156, 180 |
+| `scripts/participant-storage/phase-9b-10c.js` | 5 | 87, 122, 250, 278, 282 |
+| `scripts/participant-storage/races.js` | 1 | 205 |
+| `scripts/participant-storage/site-checks.js` | 3 | 55, 56, 356 |
+| `scripts/perf-journeys.js` | 1 | 56 |
+| `scripts/rehearsal-tests/runbook.spec.ts` | 3 | 417, 540, 655 |
+| `scripts/sharepoint-fake.js` | 1 | 159 |
+| `scripts/test-access-overrides.js` | 3 | 206, 252, 444 |
+| `scripts/test-activities-view.js` | 1 | 17 |
+| `scripts/test-admin-content.js` | 5 | 469, 498, 528, 560, 677 |
+| `scripts/test-brand.js` | 2 | 823, 825 |
+| `scripts/test-column-names.js` | 1 | 43 |
+| `scripts/test-confidence-check.js` | 4 | 40, 458, 567, 592 |
+| `scripts/test-copy-into.js` | 5 | 61, 137, 138, 139, 154 |
+| `scripts/test-duplicates.js` | 4 | 108, 128, 156, 168 |
+| `scripts/test-fewer-calls.js` | 1 | 26 |
+| `scripts/test-golive-access.js` | 12 | 57, 90, 95, 103, 106, 117, 120, 148, 149, 154, 169, 218 |
+| `scripts/test-guest-group.js` | 1 | 53 |
+| `scripts/test-guests-before-live.js` | 13 | 50, 109, 134, 138, 148, 168, 173, 175, 195, 199, 204, 206, 208 |
+| `scripts/test-list-namespace.js` | 5 | 42, 77, 80, 109, 166 |
+| `scripts/test-live-display.js` | 9 | 65, 74, 281, 344, 345, 368, 377, 390, 450 |
+| `scripts/test-named-reads.js` | 1 | 324 |
+| `scripts/test-participant-waits.js` | 4 | 117, 804, 808, 895 |
+| `scripts/test-plan-limits.js` | 1 | 176 |
+| `scripts/test-provision.js` | 1 | 412 |
+| `scripts/test-reporting-settings.js` | 3 | 51, 53, 58 |
+| `scripts/test-review-9a.js` | 1 | 251 |
+| `scripts/test-schema-10.js` | 1 | 121 |
+| `scripts/test-schema-upgrade.js` | 2 | 51, 161 |
+| `scripts/test-schema-version.js` | 5 | 122, 127, 128, 139, 140 |
+| `scripts/test-scope.js` | 2 | 366, 369 |
+| `scripts/test-session-activities.js` | 10 | 222, 225, 227, 234, 237, 239, 249, 262, 279, 332 |
+| `scripts/test-session-delete.js` | 3 | 111, 126, 223 |
+| `scripts/test-session-edit.js` | 4 | 132, 140, 153, 175 |
+| `scripts/test-session-end.js` | 3 | 89, 93, 95 |
+| `scripts/test-session-status.js` | 15 | 39, 40, 42, 44, 46, 47, 49, 93, 96, 98, 108, 125, 128, 141, 156 |
+| `scripts/test-sessions-plan.js` | 17 | 22, 25, 136, 138, 171, 175, 196, 200, 201, 226, 246, 255, 256, 257, 329, 332, 334 |
+| `scripts/test-settings-live.js` | 2 | 40, 85 |
+| `scripts/test-setup-backup.js` | 1 | 64 |
+| `scripts/test-setup-clients.js` | 3 | 75, 91, 192 |
+| `scripts/test-setup-orphans.js` | 4 | 69, 80, 84, 104 |
+| `scripts/test-setup-overview.js` | 3 | 130, 131, 132 |
+| `scripts/test-setup-sessions.js` | 8 | 18, 123, 124, 135, 168, 250, 252, 253 |
+| `scripts/test-sharepoint.js` | 9 | 69, 70, 71, 90, 96, 97, 99, 100, 119 |
+| `scripts/test-site-ready.js` | 2 | 61, 68 |
+| `scripts/test-today-day.js` | 26 | 59, 68, 71, 78, 80, 85, 88, 100, 102, 103, 104, 113, 114, 120, 121, 122, 126, 133, 142, 143, 144, 145, 146, 147, 251, 253 |
+| `scripts/test-today-sessions.js` | 6 | 32, 93, 154, 162, 169, 174 |
+| `scripts/test-today-view.js` | 4 | 7, 131, 132, 133 |
+| `scripts/validate-data.js` | 7 | 268, 269, 270, 272, 273, 276, 277 |
+
+What changes, by kind:
+
+- **A fixture that says "this session is live" by seeding the pointer**: the session's own row says it (`IsLive`, `LiveSince`, `LiveUntil`).
+- **A test that pins "Go live replaces the live session"** (the old session's codes expire, the other session stops being live, the words "takes
+  the place of"): it pins behaviour D5 removes, and is changed in the same commit as the code to pin the new behaviour.
+- **A test that calls `activateSession` or `startSession`**: it calls `goLive({ sessionId })`.
+- **A test that reads the pointer back to prove a Go live**: it reads the session's row.
+- **A test of `sessionStatus(session, liveId, today)`** (Prompt 71's): the same cases with the new signature.
+
+## The record
+
+(Each phase adds its part here when it is built.)
