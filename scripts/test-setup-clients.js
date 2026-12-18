@@ -32,7 +32,7 @@ describe('the clients, as rows and words (Prompt 50, Phase C)', () => {
       options: [{ id: 'o1', questionId: 'q1', imageUrl: `${SITE}/l/alpha-tile-0123456789.webp` }],
       tracks: [{ id: 't1', clientId: 'c-a' }, { id: 't2', clientId: 'c-a' }],
       answerIds: ['t1'],
-      liveClientId: 'c-a',
+      liveClientIds: ['c-a'],
     });
     assert.deepEqual(rows.map((row) => row.name), ['Alpha', 'Beta'], 'by name');
     assert.deepEqual(rows[0], { id: 'c-a', name: 'Alpha', status: 'Active', live: true, sample: false, sessions: 2, activities: 1, questions: 2, answered: 1, pictures: 1 });
@@ -50,7 +50,7 @@ describe('the clients, as rows and words (Prompt 50, Phase C)', () => {
   it('the preview in words, and the live client refused in words', () => {
     assert.equal(clientWords({ clients: 1, sessions: 2, answers: 3, ipads: 4, codes: 5, activities: 3, questions: 10, options: 40, pictures: 2 }),
       '1 client: 2 sessions (3 answers, 4 iPads, 5 guest codes), 3 activities, 10 questions, 40 answer options, 2 pictures');
-    assert.equal(liveClientWords('Kroger'), 'Kroger is live now. End its session in Today, or go live with another client, before deleting it.');
+    assert.equal(liveClientWords('Kroger'), "Kroger has a live session. End it in Today, or stop it in Setup's Live sessions, before deleting the client.");
   });
 
   it('Remove sample clients takes the seeds\' Kroger and Domino\'s while they are unconfirmed samples, and nothing else', () => {
@@ -189,7 +189,7 @@ describe('Clients on the mocked SharePoint (Prompt 50, Phase C)', () => {
     await ds.createClient({ id: 'c-acme', name: 'Acme', status: 'active', createdAt: '2026-12-01T00:00:00Z' });
     const refused = await previewClientDelete(sampleTargets((await readClientsIndex()).clients).map((client) => client.id));
     assert.equal(refused.refused, liveClientWords("Domino's"));
-    await ds.updateAppSettings({ activeSessionId: '', activeClientId: '' });
+    await ds.stopLive('dominos-2026-12-08'); // (Prompt 72: live is the session's own row; until then this cleared the one pointer in AppSettings)
     const ids = sampleTargets((await readClientsIndex()).clients).map((client) => client.id).sort();
     assert.deepEqual(ids, ['c-dominos', 'c-kroger']);
     assert.equal((await runClientDelete(await previewClientDelete(ids), FAST)).state, 'done');

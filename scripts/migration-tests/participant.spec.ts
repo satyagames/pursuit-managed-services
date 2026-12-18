@@ -128,17 +128,23 @@ test('activity changes and same-route restart reload what was saved', async ({ p
   expect(fixture.saved().some((record) => record.questionId === 'question-a'), 'and the device does not write the old answer back').toBe(false);
 });
 
-test('an admin active-session switch redirects connected participants and logs the new session entry', async ({ page }) => {
+// (Prompt 72, the owner, 18 Dec 2026: this was "an admin active-session switch redirects connected participants and logs the new session
+// entry". Go live replaces nothing and a page belongs to its own session, so another session going live moves nobody.)
+test('another session going live leaves connected participants in their own session: no redirect, no notice, no second entry', async ({ page }) => {
   const fixture = await mockApi(page);
   await page.goto(appPath('/index.html#/agenda?t=track-a'));
   await expect(page.getByRole('heading', { name: 'Synthetic Alpha' })).toBeVisible();
-  Object.assign(fixture.records.appsettings[0], { activeSessionId: 'session-b', activeClientId: 'client-b' });
+  await expect.poll(() => fixture.visitLogs.length, 'the one entry of its own session').toBe(1);
+  Object.assign(fixture.records.sessions[1], { isLive: true, liveSince: new Date().toISOString(), liveUntil: '2999-12-31T23:59:59.000Z' });
+  const looked = page.waitForResponse((response) => new URL(response.url()).pathname.startsWith('/api/sessions') && response.request().method() === 'GET');
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect(page.getByRole('heading', { name: 'Hi there!' })).toBeVisible();
-  await expect(page.getByText('Welcome to the Synthetic Beta experience.', { exact: true })).toBeVisible();
-  await expect(page.getByText(/changed the active session/i)).toBeVisible();
-  await expect.poll(() => fixture.visitLogs.length).toBe(2);
-  expect(fixture.visitLogs.map((visit) => visit.sessionId)).toEqual(['session-a', 'session-b']);
+  await looked;
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('heading', { name: 'Synthetic Alpha' })).toBeVisible();
+  await expect(page.getByText(/Synthetic Beta/)).toHaveCount(0);
+  await expect(page.getByText(/changed the active session/i)).toHaveCount(0);
+  expect(fixture.visitLogs.length).toBe(1);
+  expect(fixture.visitLogs.every((visit) => visit.sessionId === 'session-a')).toBe(true);
 });
 
 test('QR deep link claims exactly once and a repeat scan explains that it was used', async ({ page }) => {
@@ -589,7 +595,7 @@ test('Admin Clients creates and edits a client record', async ({ page }) => {
 
 // (Prompt 52, the owner on 9 Dec 2026: only today's sessions go live, and a session's settings are set before Go live (Prompt 66: and may change while live). So
 // the session made live is Synthetic Beta's, moved to today; its visit mode is set first, and Guests and QR is its roster.)
-test('Admin Today and Guests and QR: live session, visit mode, roster, QR codes, disabling a visitor, recent entries, and making another session live', async ({ page }) => {
+test('Admin Today and Guests and QR: live session, visit mode, roster, QR codes, disabling a visitor, recent entries, and making a second session live', async ({ page }) => {
   const fixture = await mockApi(page);
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -606,12 +612,14 @@ test('Admin Today and Guests and QR: live session, visit mode, roster, QR codes,
   await page.getByRole('radio', { name: 'Personal QR code' }).check();
   await expect(page.locator('.toast')).toContainText('Guests now scan a personal QR code');
   expect(fixture.records.sessions[1].participationMode).toBe('client-visit');
-  expect(fixture.records.appsettings[0].activeSessionId).toBe('session-a');
+  expect(fixture.records.sessions[1].isLive).toBe(false);
+  // (Prompt 72: Go live asked "Switch from Synthetic Alpha to Synthetic Beta?" first. It asks nothing now: both are live.)
   await page.getByTestId('go-live').click();
-  await expect(page.getByRole('heading', { name: 'Switch from Synthetic Alpha to Synthetic Beta?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Switch to Synthetic Beta' }).click();
   await expect(page.getByText('Verified: participants now see Synthetic Beta')).toBeVisible();
-  expect(fixture.records.appsettings[0]).toMatchObject({ activeSessionId: 'session-b', activeClientId: 'client-b' });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(fixture.records.sessions[1]).toMatchObject({ isLive: true });
+  expect(fixture.records.sessions[0], 'Synthetic Alpha is still live').toMatchObject({ isLive: true });
+  expect(fixture.records.appsettings[0], 'the settings item is not written').toEqual({ id: 'default' });
   // (Prompt 66, the owner, 16 Dec 2026: the settings stay controls while live; it was the locked summary.)
   await expect(page.getByTestId('controls-summary')).toHaveCount(0);
   await expect(page.getByRole('radio', { name: 'Personal QR code' })).toBeChecked();

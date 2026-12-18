@@ -43,7 +43,7 @@
       <tr data-session={row.id}>
         <td class="setup-sessions__tick">
           <input
-            type="checkbox" checked={selected.has(row.id)} disabled={!allowed || row.stage === 'live'} aria-label="Select {name}"
+            type="checkbox" checked={selected.has(row.id)} disabled={!allowed || row.stage === 'live' || row.stage === 'left'} aria-label="Select {name}"
             onchange={(event) => onToggle(row.id, (event.currentTarget as HTMLInputElement).checked)}
           />
         </td>
@@ -64,6 +64,8 @@
         <td>
           {#if row.stage === 'live'}
             <span class="setup-sessions__note">Live: end it in Today first</span>
+          {:else if row.stage === 'left'}
+            <span class="setup-sessions__note">Left open: end or stop it first</span>
           {:else}
             <button class="btn btn--danger setup-sessions__delete" type="button" onclick={() => onDelete(row.id)} disabled={!allowed} aria-label="Delete data of {name}...">Delete data...</button>
           {/if}

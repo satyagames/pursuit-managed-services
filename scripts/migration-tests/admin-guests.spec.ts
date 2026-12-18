@@ -525,7 +525,7 @@ test('with nothing live, Kroger\'s Guests & QR opens on its next upcoming sessio
   const later = dayAhead(5);
   for (const date of [soon, later]) await ds.planSession({ id: `kroger-${date}`, clientId: 'c-kroger', date, startTime: '15:00', title: '', sequence: 1, period: '', plannedDate: new Date().toISOString() });
   await ds.setSessionParticipationMode(`kroger-${soon}`, 'client-visit');
-  expect((await ds.getAppSettings())?.activeSessionId ?? null).toBeNull();
+  expect(await ds.listLiveSessions(), 'nothing is live (Prompt 72: asked of the sessions, not of the settings item)').toEqual([]);
   await openAdmin(page, local);
   await page.evaluate(() => { window.location.hash = '#clients/kroger/guests'; });
   const picker = page.getByTestId('guests-session');

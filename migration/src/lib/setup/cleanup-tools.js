@@ -1,17 +1,18 @@
 // Setup's Cleanup tools (Prompt 50, Phase C): the orphans scan and Delete orphans, composed from the data service's own calls (no new name there).
-// The scan reads only: every list a rule names (the id and the field it points by) and the settings item in one request (a $batch on SharePoint),
+// The scan reads only: every list a rule names (the id and the field it points by) in one request (a $batch on SharePoint),
 // then the answer items of the sessions that are gone, by session, grouped (lib/setup/orphans.js holds the rules). The delete scans again first and
 // refuses a scan that differs ('changed'), then removes each list's orphans in the rules' order, children first, paced, with Stop; a guest's
 // picture file goes before the guest's row (a face is personal data). It stops at the first list that refused (403), naming it. `data` is the data
 // service, or a test's stand-in (scripts/test-setup-orphans.js). Only the Setup page imports it.
 import * as dataService from '../data/dataService.js';
 import { INDEX_TOP } from '../common/paging.js';
+import { isHeldLive } from '../schema/live-rule.js';
 import { ORPHAN_RULES, findOrphans, orphanWords } from './orphans.js';
 
 /** How many ids one filtered read names. */
 const GROUP = 20;
 /** The columns the scan reads of a list, where its rule's field is not all (an id is always read). */
-const COLUMNS = Object.freeze({ sections: ['clientId', 'questionIds'], sessionsummary: ['clientId'] });
+const COLUMNS = Object.freeze({ sections: ['clientId', 'questionIds'], sessionsummary: ['clientId'], sessions: ['clientId', 'isLive', 'liveSince', 'liveUntil'] });
 
 const plural = (/** @type {number} */ count, /** @type {string} */ one) => `${count} ${count === 1 ? one : `${one}s`}`;
 
@@ -31,13 +32,12 @@ export async function scanOrphans({ data = dataService } = {}) {
   const answers = await data.readLists([
     { list: 'clients', columns: ['name'], top: INDEX_TOP },
     ...read.map((rule) => ({ list: rule.list, columns: COLUMNS[rule.list] ?? [rule.field], top: INDEX_TOP })),
-    { list: 'appsettings' },
   ]);
   /** @type {Record<string, any[]>} */
   const index = { clients: answers[0] };
   read.forEach((rule, at) => { index[rule.list] = answers[at + 1]; });
-  const liveSessionId = String(answers.at(-1).find((/** @type {{ id: string }} */ item) => item.id === 'default')?.activeSessionId ?? '');
-  const found = findOrphans(index, { liveSessionId });
+  // (Prompt 72: every session still marked live on its own row, and what is its, is left alone.)
+  const found = findOrphans(index, { liveSessionIds: (index.sessions ?? []).filter((session) => isHeldLive(session)).map((session) => session.id) });
   // (The answer items are read by the gone sessions' ids, so each one found is an orphan.)
   const responses = await keysOf(data, 'responses', 'sessionId', found.goneSessions);
   found.lists.responses = responses.map((/** @type {{ id: string }} */ item) => item.id);

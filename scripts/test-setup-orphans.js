@@ -66,7 +66,7 @@ describe('the rules, on fixtures (Prompt 50, Phase C)', () => {
   };
 
   it('finds what points nowhere, and what hangs from something that does, and nothing else; never the live session or what is its', () => {
-    const found = findOrphans(index, { liveSessionId: 's-live' });
+    const found = findOrphans(index, { liveSessionIds: ['s-live'] });
     assert.deepEqual(found.lists, {
       responses: [], uservisitlogs: ['v-gone'], tracks: ['t-gone', 't-of-lost'], visitorroster: ['g-gone'], qrtokens: ['code-gone'], sessionsummary: ['s-deleted'],
       sessions: ['s-lost'], options: ['o-of-lost', 'o-gone'], questions: ['q-of-lost', 'q-gone'], sections: ['a-lost'],
@@ -77,11 +77,11 @@ describe('the rules, on fixtures (Prompt 50, Phase C)', () => {
 
   it('a clean site has none', () => {
     const clean = { ...index, sessions: [index.sessions[0]], sections: [index.sections[0], index.sections[2]], questions: [index.questions[0]], options: [index.options[0]], tracks: [index.tracks[0]], uservisitlogs: [], visitorroster: [index.visitorroster[0]], qrtokens: [index.qrtokens[1]], sessionsummary: [index.sessionsummary[0]] };
-    assert.equal(findOrphans(clean, { liveSessionId: '' }).count, 0);
+    assert.equal(findOrphans(clean, { liveSessionIds: [] }).count, 0);
   });
 
   it('in words: counts per list, and a few ids of each to look at; the widest tool\'s phrase is the list prefix', () => {
-    const found = findOrphans(index, { liveSessionId: 's-live' });
+    const found = findOrphans(index, { liveSessionIds: ['s-live'] });
     const words = orphanWords(found);
     assert.equal(words.summary, '12 orphans: 1 visit log entry, 2 iPads, 1 guest, 1 guest code, 1 dashboard summary, 1 session, 2 answer options, 2 questions, 1 activity');
     assert.deepEqual(words.lists.find((entry) => entry.list === 'tracks'), { list: 'tracks', what: 'iPads', count: 2, sample: ['t-gone', 't-of-lost'] });

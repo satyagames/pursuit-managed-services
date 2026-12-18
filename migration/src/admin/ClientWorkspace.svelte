@@ -5,9 +5,11 @@
   // whole, as People does). What may be done here is the role matrix's (can(), lib/access): an Admin plans and picks the team, a Producer starts a
   // session on Today. The data layer asks the same before every write. Prompt 22: About this client (ClientAbout.svelte), its Industry and Region,
   // shown as labels under its name. Prompt 45: the Session and team tab of the client's workspace (AdminClients.svelte draws its header, tab
-  // cards and way back): Industry and region, the one-live note, Sessions, Team.
+  // cards and way back): Industry and region, the Live now line (Prompt 72), Sessions, Team.
   // Prompt 52, Phase 4 (design page 17): two counts (past sessions, the client's team), the live line, then Sessions and Team access, each a
   // card. Industry and Region are set in Clients' drawer now (Add client, Edit client details), and shown under the client's name.
+  import { countsBySession, liveTrackQueries } from '../lib/admin/admin-today.js';
+  import { heldLive } from '../lib/admin/today-sessions.js';
   import * as dataService from '../lib/data/dataService.js';
   import { createLoader } from '../lib/admin/loader.svelte.js';
   import AsyncPanel from './ui/AsyncPanel.svelte';
@@ -37,6 +39,10 @@
   } = $props();
 
   let settings = $state<any>(null);
+  /** (Prompt 72) How many joined each of this client's live sessions: read in the batch the page already sends, for the ones known to be live. */
+  let joined = $state<Record<string, number> | null>(null);
+  let asked: string[] = [];
+  const liveKnown = () => heldLive([...sessions, ...others].filter((row) => row.clientId === client.id)).map((row) => row.id);
   let sessions = $state<any[]>([]);
   let users = $state<any[]>([]);
   let assignments = $state<any[]>([]);
@@ -45,18 +51,20 @@
   /** (Prompt 33) Whether Add session or Add team member is open. */
   let planning = $state(false);
   let teaming = $state(false);
-  const counts = $derived(workspaceCounts({ sessions, settings, assignments, clientId: client.id }));
+  const counts = $derived(workspaceCounts({ sessions, assignments, clientId: client.id }));
   const two = (count: number) => String(count).padStart(2, '0');
 
   const fiscalStartMonth = $derived(settings?.fiscalYearStartMonth ?? DEFAULT_FISCAL_START);
 
   const loader = createLoader({
     read: () => Promise.all([
-      dataService.readLists([{ list: 'appsettings' }, { list: 'sessions', where: { clientId: client.id } }]),
+      dataService.readLists([{ list: 'appsettings' }, { list: 'sessions', where: { clientId: client.id } }, ...liveTrackQueries(asked = liveKnown())]),
       dataService.listAccessRecords('users'),
       dataService.listAccessRecords('roleassignments'),
     ]),
-    adopt: ([[settingRows, sessionRows], people, roles]) => {
+    adopt: ([[settingRows, sessionRows, ...trackRows], people, roles]) => {
+      const found = countsBySession(trackRows.flat() as any[]);
+      joined = Object.fromEntries(asked.map((id) => [id, found[id] ?? 0]));
       settings = (settingRows as any[]).find((row) => row.id === 'default') ?? null;
       sessions = sessionRows as any[];
       onSessions(sessions);
@@ -91,8 +99,8 @@
       <div class="ws-stat"><dt>Past sessions</dt><dd data-testid="past-sessions">{two(counts.past)}</dd></div>
       <div class="ws-stat"><dt>Client team members</dt><dd data-testid="team-members">{two(counts.team)}</dd></div>
     </dl>
-    <p class="ws-live" data-testid="one-live-limit"><Icon name="info" size={16} />{liveLine({ settings, sessions: [...sessions, ...others], client, clients })}</p>
-    <ClientSessions {client} {access} {sessions} {settings} {users} {assignments} {fiscalStartMonth} bind:open={planning} onPlanned={(words, id, ownTeam) => void planned(words, id, ownTeam)}
+    <p class="ws-live" data-testid="live-line"><Icon name="info" size={16} />{liveLine({ sessions: [...sessions, ...others.filter((other) => other.clientId !== client.id)], client })}</p>
+    <ClientSessions {client} {access} {sessions} {joined} {users} {assignments} {fiscalStartMonth} bind:open={planning} onPlanned={(words, id, ownTeam) => void planned(words, id, ownTeam)}
       onSaved={changed} onStale={loader.refresh} onEditing={onEditingSession} {onReveal} {onToast} {onActivities} />
     <ClientTeam {client} {access} {sessions} {users} {assignments} preset={teamFor} bind:open={teaming} onChanged={(words) => void changed(words)} {onToast} />
   {/snippet}

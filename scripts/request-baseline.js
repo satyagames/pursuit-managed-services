@@ -49,6 +49,8 @@ export const RECORDED_LATER = Object.freeze({
   'test-session-delete': 'Phase 16 part 2 (Delete session on Results), when the suite was first recorded',
   'test-mail-send': 'Prompt 70 (the access email\'s Send through SharePoint Server\'s own SendEmail, and its log), when the suite was first recorded',
   'test-send-email': 'Prompt 70 (the data layer\'s one mail call, SP.Utilities.Utility.SendEmail), when the suite was first recorded',
+  'test-go-live': 'Prompt 72, Phase 2 (Go live as one write to the session\'s own row, the limit\'s one indexed read, and the participant\'s reads by the session), when the suite was first recorded',
+  'test-multi-live': 'Prompt 72, Phase 1 (live on the session\'s own row: the read by IsLive, and Setup\'s one-time stamp of the old pointer\'s session), when the suite was first recorded',
 });
 
 /**
@@ -59,7 +61,7 @@ export const RECORDED_LATER = Object.freeze({
 export const NODE_SUITES = [
   'test-sharepoint', 'test-participant-storage', 'test-admin-today', 'test-admin-content', 'test-brand-storage', 'test-live-display',
   'test-participant-names', 'test-leader-report-pdf', 'test-seeds', 'test-review-9a', 'test-provision', 'test-site-ready', 'test-setup-admins', 'test-text-limits',
-  'test-sample-pictures', 'test-named-reads', 'test-session-delete', 'test-mail-send', 'test-send-email',
+  'test-sample-pictures', 'test-named-reads', 'test-session-delete', 'test-mail-send', 'test-send-email', 'test-multi-live', 'test-go-live',
 ];
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;

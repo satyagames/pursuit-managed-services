@@ -233,6 +233,7 @@
     <div class="row">
       <div class="notlive-demo"><NotLive announce={false} oncheck={() => {}} /></div>
       <div class="notlive-demo"><NotLive announce={false} reason="session-ended" oncheck={() => {}} /></div>
+      <div class="notlive-demo"><NotLive announce={false} reason="several-live" oncheck={() => {}} /></div>
     </div>
     <h3>CheckBadge (activity complete, finale)</h3>
     <div class="row"><CheckBadge /></div>

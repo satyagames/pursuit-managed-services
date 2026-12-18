@@ -5,12 +5,12 @@
 import { ID } from '../schema/pms-schema.js';
 import { pause, spEncode, nextOf, rowsIn } from './encoding.js';
 import {
-  createItem, deleteItem, getItem, getItemWithVersion, holdScan, isUnreachable, queryItems, sharePoint, spByAppId, spDecode, spDigest,
+  createItem, deleteItem, getItem, getItemWithVersion, holdScan, isUnreachable, queryItems, serverNow, sharePoint, spByAppId, spDecode, spDigest,
   spFind, spHttp, spListPath, spMade, spMerge, spPages, spReadTogether, spTitle, unfinishedScan,
   updateItemIfUnchanged,
 } from './core.js';
 import { spItemsAddress, spOne, spWrite } from './common.js';
-import { failure, getAppSettings, getCurrentUser } from './records.js';
+import { failure, getAppSettings, getCurrentUser, liveProblem, versionFirst } from './records.js';
 import { getLiveExperience, liveExperienceOf } from './today.js';
 
 // ============================================================================
@@ -123,7 +123,8 @@ const scanRefusal = {
   unknown: () => failure('token-unknown', "This QR code isn't recognized. Ask your facilitator for a new one."),
   used: () => failure('token-used', 'This QR code has already been used. Ask your facilitator for a new code.'),
   expired: () => failure('token-expired', 'This QR code has expired because the session has ended.'),
-  otherSession: () => failure('session-not-active', 'This session has not started yet. Please try again when your host says it is time.'),
+  notLive: () => failure('session-not-live', 'This session is not live. Please try again when your host says it is time.'),
+  ended: () => failure('session-ended', 'This session has ended.'),
   noVisitor: () => failure('visitor-token-required', 'This code is not assigned to a visitor. Ask your facilitator for a visitor-specific code.'),
   visitorOff: () => failure('visitor-missing', 'This visitor code is no longer enabled. Ask your facilitator for help.'),
   strayVisitor: () => failure('unexpected-visitor', 'This visitor code is not valid for the active session mode.'),
@@ -131,11 +132,11 @@ const scanRefusal = {
 
 /**
  * What a QR scan does on the participant page: the check-in and getLiveExperience() in one pass.
- * It reads the code and AppSettings, then the session, the client, the client's activities and
- * the visitor together, and checks the code (known, not used, not expired), its session (not
- * ended, the live one) and its visitor, in that order. Resolves to { experience, user, failure, claim }:
+ * It reads the code and AppSettings (the lists' version: nothing else of it is used), then the session, the client, the client's activities and
+ * the visitor together, and checks the code (known, not used, not expired), its own session (not
+ * ended, live, not past its day: Prompt 72, whichever other sessions are live) and its visitor, in that order. Resolves to { experience, user, failure, claim }:
  *
- *   experience  today's experience, as getLiveExperience() gives it
+ *   experience  the code's own session, as getLiveExperience({ sessionId }) gives it
  *   user        the signed-in account, read only where it is used: for a staff code, or when the
  *               code was refused (Welcome then offers the staff way in). Null for a visitor's code.
  *   failure     null, or why the code can't be used: an Error with a `code` and words fit to show the guest
@@ -151,15 +152,13 @@ const scanRefusal = {
 export async function openQrScan(tokenId) {
   const store = sharePoint ? spScan : localScan;
   store.warm();
-  const [token, settings] = await Promise.all([store.token(tokenId), getAppSettings()]);
+  const [token] = await Promise.all([store.token(tokenId), getAppSettings()]);
   const held = unfinishedScan?.tokenId === tokenId ? unfinishedScan.track : null;
   if (!held) holdScan(null);
-  const experienceFor = (records) => {
-    // What was read for the code is today's experience whenever the code is for the active session.
-    const active = records && settings?.activeSessionId === token.item.sessionId
-      && settings.activeClientId === token.item.clientId;
-    return active ? liveExperienceOf(settings, records.client, records.session?.item ?? null, records.owned) : getLiveExperience(settings ?? null);
-  };
+  // What was read for the code is its session's experience. A code refused before that is read (used, expired) asks for its session; one
+  // nobody knows is the plain link.
+  const experienceFor = (records) => (records ? liveExperienceOf(records.client, records.session?.item ?? null, records.owned, serverNow())
+    : getLiveExperience(token ? { sessionId: token.item.sessionId, clientId: token.item.clientId } : null));
   const refuse = async (error, records = null) => {
     if (held) {
       holdScan(null);
@@ -186,7 +185,9 @@ export async function openQrScan(tokenId) {
       await store.claim(token, { used: true, expiredAt: new Date().toISOString() }).catch(() => {});
       return refuse(scanRefusal.expired(), records);
     }
-    if (settings && settings.activeSessionId !== session.id) return refuse(scanRefusal.otherSession(), records);
+    // (Prompt 72: a session left live past its day has ended for a guest; nothing is written for it, a person ends it.)
+    const off = liveProblem(session, serverNow());
+    if (off) return refuse(off === 'session-not-live' ? scanRefusal.notLive() : scanRefusal.ended(), records);
     if ((session.participationMode ?? 'staff') === 'client-visit') {
       if (!token.item.visitorId) return refuse(scanRefusal.noVisitor(), records);
       if (!visitor || visitor.sessionId !== session.id || visitor.enabled === false) return refuse(scanRefusal.visitorOff(), records);
@@ -245,8 +246,8 @@ export async function openQrScan(tokenId) {
 // ---- A visit begun from Welcome (Phase 9a) ---------------------------------------------------------
 
 /**
- * The participant page's "Click here to begin" (a visit with no code): a new visit of `clientId` in the session, which must be the live
- * one, not ended, and not for guests only. Two things about what a bad moment leaves:
+ * The participant page's "Click here to begin" (a visit with no code): a new visit of `clientId` in the session, which must be live
+ * (Prompt 72: by its own row, whichever others are), not ended, and not for guests only. Two things about what a bad moment leaves:
  *
  *   - The visit's id is the caller's (`trackId`, made once for as long as Welcome is on screen). A press whose reply never
  *     arrived, pressed again, finds the visit it already made. (A new id each call would leave an extra visit, counted in the
@@ -254,7 +255,7 @@ export async function openQrScan(tokenId) {
  *   - Moving the session to in-progress is tried, not required (as openQrScan() does it). A participant whose account may only
  *     read Sessions still gets in.
  *
- * Phase 10j: AppSettings and the session are read side by side (their checks, in the same order, with the same words), and the write that
+ * The session alone is read (the settings item is not, since Prompt 72: the page checked the lists' version when it opened), and the write that
  * moves the session on uses the version the check read and is not waited for: a 412 means someone else moved it first. What the writes need
  * (the write token, the participants list's type and columns) is fetched ahead by the page (prepareWrites); a press while that is on its way
  * waits for it. With `waitForSession: false` (Welcome's "Click here to begin") it resolves as soon as the visit is written, and the session is
@@ -262,17 +263,11 @@ export async function openQrScan(tokenId) {
  * @param {string} trackId @param {string} sessionId @param {string} clientId @param {{ sharePointUserId?: string | null, waitForSession?: boolean }} [options]
  */
 export async function beginVisit(trackId, sessionId, clientId, { sharePointUserId = null, waitForSession = true } = {}) {
-  const [settingsRead, sessionRead] = await Promise.allSettled([getAppSettings(), sharePoint ? spFind('sessions', sessionId) : getItemWithVersion('sessions', sessionId)]);
-  if (settingsRead.status === 'rejected') throw settingsRead.reason;
-  const settings = settingsRead.value;
-  if (settings && settings.activeSessionId !== sessionId) {
-    throw failure('session-not-active', 'Your facilitator changed the active session. Ask them for the current check-in link.');
-  }
-  if (sessionRead.status === 'rejected') throw sessionRead.reason;
-  const read = sessionRead.value;
+  const read = await (sharePoint ? spFind('sessions', sessionId) : getItemWithVersion('sessions', sessionId)).catch(versionFirst);
   const session = read?.item ?? null;
   if (!session) throw failure('session-missing', 'That session no longer exists.');
-  if (session.status === 'completed') throw failure('session-ended', 'This session has ended.');
+  const off = liveProblem(session, serverNow());
+  if (off) throw off === 'session-not-live' ? scanRefusal.notLive() : scanRefusal.ended();
   if ((session.participationMode ?? 'staff') === 'client-visit') throw failure('visitor-required', 'Scan the visitor QR code provided by your facilitator.');
   let track;
   try {

@@ -6,6 +6,7 @@
 // words (a live, started or ended session, an archived client, a role that cannot edit), the paced write (an update keeps the activity's id, place,
 // name and live switch; one that fails half way leaves it as it was; Stop and a second run), and the audit line. What it does not hold: the
 // real site's speed and throttling (QA-TESTING.md).
+import { LIVE_ROW } from './live-fixture.js';
 import './fresh-page.js';
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
@@ -134,24 +135,25 @@ describe('who and what is refused, in words', () => {
   const client = { id: 'c-acme', name: 'Acme', status: 'active' };
   it('a live session, one that has started and one that has ended cannot receive a copy; the client\'s own set and an upcoming session can', () => {
     const session = { id: 'acme-1', clientId: 'c-acme', status: 'not-started' };
-    assert.equal(copyRefusal({ client, session, settings: { activeSessionId: '' } }), '');
-    assert.equal(copyRefusal({ client, session: null, settings: { activeSessionId: 'acme-1' } }), '');
-    assert.match(copyRefusal({ client, session, settings: { activeSessionId: 'acme-1' } }), /live session cannot receive a copy/);
-    assert.match(copyRefusal({ client, session: { ...session, status: 'in-progress' }, settings: {} }), /has started/);
-    assert.match(copyRefusal({ client, session: { ...session, status: 'completed' }, settings: {} }), /has ended/);
+    // (Prompt 72: a session is live by its own row; the rule was handed the settings item's pointer until then.)
+    assert.equal(copyRefusal({ client, session }), '');
+    assert.equal(copyRefusal({ client, session: null }), '');
+    assert.match(copyRefusal({ client, session: { ...session, ...LIVE_ROW() } }), /live session cannot receive a copy/);
+    assert.match(copyRefusal({ client, session: { ...session, status: 'in-progress' } }), /has started/);
+    assert.match(copyRefusal({ client, session: { ...session, status: 'completed' } }), /has ended/);
   });
 
   it('an archived client, and a role that cannot edit the client\'s activities', () => {
-    assert.match(copyRefusal({ client: { ...client, status: 'archived' }, session: null, settings: {} }), /Acme is archived/);
-    assert.equal(copyRefusal({ client, session: null, settings: {}, access: accessOf('Super admin') }), '');
-    assert.equal(copyRefusal({ client, session: null, settings: {}, access: accessOf('Producer', 'client', { clientId: 'c-acme' }) }), '');
-    assert.match(copyRefusal({ client, session: null, settings: {}, access: accessOf('Leadership', 'client', { clientId: 'c-acme' }) }), /Your role cannot change Acme's activities/);
-    assert.match(copyRefusal({ client, session: null, settings: {}, access: accessOf('Producer', 'client', { clientId: 'c-other' }) }), /Your role cannot change/);
+    assert.match(copyRefusal({ client: { ...client, status: 'archived' }, session: null }), /Acme is archived/);
+    assert.equal(copyRefusal({ client, session: null, access: accessOf('Super admin') }), '');
+    assert.equal(copyRefusal({ client, session: null, access: accessOf('Producer', 'client', { clientId: 'c-acme' }) }), '');
+    assert.match(copyRefusal({ client, session: null, access: accessOf('Leadership', 'client', { clientId: 'c-acme' }) }), /Your role cannot change Acme's activities/);
+    assert.match(copyRefusal({ client, session: null, access: accessOf('Producer', 'client', { clientId: 'c-other' }) }), /Your role cannot change/);
   });
 
   it('the write refuses a live session too, before anything is written', async () => {
     const { fake, ds } = await scene();
-    fake.item('appsettings', 'default').ActiveSessionId = 'acme-1';
+    Object.assign(fake.item('sessions', 'acme-1'), { IsLive: true, LiveUntil: new Date(Date.now() + 3_600_000).toISOString() }); // (Prompt 72: live is the session's own row)
     const source = await readCopySource(ds, 'c-avangrid');
     fake.reset();
     await assert.rejects(copyInto(ds, { from: FROM, toClientId: 'c-acme', toSessionId: 'acme-1', content: source, picked: ['sec-trivia~av-2'], gapMs: 0 }), /live session cannot receive a copy/);

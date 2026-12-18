@@ -22,7 +22,10 @@ const ENDED = 'This session has ended.';
 const SAVED = 'Thank you. Your answers are saved.';
 
 const endIt = (fake: Fake, sessionId: string) => onSite(fake, (ds) => ds.endSession(sessionId));
-const reopenIt = (fake: Fake, sessionId: string) => onSite(fake, (ds) => ds.reopenSession(sessionId));
+// (Prompt 72, the owner, 18 Dec 2026: End takes a session off live, on its own row, and Reopen makes it not ended and no more: a person presses
+// Go live again. Until Prompt 72 the settings item still named the session, so Reopen alone put it back in front of its guests. Here the
+// facilitator reopens it and goes live with it; the pull request asks the owner whether Reopen should do both.)
+const reopenIt = (fake: Fake, sessionId: string) => onSite(fake, async (ds) => { await ds.reopenSession(sessionId); await ds.goLive({ sessionId }); });
 const statusOf = (fake: Fake, sessionId: string) => fake.item('sessions', sessionId)?.Status;
 const ended = (page: Page) => page.getByRole('heading', { name: ENDED });
 const trackId = (fake: Fake) => String(fake.lists.get('tracks')![0].AppId);
@@ -177,7 +180,7 @@ test('it costs no request the page was not making: the same one look every ~20 s
     await advance(page, minutesCount * 60_000);
     const sent = looks(fake);
     expect(sent.every((entry) => entry.path.endsWith('/$batch')), 'every look is one batch').toBe(true);
-    expect(sent.every((entry) => partsOf(entry).sort().join() === ['appsettings', 'sessions', 'tracks'].sort().join()), 'of the same three reads').toBe(true);
+    expect(sent.every((entry) => partsOf(entry).sort().join() === ['sessions', 'tracks'].sort().join()), 'of the same two reads (Prompt 72: the settings item was the third)').toBe(true);
     return sent.length / minutesCount;
   };
   const before = await rate(3);

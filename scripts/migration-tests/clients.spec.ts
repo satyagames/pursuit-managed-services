@@ -113,7 +113,9 @@ test('before anyone goes live the page says the experience is not live, in the d
   await page.goto(app);
   await expect(page.getByRole('heading', { name: "Today's experience isn't live yet" })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
-  expect(requests).toEqual(['GET appsettings']);
+  // (Prompt 72: what is live is asked of the sessions, one indexed read beside the settings item, which now says the lists' version only.
+  // It was the settings item alone.)
+  expect([...requests].sort()).toEqual(['GET appsettings', 'GET sessions']);
   expect((await theme(page)).mid, 'no client colour is applied').toBe('');
   await shoot(page, 'not-live-820x1180');
 });
@@ -133,7 +135,10 @@ test('Kroger: the mockup. Its palette, its event title, its activities in order,
   // and (Phase 10j) every enabled activity's questions and options, read once and held.
   await expect.poll(() => requests.filter((entry) => /questions|options/.test(entry)).sort()).toEqual(['GET options', 'GET questions']);
   const boot = requests.filter((entry) => entry !== 'POST uservisitlogs');
-  expect(boot.slice(0, 4)).toEqual(['GET appsettings', 'GET clients', 'GET sessions', 'GET sections']);
+  // (Prompt 72: the same four, in another order. The sessions that are live are read beside the settings item, then the client and its
+  // activities; it was the settings item, then the three.)
+  expect(boot.slice(0, 2)).toEqual(['GET appsettings', 'GET sessions']);
+  expect([...boot.slice(2, 4)].sort()).toEqual(['GET clients', 'GET sections']);
   expect([...boot.slice(4)].sort()).toEqual(['GET options', 'GET questions']);
   await writeFile(`${results}local-boot.json`, `${JSON.stringify({ toFirstScreen: 4, requests: boot.slice(0, 4), afterFirstScreen: boot.slice(4) }, null, 2)}\n`);
   expect(await theme(page)).toMatchObject({ client: 'c-kroger', source: 'stored', version: '1', mid: '#045BCC', bottom: '#0444A8', action: '#296CD4' });
@@ -222,7 +227,9 @@ test("Domino's: its own colours, title and two activities, with the name in type
   await useServer(page);
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto(app);
+  // (Prompt 72: Kroger, live since the test above, stays live when Domino's goes live, so Domino's guests open its own link; the plain link
+  // would say that several sessions are live.)
+  await page.goto(`${app}?s=${encodeURIComponent(session.id)}`);
 
   await expect(page.getByText("Welcome to the Domino's experience.", { exact: true })).toBeVisible();
   // The buttons are the primary's blue. The red accent (#E21737) colours no control.
@@ -301,27 +308,29 @@ test("Domino's: its own colours, title and two activities, with the name in type
   expect((await ds.listSessionParticipants(`kroger-${DAY}`)).items).toHaveLength(1);
 });
 
-test("a page left open follows the facilitator from one client to the next, look and all", async ({ page }) => {
+// (Prompt 72: this was "a page left open follows the facilitator from one client to the next": making Domino's today's client took Kroger's
+// pages with it. Several sessions are live at once now, so a second session going live moves nobody; a page on the plain link moves only when
+// its own session is taken off live and one other is live.)
+test("a page left open stays with its own session when another goes live, and takes the other's look only when its own stops", async ({ page }) => {
+  // The tests before this one left sessions live: with two live the plain link opens neither, so start from none.
+  for (const live of await ds.listLiveSessions()) await ds.stopLive(live.id);
   await ds.activateClient('c-kroger', DAY);
   await useServer(page);
   await page.goto(app);
   await expect(page.getByText('Welcome to the Kroger experience.', { exact: true })).toBeVisible();
   expect((await theme(page)).mid).toBe('#045BCC');
-  // Nobody touches the iPad. The facilitator makes Domino's today's client.
+  // Nobody touches the iPad. The facilitator starts Domino's as well: both are live, and this page is Kroger's still.
   await ds.activateClient('c-dominos', DAY);
+  expect((await ds.listLiveSessions()).map((s: { id: string }) => s.id).sort()).toEqual([`dominos-${DAY}`, `kroger-${DAY}`]);
+  await page.waitForTimeout(6_000);
+  await expect(page.getByText('Welcome to the Kroger experience.', { exact: true })).toBeVisible();
+  expect((await theme(page)).mid).toBe('#045BCC');
+
+  // Kroger's session is taken off live: the page on the plain link, with no visit begun, opens the one session that is live.
+  await ds.stopLive(`kroger-${DAY}`);
   await expect(page.getByText("Welcome to the Domino's experience.", { exact: true })).toBeVisible({ timeout: 10_000 });
   expect(await theme(page)).toMatchObject({ client: 'c-dominos', mid: '#0B648F', action: '#256C96' });
   await expect(page.locator('.pms-hero-text')).toHaveText("Domino's");
-
-  // Someone in the middle of a Kroger visit is told, and lands on Domino's Welcome.
-  await ds.activateClient('c-kroger', DAY);
-  await expect(page.getByText('Welcome to the Kroger experience.', { exact: true })).toBeVisible({ timeout: 10_000 });
-  await page.getByRole('button', { name: /Click here to begin|Activities/ }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Kroger Trivia Night' })).toBeVisible();
-  await ds.activateClient('c-dominos', DAY);
-  await expect(page.getByText(/changed the active session/i)).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText("Welcome to the Domino's experience.", { exact: true })).toBeVisible();
-  expect((await theme(page)).mid).toBe('#0B648F');
 });
 
 test('an archived client is not shown to anyone, and an ended session says so', async ({ page }) => {
@@ -337,8 +346,12 @@ test('an archived client is not shown to anyone, and an ended session says so', 
   await page.getByRole('button', { name: 'Check again' }).click();
   await expect(page.getByText("Welcome to the Domino's experience.", { exact: true })).toBeVisible();
 
+  // (Prompt 72: the plain link reloaded after End used to find the ended session through the settings item's pointer. Nothing points now:
+  // the plain link finds nothing live, and the session's own link is the one that says it has ended.)
   await ds.endSession(`dominos-${DAY}`);
   await page.reload();
+  await expect(page.getByRole('heading', { name: "Today's experience isn't live yet" })).toBeVisible();
+  await page.goto(`${app}?s=dominos-${DAY}`);
   await expect(page.getByRole('heading', { name: 'This session has ended.' })).toBeVisible();
   await expect(page.getByText('Thank you. Your answers are saved.')).toBeVisible();
 });

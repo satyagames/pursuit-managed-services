@@ -1,12 +1,12 @@
 // The admin's Today and Clients screens (dataService.js section 5; Phase 17 cut it out unchanged): several list reads in one request
-// (readLists, which the content and guest parts use too) and making a session the live one (activateSession). Reads any list by
-// equality filters; writes sessions and the settings item.
+// (readLists, which the content and guest parts use too). Reads any list by equality filters; writes nothing. (Go live is
+// records.js's goLive, Prompt 72.)
 
 import { LISTS } from '../schema/pms-schema.js';
 import { nextOf, rowsIn } from './encoding.js';
-import { currentAccessGuard, getItem, queryItems, request, sharePoint, spDecode, spPages, spReadTogether, updateItem } from './core.js';
+import { currentAccessGuard, request, sharePoint, spDecode, spPages, spReadTogether } from './core.js';
 import { localFilter, spItemsAddress } from './common.js';
-import { failure, getAppSettings, notMade, unscanned, updateAppSettings, versionFirst, versioned } from './records.js';
+import { notMade, versionFirst, versioned } from './records.js';
 
 // ============================================================================
 // 5. The admin's Today and Clients screens
@@ -60,28 +60,4 @@ export async function readLists(queries) {
   sent.forEach(({ list }, at) => guard?.learn?.(list, answers[at]));
   let position = 0;
   return wanted.map((query) => (query.none ? [] : answers[position++]));
-}
-
-/**
- * Admin: makes a session that already exists today's, whatever its id (a session made before ids
- * were `<slug>-<date>`, for one). activateClient() is the way to go live with a client and a date;
- * this is for the sessions it would not find. Points AppSettings at the session AND its client, and
- * retires the codes nobody scanned for the session it replaces, as activateClient() does.
- * Resolves to { session, client, settings }.
- */
-export async function activateSession(sessionId) {
-  const before = await getAppSettings(); // (first: on lists of another version nothing is done)
-  const session = await getItem('sessions', sessionId);
-  if (!session) throw failure('session-missing', 'That session no longer exists.');
-  const client = await getItem('clients', session.clientId);
-  if (!client) throw failure('client-missing', 'That session\'s client no longer exists.');
-  if (client.status === 'archived') throw failure('client-archived', `${client.name} is archived. Restore it before going live.`);
-  if (session.status === 'completed') throw failure('session-ended', `That session has ended. Reopen it before going live.`);
-  if (before?.activeSessionId && before.activeSessionId !== session.id) {
-    const stale = unscanned(await queryItems('qrtokens', { sessionId: before.activeSessionId }));
-    const expiredAt = new Date().toISOString();
-    await Promise.all(stale.map((token) => updateItem('qrtokens', token.id, { used: true, expiredAt })));
-  }
-  const settings = await updateAppSettings({ activeSessionId: session.id, activeClientId: client.id, activatedAt: new Date().toISOString() });
-  return { session, client, settings };
 }

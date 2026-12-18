@@ -818,11 +818,13 @@ describe('what a save writes, and what the older screens read', () => {
     assert.match(OPEN_PAGES_NOTE, /Nothing is pushed/);
     const experience = await readFile(path.join(ROOT, 'migration', 'src', 'lib', 'participant', 'experience.svelte.ts'), 'utf8');
     const app = await readFile(path.join(ROOT, 'migration', 'src', 'App.svelte'), 'utf8');
-    // What tells an open page that something else is live: these three AppSettings fields, nothing about a theme.
-    const key = /const keyOf = .*JSON\.stringify\(\[(.*)\]\)/.exec(experience)?.[1] ?? '';
-    assert.deepEqual(key.split(',').map((part) => /settings\?\.(\w+)/.exec(part)?.[1]), ['activeSessionId', 'activeClientId', 'activatedAt']);
+    // What tells an open page that what it shows is out of date (Prompt 72: the session's own row and the sessions that are live; until then
+    // three fields of the settings item): whether a session is live, nothing about a theme.
+    const stale = /export function isStale\([\s\S]*?\n\}\n/.exec(experience)?.[0] ?? '';
+    assert.ok(stale.includes('sessionOffLive(session)') && stale.includes('isLiveNow(session') && stale.includes('live.length'));
+    assert.doesNotMatch(stale, /theme/i);
     const watch = /async function checkServer\(\)[^{]*\{[\s\S]*?\n  \}\n/.exec(app)?.[0] ?? '';
-    assert.ok(watch.includes('isStale(settings)') && watch.includes('settings.activeSessionId !== track.sessionId'));
+    assert.ok(watch.includes('isStale({ session, live: live ?? null })') && watch.includes('sessionOffLive(session)'));
     assert.doesNotMatch(watch, /themeVersion|resolveClientTheme|getClient\b/, 'the watcher never re-reads a client\'s theme');
     // The theme is applied in one place, which runs when the page loads or when something else is live.
     assert.equal((app.match(/adoptExperience\(/g) ?? []).length, 1, 'adoptExperience is called from showExperience only');

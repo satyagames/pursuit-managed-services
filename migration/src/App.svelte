@@ -10,9 +10,10 @@
   import { activityContent, adoptExperience, adoptWatch, experience, holdActivityContent, isStale, showTheme, type LiveExperience } from './lib/participant/experience.svelte.js';
   import { greetingName, hiLine } from './lib/participant/pager-logic.js';
   import { createPageWatcher, type PageWatcher } from './lib/common/page-watch.js';
-  import { modeOf, sessionHasEnded, showsEndedNotice } from './lib/common/poll-schedule.js';
+  import { modeOf, sessionHasEnded, sessionOffLive, showsEndedNotice } from './lib/common/poll-schedule.js';
   import { applyRestart, restartedQuestionIds, restoreAnswers, resumePendingSaves } from './lib/participant/participantData.js';
   import { visitGoneNotice } from './lib/participant/visit-notice.js';
+  import { dayIsOver, sessionFromSearch } from './lib/participant/session-link.js';
   import { clearTrack, offerEarlierVisit, participant, setGuestPicture, setTrack, type ParticipantTrack } from './lib/participant/session.svelte.js';
   import { isSignedOut } from './lib/participant/sign-in.js';
   import { openSignInPopup } from './lib/common/sign-in-popup.js';
@@ -52,7 +53,6 @@
   };
 
   type User = { id: string | null; displayName: string };
-  type Settings = LiveExperience['settings'];
   type Boot = Awaited<ReturnType<typeof bootParticipant>>;
 
   let initialized = $state(false);
@@ -74,6 +74,10 @@
   })));
   // `?preview=<clientId>`: one client's screens, read-only, whether or not it is live (routes/PreviewRoot.svelte).
   const previewId = new URLSearchParams(window.location.search).get('preview');
+  /** The session this page's link names (index.html?s=<sessionId>, Prompt 72): the page shows that session and no other. */
+  const linkSessionId = sessionFromSearch(window.location.search);
+  /** The session this page watched was left live past its day: it has ended to a guest, and the timer asks the server nothing more about it. */
+  let dayOver = false;
   let restartMessage = $state('');
   let failedWatches = 0;
   let watcher: PageWatcher | undefined;
@@ -217,7 +221,7 @@
       try {
         const [client, sections] = await Promise.all([dataService.getClient(previewId), dataService.listClientSections(previewId)]);
         if (!client) throw new Error(`There is no client "${previewId}".`);
-        showExperience({ status: 'live', reason: null, settings: null, client, session: { id: 'preview', clientId: previewId }, sections } as LiveExperience);
+        showExperience({ status: 'live', reason: null, client, session: { id: 'preview', clientId: previewId }, sections } as LiveExperience);
       } catch (cause) {
         showTheme();
         startupError = cause instanceof Error ? cause.message : 'Could not load this preview.';
@@ -231,7 +235,8 @@
     const requestedTrackId = currentTrackIdFromUrl();
     let boot: Boot | null = null;
     try {
-      boot = await bootParticipant(dataService, { trackId: requestedTrackId, qrToken, path: router.location || '/', content: activityContent });
+      dayOver = false;
+      boot = await bootParticipant(dataService, { trackId: requestedTrackId, qrToken, sessionId: linkSessionId, path: router.location || '/', content: activityContent });
       participant.sharePointUserId = boot.user?.id ?? null;
       participant.sharePointDisplayName = boot.user?.displayName ?? '';
       showExperience(boot.experience as LiveExperience);
@@ -272,24 +277,22 @@
 
   // ---- Keeping up with the facilitator ---------------------------------------------------------
 
-  /** Something else is live now: today's client changed, or a session began or ended. */
-  async function followFacilitator(settings: Settings, track: ParticipantTrack | null) {
-    const live = await dataService.getLiveExperience(settings ?? null) as LiveExperience;
-    const hadVisit = Boolean(participant.clientTrackId);
+  /** What a page with no visit shows is out of date: a session went live, or the one it shows was taken off live (Prompt 72). */
+  async function followFacilitator() {
+    const live = await dataService.getLiveExperience(linkSessionId ? { sessionId: linkSessionId } : undefined) as LiveExperience;
     clearTrack();
     showExperience(live);
     void holdActivityContent(); // today's other activities: read ahead, as after the first screen
     await logEntry(null, { id: participant.sharePointUserId, displayName: participant.sharePointDisplayName });
-    participant.notice = hadVisit && track
-      ? 'Your facilitator changed the active session. Scan the current visitor code or continue with the selected session.'
-      : '';
+    participant.notice = '';
     await navigateTo('/welcome');
   }
 
   /**
    * One look at what the facilitator did, sent on the page's timer (lib/common/page-watch.ts decides when): ONE request on SharePoint, a
-   * $batch of AppSettings, the session, this page's own track and, on the hub, the client's activities (dataService.readParticipantWatch).
-   * What it can find: something else is live now, the track was removed or restarted, the session ended (or was reopened),
+   * $batch of the session, this page's own track and, on the hub, the client's activities (dataService.readParticipantWatch); the settings item
+   * is not read (Prompt 72). A page that shows no session reads the sessions that are live in their place, in the same one request.
+   * What it can find: a session went live or was taken off live, the track was removed or restarted, the session ended (or was reopened),
    * and the hub's activities or flow changed. It throws when it cannot reach the server, and the timer backs off.
    */
   let signInBlocked = $state(false);
@@ -305,12 +308,17 @@
   let activitiesStamp = '';
   async function checkServer(): Promise<{ requests: number }> {
     const trackId = participant.clientTrackId;
+    // (Prompt 72) Past its day the session is not looked at again: nothing brings it back but a person. Answers still waiting are sent on.
+    if (dayOver) { resumePendingSaves(); return { requests: 0 }; }
     const onHub = router.location.split('?')[0] === '/agenda';
     let watch: Awaited<ReturnType<typeof dataService.readParticipantWatch>>;
     try {
+      // With a visit, its own session; without one, the session the page shows (Welcome), else the one its link names; with none of those
+      // (the plain link, "not live yet"), the sessions that are live.
+      const watched = participant.sessionId ?? experience.sessionId ?? experience.watchSessionId ?? linkSessionId;
       watch = await dataService.readParticipantWatch({
-        // With a visit, its own session; without one (Welcome, "not live yet") the session AppSettings pointed at when the page booted.
-        sessionId: participant.sessionId ?? experience.sessionId ?? experience.watchSessionId,
+        sessionId: watched,
+        ...(watched ? {} : { live: true }),
         trackId,
         clientId: onHub ? participant.clientId ?? experience.clientId : null,
         ...(onHub ? { activitiesStamp } : {}), // (Prompt 26: the small thing first, the activities only if it moved)
@@ -324,8 +332,8 @@
       throw cause;
     }
     if (onHub) activitiesStamp = (watch as { activitiesStamp?: string }).activitiesStamp ?? '';
-    const { settings, track, session, sections, requests } = watch as {
-      settings: Settings; track: (ParticipantTrack & { restartSectionId?: string | null }) | null; session: Parameters<typeof adoptWatch>[0]['session']; sections: Parameters<typeof adoptWatch>[0]['sections']; requests: number;
+    const { live, track, session, sections, requests } = watch as {
+      live?: NonNullable<Parameters<typeof isStale>[0]['live']>; track: (ParticipantTrack & { restartSectionId?: string | null }) | null; session: Parameters<typeof adoptWatch>[0]['session']; sections: Parameters<typeof adoptWatch>[0]['sections']; requests: number;
     };
     // The page moved on while this was being read (a new visit, a reboot): what it found is about something else.
     if (participant.clientTrackId !== trackId || booting) return { requests };
@@ -333,14 +341,22 @@
     participant.connectionLost = false;
     participant.signedOut = false;
     resumePendingSaves();
+    // (Prompt 72) Left live past its day: this look shows it as ended, and is the last one.
+    if (dayIsOver(session, dataService.serverNow())) dayOver = true;
 
     try {
       if (!trackId) {
-        // Nobody has a visit on this page yet (Welcome, or "isn't live yet"): this tells it when the facilitator goes live or
-        // changes client, so nobody has to reload by hand.
-        if (isStale(settings)) { await followFacilitator(settings, null); return { requests }; }
-      } else if (settings?.activeSessionId && track && settings.activeSessionId !== track.sessionId) {
-        await followFacilitator(settings, track);
+        // Nobody has a visit on this page yet (Welcome, or "isn't live yet"): this tells it when the facilitator goes live, or takes
+        // the session it shows off live, so nobody has to reload by hand.
+        // (A page whose address names a visit starts again by that visit, which is how a guest's page reloaded after End comes back.)
+        if (isStale({ session, live: live ?? null })) {
+          if (currentTrackIdFromUrl()) void restoreParticipant();
+          else await followFacilitator();
+          return { requests };
+        }
+      } else if (track && sessionOffLive(session)) {
+        // (Prompt 72) This visit's own session was taken off live, not ended: start again, which says so. Another session going live is nothing to this page.
+        void restoreParticipant();
         return { requests };
       } else if (!track) {
         // The visit was removed (from Results, if it had no answers) or cleaned up: say what to do next, by what kind of session it was (Phase 9b, DI-9).
@@ -373,7 +389,7 @@
       }
       // Nothing moved: the session itself. Ended, reopened, a changed flow, and (on the hub) the activities.
       if (experience.status === 'live') adoptWatch({ session, sections });
-      else if (experience.reason === 'session-ended' && session && !sessionHasEnded(session)) void restoreParticipant(); // reopened: start again, live
+      else if (experience.reason === 'session-ended' && session && !sessionHasEnded(session, dataService.serverNow())) void restoreParticipant(); // reopened: start again, live
     } catch (cause) {
       if (participant.clientTrackId === trackId) {
         console.warn('Svelte pilot track watch failed', cause);

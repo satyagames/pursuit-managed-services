@@ -153,27 +153,29 @@ describe('Edit session: the limits apply to an upcoming session only when its da
 });
 
 describe('"Not held": planned on an earlier day, never run (display only; gap 5)', () => {
+  const CLOCK = { now: Date.parse(`${TODAY}T12:00:00`), today: TODAY };
   it('sessionStatus says not-held for a session dated before today that is not ended, live or in progress', () => {
-    assert.equal(sessionStatus(of('x', '2026-12-10', '09:00'), null, TODAY), 'not-held');
-    assert.equal(sessionStatus(of('x', TODAY, '09:00'), null, TODAY), 'upcoming', 'today\'s, even past its time, is still upcoming');
-    assert.equal(sessionStatus(of('x', '2026-12-10', '09:00', { status: 'completed' }), null, TODAY), 'ended');
+    assert.equal(sessionStatus(of('x', '2026-12-10', '09:00'), CLOCK), 'not-held');
+    assert.equal(sessionStatus(of('x', TODAY, '09:00'), CLOCK), 'upcoming', 'today\'s, even past its time, is still upcoming');
+    assert.equal(sessionStatus(of('x', '2026-12-10', '09:00', { status: 'completed' }), CLOCK), 'ended');
     // (Prompt 71, the owner, 17 Dec 2026: a session started on an earlier day and never ended is Left open, never Not held; and today has no
     // default, so a screen cannot leave it out and fall back on a wrong word: scripts/test-session-status.js holds every call to it.)
-    assert.equal(sessionStatus(of('x', '2026-12-10', '09:00', { status: 'in-progress' }), null, TODAY), 'left-open');
-    assert.equal(sessionStatus(of('x', TODAY, '09:00', { status: 'in-progress' }), null, TODAY), 'in-progress');
-    assert.equal(sessionStatus(of('x', '2026-12-10', '09:00'), 'x', TODAY), 'live');
-    assert.equal(sessionStatus.length, 3, 'today is required');
+    assert.equal(sessionStatus(of('x', '2026-12-10', '09:00', { status: 'in-progress' }), CLOCK), 'left-open');
+    assert.equal(sessionStatus(of('x', TODAY, '09:00', { status: 'in-progress' }), CLOCK), 'in-progress');
+    // (Prompt 72: the rule takes the clock, { now, today }; a live session says so on its own row.)
+    assert.equal(sessionStatus(of('x', '2026-12-10', '09:00', { isLive: true, liveUntil: new Date(CLOCK.now + 3600_000).toISOString() }), CLOCK), 'live');
+    assert.equal(sessionStatus.length, 2, 'the clock is required');
     assert.equal(statusWords('not-held'), 'Not held');
   });
   it('the client\'s Sessions list: Not held sorts with Ended, never above Upcoming, and keeps Edit', () => {
     const list = [of('stale', '2026-12-10', '09:00'), of('soon', '2026-12-20', '09:00'), of('done', '2026-12-12', '09:00', { status: 'completed' })];
-    const rows = sessionRows(list, { clientId: 'c-kroger', settings: null, today: TODAY });
+    const rows = sessionRows(list, { clientId: 'c-kroger', today: TODAY });
     assert.deepEqual(rows.map((row) => [row.session.id, row.stage]), [['soon', 'Upcoming'], ['done', 'Ended'], ['stale', 'Not held']]);
-    assert.equal(stageOf(list[0], null, TODAY), 'Not held');
+    assert.equal(stageOf(list[0], TODAY), 'Not held');
   });
   it('Today\'s schedule of an earlier day: the Not held pill, in the Ended group, never counted as upcoming', () => {
     const sessions = [of('stale', '2026-12-10', '09:00'), of('done', '2026-12-10', '11:00', { status: 'completed' })];
-    const view = daySchedule({ sessions, nameOf: () => 'Kroger', day: '2026-12-10', today: TODAY, liveId: null, clientId: '', mayRun: () => true });
+    const view = daySchedule({ sessions, nameOf: () => 'Kroger', day: '2026-12-10', today: TODAY, clientId: '', mayRun: () => true });
     assert.deepEqual(view.groups.map((group) => [group.id, group.items.map((item) => [item.session.id, item.stage])]), [['ended', [['stale', 'not-held'], ['done', 'ended']]]]);
     assert.equal(view.counts.upcoming, 0);
     assert.equal(view.counts.ended, 2);

@@ -92,7 +92,7 @@ describe('Part 1: the journeys on SharePoint at schema 12', () => {
           ['Activity order', () => ds.updateSession(DAY_SESSION, { activityFlow: 'open' })],
           ['Confidence check', () => ds.updateSession(DAY_SESSION, { confidenceCheck: true })],
           ['Animations', () => ds.updateClientWith('kroger', () => ({ theme: { motion: { enabled: false } } }))],
-          ['Start a planned session', () => ds.startSession(PLANNED)],
+          ['Start a planned session', () => ds.goLive({ sessionId: PLANNED })],
           ['End session', () => ds.endSession(PLANNED)],
         ];
         const failures = [];
@@ -100,11 +100,12 @@ describe('Part 1: the journeys on SharePoint at schema 12', () => {
         assert.deepEqual(failures, [], `refused:\n${print(refused)}`);
         assert.deepEqual(refused, []);
         const settings = await ds.getAppSettings();
-        assert.equal(settings.activeSessionId, PLANNED);
+        // (Prompt 72: Go live writes the session's own row. Until then it wrote the settings item's pointer, and this read it back there.)
+        assert.equal((await ds.getSession(DAY_SESSION)).isLive, true, 'the day\'s session is live by its own row');
+        assert.deepEqual([(await ds.getSession(PLANNED)).isLive, (await ds.getSession(PLANNED)).status], [false, 'completed'], 'started, then ended: off live');
+        assert.equal(settings.activeSessionId ?? null, null, 'the old pointer is written by nothing');
         assert.equal(settings.accessOverrides ?? null, grid, 'the grid is untouched');
-        for (const entry of settingsWrites(sent)) {
-          assert.deepEqual(entry.keys.filter((key) => !['ActiveSessionId', 'ActiveClientId', 'ActivatedAt'].includes(key)), [], `${entry.method} ${entry.url} names only what it changes`);
-        }
+        assert.deepEqual(settingsWrites(sent), [], 'Go live, Start and End send nothing to the settings item');
       });
     }
   }
@@ -117,7 +118,7 @@ describe('Part 1: the journeys on SharePoint at schema 12', () => {
         ['Go live', () => ds.activateClient('kroger', TODAY)],
         ['How people are identified', () => ds.setSessionParticipationMode(DAY_SESSION, 'client-visit')],
         ['Activity order', () => ds.updateSession(DAY_SESSION, { activityFlow: 'open' })],
-        ['Start a planned session', () => ds.startSession(PLANNED)],
+        ['Start a planned session', () => ds.goLive({ sessionId: PLANNED })],
         ['End session', () => ds.endSession(PLANNED)],
       ]) await run().catch((error) => failures.push(`${name}: ${error.message}`));
       assert.deepEqual(failures, [], `refused:\n${print(refused)}`);

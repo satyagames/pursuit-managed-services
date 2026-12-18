@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { isRunning, sessionStatus, statusWord, statusWords } from '../migration/src/lib/admin/today-sessions.js';
+import { isRunning, sessionStatus, statusOf, statusWord, statusWords } from '../migration/src/lib/admin/today-sessions.js';
 import { daySchedule, leftOpenWords, phaseChip, selectedPhase, settingsState, stageChip } from '../migration/src/lib/admin/today-day.js';
 import { sessionRowWords } from '../migration/src/lib/admin/today-view.js';
 import { editableFields, liveLine, sessionRows, stageOf, workspaceCounts } from '../migration/src/lib/admin/session-plan.js';
@@ -20,55 +20,60 @@ const SOLVENTUM = { id: 'solventum', name: 'Solventum' };
 const clients = [ATT, SOLVENTUM];
 const of = (id, date, startTime, status, more = {}) => ({ id, clientId: 'att', date, startTime, title: id, status, sequence: 1, ...more });
 
+// (Prompt 72) The clock the rule is given, and what a live session's row holds.
+const CLOCK = { now: Date.parse(`${TODAY}T12:00:00`), today: TODAY };
+// (Live until the far future: the screens' rules read this device's clock, and the test must say the same whatever day it runs on.)
+const LIVE = { isLive: true, liveSince: `${TODAY}T08:00:00.000Z`, liveUntil: '2999-12-31T23:59:59.999Z' };
+
 // One session per case. The owner's own: "Check Session 400", planned for 16 Dec 4:00 PM, run (3 guests, 6 answers), never ended.
 const CASES = [
   { session: of('ended', TODAY, '09:00', 'completed'), word: 'Ended', card: 'Ended', action: 'Reopen' },
-  { session: of('live', TODAY, '10:00', 'in-progress'), word: 'Live', card: 'Live', action: '' },
+  // (Prompt 72: live is the session's own row, IsLive and a LiveUntil not yet reached; no screen is handed "the live session's id" any more.)
+  { session: of('live', TODAY, '10:00', 'in-progress', LIVE), word: 'Live', card: 'Live', action: '' },
   // (Today's card for a session of today that has not gone live shows its readiness and Go live, which continues it, not a status chip.)
   { session: of('started', TODAY, '11:00', 'in-progress'), word: 'In progress', card: null, action: 'Continue' },
   { session: of('att-2026-12-16-1600', '2026-12-16', '16:00', 'in-progress', { title: 'Check Session 400' }), word: 'Left open', card: 'Left open', action: 'End session' },
   { session: of('stale', '2026-12-15', '09:00', 'not-started'), word: 'Not held', card: 'Not held', action: 'Make live' },
   { session: of('soon', '2026-12-18', '09:00', 'not-started'), word: 'Upcoming', card: 'Upcoming', action: 'Make live' },
 ];
-const LIVE_ID = 'live';
 const sessions = CASES.map((entry) => entry.session);
 const mayRun = () => true;
 const nameOf = (id) => clients.find((client) => client.id === id)?.name ?? id;
 
 /** Every word a screen shows for `session`, each from its own module. */
-function wordsOf(session, list = sessions, liveId = LIVE_ID) {
-  const schedule = daySchedule({ sessions: list, nameOf, day: session.date, today: TODAY, liveId, clientId: '', mayRun });
+function wordsOf(session, list = sessions) {
+  const schedule = daySchedule({ sessions: list, nameOf, day: session.date, today: TODAY, clientId: '', mayRun });
   const item = [...schedule.groups.flatMap((group) => group.items), ...schedule.previous].find((entry) => entry.session.id === session.id);
-  const settings = { activeSessionId: liveId };
   return {
-    rule: statusWord(session, liveId, TODAY),
+    rule: statusWord(session, CLOCK),
     todayRow: stageChip(item.stage).word,
-    todayCard: phaseChip(selectedPhase({ session, liveId, today: TODAY }))?.word ?? null,
-    previous: sessionRowWords(session, liveId, TODAY).state,
-    clientsRow: sessionRows(list, { clientId: session.clientId, settings, today: TODAY }).find((row) => row.session.id === session.id).stage,
-    results: sessionWord(session, liveId, TODAY),
+    todayCard: phaseChip(selectedPhase({ session, today: TODAY }))?.word ?? null,
+    previous: sessionRowWords(session, TODAY).state,
+    clientsRow: sessionRows(list, { clientId: session.clientId, today: TODAY }).find((row) => row.session.id === session.id).stage,
+    results: sessionWord(session, TODAY),
   };
 }
 
 describe('the rule (sessionStatus): ended, live, in progress or left open, not held or upcoming', () => {
   it('in that order, with today required', () => {
-    assert.deepEqual(sessions.map((session) => sessionStatus(session, LIVE_ID, TODAY)), ['ended', 'live', 'in-progress', 'left-open', 'not-held', 'upcoming']);
-    assert.equal(sessionStatus.length, 3, 'today has no default: a screen that leaves it out cannot fall back on a wrong word');
-    assert.equal(sessionStatus({ ...CASES[0].session }, 'ended', TODAY), 'ended', 'an ended session is never live');
-    assert.equal(sessionStatus({ ...CASES[3].session }, CASES[3].session.id, TODAY), 'live', 'the session AppSettings names, not ended, is live whatever its day');
-    assert.equal(sessionStatus(of('x', '', '', 'in-progress'), null, TODAY), 'in-progress', 'no date: it can still be continued');
-    assert.equal(sessionStatus(of('x', '2026-12-20', '', 'in-progress'), null, TODAY), 'in-progress');
-    assert.equal(sessionStatus(null, null, TODAY), '');
+    // (Prompt 72: the rule takes the clock, { now, today }, in place of the pointer's id; a live session says so on its own row.)
+    assert.deepEqual(sessions.map((session) => sessionStatus(session, CLOCK)), ['ended', 'live', 'in-progress', 'left-open', 'not-held', 'upcoming']);
+    assert.equal(sessionStatus.length, 2, 'the clock has no default: a screen that leaves it out cannot fall back on a wrong word');
+    assert.equal(sessionStatus({ ...CASES[0].session, ...LIVE }, CLOCK), 'ended', 'an ended session is never live');
+    assert.equal(sessionStatus({ ...CASES[3].session, ...LIVE }, CLOCK), 'live', 'a session that is live, not ended, is live whatever its day');
+    assert.equal(sessionStatus(of('x', '', '', 'in-progress'), CLOCK), 'in-progress', 'no date: it can still be continued');
+    assert.equal(sessionStatus(of('x', '2026-12-20', '', 'in-progress'), CLOCK), 'in-progress');
+    assert.equal(sessionStatus(null, CLOCK), '');
   });
 
   it('the words: Live | N participants on Today\'s pill, Live elsewhere, and the new Left open', () => {
     assert.equal(statusWords('left-open'), 'Left open');
     assert.equal(statusWords('live', 3), 'Live | 3 participants');
-    assert.deepEqual(CASES.map((entry) => statusWord(entry.session, LIVE_ID, TODAY)), CASES.map((entry) => entry.word));
+    assert.deepEqual(CASES.map((entry) => statusWord(entry.session, CLOCK)), CASES.map((entry) => entry.word));
   });
 
   it('only Live and In progress are running: the Results refresh note and the wall\'s Live mark', () => {
-    assert.deepEqual(sessions.map((session) => isRunning(sessionStatus(session, LIVE_ID, TODAY))), [false, true, true, false, false, false]);
+    assert.deepEqual(sessions.map((session) => isRunning(sessionStatus(session, CLOCK))), [false, true, true, false, false, false]);
   });
 });
 
@@ -79,67 +84,67 @@ describe('every screen says the same word for each case', () => {
       assert.deepEqual(words, {
         rule: entry.word, todayRow: entry.word, todayCard: entry.card, previous: entry.word, clientsRow: entry.word, results: entry.word,
       });
-      assert.equal(sessionRowWords(entry.session, LIVE_ID, TODAY).action, entry.action);
+      assert.equal(sessionRowWords(entry.session, TODAY).action, entry.action);
     });
   }
 });
 
 describe('the owner\'s case (17 Dec 2026): AT&T "Check Session 400" and Solventum', () => {
   const check400 = CASES[3].session;
-  const solventum = { id: 'solventum-2026-12-17-1300', clientId: 'solventum', date: TODAY, startTime: '13:00', title: 'Solventum', status: 'completed' };
+  // (Prompt 72: Solventum is ended and its row still carries the live mark, as the settings item still named it then: ended wins.)
+  const solventum = { id: 'solventum-2026-12-17-1300', clientId: 'solventum', date: TODAY, startTime: '13:00', title: 'Solventum', status: 'completed', ...LIVE };
   const later = of('att-2026-12-17-0900', TODAY, '09:00', 'completed', { title: 'Later AT&T session' });
   const site = [check400, later, solventum];
-  // (Solventum went live after AT&T's later session, and was ended: AppSettings still names it, and End leaves it so.)
-  const settings = { activeSessionId: solventum.id, activeClientId: 'solventum' };
 
   it('"Check Session 400" is Left open on every screen, and its card says it was started but not ended', () => {
-    const words = wordsOf(check400, site, settings.activeSessionId);
+    const words = wordsOf(check400, site);
     assert.deepEqual(new Set(Object.values(words)), new Set(['Left open']));
-    assert.equal(selectedPhase({ session: check400, liveId: settings.activeSessionId, today: TODAY }), 'left-open', 'never "did not go live"');
+    assert.equal(selectedPhase({ session: check400, today: TODAY }), 'left-open', 'never "did not go live"');
     assert.deepEqual(phaseChip('left-open'), { kind: 'warning', word: 'Left open' });
     assert.equal(leftOpenWords(check400, 'CT'), 'Scheduled for Wednesday, 16 December, 4:00 PM CT. No one ended it.');
     assert.equal(leftOpenWords(check400, 'CT', 3), 'Scheduled for Wednesday, 16 December, 4:00 PM CT. 3 guests joined. No one ended it.');
     assert.equal(leftOpenWords(check400, '', 1), 'Scheduled for Wednesday, 16 December, 4:00 PM. 1 guest joined. No one ended it.');
     assert.deepEqual(settingsState('left-open', true), { editable: false, line: 'Settings used for this session.' });
-    assert.deepEqual(editableFields(stageOf(check400, settings, TODAY)), ['title'], 'Edit keeps the title only: it ran on its day');
+    assert.deepEqual(editableFields(stageOf(check400, TODAY)), ['title'], 'Edit keeps the title only: it ran on its day');
   });
 
-  it('Solventum, ended and still named by AppSettings, is Ended everywhere, and the Clients line says no "Live:"', () => {
-    assert.deepEqual(new Set(Object.values(wordsOf(solventum, site, settings.activeSessionId))), new Set(['Ended']));
-    const rule = 'Only one session can be live at a time. A Producer starts sessions from Today.';
-    assert.equal(liveLine({ settings, sessions: site, client: ATT, clients }), rule);
-    assert.equal(liveLine({ settings, sessions: site, client: SOLVENTUM, clients }), rule);
+  // (Prompt 72, the owner's decision of 18 Dec 2026: many sessions are live at once. The line said "Live: Solventum. Only one session can be live
+  // at a time."; it now counts the live sessions, "Live now: {n} sessions", and never counts an ended one.)
+  it('Solventum, ended with the live mark still on its row, is Ended everywhere, and the Clients line counts nothing live', () => {
+    assert.deepEqual(new Set(Object.values(wordsOf(solventum, site))), new Set(['Ended']));
+    const none = 'Nothing is live. A Producer starts sessions from Today.';
+    assert.equal(liveLine({ sessions: site, client: ATT, today: TODAY }), none);
+    assert.equal(liveLine({ sessions: site, client: SOLVENTUM, today: TODAY }), none);
   });
 
-  it('the Clients line names a live session only when the page holds it and it has not ended, this client\'s or another\'s', () => {
-    const rule = 'Only one session can be live at a time. A Producer starts sessions from Today.';
+  it('the Clients line counts a live session only when the page holds it and it has not ended, this client\'s or another\'s', () => {
     const running = { ...solventum, status: 'in-progress' };
-    assert.equal(liveLine({ settings, sessions: [check400, running], client: ATT, clients }), `Live: Solventum. ${rule}`);
-    assert.equal(liveLine({ settings, sessions: [check400, running], client: SOLVENTUM, clients }), `Live: Solventum · 17 Dec 2026. ${rule}`);
-    assert.equal(liveLine({ settings, sessions: [check400], client: ATT, clients }), rule, 'a session the page does not hold is not said to be live');
+    assert.equal(liveLine({ sessions: [check400, running], client: ATT, today: TODAY }), 'Live now: 1 session.');
+    assert.equal(liveLine({ sessions: [check400, running], client: SOLVENTUM, today: TODAY }), 'Live now: 1 session. Solventum: 17 Dec 2026 · 1:00 PM.');
+    assert.equal(liveLine({ sessions: [check400], client: ATT, today: TODAY }), 'Nothing is live. A Producer starts sessions from Today.', 'a session the page does not hold is not said to be live; Left open is not live');
   });
 
   it('AT&T\'s counts: Past sessions counts Ended and Left open (both ran), never Not held; Today\'s strip puts Left open in Ended', () => {
     const stale = CASES[4].session;
-    assert.deepEqual(workspaceCounts({ sessions: [...site, stale], settings, assignments: [], clientId: 'att', today: TODAY }), { past: 2, team: 0 });
-    const day = daySchedule({ sessions: site, nameOf, day: '2026-12-16', today: TODAY, liveId: null, clientId: '', mayRun });
+    assert.deepEqual(workspaceCounts({ sessions: [...site, stale], assignments: [], clientId: 'att', today: TODAY }), { past: 2, team: 0 });
+    const day = daySchedule({ sessions: site, nameOf, day: '2026-12-16', today: TODAY, clientId: '', mayRun });
     assert.deepEqual(day.counts, { total: 1, live: 0, upcoming: 0, ended: 1 });
     assert.deepEqual(day.groups.map((group) => [group.id, group.items.map((item) => item.stage)]), [['ended', ['left-open']]]);
-    const today = daySchedule({ sessions, nameOf, day: TODAY, today: TODAY, liveId: LIVE_ID, clientId: '', mayRun });
+    const today = daySchedule({ sessions, nameOf, day: TODAY, today: TODAY, clientId: '', mayRun });
     assert.deepEqual(today.counts, { total: 3, live: 1, upcoming: 1, ended: 1 }, 'a session started today and not live is counted as before, with Upcoming');
   });
 
   it('the client\'s Sessions list: Left open sorts with the ended ones, never above Upcoming', () => {
     const list = [check400, CASES[5].session, later];
-    assert.deepEqual(sessionRows(list, { clientId: 'att', settings, today: TODAY }).map((row) => [row.session.id, row.stage]),
+    assert.deepEqual(sessionRows(list, { clientId: 'att', today: TODAY }).map((row) => [row.session.id, row.stage]),
       [['soon', 'Upcoming'], ['att-2026-12-17-0900', 'Ended'], ['att-2026-12-16-1600', 'Left open']]);
   });
 
   it('End session on it: Ended on every screen; the End button is for those who may run sessions (Super admin, Producer), not an Admin', () => {
     const ended = { ...check400, status: 'completed', endedAt: '2026-12-17T21:55:00Z' };
     const after = site.map((session) => (session.id === check400.id ? ended : session));
-    assert.deepEqual(new Set(Object.values(wordsOf(ended, after, settings.activeSessionId))), new Set(['Ended']));
-    assert.deepEqual(workspaceCounts({ sessions: after, settings, assignments: [], clientId: 'att', today: TODAY }), { past: 2, team: 0 });
+    assert.deepEqual(new Set(Object.values(wordsOf(ended, after))), new Set(['Ended']));
+    assert.deepEqual(workspaceCounts({ sessions: after, assignments: [], clientId: 'att', today: TODAY }), { past: 2, team: 0 });
     const grant = (role, scopeType = 'global', more = {}) => ({ id: `x|${role}`, userKey: 'x@deloitte.com', role, scopeType, clientId: null, sessionId: null,
       periodFrom: null, periodTo: null, validUntil: null, extras: '', grantedBy: 'owner@deloitte.com', ...more });
     const accessOf = (...grants) => ({ person: { key: 'x@deloitte.com', email: 'x@deloitte.com', name: 'X', loginName: '' }, owner: false, legacy: false, user: { id: 'x@deloitte.com', status: 'Active' }, assignments: grants });
@@ -153,7 +158,7 @@ describe('the owner\'s case (17 Dec 2026): AT&T "Check Session 400" and Solventu
 
 describe('Prompt 68\'s Not held stays as it was', () => {
   it('a planned session on an earlier day that nobody ran: Not held, in the Ended group; settings read only', () => {
-    assert.equal(selectedPhase({ session: CASES[4].session, liveId: null, today: TODAY }), 'missed');
+    assert.equal(selectedPhase({ session: CASES[4].session, today: TODAY }), 'missed');
     assert.deepEqual(stageChip('not-held'), { kind: 'ended', word: 'Not held' });
     assert.deepEqual(settingsState('missed', true), { editable: false, line: 'Settings used for this session.' });
   });
@@ -199,24 +204,21 @@ function callsOf(text, name) {
 const DATA_ONLY = {
   'admin/AdminGuests.svelte': 1, // an ended session's guests and codes are read only (Prompt 66)
   'admin/LeaderDashboard.svelte': 1, // the Leadership dashboard counts ended sessions only (Prompt 21, Phase 5)
-  'lib/admin/admin-clients.js': 1, // archive refused while the client is live, asked of the server
   'lib/admin/admin-content.js': 1, // a check before deleting, for sessions not ended
   'lib/admin/admin-results.js': 3, // a visit's (track's) status, not a session's; Remove a visit only before the session ends
-  'lib/admin/admin-today.js': 2, // liveStatus: an ended session is not live; Go live refuses an ended one
+  'lib/admin/admin-today.js': 1, // readiness: Go live refuses an ended session (liveStatus, the pointer's reading, went with Prompt 72)
   'lib/admin/results-state.svelte.ts': 2, // an ended session's card is not read again behind a return visit
   'lib/admin/session-delete.js': 1, // the delete dialog's point "This session was never ended...": true of In progress and Left open alike
   'lib/admin/session-edit.js': 1, // a session ended while it was edited moves its summary
   'lib/admin/session-plan.js': 1, // a day's pick lands on a session not ended
-  'lib/admin/today-sessions.js': 4, // the rule itself (2), the live session Today offers, and an old link's pick
-  'lib/admin/today-state.svelte.ts': 1, // End session is offered for the live session while it has not ended
+  'lib/admin/today-sessions.js': 3, // the rule itself (2) and an old link's pick (the live session Today offers is read by the rule since Prompt 72)
   'lib/admin/today-view.js': 1, // the staff-mode notice, until a session ends
-  'lib/common/poll-schedule.js': 1, // the participant page's poll: has the facilitator ended it
-  'lib/data/planning.js': 3, // a started or live session keeps its date; Go live refuses an ended one
-  'lib/data/qr-scan.js': 2, // a scan of an ended session; starting it
-  'lib/data/records.js': 4, // the data layer's own rules
+  'lib/common/poll-schedule.js': 2, // the participant page's poll: has the facilitator ended it; was it taken off live without being ended (Prompt 72)
+  'lib/data/planning.js': 2, // a started or live session keeps its date (Go live's own refusal went to records.js's goLive, Prompt 72)
+  'lib/data/qr-scan.js': 1, // starting it (a scan of an ended session is liveProblem's, in records.js, since Prompt 72)
+  'lib/data/records.js': 5, // the data layer's own rules, with Go live's refusal of an ended session and liveProblem (Prompt 72)
   'lib/data/removal.js': 1,
-  'lib/data/today-clients.js': 1,
-  'lib/data/today.js': 2,
+  'lib/data/today.js': 1, // activateClient refuses an ended session (getLiveExperience asks liveProblem since Prompt 72)
   'lib/exports/leader-report.js': 2, // the report's own line: Ended, or "Not ended when this report was made" (true of Left open too)
   'lib/setup/own-activities.js': 3, // Setup's tool: an ended session keeps its activities
   'lib/setup/session-tools.js': 1, // Setup's clean up: ended sessions but the live one
@@ -224,12 +226,14 @@ const DATA_ONLY = {
 };
 
 describe('one rule in the source', () => {
-  it('every call of sessionStatus() gives today (three arguments)', async () => {
+  it('every call of sessionStatus() gives the clock (two arguments), and every call of statusOf() and wordOf() the day (two at least)', async () => {
     const short = [];
     for (const file of await sourceFiles()) {
       const text = await readFile(file, 'utf8');
       // (A bare "sessionStatus()" is a comment naming the rule, not a call.)
-      for (const args of callsOf(text, 'sessionStatus')) if (args.length && args.length !== 3) short.push(`${rel(file)}: sessionStatus(${args.join(', ')})`);
+      for (const args of callsOf(text, 'sessionStatus')) if (args.length && args.length !== 2) short.push(`${rel(file)}: sessionStatus(${args.join(', ')})`);
+      for (const name of ['statusOf', 'wordOf']) for (const args of callsOf(text, name)) if (args.length && args.length < 2) short.push(`${rel(file)}: ${name}(${args.join(', ')})`);
+      assert.doesNotMatch(text, /pointerStatus|pointerWord|livePointer/, `${rel(file)}: no screen holds a pointer to the live session (Prompt 72)`);
     }
     assert.deepEqual(short, []);
   });

@@ -2,34 +2,37 @@
 // search, a client, a stage and the order, the counts of the rows on a page (from grouped reads: lib/setup/session-tools.js), and the quick filters
 // that preselect sessions to clean up. It reads nothing. No DOM (scripts/test-setup-sessions.js). Only the Setup page imports it.
 import { dayWords, sessionTitle } from '../access/people.js';
+import { isHeldLive, isLiveNow } from '../schema/live-rule.js';
 
-/** A session's stage, in a word. "Not ended": in progress but not the live one (left when another went live, never ended). */
-export const STAGES = Object.freeze({ live: 'Live', ended: 'Ended', upcoming: 'Upcoming', open: 'Not ended' });
+/** A session's stage, in a word. "Left open": still marked live after its day (Prompt 72). "Not ended": in progress, not live, never ended. */
+export const STAGES = Object.freeze({ live: 'Live', left: 'Left open', ended: 'Ended', upcoming: 'Upcoming', open: 'Not ended' });
 
 /**
- * @param {{ id: string, status?: string }} session @param {string | null | undefined} liveId the settings item's live session
- * @returns {'live' | 'ended' | 'upcoming' | 'open'}
+ * By the session's own row (Prompt 72: several can be live; lib/schema/live-rule.js is the rule).
+ * @param {{ id: string, status?: string, isLive?: boolean, liveUntil?: string | null }} session @param {number} [now]
+ * @returns {'live' | 'left' | 'ended' | 'upcoming' | 'open'}
  */
-export function stageOf(session, liveId) {
-  if (liveId && session.id === liveId) return 'live';
+export function stageOf(session, now = Date.now()) {
+  if (isLiveNow(session, now)) return 'live';
+  if (isHeldLive(session)) return 'left';
   if (session.status === 'completed') return 'ended';
   if (session.status === 'in-progress') return 'open';
   return 'upcoming';
 }
 
-/** @typedef {{ id: string, clientId: string, clientName: string, date: string, when: string, title: string, stage: 'live' | 'ended' | 'upcoming' | 'open', stageWord: string, status: string }} Row */
+/** @typedef {{ id: string, clientId: string, clientName: string, date: string, when: string, title: string, stage: 'live' | 'left' | 'ended' | 'upcoming' | 'open', stageWord: string, status: string }} Row */
 
 const sortKey = (/** @type {{ date?: string, startTime?: string, id: string }} */ session) => `${String(session.date ?? '').slice(0, 10)} ${session.startTime ?? ''} ${session.id}`;
 
 /**
  * Every session as a row, newest first.
- * @param {any[]} sessions @param {{ id: string, name?: string }[]} clients @param {string | null | undefined} liveId
+ * @param {any[]} sessions @param {{ id: string, name?: string }[]} clients @param {number} [now]
  * @returns {Row[]}
  */
-export function sessionRows(sessions, clients, liveId) {
+export function sessionRows(sessions, clients, now = Date.now()) {
   const names = new Map(clients.map((client) => [client.id, client.name || client.id]));
   return [...sessions].sort((a, b) => sortKey(b).localeCompare(sortKey(a))).map((session) => {
-    const stage = stageOf(session, liveId);
+    const stage = stageOf(session, now);
     const date = String(session.date ?? '').slice(0, 10);
     return {
       id: session.id, clientId: session.clientId, clientName: names.get(session.clientId) ?? String(session.clientId ?? ''), date,
@@ -99,7 +102,7 @@ export function cutoffOf({ years, date, today }) {
  * @returns {string[]}
  */
 export function quickMatch(rows, counts, { kind, years, date, today }) {
-  const candidates = rows.filter((row) => row.stage !== 'live');
+  const candidates = rows.filter((row) => row.stage !== 'live' && row.stage !== 'left');
   if (kind === 'ended-empty') return candidates.filter((row) => row.stage === 'ended' && counts[row.id]?.answered === 0).map((row) => row.id);
   if (kind === 'older') {
     const cutoff = cutoffOf({ years, date, today });

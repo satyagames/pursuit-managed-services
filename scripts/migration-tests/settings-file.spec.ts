@@ -290,7 +290,7 @@ test('the failure this is for: the same pages with "listPrefix": "" on that site
   await expect(page.getByRole('heading', { name: "Today's experience isn't live yet" })).toBeVisible();
   await expect(page.locator('main').filter({ hasText: 'This page cannot start' })).toHaveCount(0);
   expect(fake.strays.length, 'every request went to the lists without a prefix, and each was answered').toBeGreaterThan(0);
-  expect(titlesAsked(fake)).toEqual([TITLE.appsettings]);
+  expect(titlesAsked(fake)).toEqual([TITLE.appsettings, TITLE.sessions].sort()); // (Prompt 72: the sessions that are live are asked for too)
 });
 
 test('a list that is named on its own is asked for under that title only: a guest scans a code kept in "GuestCodes"', async ({ page }) => {

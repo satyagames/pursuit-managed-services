@@ -21,11 +21,11 @@ export const place = (at) => String(at).padStart(2, '0');
 /**
  * The picker's choices: the client's sessions as its Sessions list orders them (the live one, the upcoming soonest first, then the rest), each
  * "4 Dec 2026 · Live session" (with the time when two share a day), and the client's template last.
- * @param {any[]} sessions @param {{ clientId: string, settings: any }} context
+ * @param {any[]} sessions @param {{ clientId: string }} context
  * @returns {{ value: string, label: string, stage: string }[]}
  */
-export function sessionChoices(sessions, { clientId, settings }) {
-  const rows = sessionRows(sessions, { clientId, settings });
+export function sessionChoices(sessions, { clientId }) {
+  const rows = sessionRows(sessions, { clientId });
   const shared = (row) => rows.filter((other) => other.session.date === row.session.date).length > 1;
   return [
     ...rows.map((row) => ({

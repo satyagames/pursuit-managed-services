@@ -5,9 +5,9 @@
 // The budget is 8 requests to the first screen a participant can act on (plan 4.3), and since Phase 10j two rounds (requests that wait for
 // each other, one after another; scripts/test-participant-waits.js counts them):
 //
-//   round 1   AppSettings                         (+ the signed-in user, or the visit's Track and
-//                                                    its own Responses item when the link has ?t=)
-//   round 2   Client, Session, Sections(ClientId)  side by side, and on the plain link the session's
+//   round 1   AppSettings (the lists' version)    (+ the signed-in user and the session the link names, else the sessions that
+//                                                    are live, Prompt 72; or the visit's Track and its own Responses item with ?t=)
+//   round 2   Client, Sections(ClientId)           side by side, with the visit's Session, or on the plain link the session's
 //                                                  Tracks (has this account visited today?)
 //   round 3   that earlier visit's Responses item, only when there is one
 //
@@ -51,11 +51,12 @@ const VISIT_PATHS = ['/agenda', '/quiz', '/feedback', '/thank-you', '/check-in',
 
 /**
  * @param {any} api migration/src/lib/data/dataService.js (or a stand-in with the same functions).
- * @param {{ trackId?: string | null, qrToken?: string | null, path?: string, content?: { start(sections: any[]): Promise<void> } | null }} [request]
+ * @param {{ trackId?: string | null, qrToken?: string | null, sessionId?: string | null, path?: string, content?: { start(sections: any[]): Promise<void> } | null }} [request]
+ *   `sessionId` is the session the page's link names (?s=, Prompt 72); a visit (`trackId`) and a code go by their own session.
  *   `content` is the page's holder of the activities' questions (lib/participant/activity-content.js): a QR scan has it read them beside the claim.
  * @returns {Promise<BootResult>}
  */
-export async function bootParticipant(api, { trackId = null, qrToken = null, path = '/', content = null } = {}) {
+export async function bootParticipant(api, { trackId = null, qrToken = null, sessionId = null, path = '/', content = null } = {}) {
   /** @type {BootResult} */
   const result = {
     experience: /** @type {any} */ (null), user: null, userDeferred: false, track: null, pictureUrl: null, own: undefined,
@@ -100,25 +101,24 @@ export async function bootParticipant(api, { trackId = null, qrToken = null, pat
     }
     return result;
   } else {
-    const [settings, track, own, user] = await Promise.all([
+    // (Prompt 72) By the session, never by the settings item (read here for the lists' version alone). With no visit, the session the link
+    // names (?s=), else the plain link's rule (the one live session), is asked for beside that first request, with a staff session's visits
+    // (Phase 10j), so that Welcome can offer the one this account already has; the first screen can do without those. A site of another
+    // version fails that read too and says so through the settings read, so its own failure is held until that one has answered.
+    const held = (/** @type {unknown} */ cause) => ({ failed: cause });
+    const [, track, own, user, opened] = await Promise.all([
       api.getAppSettings(),
       trackId ? api.getClientTrack(trackId) : null,
       trackId ? api.getParticipantResponses(trackId) : undefined,
       trackId ? null : whoIsSignedIn(),
+      // (The visits are for an account's earlier visit: the local server has no account, so they are not asked for there.)
+      trackId ? null : api.getLiveExperience({ sessionId, visits: api.isSharePointMode?.() ?? true }).catch(held),
     ]);
+    if (opened?.failed) throw opened.failed;
     result.user = user;
-    // A staff member opening the plain link again: the visits of today's session are read beside the experience (Phase 10j), so that Welcome
-    // can offer the one they already have. It is read before the page knows the session is live and for staff, and used only if it is:
-    // otherwise what it read is dropped. The first screen can do without it: if it cannot be read, Welcome looks for itself when it opens
-    // (and says so if that fails too).
-    const looking = !trackId && user?.id && settings?.activeSessionId && settings.activeClientId;
-    const [experience, tracks] = await Promise.all([
-      api.getLiveExperience(settings ?? null),
-      looking ? api.listClientTracks(settings.activeSessionId).catch((cause) => {
-        console.warn('Could not look for an earlier visit of this account.', cause);
-        return null;
-      }) : null,
-    ]);
+    // A visit's own session, which its record names with its client (three reads side by side). A visit that is gone falls back to the link.
+    const { visits = null, ...experience } = opened ?? await api.getLiveExperience(track ? { sessionId: track.sessionId, clientId: track.clientId } : { sessionId });
+    const tracks = experience.status === 'live' && user?.id ? visits : null;
     result.experience = experience;
     const live = result.experience.status === 'live';
 
@@ -126,9 +126,10 @@ export async function bootParticipant(api, { trackId = null, qrToken = null, pat
       // A visit that is not on record any more (removed from Results, or cleaned up): say what to do next (Phase 9b, DI-9).
       result.notice = visitGoneNotice(result.experience?.session?.participationMode === 'client-visit');
       result.destination = '/welcome';
-    } else if (trackId && settings && settings.activeSessionId !== track.sessionId) {
-      result.notice = 'This visit is no longer the active session. Ask your facilitator for help.';
-      result.code = 'session-not-active';
+    } else if (trackId && result.experience.reason === 'session-not-live') {
+      // (Prompt 72: only when the visit's own session is not live. Other sessions being live is nothing to this visit.)
+      result.notice = 'This session is not live any more. Ask your facilitator for help.';
+      result.code = 'session-not-live';
       result.destination = '/welcome';
     } else if (trackId && !live) {
       if (result.experience.reason === 'session-ended') {
@@ -150,8 +151,7 @@ export async function bootParticipant(api, { trackId = null, qrToken = null, pat
     }
 
     // The earlier visit, used only for a live session of staff whose visits were read; otherwise nothing of that read is kept or offered.
-    if (tracks && live && !result.track && result.experience.session.id === settings.activeSessionId
-      && result.experience.session.participationMode !== 'client-visit') {
+    if (tracks && live && !result.track) {
       try {
         const earlier = tracks
           .filter((entry) => !entry.visitorId && entry.sharePointUserId === user.id)

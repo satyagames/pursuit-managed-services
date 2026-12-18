@@ -125,6 +125,10 @@ export function scopedReader(readLists, reach, readable = new Set()) {
   return async (queries) => {
     const plan = queries.map((query) => {
       if (!query.where && ['clients', 'sessions', 'sections'].includes(query.list)) return { query, parts: readQueries(reach, query.list) };
+      // (Prompt 72: the sessions marked live, or any read of sessions by something that is not a place, is asked for each place the reach holds.)
+      if (query.list === 'sessions' && query.where && !idsIn(query, 'id') && !idsIn(query, 'clientId')) {
+        return { query, parts: readQueries(reach, 'sessions').map((part) => ({ list: 'sessions', where: { ...query.where, ...(part.where ?? {}) } })) };
+      }
       let key = null; let test = null;
       if (query.list === 'sessions' && idsIn(query, 'id')) { key = 'id'; test = (id) => reach.sessionIds.has(id) || readable.has(id); }
       else if (BY_SESSION.has(query.list) && idsIn(query, 'sessionId')) { key = 'sessionId'; test = (id) => reach.sessionIds.has(id) || readable.has(id); }

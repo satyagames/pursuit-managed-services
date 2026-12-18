@@ -3,6 +3,8 @@
 // session in the picker, and (Prompt 51, Phase D) the display's other words. Plain JS with JSDoc and no DOM or Svelte (scripts/test-live-view.js). Phase 17
 // moved these out of LiveDisplay.svelte unchanged; reading, full screen and the exports are lib/admin/live-state.svelte.ts. Reads nothing and writes nothing.
 
+import { heldLive } from './today-sessions.js';
+import { isLiveNow } from '../schema/live-rule.js';
 import { embeddedAssetUrl } from '../brand/assets.js';
 import { masterColours } from '../brand/legacy-colours.js';
 import { withoutRetiredLogo } from '../brand/retired-logos.js';
@@ -92,6 +94,20 @@ export const LIVE_WORDS = {
   failed: 'Could not load results. Check your connection and retry.',
   lost: 'Connection lost. Retrying...',
 };
+
+/** The picker's line when several sessions are live (Prompt 72): the display is one session's, so the person chooses which. */
+export const SEVERAL_LIVE = 'Several sessions are live. Choose one.';
+
+/**
+ * (Prompt 72) The Live display opened without a session: `open` is the one session that is live now, when there is exactly one; `choose` the
+ * sessions live now, the latest started first, when there are several; neither when nothing is live (the picker then lists every session).
+ * @param {any[]} liveRows the sessions marked live, as read @param {number} now
+ * @returns {{ open: string | null, choose: any[] }}
+ */
+export function liveChoice(liveRows, now) {
+  const live = heldLive(liveRows).filter((session) => isLiveNow(session, now));
+  return { open: live.length === 1 ? live[0].id : null, choose: live.length > 1 ? live : [] };
+}
 
 /** The picker, when nothing is live: whether there is a session to choose. @param {number} count */
 export const pickerMessage = (count) => (count ? 'Nothing is live. Choose a session.' : 'There are no sessions yet.');

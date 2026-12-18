@@ -42,13 +42,13 @@ export const OWN_ACTIVITIES = Object.freeze({
 
 /**
  * The dry run, from what was read: for each session, what the run would do and what it leaves. Reads nothing.
- * @param {{ sessions: any[], clients: any[], sections: any[], answered: Iterable<string>, liveId?: string | null }} read `answered`: the ids of
+ * @param {{ sessions: any[], clients: any[], sections: any[], answered: Iterable<string> }} read `answered`: the ids of
  *   the sessions that have at least one answer item (asked only of sessions that have not ended and own nothing)
  * @returns {OwnPlan}
  */
-export function planOwnActivities({ sessions, clients, sections, answered, liveId = null }) {
+export function planOwnActivities({ sessions, clients, sections, answered }) {
   const hasAnswers = new Set(answered);
-  const names = new Map(sessionRows(sessions, clients, liveId).map((row) => [row.id, `${row.clientName}, ${row.title || row.when || row.id}`]));
+  const names = new Map(sessionRows(sessions, clients).map((row) => [row.id, `${row.clientName}, ${row.title || row.when || row.id}`]));
   const owners = new Set(sections.map((section) => section.sessionId).filter(Boolean));
   const byId = new Map(sections.map((section) => [section.id, section]));
   const kindOf = (/** @type {any} */ session) => (owners.has(session.id) ? 'skip' : session.status === 'completed' || hasAnswers.has(session.id) ? 'keep' : 'copy');
@@ -102,7 +102,7 @@ const answeredNow = async (/** @type {any} */ data, /** @type {string} */ sessio
  */
 export async function readOwnActivities({ data = dataService } = {}) {
   const [sessions, clients, sections, settings] = await data.readLists([
-    { list: 'sessions', columns: ['clientId', 'date', 'status', 'title', 'startTime', 'sectionIds'], top: INDEX_TOP },
+    { list: 'sessions', columns: ['clientId', 'date', 'status', 'title', 'startTime', 'sectionIds', 'isLive', 'liveSince', 'liveUntil'], top: INDEX_TOP },
     { list: 'clients', columns: ['name', 'status'] },
     { list: 'sections', columns: ['clientId', 'sessionId', 'title', 'order'], top: INDEX_TOP },
     { list: 'appsettings' },
@@ -113,7 +113,7 @@ export async function readOwnActivities({ data = dataService } = {}) {
     if (session.status === 'completed' || owners.has(session.id)) continue;
     if (await answeredNow(data, session.id)) answered.push(session.id);
   }
-  return planOwnActivities({ sessions, clients, sections, answered, liveId: settings.find((/** @type {any} */ item) => item.id === 'default')?.activeSessionId ?? null });
+  return planOwnActivities({ sessions, clients, sections, answered });
 }
 
 /**

@@ -243,7 +243,7 @@ describe('Phase 10c-2a: nothing looks for a session\'s own answer item', () => {
 // (and VisitorId for one guest) and test `used` in the browser, so nothing rests on how SharePoint compares a Yes/No column.
 
 for (const adapter of ['SharePoint', 'the local server']) {
-  it(`${adapter}: the five ways codes are retired read them by session and never filter on Used; they retire exactly the unscanned ones`, async () => {
+  it(`${adapter}: the three ways codes are retired (Go live retires none, Prompt 72) read them by session and never filter on Used; they retire exactly the unscanned ones`, async () => {
     let fake = null;
     let session;
     if (adapter === 'SharePoint') ({ fake, session } = await liveSharePoint());
@@ -272,15 +272,16 @@ for (const adapter of ['SharePoint', 'the local server']) {
     await scan(used);
     await ds.endSession(session.id);
     assert.deepEqual([await state(used), await state(waiting)], [SCANNED, RETIRED]);
-    // 4. Going live with another client retires the unscanned codes of the session it replaces.
+    // 4. (Prompt 72, the owner's decision of 18 Dec 2026: many sessions are live at once.) Going live with another client replaces
+    //    nothing, so the codes of this session are as they were.
     await ds.reopenSession(session.id);
     const left = await ds.provisionQrToken('c-kroger', session.id);
     const dominos = await ds.activateClient('c-dominos', day);
-    assert.deepEqual(await state(left), RETIRED);
-    // 5. And so does making an existing session live.
+    assert.deepEqual(await state(left), ['unused', false, false]);
+    // 5. And neither does making an existing session live.
     const theirs = await ds.provisionQrToken('c-dominos', dominos.session.id);
-    await ds.activateSession(session.id);
-    assert.deepEqual([await state(theirs), await state(used), await state(joined.code)], [RETIRED, SCANNED, SCANNED]);
+    await ds.goLive({ sessionId: session.id });
+    assert.deepEqual([await state(theirs), await state(left), await state(used), await state(joined.code)], [['unused', false, false], ['unused', false, false], SCANNED, SCANNED]);
 
     if (fake) {
       const reads = fake.requests.flatMap((entry) => [entry, ...(entry.parts ?? [])]).filter((entry) => entry.list === 'qrtokens' && entry.method === 'GET');
@@ -288,7 +289,7 @@ for (const adapter of ['SharePoint', 'the local server']) {
       // (The columns a read names come after its filter since Phase 10h.)
       const filterOf = (entry) => entry.query.replace(/&\$select=[^&]*$/, '');
       const bySession = reads.filter((entry) => /\(SessionId eq '[^']+'\)$/.test(filterOf(entry)) && !entry.query.includes('AppId eq'));
-      assert.ok(bySession.length >= 4, `the codes are read by the indexed SessionId (${bySession.length} such reads)`);
+      assert.ok(bySession.length >= 2, `the codes are read by the indexed SessionId (${bySession.length} such reads)`);
       assert.equal(reads.filter((entry) => /\(VisitorId eq '[^']+'\) and \(SessionId eq '[^']+'\)$/.test(filterOf(entry))).length, 1, 'and by VisitorId and SessionId for one guest');
     }
   });

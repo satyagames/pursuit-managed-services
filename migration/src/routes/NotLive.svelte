@@ -4,21 +4,23 @@
   import { APP_NAME } from '../lib/common/app-name.js';
   import { focusHeading } from '../lib/common/focus.js';
   import { motion } from '../lib/motion/motion.js';
+  import { notLiveWords } from '../lib/participant/session-link.js';
 
-  // Shown instead of every participant screen while no client is live: nothing has been started
-  // today, the client was archived, or today's session has ended. It names no client and wears
-  // the default look. The page keeps checking by itself (a Reopen brings the activities back); the
-  // button is for the impatient. The same "This session has ended" screen is what a page that was
+  // Shown instead of every participant screen while the page has no live session to show: nothing has been
+  // started, the client was archived, the session is over, or (Prompt 72) several sessions are live and the
+  // plain link cannot tell whose guest this is. It names no client and wears the default look; its words
+  // are lib/participant/session-link.js's. The page keeps checking by itself (a Reopen brings the activities back); the
+  // button is for the impatient. The same screen, with the words of an ended session, is what a page that was
   // already open shows on Welcome and the hub when the facilitator presses End session.
   let { reason = null, oncheck, announce = true }: {
-    /** Why nothing is live (experience.reason). Only an ended session changes the wording. */
+    /** Why nothing is shown (experience.reason). An ended session and several live sessions have their own words. */
     reason?: string | null;
     oncheck: () => void;
     /** Move focus to the heading when the screen appears. Off only where it is shown as a sample (the styleguide). */
     announce?: boolean;
   } = $props();
 
-  const ended = $derived(reason === 'session-ended');
+  const words = $derived(notLiveWords(reason));
   let heading = $state<HTMLElement>();
   onMount(() => { if (announce) focusHeading(heading); });
 </script>
@@ -26,11 +28,9 @@
 <svelte:head><title>{APP_NAME}</title></svelte:head>
 
 <section class="pms-notlive" use:motion={{ role: 'card' }}>
-  <h1 bind:this={heading} tabindex="-1">{ended ? 'This session has ended.' : "Today's experience isn't live yet"}</h1>
-  <p class="pms-notlive-line">
-    {ended ? 'Thank you. Your answers are saved.' : 'Your facilitator will start it shortly. This page will update by itself.'}
-  </p>
-  {#if !ended}
+  <h1 bind:this={heading} tabindex="-1">{words.title}</h1>
+  <p class="pms-notlive-line">{words.line}</p>
+  {#if words.check}
     <div class="pms-notlive-action">
       <PillButton variant="secondary" size="md" onclick={oncheck}>Check again</PillButton>
     </div>

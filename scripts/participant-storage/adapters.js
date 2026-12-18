@@ -123,7 +123,7 @@ describe('the local adapter and the SharePoint adapter behave the same', () => {
     // (Prompt 52, Phase 3: the session has its own copy of the activity; its answers name the copy's questions and options, on both adapters.)
     const copy = (id) => ds.copyIdFor(id, session.id);
     const again = await ds.activateClient(client.id, '2026-12-01');
-    const live = await ds.getLiveExperience();
+    const live = await ds.getLiveExperience({ sessionId: session.id }); // (Prompt 72: by the session; other sessions of this folder are live too)
     const questions = await ds.getSectionQuestions(live.sections[0]);
     const fields = { trackId: 'track-parity', sessionId: session.id, clientId: client.id };
     const at = (seconds) => `2026-12-01T10:00:0${seconds}.000Z`;
@@ -152,7 +152,7 @@ describe('the local adapter and the SharePoint adapter behave the same', () => {
       hub, visit, visits,
       sessionId: session.id, sameSession: again.session.id === session.id,
       live: { status: live.status, client: live.client, flow: live.session.activityFlow, sectionIds: live.session.sectionIds, sections: live.sections },
-      activatedAt: typeof live.settings.activatedAt, activeClientId: live.settings.activeClientId,
+      liveSince: typeof live.session.liveSince, liveUntil: typeof live.session.liveUntil, isLive: live.session.isLive, // (Prompt 72: the session's own row; the settings item's ActivatedAt and ActiveClientId until then)
       questions, none, collidedResponses: collided.responses, own: { ...own, ref: undefined }, all, page, tooLong,
       tally: results.sections[0].questions.map((question) => [question.id, question.respondents, question.options.map((option) => [option.id, option.count])]),
       selfTest, removed, after: await ds.getParticipantResponses('track-parity'),
@@ -198,8 +198,12 @@ describe('openQrScan refuses with these codes and these words, and a claim write
     'no-visitor': ['visitor-token-required', 'This code is not assigned to a visitor. Ask your facilitator for a visitor-specific code.'],
     'visitor-off': ['visitor-missing', 'This visitor code is no longer enabled. Ask your facilitator for help.'],
     'stray-visitor': ['unexpected-visitor', 'This visitor code is not valid for the active session mode.'],
-    // (Prompt 66: a code made ahead for a session not yet live says so, and waits; it was 'This code is for a different session. ...'.)
-    'other-session': ['session-not-active', 'This session has not started yet. Please try again when your host says it is time.'],
+    // (Prompt 66: a code made ahead for a session not yet live says so, and waits; it was 'This code is for a different session. ...'.
+    // Prompt 72: live is the code's own session's row, whichever others are live. It was 'other-session': 'session-not-active', "This session
+    // has not started yet. ...", asked while the settings item pointed at another session.)
+    'not-live': ['session-not-live', 'This session is not live. Please try again when your host says it is time.'],
+    // (Prompt 72, D4: a session left live past its day has ended for a guest; nothing is written, a person ends it.)
+    'past-its-day': ['session-ended', 'This session has ended.'],
     'ended-unretired': ['token-expired', 'This QR code has expired because the session has ended.'],
     expired: ['token-expired', 'This QR code has expired because the session has ended.'],
   };
@@ -234,9 +238,12 @@ describe('openQrScan refuses with these codes and these words, and a claim write
     await ds.updateSession(session.id, { participationMode: 'staff' });
     await ask('stray-visitor', strayCode);
 
-    await ds.updateAppSettings({ activeSessionId: 'another-session' });
-    await ask('other-session', elsewhere);
-    await ds.updateAppSettings({ activeSessionId: session.id });
+    await ds.stopLive(session.id);
+    await ask('not-live', elsewhere);
+    await ds.updateSession(session.id, { isLive: true, liveUntil: '2026-01-01T23:59:59.999Z' }); // (left live past its day)
+    await ask('past-its-day', elsewhere);
+    assert.equal((await ds.getQrToken(elsewhere)).used, false, 'neither refusal uses the code up');
+    await ds.goLive({ sessionId: session.id });
 
     const late = await code();
     await ds.updateSession(session.id, { status: 'completed' }); // ended by hand: the code was never retired
@@ -291,7 +298,8 @@ describe('openQrScan refuses with these codes and these words, and a claim write
       }
       assert.equal(retired, 'expired', 'a code whose session ended is retired by the scan');
       assert.equal(tracksAdded, 0);
-      assert.equal(said['other-session'].live, 'not-live', 'the experience shown is the active session\'s, not the code\'s');
+      assert.equal(said['not-live'].live, 'not-live', 'the experience shown is the code\'s own session, which is not live');
+      assert.equal(said['past-its-day'].live, 'not-live');
       assert.equal(said.expired.live, 'not-live');
       assert.equal(said.used.live, 'live');
     });
@@ -319,13 +327,14 @@ describe('openQrScan refuses with these codes and these words, and a claim write
 // ---- Activation ------------------------------------------------------------------------------------
 
 describe('activateClient', () => {
-  it("finds or creates the client's session for the day under a deterministic id, and points AppSettings at it", async () => {
+  // (Prompt 72: "... and points AppSettings at it" until live became the session's own row. The settings item is not written.)
+  it("finds or creates the client's session for the day under a deterministic id, and makes it live by its own row", async () => {
     const { fake } = await liveSharePoint('c-dominos');
     const settings = fake.item('appsettings', 'default');
-    assert.equal(settings.ActiveSessionId, `dominos-${DAY}`);
-    assert.equal(settings.ActiveClientId, 'c-dominos');
-    assert.ok(!Number.isNaN(Date.parse(settings.ActivatedAt)));
+    assert.deepEqual([settings.ActiveSessionId ?? null, settings.ActiveClientId ?? null, settings.ActivatedAt ?? null], [null, null, null]);
     const session = fake.item('sessions', `dominos-${DAY}`);
+    assert.equal(session.IsLive, true);
+    assert.ok(!Number.isNaN(Date.parse(session.LiveSince)) && Date.parse(session.LiveUntil) > Date.now());
     // (Prompt 52, Phase 3, the owner's decision 3: the session lists its own copies of the client's two activities.)
     assert.deepEqual(JSON.parse(session.SectionIds), [mine('sec-dominos-history', 'dominos'), mine('sec-dominos-innovation', 'dominos')]);
     assert.deepEqual([session.ClientId, session.Status, session.ActivityFlow, session.ParticipationMode], ['c-dominos', 'not-started', 'sequential', 'staff']);
@@ -334,7 +343,7 @@ describe('activateClient', () => {
     await ds.activateClient('c-dominos', '2026-10-12');
     await ds.activateClient('c-dominos', DAY);
     assert.deepEqual(fake.lists.get('sessions').map((row) => row.AppId).sort(), [`dominos-${DAY}`, 'dominos-2026-10-12']);
-    assert.equal(fake.item('appsettings', 'default').ActiveSessionId, `dominos-${DAY}`);
+    assert.deepEqual([fake.item('sessions', `dominos-${DAY}`).IsLive, fake.item('sessions', 'dominos-2026-10-12').IsLive], [true, true], 'both are live: going live with one takes nothing from the other');
   });
 
   it('two admins going live at once cannot create a duplicate session', async () => {
@@ -359,37 +368,39 @@ describe('activateClient', () => {
 
   // (Prompt 52, Phase 3, the owner's decision 3. Until then: "an activity added later joins the session". A session owns its activities now: Go live
   // adds nothing of the client's to a session that exists.)
-  it("switching client retires the previous session's unscanned codes, and an activity added to the client later does not join the session", async () => {
+  // (Prompt 72, the owner's decision of 18 Dec 2026: Go live replaces nothing. Until then "switching client retires the previous session's
+  // unscanned codes", and the code below was used up by Domino's going live.)
+  it("another client going live leaves the first session's unscanned codes as they are, and an activity added to the client later does not join the session", async () => {
     const { fake, session } = await liveSharePoint();
     const token = await ds.provisionQrToken('c-kroger', session.id);
     await ds.activateClient('c-dominos', DAY);
-    assert.equal(fake.item('qrtokens', token.id).Used, true);
+    assert.deepEqual([fake.item('qrtokens', token.id).Used, fake.item('qrtokens', token.id).ExpiredAt ?? null], [false, null]);
     await ds.createSection({ id: 'sec-late', title: 'Late', order: 9, enabled: true, industryTags: [], questionIds: [], clientId: 'c-kroger' });
     const again = await ds.activateClient('c-kroger', DAY);
     assert.ok(!again.session.sectionIds.includes('sec-late'));
     assert.deepEqual(again.session.sectionIds, session.sectionIds, 'the session lists what it listed');
   });
 
-  it('nothing is live without a client named in AppSettings, and an activity with no client is shown to nobody and costs no read', async () => {
+  // (Prompt 72: live is the session's own row, and its client is the one the session names. Until then the settings item named both, and a
+  // session named there with no client beside it was 'client-missing' at two reads; this test began with that case.)
+  it('a session that is not live is not shown, a live one is its client\'s, and an activity with no client is shown to nobody and costs no read', async () => {
     const fake = createSharePointFake();
     fake.install();
     ds.configure({ sharePoint: fake.settings });
     await ds.createClient({ id: 'c-own', name: 'Own Co.', status: 'active' });
     await ds.createSection({ id: 'sec-none', title: 'Nobody\'s', order: 1, enabled: true, industryTags: [], questionIds: [] });
     await ds.createSession({ id: 's-own', clientId: 'c-own', date: DAY, sectionIds: ['sec-none'], status: 'not-started' });
-    // AppSettings names a session and no client. Only the legacy admin wrote that; Go live always writes both.
-    await ds.updateAppSettings({ activeSessionId: 's-own' });
     fake.reset();
-    const unnamed = await ds.getLiveExperience();
-    assert.deepEqual([unnamed.status, unnamed.reason, unnamed.client, unnamed.sections], ['not-live', 'client-missing', null, []]);
-    assert.deepEqual(fake.requests.map(shape), ['GET appsettings', 'GET sessions'], 'the session says whether it is missing or has ended; no client is looked for through it');
+    const unnamed = await ds.getLiveExperience({ sessionId: 's-own' });
+    assert.deepEqual([unnamed.status, unnamed.reason, unnamed.client, unnamed.sections], ['not-live', 'session-not-live', null, []]);
+    assert.deepEqual(fake.requests.map(shape), ['GET sessions'], 'the session says whether it is live, missing or ended; nothing else is read for it');
 
     // Live as Go live makes it. The activity the session lists belongs to no client, so it is not among this client's: there are none.
-    await ds.updateAppSettings({ activeSessionId: 's-own', activeClientId: 'c-own' });
+    await ds.goLive({ sessionId: 's-own' });
     fake.reset();
     const live = await ds.getLiveExperience();
     assert.deepEqual([live.status, live.client.id, live.sections], ['live', 'c-own', []]);
-    assert.deepEqual(sorted(fake.requests.map(shape)), ['GET appsettings', 'GET clients', 'GET sections', 'GET sessions'], 'four reads');
+    assert.deepEqual(sorted(fake.requests.map(shape)), ['GET clients', 'GET sections', 'GET sessions'], 'three reads: the settings item is not one of them');
     assert.equal(fake.count((entry) => entry.list === 'sections' && entry.query.includes('AppId eq')), 0, 'and none of them for the session\'s own list of activities');
     // The hub's two reads and the page's timer say the same, at the same cost.
     fake.reset();

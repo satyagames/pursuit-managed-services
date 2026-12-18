@@ -41,9 +41,10 @@ async function openLayout(page: Page) {
   if ((await fold.getAttribute('open')) === null) await fold.locator('summary').click();
 }
 
-async function participantHub(browser: Parameters<typeof another>[0]) {
+/** A participant's hub. (Prompt 72: `sessionId` is the session's own link, index.html?s=, for when several sessions are live.) */
+async function participantHub(browser: Parameters<typeof another>[0], sessionId = '') {
   const guest = await another(browser, local);
-  await guest.page.goto(participantUrl);
+  await guest.page.goto(sessionId ? `${participantUrl}?s=${encodeURIComponent(sessionId)}` : participantUrl);
   await guest.page.getByRole('button', { name: 'Click here to begin' }).click();
   await expect(guest.page.locator('button.activity').first()).toBeVisible();
   return guest;
@@ -86,8 +87,9 @@ test("the client switcher shows only that client's activities, and an activity m
   await expect(hub(kroger.page)).toHaveText([/Kroger's History/, /Guess the Brand/, /Confidence Continuum/, /Open Feedback/]);
   await kroger.context.close();
   // And a Domino's participant sees the new one beside Domino's own.
+  // (Prompt 72: Kroger stays live when Domino's goes live, so the plain link names no session; Domino's guests open its own link.)
   await ds.activateClient('c-dominos', today);
-  const dominos = await participantHub(browser);
+  const dominos = await participantHub(browser, `dominos-${today}`);
   await expect(hub(dominos.page)).toHaveText([/Domino's History/, /Guess the Innovation/, /Menu Deep Dive/]);
   await dominos.context.close();
   await shoot(page, 'content-dominos-after-add', { full: false });

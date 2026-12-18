@@ -206,6 +206,8 @@ export const PHASE_23_COLUMNS = Object.freeze(['questions.Criteria', 'visitorros
 export const PHASE_52_COLUMNS = Object.freeze(['sessions.EndTime', 'sections.SessionId', 'visitorroster.Industry', 'visitorroster.Region']);
 /** The column schema version 12 added (Prompt 65), as 'key.Column': a site Setup made for version 11 lacks the access grid's place. */
 export const PHASE_65_COLUMNS = Object.freeze(['appsettings.AccessOverrides']);
+/** The columns schema version 14 added (Prompt 72), as 'key.Column': a site Setup made for version 13 lacks the session's own live state and the limit. */
+export const PHASE_72_COLUMNS = Object.freeze(['sessions.IsLive', 'sessions.LiveSince', 'sessions.LiveUntil', 'appsettings.MaxLiveSessions']);
 /** The list schema version 8 added (Prompt 21, Phase 5), by key: PMSSessionSummary. */
 export const PHASE_21E_LISTS = Object.freeze(Object.keys(LISTS).filter((key) => META[key].since === 8));
 /** The list schema version 11 added (Prompt 54), by key: PMSBrandTemplates. A site Setup made for version 10 lacks it. */
@@ -572,14 +574,17 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
   const error = (status, message, headers, code) => reply(status, { error: { ...(code ? { code } : {}), message: { value: message } } }, headers);
 
   // `A eq 'x'` comparisons; a parenthesised group is OR inside, groups are AND together.
-  const comparisons = (text) => [...text.matchAll(/(\w+) eq '((?:''|[^'])*)'/g)].map(([, column, value]) => [column, value.replace(/''/g, "'")]);
+  // (Prompt 72: a Yes/No column is compared with 1 or 0, unquoted, `IsLive eq 1`: a row matches by whether its value is true. A number
+  // compared with the item's own Id, as Setup's probes of a long filter send, is left alone, as it always was.)
+  const comparisons = (text) => [...text.matchAll(/(\w+) eq (?:'((?:''|[^'])*)'|(?<!\bI[dD] eq )([01])(?![\w']))/g)]
+    .map(([, column, value, yesNo]) => [column, yesNo === undefined ? value.replace(/''/g, "'") : yesNo === '1']);
   function matcher(filter) {
     if (!filter) return () => true;
     const groups = [...filter.matchAll(/\(([^()]+)\)/g)].map(([, group]) => comparisons(group));
     const loose = filter.replace(/\([^()]+\)/g, '');
     // Outside parentheses the adapter only ever joins with `and`.
     for (const comparison of comparisons(loose)) groups.push([comparison]);
-    return (row) => groups.every((group) => group.some(([column, value]) => String(row[column]) === value));
+    return (row) => groups.every((group) => group.some(([column, value]) => (typeof value === 'boolean' ? (row[column] === true) === value : String(row[column]) === value)));
   }
 
   /** A verbose answer in the format `accept` asks for. Anything else (a batch's envelope, a 204, an Atom part) goes as it is. */
@@ -632,6 +637,7 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
     return entry;
   }
 
+  let clockSkewMs = 0; // (Prompt 72) how far the server's clock is ahead of the device's
   /** @param {{ method: string, url: string, headers?: Record<string, string>, body?: string | null, bodyBuffer?: Buffer }} request */
   async function handle(request) {
     const headers = lower(request.headers);
@@ -645,7 +651,8 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
       return formatted(error(403, ACCESS_DENIED, { SPRequestGuid: guid }, SESSION_REFUSED_CODE), headers.accept);
     }
     const result = formatted(await answer(request, headers, entry), headers.accept);
-    return { ...result, headers: { ...result.headers, SPRequestGuid: guid } };
+    // (Prompt 72: every answer says the server's time, as SharePoint's does; `clockSkewMs` puts the server's clock ahead of the device's.)
+    return { ...result, headers: { ...result.headers, SPRequestGuid: guid, Date: new Date(Date.now() + clockSkewMs).toUTCString() } };
   }
 
   /**
@@ -800,10 +807,10 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
 
     if (method === 'GET') {
       const filter = url.searchParams.get('$filter');
-      const unknown = filter && [...filter.matchAll(/(\w+) eq '/g)].map(([, column]) => column)
+      const unknown = filter && [...filter.matchAll(/(\w+) eq (?:'|(?<!\bI[dD] eq )[01](?![\w']))/g)].map(([, column]) => column)
         .find((column) => !columnsHere.some((field) => field.InternalName === column));
       if (unknown) return error(400, `Column '${unknown}' does not exist. It may have been deleted by another user.`);
-      const unindexed = filter && url.searchParams.get('$select') !== 'Id' && [...filter.matchAll(/(\w+) eq '/g)].map(([, column]) => column)
+      const unindexed = filter && url.searchParams.get('$select') !== 'Id' && [...filter.matchAll(/(\w+) eq (?:'|(?<!\bI[dD] eq )[01](?![\w']))/g)].map(([, column]) => column)
         .find((column) => !INDEXED[list]?.has(column));
       if (unindexed) {
         entry.unindexed = unindexed;
@@ -1026,6 +1033,8 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
   }
 
   return {
+    get clockSkewMs() { return clockSkewMs; },
+    set clockSkewMs(ms) { clockSkewMs = ms; },
     siteUrl,
     /** What to configure the data layer with: `dataService.configure({ sharePoint: fake.settings })`. */
     settings,

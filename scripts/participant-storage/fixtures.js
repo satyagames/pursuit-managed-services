@@ -4,7 +4,7 @@
 // imports it first.
 import { freePort } from '../free-port.js';
 import { spawn } from 'node:child_process';
-import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before } from 'node:test';
@@ -101,6 +101,9 @@ export let localBase;
 before(async () => {
   dataDir = await mkdtemp(path.join(os.tmpdir(), 'cec-storage-'));
   await cp(path.join(ROOT, 'server', 'data'), dataDir, { recursive: true });
+  // (Prompt 72: these suites go live with a session a test, all on one day, in one folder: the limit of live sessions is set to its most here.
+  // The limit itself is scripts/test-go-live.js's.)
+  await writeFile(path.join(dataDir, 'appsettings.json'), JSON.stringify([{ id: 'default', maxLiveSessions: 30 }]));
   const port = await freePort();
   server = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
     env: { ...process.env, PORT: String(port), DATA_DIR: dataDir }, stdio: ['ignore', 'pipe', 'inherit'],

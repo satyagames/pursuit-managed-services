@@ -1,14 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
 import { sha256Hex } from '../../migration/src/lib/admin/sha256.js';
 import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, type Fake } from './sharepoint.js';
-import { PHASE_20_COLUMNS, PHASE_21_COLUMNS, PHASE_21C_COLUMNS, PHASE_21D_COLUMNS, PHASE_21E_COLUMNS, PHASE_23_COLUMNS, PHASE_52_COLUMNS, PHASE_65_COLUMNS } from '../sharepoint-fake.js';
+import { PHASE_20_COLUMNS, PHASE_21_COLUMNS, PHASE_21C_COLUMNS, PHASE_21D_COLUMNS, PHASE_21E_COLUMNS, PHASE_23_COLUMNS, PHASE_52_COLUMNS, PHASE_65_COLUMNS, PHASE_72_COLUMNS } from '../sharepoint-fake.js';
 import { VERSION } from '../../migration/src/lib/schema/pms-schema.js';
 import { showPlan, siteApi } from '../../migration/src/lib/setup/provision.js';
 import { answerSetup } from './setup-ask.js'; // (Prompt 56, Phase 6: Setup asks on the page's own dialog, not the browser's)
 
 // (Prompt 22: this build's version and the plan are read, not typed: the spec said version 4 and "4 columns" until Prompt 21 made it 8, and the
 // columns since version 2 are every column this build's data layer names that a site of version 2 lacks.)
-const SINCE_2 = [...PHASE_20_COLUMNS, ...PHASE_21_COLUMNS, ...PHASE_21C_COLUMNS, ...PHASE_21D_COLUMNS, ...PHASE_21E_COLUMNS, ...PHASE_23_COLUMNS, ...PHASE_52_COLUMNS, ...PHASE_65_COLUMNS];
+const SINCE_2 = [...PHASE_20_COLUMNS, ...PHASE_21_COLUMNS, ...PHASE_21C_COLUMNS, ...PHASE_21D_COLUMNS, ...PHASE_21E_COLUMNS, ...PHASE_23_COLUMNS, ...PHASE_52_COLUMNS, ...PHASE_65_COLUMNS, ...PHASE_72_COLUMNS];
 const NEWER = VERSION + 1;
 
 // Phase 10i, part C, in the BUILT pages, against the mocked SharePoint REST in the real site's modes (`strict: false`: ClientId and DisplayName left out of a
@@ -36,8 +36,9 @@ async function pcoe() {
     DisplayName: 'Priya Shah', TrackId: (before as { id: string }).id, VisitedAt: `${DAY}T09:00:00.000Z`,
   });
   fake.dropColumns(SINCE_2);
-  // (Go live rewrote the item: it is read again.)
-  fake.item('appsettings', 'default')!.SchemaVersion = 2;
+  // (Prompt 72: Go live no longer writes the settings item. A site of version 2 named its one live session there, so the pointer is put as
+  // that version's pages wrote it.)
+  Object.assign(fake.item('appsettings', 'default')!, { ActiveSessionId: session.id, ActiveClientId: 'c-dominos', SchemaVersion: 2 });
   fake.reset();
   return { fake, session };
 }
@@ -100,6 +101,10 @@ test('Setup brings the PCOE site from version 2 to this build\'s version: the pl
   // Pressed again, it writes nothing.
   await lists(page).getByRole('button', { name: 'Mark the site as ready' }).click();
   await expect(page.getByTestId('ready-status')).toHaveText(`The site was already marked ready (version ${VERSION}). Nothing was written.`);
+
+  // (Prompt 72: the session the old pointer named was for an earlier day, so the upgrade left it off live; a facilitator presses Go live.)
+  expect(fake.item('sessions', session.id)!.IsLive ?? false).toBe(false);
+  await onSite(fake, (ds) => ds.goLive({ sessionId: session.id }));
 
   // A member of staff opens the participant page and begins: Welcome greets them, and their visit is logged under SignedInName.
   const staff = await browser.newPage();

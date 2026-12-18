@@ -113,6 +113,13 @@ function checkFields(access, { key, op }, body, target, now) {
   }
 }
 
+/** The action of the first guarded column a write names (FIELD_WRITES), or null. */
+function guardedAction(change, body) {
+  if (!change || !body || typeof body !== 'object') return null;
+  const found = Object.entries(FIELD_WRITES[change.key] ?? {}).find(([field]) => Object.hasOwn(body, field) || Object.hasOwn(body, LISTS[change.key]?.fields[field]?.column ?? field));
+  return found ? found[1] : null;
+}
+
 /**
  * (Prompt 69, Prompt 70) The backstop of a mail log row the app makes (lib/access/mail-send.js checks the same first): its status is one the app
  * writes, its copy empty or the sender's own, its subject and body within the limits. Throws in mail-send.js's words.
@@ -231,7 +238,8 @@ export function writeGuard(access, titles, { now = () => new Date() } = {}) {
       if (body && typeof body === 'object' && Object.keys(body).every((name) => lookNames.has(name))) return;
       throw new AccessDenied('brand.edit');
     }
-    throw new AccessDenied(Array.isArray(allowed) && allowed.length ? allowed[0] : 'unknown');
+    // (Prompt 72: a write that names a guarded column is refused in that column's action, the one the person lacks: Go live is events.run.)
+    throw new AccessDenied(guardedAction(change, body) ?? (Array.isArray(allowed) && allowed.length ? allowed[0] : 'unknown'));
   };
   /**
    * Prompt 54: asked by dataService.applyClientLook before it writes a client's look (a template applied, or another client's look copied). Throws
@@ -243,6 +251,15 @@ export function writeGuard(access, titles, { now = () => new Date() } = {}) {
     if (!can(access, 'templates.use', target, options) && !can(access, 'brand.edit', target, options)) throw new AccessDenied('templates.use');
     looks.add(clientId);
     return () => { looks.delete(clientId); };
+  };
+  /**
+   * Prompt 72: asked by the data layer before it makes a session live, takes it off live or ends it (goLive, stopLive, endSession). SharePoint's
+   * write of a session names no client, so the place is given here: the session's client as the caller read it, else as this page learned it.
+   * @param {string} sessionId @param {string} [clientId]
+   */
+  guard.live = (sessionId, clientId) => {
+    const target = { clientId: clientId ?? owners.clientOfSession(sessionId) ?? UNKNOWN_OWNER, sessionId };
+    if (!can(access, 'events.run', target, { now: now() })) throw new AccessDenied('events.run');
   };
   /** Phase 4: asked before a read of a list that belongs to places (the data layer's readLists, queryItems and listItems); throws AccessDenied for a scoped role that would fetch a place it does not hold. */
   guard.read = (list, where) => {

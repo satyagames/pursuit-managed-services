@@ -1,5 +1,6 @@
 <script lang="ts">
   import Select from './ui/Select.svelte';
+  import { liveClientOf } from '../lib/admin/today-sessions.js';
   import { tick, untrack } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { createLoader } from '../lib/admin/loader.svelte.js';
@@ -17,7 +18,7 @@
 
   type Client = { id: string; name: string; status?: string; theme?: unknown; themeVersion?: number | null; logoUrl?: string | null };
   type Section = { id: string; title: string; enabled: boolean; order?: number; questionIds?: string[]; clientId?: string | null; description?: string | null };
-  type Settings = { id: string; activeSessionId?: string | null; activeClientId?: string | null };
+  type LiveRow = { id: string; clientId: string };
 
   let { access = null, onToast, adminName = '', view = DEFAULT_VIEW, clientRequest = null, rows = null, onView = () => {}, onBrandDirty = () => {}, sessions = [], sessionRequest = null, onSession = () => {} }: {
     /** (Prompt 52, Phase 5) The client's sessions as Clients read them, for Activities' session picker. */
@@ -38,7 +39,7 @@
      * The rows of the three lists Content reads, as Clients has just read them (its Brand button): taken instead of reading them again, so
      * opening a client's Brand from Clients costs no request, as Brand Studio on Clients did not (brand-studio-sharepoint.spec.ts).
      */
-    rows?: { settings: unknown[]; clients: unknown[]; sections: unknown[] } | null;
+    rows?: { live: unknown[]; clients: unknown[]; sections: unknown[] } | null;
     /** The person chose another view on the strip. */
     onView?: (view: string) => void;
     /** Brand holds unsaved changes, or no longer does: the workspace's Brand card says so while another tab shows. */
@@ -55,7 +56,6 @@
   let sections = $state<Section[]>([]);
   let liveClientId = $state<string | null>(null);
   /** The session AppSettings names live, for the session picker's "Live session". */
-  let liveSessionId = $state<string | null>(null);
   let clientId = $state('');
   /** The Activities view is changing something: the picker waits. */
   let busy = $state(false);
@@ -86,22 +86,25 @@
     if (!untrack(() => opened).includes(current)) opened = [...untrack(() => opened), current];
   });
 
-  type ContentRead = [Settings[], Client[], Section[]];
+  type ContentRead = [LiveRow[], Client[], Section[]];
 
   // (Phase 4: a role that holds some clients reads those clients and their activities; a global role sends the three plain reads, as always.)
   const given = untrack(() => rows);
   const reach = untrack(() => (access ? reachOf(access) : null));
   const scoped = Boolean(reach && !reach.all);
 
-  /** One batch on SharePoint: who is live, the clients, and every activity (or the same three as Clients has just read them). */
+  /** One batch on SharePoint: the sessions marked live (Prompt 72: the page opens on the client that went live last), the clients, and every activity (or the same three as Clients has just read them). */
   async function read(): Promise<ContentRead> {
-    if (given) return [given.settings, given.clients, given.sections] as unknown as ContentRead;
+    if (given) return [given.live, given.clients, given.sections] as unknown as ContentRead;
     if (scoped) {
       const wanted = [{ list: 'clients' }, { list: 'sections' }].map(({ list }) => readQueries(reach!, list as 'clients' | 'sections'));
-      const answers = await dataService.readLists([{ list: 'appsettings' }, ...wanted.flat()]) as unknown as unknown[][];
-      return [answers[0], answers.slice(1, 1 + wanted[0].length).flat(), answers.slice(1 + wanted[0].length).flat()] as unknown as ContentRead;
+      const live = readQueries(reach!, 'sessions').map((query) => ({ ...query, where: { ...(query.where ?? {}), isLive: true } }));
+      const answers = await dataService.readLists([...wanted.flat(), ...live]) as unknown as unknown[][];
+      const after = wanted[0].length + wanted[1].length;
+      return [answers.slice(after).flat(), answers.slice(0, wanted[0].length).flat(), answers.slice(wanted[0].length, after).flat()] as unknown as ContentRead;
     }
-    return dataService.readLists([{ list: 'appsettings' }, { list: 'clients' }, { list: 'sections' }]) as unknown as Promise<ContentRead>;
+    const [clientRows, sectionRows, liveRows] = await dataService.readLists([{ list: 'clients' }, { list: 'sections' }, { list: 'sessions', where: { isLive: true } }]) as unknown as unknown[][];
+    return [liveRows, clientRows, sectionRows] as unknown as ContentRead;
   }
 
   // Through the one loader (Prompt 51, lib/admin/loader.svelte.ts). (Prompt 26: a global role's three reads are drawn at once from what this page
@@ -117,14 +120,12 @@
     words: 'Could not load content.',
   });
 
-  function adoptRows([settingRows, clientRows, sectionRows]: ContentRead) {
-    const settings = settingRows.find((row) => row.id === 'default');
-    // (The live client is the one AppSettings names: Go live writes it beside the session.)
-    const live = settings?.activeSessionId ? settings.activeClientId ?? null : null;
+  function adoptRows([liveRows, clientRows, sectionRows]: ContentRead) {
+    // (Prompt 72: the client of the session that went live last, from the sessions' own rows.)
+    const live = liveClientOf(liveRows, clientRows);
     clients = [...clientRows].sort(byName);
     sections = sectionRows;
     liveClientId = live;
-    liveSessionId = settings?.activeSessionId ?? null;
     const asked = untrack(() => clientRequest);
     clientId = asked && clients.some((entry) => entry.id === asked) ? asked : defaultClientId({ clients, liveClientId: live, last: lastClientId(live) });
     rememberClient(clientId, live);
@@ -170,7 +171,7 @@
           {#if opened.includes(entry.id) || view === entry.id}
             {#if entry.component === 'activities'}
               <ViewOnly readOnly={modes.activities !== 'edit'} words={`Your role can look at ${client.name}'s activities but not change them. Ask an admin if you need to.`}>
-                <ContentActivities bind:clients bind:sections bind:busy {client} shown={view === entry.id} {look} {onToast} {adminName} {access} {sessions} {sessionRequest} {onSession} {liveSessionId}
+                <ContentActivities bind:clients bind:sections bind:busy {client} shown={view === entry.id} {look} {onToast} {adminName} {access} {sessions} {sessionRequest} {onSession}
                   onEditBrand={() => void show('brand')} />
               </ViewOnly>
             {:else if entry.component === 'brand'}

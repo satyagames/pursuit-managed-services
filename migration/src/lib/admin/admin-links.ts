@@ -1,4 +1,5 @@
 import * as dataService from '../data/dataService.js';
+import { sessionLink } from '../participant/session-link.js';
 
 // Links the facilitator hands out, and the QR image of one, and the address of Today with a session (Prompt 47). Shared by Today, Clients and
 // Guests and QR.
@@ -19,6 +20,9 @@ export async function participantPageUrl(): Promise<string> {
     return participantUrl.href;
   }
 }
+
+/** (Prompt 72) A session's own participant link: the participant page's address with ?s=<session id>. Several sessions are live together. */
+export const sessionPageUrl = async (sessionId: string): Promise<string> => sessionLink(await participantPageUrl(), sessionId);
 
 /** A QR code for `text` as an image address. The library is loaded only when a code is shown. */
 export async function qrImage(text: string): Promise<string> {

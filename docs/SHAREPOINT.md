@@ -12,7 +12,7 @@ registration, no certificate, no Graph, nothing from a CDN.
 
 ## The lists at a glance
 
-**Schema version 13** (Prompt 69 added `PMSMailOutbox`, since Prompt 70 the log of the access emails Send sends through the site's own SharePoint Server SendEmail, indexed on `RequestId` and `ToEmail` ([MAIL.md](MAIL.md)): a farm that sends must have outgoing e-mail set up for the web application; Prompt 65, version 12, added `PMSAppSettings.AccessOverrides`; Prompt 54, version 11, added `PMSBrandTemplates`; Prompt 52, version 10, and Prompt 23, version 9, added columns; version 8: Prompt 21, Phase 5 added `PMSSessionSummary`, one item for each ended session, keyed by its id and indexed on `ClientId` and `Period`, which the Leadership dashboard reads instead of every answer, and `PMSClients.Industry` and `Region`, optional tags the dashboard filters by in the page; Phase 4 added `PMSGuestList.GuestGroup`, an optional tag; Phase 3 added `PMSClientSessions.StartTime`, `Sequence`, `Period` and `PlannedDate`, a session's title being the built-in
+**Schema version 14** (Prompt 72 put live on the session's own row: `PMSClientSessions.IsLive` (indexed), `LiveSince` and `LiveUntil`, and `PMSAppSettings.MaxLiveSessions`; [MULTI-LIVE.md](MULTI-LIVE.md); Prompt 69, version 13, added `PMSMailOutbox`, since Prompt 70 the log of the access emails Send sends through the site's own SharePoint Server SendEmail, indexed on `RequestId` and `ToEmail` ([MAIL.md](MAIL.md)): a farm that sends must have outgoing e-mail set up for the web application; Prompt 65, version 12, added `PMSAppSettings.AccessOverrides`; Prompt 54, version 11, added `PMSBrandTemplates`; Prompt 52, version 10, and Prompt 23, version 9, added columns; version 8: Prompt 21, Phase 5 added `PMSSessionSummary`, one item for each ended session, keyed by its id and indexed on `ClientId` and `Period`, which the Leadership dashboard reads instead of every answer, and `PMSClients.Industry` and `Region`, optional tags the dashboard filters by in the page; Phase 4 added `PMSGuestList.GuestGroup`, an optional tag; Phase 3 added `PMSClientSessions.StartTime`, `Sequence`, `Period` and `PlannedDate`, a session's title being the built-in
 `Title`; Phase 1, version 5, added `PMSUsers`, `PMSRoleAssignments` and `PMSAuditLog`, and `PMSAppSettings.FiscalYearStartMonth` and
 `MinSample`; Prompt 20, version 4, added `PMSActivities.Kind` and `PMSClientSessions.ConfidenceCheck`; a site of version 3 or 4 is brought up by
 Setup's Show the plan, Create and Mark the site as ready, which adds what is missing and changes nothing else. A page on such a site stops with
@@ -30,7 +30,7 @@ picture library. The titles below have no prefix (`"listPrefix": ""`); a copy of
 | `options` | PMSAnswerOptions | The answers a question offers, including which one is right. | participant, admin | admin, setup |
 | `tracks` | PMSParticipants | One item for each visit: one person on one device in one session. | participant, admin | participant, admin |
 | `qrtokens` | PMSGuestQRCodes | One item for each single-use QR code. | participant, admin, setup | admin, participant |
-| `appsettings` | PMSAppSettings | One item, `default`: which session and client are live, and the version of the lists. Every page reads it first. Setup writes it when it makes the lists; nobody makes it by hand. A second item, `site-groups`, holds the ids of the PMS groups as JSON in its Title, written by Setup's Apply (Prompt 27); the participant page never reads it. | participant, admin, setup | admin, setup |
+| `appsettings` | PMSAppSettings | One item, `default`: the version of the lists and the site's settings (until version 13 also which session was live; since Prompt 72 that is on each session's own row). Every page reads it as it opens. Setup writes it when it makes the lists; nobody makes it by hand. A second item, `site-groups`, holds the ids of the PMS groups as JSON in its Title, written by Setup's Apply (Prompt 27); the participant page never reads it. | participant, admin, setup | admin, setup |
 | `visitorroster` | PMSGuestList | The guest list: one item for each named guest of a session. | participant, admin | admin |
 | `uservisitlogs` | PMSVisitLog | The visit log: one row for each browser tab that opened the participant page. Results read it for names, and Delete session removes a session's rows. | admin | participant, admin |
 | `adminusers` | PMSAdminUsers | The facilitators who may unlock the admin page: a name and a hash of a PIN each. | admin | setup |
@@ -185,9 +185,9 @@ JSON) stops the page with `PMS-CFG-002`, because falling through on an error is 
 Setup opens even when the others stop, and says the problem in full. Since Prompt 50 it has the admin page's black bar, a rail of its areas (on a
 laptop beside the cards, on a narrow window above them), each with its state in a word (Ready, Needs attention, Optional, Not checked), and one card
 for each area. On a site whose settings and lists are right it opens on the **Overview**, with the rail's Set up group folded (its cards stay on the
-page); on one that is not, Set up comes first. The Overview reads nothing more as the page opens: the version of the lists and the live session come
+page); on one that is not, Set up comes first. The Overview reads nothing more as the page opens: the version of the lists comes
 from the one read of the settings item, the admins from their one read. It shows the next one or two steps, the check (once Check Lists has run), the
-picture library, the build, the admins, the live session (names after Refresh) and, after **Read sizes** (one small read of each list and of the
+picture library, the build, the admins, the live sessions (after Refresh: the settings item no longer says which are live) and, after **Read sizes** (one small read of each list and of the
 library), each list's item count: Fine under 3,000, Getting full from 3,000, Near the limit from 4,500, with SharePoint's 5,000 list-view limit beside
 it. **Refresh** reads the Overview again. Its **Lock this page** card says to delete `setup.html` or limit it to site owners, with the folder's address
 to copy, until dismissed for the visit.
@@ -199,8 +199,10 @@ site owner. These tools delete data." and every Manage button off; on the local 
 their iPads and guest codes in one `$batch` and their answer items in one read, for up to 20 sessions at a time. Every delete goes through one
 safety pattern: a preview that only reads (Results' own Delete session plan of each session), a backup (required for more than one session, a nudge
 for one), the exact phrase typed (`DELETE 3 SESSIONS`), the numbers read again just before each session is written, a paced run (children first,
-the session item last) with Stop, and a report. A 403 names the list. **Clear the live session** (typed `CLEAR LIVE SESSION`) empties
-`ActiveSessionId` and `ActiveClientId` in the settings item, which stays; **Expire unused guest codes** marks the codes nobody scanned of ended
+the session item last) with Stop, and a report. A 403 names the list. **Live sessions** (Prompt 72) holds the limit of live sessions (1 to 30,
+`MaxLiveSessions`) and lists every session marked live, each with **Stop live** (one column of that session, nothing ended) and **End**, and says
+what is wrong with any (left open, ended but still marked, the old setting naming a session that is not live); it took the place of Clear the
+live session, and the settings item's `ActiveSessionId` and `ActiveClientId` are written by nothing; **Expire unused guest codes** marks the codes nobody scanned of ended
 sessions used and expired, one write each, and deletes nothing.
 
 **Clients** (Phase C) reads nothing until **Read clients**: then the clients, the sessions' and the activities' client columns, the answer options'
@@ -229,7 +231,7 @@ settings the file or the build gave, in the file's own format, shown and copied;
 **Activity** (Phase E) lists what this page did in this visit, newest first: each action's time, what it was, how it ended in a word (Done,
 Stopped, Refused, Not run: the numbers changed, Failed) and its counts in words. Every action that writes adds an entry: Create, Mark the site as
 ready, Add an admin, Seed sample clients, the import, the permissions' Apply, Remove the site's groups and the switch, the self-test, every delete,
-Clear the live session, Expire unused guest codes, Backup and Change PIN. It is kept in the page only, the newest 200: nothing of it is written to
+Stop live, Expire unused guest codes, Backup and Change PIN. It is kept in the page only, the newest 200: nothing of it is written to
 SharePoint, no list holds it, and closing or reloading the page clears it. **Download as text** saves it as
 `pms-setup-activity-<site>-<yyyy-mm-dd-hhmm>.txt`. The rail is a `nav` with a labelled group for Set up and Manage; choosing an item moves focus
 to its card's heading, and at the foot of the page the last card on screen is the one marked. Each card is a `section` named by its heading, a
@@ -345,7 +347,7 @@ expected after that time, and Reload is the answer. For a site owner or IT, the 
 |---|---|---|---|---|
 | Participant, waiting (Welcome, the hub, the finale) | 20 s, one `$batch` | ±20% | doubles to 5 min; `Retry-After` obeyed up to 15 min | none |
 | Participant, a question on screen | 60 s | ±20% | as above | none |
-| Results (the live session only), Today, Guests | 15 s | ±20% | as above | none |
+| Results (the live sessions only), Today, Guests | 15 s | ±20% | as above | none |
 | Admin keep-alive | one light read after 10 idle minutes | none | one idle time | none |
 
 A look on the hub asks each activity's id and `Modified`, not the activities: when those moved, the next look carries the activities, in its one request. A look with nothing new draws nothing.
@@ -360,7 +362,7 @@ A look on the hub asks each activity's id and `Modified`, not the activities: wh
 
 **A sign-in lost.** Unsent answers stay in the page and in this tab's `sessionStorage` (answers only). **Sign in again**, only ever from a tap, opens this same page with `?signed-in=1` in a small window; single sign-on renews the cookie on the way; the page tells its opener and closes before it asks for anything; one light read proves it and the waiting answers go, once. A blocked window falls back to Reload. ASSUMED until QA-TESTING.md's check. A refused look on any open page already runs the ladder at once. What to ask IT, which the page cannot fix: whether Conditional Access sign-in frequency or idle session sign-out applies to this site, and an exemption for the managed iPads and the kiosk accounts; whether the iPads' browsers stay signed in ("Stay signed in"); the site's write-token timeout; whether pop-ups are allowed on the iPads for this site.
 
-**Scale.** Today's shape suits one live session of up to about 100 guests: each guest's page makes one small look on a jittered timer; the facilitator's Live display and Results make one more. SharePoint throttles by user and by tenant; a burst of 429s is handled by `Retry-After`. If sessions of 300 or more guests, or several rooms live at once, arrive: lengthen the look with the load, and move to a relay (below). What should trigger that decision: a sustained 429 rate above 1% in a session.
+**Scale.** Several sessions are live at once (Prompt 72), up to the limit Setup holds (10 unless changed); it was designed and rehearsed for 10 sessions of 50 guests ([perf/MULTI-LIVE.md](perf/MULTI-LIVE.md): 25 requests a second while 500 iPads wait). Each guest's page makes one small look on a jittered timer; the facilitator's screens cost the same with one session live or ten. The site is SharePoint Server: there is no fixed quota for a user; the farm's own throttling decides (HTTP 429 or 503 under load, which the pages handle by `Retry-After`), and the list view threshold applies to every filtered query. If sessions of 300 or more guests arrive: lengthen the look with the load, and move to a relay (below). What should trigger that decision: a sustained 429 rate above 1% in a session.
 
 **Not built, with their cost.** Bearer tokens through MSAL.js (silent renewal; needs an app registration and admin consent). An SPFx solution (SharePoint's shell holds the session; needs the app catalog). A small relay (an Azure Function writing with a service identity: a guest needs no SharePoint session at all, real scale and rate control, and a new component to run and secure).
 
@@ -373,7 +375,7 @@ A look on the hub asks each activity's id and `Modified`, not the activities: wh
 2. **Check the checksums** where you unzip it: `shasum -a 256 -c SHA256SUMS.txt` (macOS), or in PowerShell
    `Get-FileHash -Algorithm SHA256 index.html,admin.html,setup.html,pms-config.txt` and compare each with its line. Any mismatch: stop.
 3. **Try it on a test folder first** (a folder of its own, with a `pms-config.txt` whose `listPrefix` names test lists, or the same lists if you accept
-   that Go live there changes the live session for everyone).
+   that Go live there makes a session live for everyone).
 4. **Upload** `index.html`, `admin.html`, `setup.html` and `pms-config.txt` to the folder, with those names, no sub-folder. Uploading over the old files
    replaces them; reload open tabs (Ctrl+F5).
 5. **Follow RUNBOOK.md**: on a new site every step; on PCOE (lists of version 3), its note, then Setup's Show the plan, Create and Mark the site as

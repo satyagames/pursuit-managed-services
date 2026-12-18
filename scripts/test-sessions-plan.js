@@ -8,6 +8,7 @@
 // Live and Ended; the Client team (registered people only, whole client or selected sessions, a Designer's "may also edit activities", removing);
 // and Today's new flow: an Admin plans, a Producer starts (the only thing that makes a session live), and one session is live at a time, said
 // plainly. What the real site answers is QA-TESTING.md's.
+import { LIVE_ROW, liveAt } from './live-fixture.js';
 import './fresh-page.js';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -19,7 +20,7 @@ import { writeGuard } from '../migration/src/lib/access/guard.js';
 import { sessionLabel, sessionTitle } from '../migration/src/lib/access/people.js';
 import { TEAM_ROLES, addToTeam, teamCandidates, teamProblems, teamRows } from '../migration/src/lib/access/team.js';
 import {
-  ONE_LIVE_LIMIT, daySessionsOf, oneLiveWords, periodLabel, periodOf, planProblems, planSessionFor, plannedSessionId, sequenceWords, sessionRows, stageOf,
+  daySessionsOf, liveLine, periodLabel, periodOf, planProblems, planSessionFor, plannedSessionId, sequenceWords, sessionRows, stageOf,
 } from '../migration/src/lib/admin/session-plan.js';
 import { checkDeleteRefusal } from '../migration/src/lib/admin/admin-content.js';
 import { evaluateReadiness, loadReadinessInputs, startPlannedSession } from '../migration/src/lib/admin/admin-today.js';
@@ -57,13 +58,13 @@ const guarded = (ds, access) => ds.setAccessGuard(writeGuard(access, ds.sharePoi
 
 describe('schema version 6: a session\'s time, title, order in its day, period and when it was planned', () => {
   it('this build is for version 6, and PMSClientSessions gains StartTime, Sequence, Period and PlannedDate (since 6), with its title in the built-in Title', () => {
-    assert.equal(VERSION, 13); // (12 until Prompt 69; 11 until Prompt 65; 10 until Prompt 54; 6 until Prompt 21, Phase 4, which added the roster's GuestGroup, 7 until its Phase 5, 8 until Prompt 23, 9 until Prompt 52's Phase 3, which added EndTime; these five columns are still since 6)
+    assert.equal(VERSION, 14); // (13 until Prompt 72; 12 until Prompt 69; 11 until Prompt 65; 10 until Prompt 54; 6 until Prompt 21, Phase 4, which added the roster's GuestGroup, 7 until its Phase 5, 8 until Prompt 23, 9 until Prompt 52's Phase 3, which added EndTime; these five columns are still since 6)
     const fields = LISTS.sessions.fields;
     assert.deepEqual(
       ['title', 'startTime', 'sequence', 'period', 'plannedDate'].map((field) => [field, fields[field]?.column, fields[field]?.kind]),
       [['title', 'Title', 'text'], ['startTime', 'StartTime', 'text'], ['sequence', 'Sequence', 'number'], ['period', 'Period', 'text'], ['plannedDate', 'PlannedDate', 'date']],
     );
-    assert.ok(selectOf('sessions').endsWith(',Title,StartTime,Sequence,Period,PlannedDate,EndTime'), 'the new columns are the last of every read of the list (and version 10\'s EndTime after them)');
+    assert.ok(selectOf('sessions').endsWith(',Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil'), 'the new columns are the last of every read of the list (and version 10\'s EndTime after them, then version 14\'s three: Prompt 72)');
     for (const column of ['StartTime', 'Sequence', 'Period', 'PlannedDate']) assert.equal(META.sessions.columns[column]?.since, 6, `${column} is version 6's`);
     assert.equal(META.sessions.columns.Title?.since, undefined, 'Title is SharePoint\'s own column, on every site');
     // (The repository's rule: exactly what a recorded request filters on is indexed. Nothing filters on Period until the Leadership dashboard.)
@@ -135,7 +136,7 @@ describe('a session\'s id: existing ids keep working, a new one is <slug>-<yyyy-
     const { ds } = await siteWith();
     const { session } = await ds.activateClient('c-kroger', DAY);
     assert.equal(session.id, `kroger-${DAY}`);
-    assert.equal((await ds.getAppSettings()).activeSessionId, `kroger-${DAY}`);
+    assert.equal((await ds.getSession(`kroger-${DAY}`)).isLive, true); // (Prompt 72: live by its own row; the settings item named it until then)
     assert.equal(sessionLabel(session), '29 Oct 2026', 'no time and no title: the date alone');
   });
 
@@ -168,11 +169,11 @@ describe('two sessions on one day', () => {
     const one = await ds.planSession(planSessionFor(ds, kroger, { date: DAY, startTime: '09:00', title: '' }, { sessions: [], now: NOW }));
     const two = await ds.planSession(planSessionFor(ds, dominos, { date: DAY, startTime: '09:00', title: '' }, { sessions: [one], now: NOW }));
     assert.deepEqual([one.id, two.id], ['kroger-2026-10-29-0900', 'dominos-2026-10-29-0900']);
-    await ds.startSession(one.id);
+    await ds.goLive({ sessionId: one.id });
     const krogerCode = await ds.provisionQrToken('c-kroger');
     const krogerVisit = crypto.randomUUID();
     await ds.beginVisit(krogerVisit, one.id, 'c-kroger');
-    await ds.startSession(two.id);
+    await ds.goLive({ sessionId: two.id });
     const dominosCode = await ds.provisionQrToken('c-dominos');
     const dominosVisit = crypto.randomUUID();
     await ds.beginVisit(dominosVisit, two.id, 'c-dominos');
@@ -181,8 +182,10 @@ describe('two sessions on one day', () => {
     assert.equal(tracks.find((row) => row.AppId === krogerVisit)?.SessionId, one.id);
     assert.equal(tracks.find((row) => row.AppId === dominosVisit)?.SessionId, two.id);
     assert.deepEqual((await ds.listClientTracks(one.id)).map((track) => track.id), [krogerVisit], 'a session\'s visits are its own');
-    // (Kroger's code was not scanned, so starting Domino's retired it: codes nobody scanned for the session replaced stop working.)
-    assert.equal((await ds.getQrToken(krogerCode.id)).used, true);
+    // (Prompt 72: both sessions are live together, and starting Domino's leaves Kroger's unscanned code as it was. Until then it retired it:
+    // "codes nobody scanned for the session replaced stop working".)
+    assert.equal((await ds.getQrToken(krogerCode.id)).used, false);
+    assert.deepEqual([(await ds.getSession(one.id)).isLive, (await ds.getSession(two.id)).isLive], [true, true]);
   });
 
   // (Prompt 52, Phase 3, the owner's decision 3. Until then: "starting a planned session takes in activities added since it was planned, as Go live
@@ -193,12 +196,12 @@ describe('two sessions on one day', () => {
     const client = await ds.getClient('c-kroger');
     const planned = await ds.planSession(planSessionFor(ds, client, { date: DAY, startTime: '10:00', title: '' }, { sessions: [], now: NOW }));
     const added = await ds.createSection({ id: 'kroger-late', title: 'Added later', order: 99, enabled: true, industryTags: [], questionIds: [], clientId: 'c-kroger', description: '' });
-    const { session, settings } = await ds.startSession(planned.id);
+    const { session, client: liveClient } = await ds.goLive({ sessionId: planned.id });
     assert.ok(!session.sectionIds.includes(added.id));
     assert.deepEqual(session.sectionIds, planned.sectionIds, 'the session lists what it was planned with');
     assert.ok(planned.sectionIds.length > 0 && planned.sectionIds.every((id) => id.endsWith(`~${planned.id}`)), 'its own copies');
-    assert.equal(settings.activeSessionId, planned.id);
-    assert.equal(settings.activeClientId, 'c-kroger');
+    // (Prompt 72: live by its own row; until then the settings item named the session and its client.)
+    assert.deepEqual([session.isLive, liveClient.id], [true, 'c-kroger']);
   });
 });
 
@@ -223,14 +226,16 @@ describe('the New session form', () => {
 });
 
 describe('Upcoming, Live, In progress and Ended: labels of the existing Status values (Prompt 47: the words of the pills on Today)', () => {
-  const settings = { activeSessionId: 'b' };
-  it('Ended once ended, Live while it is the live session, In progress once visited, Upcoming otherwise', () => {
-    assert.equal(stageOf({ id: 'a', status: 'not-started' }, settings), 'Upcoming');
-    assert.equal(stageOf({ id: 'b', status: 'not-started' }, settings), 'Live');
-    assert.equal(stageOf({ id: 'b', status: 'in-progress' }, settings), 'Live');
-    assert.equal(stageOf({ id: 'b', status: 'completed' }, settings), 'Ended');
-    assert.equal(stageOf({ id: 'a', status: 'completed' }, settings), 'Ended');
-    assert.equal(stageOf({ id: 'a', status: 'in-progress' }, settings), 'In progress', 'visited once, no longer live, not ended');
+  // (Prompt 72: a session is live by its own row; until then the rule was handed the settings item, which named the one live session.)
+  const live = (session) => ({ ...session, ...LIVE_ROW() });
+  it('Ended once ended, Live while its row says so, In progress once visited, Upcoming otherwise', () => {
+    assert.equal(stageOf({ id: 'a', status: 'not-started' }), 'Upcoming');
+    assert.equal(stageOf(live({ id: 'b', status: 'not-started' })), 'Live');
+    assert.equal(stageOf(live({ id: 'b', status: 'in-progress' })), 'Live');
+    assert.equal(stageOf(live({ id: 'c', status: 'in-progress' })), 'Live', 'a second session live beside the first');
+    assert.equal(stageOf(live({ id: 'b', status: 'completed' })), 'Ended');
+    assert.equal(stageOf({ id: 'a', status: 'completed' }), 'Ended');
+    assert.equal(stageOf({ id: 'a', status: 'in-progress' }), 'In progress', 'visited once, no longer live, not ended');
   });
 
   it('the Sessions table: the live one, then upcoming soonest first, then the rest newest first (Prompt 47)', () => {
@@ -243,18 +248,24 @@ describe('Upcoming, Live, In progress and Ended: labels of the existing Status v
       { id: 'other', clientId: 'x', date: '2026-12-10', status: 'not-started' },
     ];
     // (Prompt 68: the list is read on 8 Dec, before 'soon'; from 10 Dec on an unrun 'soon' is Not held, scripts/test-plan-limits.js.)
-    const rows = sessionRows(list, { clientId: 'c', settings: { activeSessionId: 'live' }, today: '2026-12-08' });
+    const rows = sessionRows(liveAt(list, 'live'), { clientId: 'c', today: '2026-12-08' });
     assert.deepEqual(rows.map((row) => [row.session.id, row.stage]), [['live', 'Live'], ['soon', 'Upcoming'], ['later', 'Upcoming'], ['newer', 'Ended'], ['old', 'Ended']]);
   });
 });
 
-describe('the one-live-session limit, said plainly', () => {
-  it('ONE_LIVE_LIMIT says it, and Today says what going live with another session does', () => {
-    assert.match(ONE_LIVE_LIMIT, /One session can be live at a time/);
-    const status = { live: true, session: { id: 'kroger-2026-10-29-0900', clientId: 'c-kroger', date: DAY, startTime: '09:00' }, client: { id: 'c-kroger', name: 'Kroger' } };
-    assert.equal(oneLiveWords(status, { id: 'dominos-2026-10-29-1000' }), 'One session can be live at a time. Going live with this one takes the place of Kroger, 29 Oct 2026, 09:00 for participants; that session is not ended.');
-    assert.equal(oneLiveWords(status, { id: 'kroger-2026-10-29-0900' }), '', 'the live one itself');
-    assert.equal(oneLiveWords({ live: false }, { id: 'x' }), '');
+// (Prompt 72, the owner's decision of 18 Dec 2026: many sessions are live at once, up to Setup's limit. ONE_LIVE_LIMIT ("One session can be live
+// at a time") and oneLiveWords() ("Going live with this one takes the place of ...") went with the rule they described; the page now says how
+// many are live. The limit's own words are scripts/test-live-now.js and scripts/test-go-live.js.)
+describe('how many sessions are live, said plainly', () => {
+  it('the client\'s page counts the live sessions and names its own', () => {
+    const sessions = liveAt([
+      { id: 'kroger-2026-10-29-0900', clientId: 'c-kroger', date: DAY, startTime: '09:00', status: 'in-progress' },
+      { id: 'dominos-2026-10-29-1000', clientId: 'c-dominos', date: DAY, startTime: '10:00', status: 'not-started' },
+      { id: 'kroger-2026-10-29-1400', clientId: 'c-kroger', date: DAY, startTime: '14:00', status: 'not-started' },
+    ], ['kroger-2026-10-29-0900', 'dominos-2026-10-29-1000']);
+    assert.equal(liveLine({ sessions, client: { id: 'c-kroger', name: 'Kroger' }, today: DAY }), 'Live now: 2 sessions. Kroger: 29 Oct 2026 · 9:00 AM.');
+    assert.equal(liveLine({ sessions, client: { id: 'c-acme', name: 'Acme' }, today: DAY }), 'Live now: 2 sessions.');
+    assert.equal(liveLine({ sessions: sessions.slice(2), client: { id: 'c-kroger', name: 'Kroger' }, today: DAY }), 'Nothing is live. A Producer starts sessions from Today.');
   });
 });
 
@@ -326,12 +337,12 @@ describe('Today: the Admin plans, the Producer starts', () => {
     guarded(ds, ADMIN);
     const planned = await ds.planSession(planSessionFor(ds, client, { date: DAY, startTime: '09:00', title: '' }, { sessions: [], now: NOW }));
     fake.reset();
-    await assert.rejects(ds.startSession(planned.id), AccessDenied, 'an Admin may not start a session');
+    await assert.rejects(ds.goLive({ sessionId: planned.id }), AccessDenied, 'an Admin may not start a session');
     assert.equal(fake.count((entry) => entry.method !== 'GET' && !String(entry.path).endsWith('/contextinfo')), 0, 'nothing written');
     guarded(ds, PRODUCER);
     const started = await startPlannedSession(ds, planned.id);
     assert.equal(started.verified, true);
-    assert.equal((await ds.getAppSettings()).activeSessionId, planned.id);
+    assert.equal((await ds.getSession(planned.id)).isLive, true); // (Prompt 72: the session's own row; the settings item's pointer until then)
   });
 
   it('readiness: with nothing planned for the client that day, a person who may not plan is told to ask an Admin (Go live stays off)', () => {

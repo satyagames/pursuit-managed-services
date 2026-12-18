@@ -8,6 +8,7 @@
 
 import { dayWords, sessionTitle } from '../access/people.js';
 import { nb } from './text-wrap.js';
+import { isHeldLive, isLiveNow } from '../schema/live-rule.js';
 import { recall, remember } from './admin-defaults.js';
 
 /** The empty state: the Session field's placeholder, the open list's one row, and why Go live is off. */
@@ -33,17 +34,20 @@ export const sessionName = (session, clientName) => sessionTitle(session) || `${
 export const sessionOptionLabel = (session, clientName) => [sessionName(session, clientName), whenWords(session)].filter(Boolean).join(' | ');
 
 /**
- * A session's status: the one rule every screen says (Prompt 71, the owner, 17 Dec 2026). In this order: 'ended' (stored Status completed; an
- * ended session is never live and never left open); 'live' (the session AppSettings names); a started one (stored in-progress) is 'left-open' once
- * its day has passed, else 'in-progress' (it can still be continued); otherwise 'not-held' on a day before `today` (Prompt 68: planned, never run),
- * else 'upcoming'. '' for none. `today` is the local day and has no default: a screen that leaves it out must not fall back on a wrong word
- * (scripts/test-session-status.js holds every call to three arguments; '' only where the day cannot matter). A word only: nothing is written.
- * @param {any} session @param {string | null | undefined} liveId @param {string} today
+ * A session's status: the one rule every screen says (Prompt 71, the owner, 17 Dec 2026; Prompt 72: by the clock and the session's own row, not
+ * a pointer). In this order: 'ended' (stored Status completed; an ended session is never live and never left open); 'live' (isLiveNow: IsLive
+ * and `now` before LiveUntil); 'left-open' for one left live past its LiveUntil (overnight: a person presses End session, nothing is written
+ * by itself); a started one (stored in-progress) is 'left-open' once its day has passed, else 'in-progress' (it can still be continued);
+ * otherwise 'not-held' on a day before `today` (Prompt 68: planned, never run), else 'upcoming'. '' for none. `now` (milliseconds, the server's
+ * clock where the page has it) and `today` (the local day) have no default: a screen that leaves one out must not fall back on a wrong word
+ * (scripts/test-session-status.js holds every call to its two arguments). A word only: nothing is written.
+ * @param {any} session @param {{ now: number, today: string }} clock
  */
-export function sessionStatus(session, liveId, today) {
+export function sessionStatus(session, { now, today }) {
   if (!session) return '';
   if (session.status === 'completed') return 'ended';
-  if (liveId && session.id === liveId) return 'live';
+  if (isLiveNow(session, now)) return 'live';
+  if (session.isLive === true) return 'left-open';
   const past = Boolean(today && session.date && session.date < today);
   if (session.status === 'in-progress') return past ? 'left-open' : 'in-progress';
   return past ? 'not-held' : 'upcoming';
@@ -54,9 +58,31 @@ export const statusWords = (kind, participants = 0) => (kind === 'live' ? `Live 
 
 /**
  * The word every screen but Today's pill shows (Live without its count): Today's rows, Clients, Results, Previous sessions.
- * @param {any} session @param {string | null | undefined} liveId @param {string} today
+ * @param {any} session @param {{ now: number, today: string }} clock
  */
-export const statusWord = (session, liveId, today) => { const kind = sessionStatus(session, liveId, today); return kind === 'live' ? 'Live' : statusWords(kind); };
+export const statusWord = (session, clock) => { const kind = sessionStatus(session, clock); return kind === 'live' ? 'Live' : statusWords(kind); };
+
+/** sessionStatus() by this device's clock, for a rule that is handed the local day alone. @param {any} session @param {string} today @param {number} [now] */
+export const statusOf = (session, today, now = Date.now()) => sessionStatus(session, { now, today });
+/** statusWord() the same way. @param {any} session @param {string} today @param {number} [now] */
+export const wordOf = (session, today, now = Date.now()) => statusWord(session, { now, today });
+
+/**
+ * The client of the session that went live last and is live now, among clients that are not archived: where Clients and Content open by
+ * default. Null when nothing is live. @param {any[]} sessions @param {{ id: string, status?: string }[]} clients @param {number} [now]
+ */
+export function liveClientOf(sessions, clients, now = Date.now()) {
+  for (const session of heldLive(sessions)) {
+    if (isLiveNow(session, now) && clients.some((client) => client.id === session.clientId && client.status !== 'archived')) return session.clientId;
+  }
+  return null;
+}
+
+/**
+ * The sessions a person must still stop or end (Prompt 72): live now, or left live past their day, the one that went live last first.
+ * @template {{ id: string, liveSince?: string | null }} S @param {S[]} sessions @returns {S[]}
+ */
+export const heldLive = (sessions) => (sessions ?? []).filter((session) => isHeldLive(session)).sort((a, b) => String(b.liveSince ?? '').localeCompare(String(a.liveSince ?? '')) || String(a.id).localeCompare(String(b.id)));
 
 /** Live or In progress: the Results refresh note and the wall's Live mark (never Left open, never Ended). @param {string} kind sessionStatus() */
 export const isRunning = (kind) => kind === 'live' || kind === 'in-progress';
@@ -65,34 +91,32 @@ const targetOf = (session) => ({ clientId: session.clientId, sessionId: session.
 const whenKey = (session) => `${session.date ?? ''}T${session.startTime || '00:00'}`;
 const soonest = (a, b) => whenKey(a).localeCompare(whenKey(b)) || String(a.id).localeCompare(String(b.id));
 /** Not started, not live, and not dated before today. */
-const isUpcoming = (session, liveId, today) => sessionStatus(session, liveId, today) === 'upcoming';
+const isUpcoming = (session, today) => statusOf(session, today) === 'upcoming';
 
 /**
- * The sessions the person may run (of a client not archived, but the picked one), with what the lists need: live, upcoming.
- * @param {{ clients: any[], sessions: any[], liveId?: string | null, today: string, mayRun: (target: object) => boolean, keepClientId?: string }} input
+ * The sessions the person may run (of a client not archived, but the picked one), with what the lists need: those live now (Prompt 72: several,
+ * the one that went live last first; `live` is the first of them) and the upcoming ones.
+ * @param {{ clients: any[], sessions: any[], today: string, mayRun: (target: object) => boolean, keepClientId?: string }} input
  */
-function runnable({ clients, sessions, liveId, today, mayRun, keepClientId = '' }) {
+function runnable({ clients, sessions, today, mayRun, keepClientId = '' }) {
   const open = new Set(clients.filter((client) => client.status !== 'archived' || client.id === keepClientId).map((client) => client.id));
   const own = sessions.filter((session) => open.has(session.clientId) && mayRun(targetOf(session)));
-  return {
-    own,
-    live: own.find((session) => liveId && session.id === liveId && session.status !== 'completed') ?? null,
-    upcoming: own.filter((session) => isUpcoming(session, liveId, today)).sort(soonest),
-  };
+  const lives = heldLive(own).filter((session) => statusOf(session, today) === 'live');
+  return { own, lives, live: lives[0] ?? null, upcoming: own.filter((session) => isUpcoming(session, today)).sort(soonest) };
 }
 
 /**
  * The Client field's groups, those with entries only: Live now, Upcoming (soonest first), Other clients (by name). A client is offered when the
  * person may run it, or one of its sessions (a session's grant covers that session, not its client); archived clients are left out but the picked
  * one (`keepClientId`). Each entry: { id, name, chip } with chip "Live", "Next: 9 Dec" or ''.
- * @param {{ clients: any[], sessions: any[], liveId?: string | null, today: string, mayRun: (target: object) => boolean, keepClientId?: string }} input
+ * @param {{ clients: any[], sessions: any[], today: string, mayRun: (target: object) => boolean, keepClientId?: string }} input
  */
-export function clientGroups({ clients, sessions, liveId = null, today, mayRun, keepClientId = '' }) {
-  const { own, live, upcoming } = runnable({ clients, sessions, liveId, today, mayRun, keepClientId });
+export function clientGroups({ clients, sessions, today, mayRun, keepClientId = '' }) {
+  const { own, lives, upcoming } = runnable({ clients, sessions, today, mayRun, keepClientId });
   const offered = clients.filter((client) => (client.status !== 'archived' || client.id === keepClientId)
     && (mayRun({ clientId: client.id }) || own.some((session) => session.clientId === client.id)));
   const next = (client) => upcoming.find((session) => session.clientId === client.id);
-  const liveNow = offered.filter((client) => live?.clientId === client.id);
+  const liveNow = offered.filter((client) => lives.some((session) => session.clientId === client.id));
   const soon = offered.filter((client) => !liveNow.includes(client) && next(client)).sort((a, b) => soonest(next(a), next(b)));
   const other = offered.filter((client) => !liveNow.includes(client) && !soon.includes(client)).sort((a, b) => a.name.localeCompare(b.name));
   const entry = (client, chip) => ({ id: client.id, name: client.name, chip });
@@ -104,32 +128,33 @@ export function clientGroups({ clients, sessions, liveId = null, today, mayRun, 
 }
 
 /**
- * The Session field's options for a client: its live session, then its upcoming ones by date and time, those the person may run; the selected one
- * (chosen in Previous sessions: in progress or ended) after them when it is neither. Each: { id, label, kind, chip }.
- * @param {{ clients: any[], sessions: any[], liveId?: string | null, today: string, mayRun: (target: object) => boolean, clientId: string, participants?: number, selectedId?: string }} input
+ * The Session field's options for a client: its live sessions, then its upcoming ones by date and time, those the person may run; the selected one
+ * (chosen in Previous sessions: in progress or ended) after them when it is neither. Each: { id, label, kind, chip }. `counts` is how many
+ * joined each live session, by its id.
+ * @param {{ clients: any[], sessions: any[], today: string, mayRun: (target: object) => boolean, clientId: string, counts?: Record<string, number>, selectedId?: string }} input
  */
-export function sessionOptions({ clients, sessions, liveId = null, today, mayRun, clientId, participants = 0, selectedId = '' }) {
-  const { own, live, upcoming } = runnable({ clients, sessions, liveId, today, mayRun, keepClientId: clientId });
+export function sessionOptions({ clients, sessions, today, mayRun, clientId, counts = {}, selectedId = '' }) {
+  const { own, lives, upcoming } = runnable({ clients, sessions, today, mayRun, keepClientId: clientId });
   const name = clients.find((client) => client.id === clientId)?.name ?? '';
-  const listed = [live, ...upcoming].filter((session) => session && session.clientId === clientId);
+  const listed = [...lives, ...upcoming].filter((session) => session.clientId === clientId);
   const chosen = own.find((session) => session.id === selectedId && session.clientId === clientId);
   if (chosen && !listed.includes(chosen)) listed.push(chosen);
   return listed.map((session) => {
-    const kind = sessionStatus(session, liveId, today);
-    return { id: session.id, label: sessionOptionLabel(session, name), kind, chip: statusWords(kind, participants) };
+    const kind = statusOf(session, today);
+    return { id: session.id, label: sessionOptionLabel(session, name), kind, chip: statusWords(kind, counts[session.id] ?? 0) };
   });
 }
 
-/** A client's own default session: its live one, else its soonest upcoming, else ''. @param {Parameters<typeof sessionOptions>[0]} input */
+/** A client's own default session: its live one (the one that went live last), else its soonest upcoming, else ''. @param {Parameters<typeof sessionOptions>[0]} input */
 export function clientSessionDefault(input) {
-  const { live, upcoming } = runnable(input);
-  return (live?.clientId === input.clientId ? live : upcoming.find((session) => session.clientId === input.clientId))?.id ?? '';
+  const { lives, upcoming } = runnable(input);
+  return (lives.find((session) => session.clientId === input.clientId) ?? upcoming.find((session) => session.clientId === input.clientId))?.id ?? '';
 }
 
 /**
- * What Today selects as it opens: the live session (its client too); else the next upcoming session across the person's clients; else the
+ * What Today selects as it opens: the session that went live last (its client too); else the next upcoming session across the person's clients; else the
  * remembered choice if it still exists (its session, else its client with that client's default); else nothing. Never a session the person may not run.
- * @param {{ clients: any[], sessions: any[], liveId?: string | null, today: string, mayRun: (target: object) => boolean, remembered?: { clientId?: string, sessionId?: string } | null }} input
+ * @param {{ clients: any[], sessions: any[], today: string, mayRun: (target: object) => boolean, remembered?: { clientId?: string, sessionId?: string } | null }} input
  * @returns {{ clientId: string, sessionId: string }}
  */
 export function defaultPick(input) {

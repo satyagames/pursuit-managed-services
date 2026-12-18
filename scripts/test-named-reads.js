@@ -151,8 +151,9 @@ describe('on the site as it was seen (ClientId left out of a read that names no 
     const again = await goLive(ds, { clientId: 'c-kroger', date: DAY });
     assert.equal(again.verified, true, 'the session read back is Kroger\'s');
     assert.equal(again.session.clientId, 'c-kroger');
-    const polled = await pollToday(ds, { settings: null, clients: [] });
-    assert.equal(polled.status.live, true);
+    // (Prompt 72: the poll gives the sessions marked live, each from its own row; it gave the one pointer's `status` until then.)
+    const polled = await pollToday(ds, { liveIds: [`kroger-${DAY}`] });
+    assert.deepEqual([polled.sessions.map((row) => row.clientId), polled.changed], [['c-kroger'], false]);
   });
 
   it('Results ties a session to its client', async () => {
@@ -244,7 +245,7 @@ describe('every item read the data layer and Setup can send names its columns', 
     const named = (line) => /selectOf\(|versionSelect\(|PARTICIPANT_SELECT|\$select=Id,\$\{ID\}|\/\\\$select=\/\.test\(query\) \? .*: spItems\(list, query\)/.test(line);
     assert.deepEqual(found.filter((entry) => !named(entry.line)).map((entry) => `${entry.where}: ${entry.line}`), []);
     assert.ok(found.some((entry) => entry.where.startsWith('migration/src/lib/data/') && /selectOf\(/.test(entry.line)), 'the data layer builds its item reads with selectOf');
-    assert.equal(found.filter((entry) => entry.where.startsWith('migration/src/lib/setup/provision.js')).length, 2, 'Setup\'s two reads of the settings item');
+    assert.equal(found.filter((entry) => entry.where.startsWith('migration/src/lib/setup/provision.js')).length, 3, 'Setup\'s two reads of the settings item, and (Prompt 72) its one read of the session the old pointer names');
     // The one read that names no columns on purpose: Setup's probe of what a site leaves out (one item, `$top=1`, which the strict mock answers).
     const checks = await readFile(path.join(ROOT, 'migration', 'src', 'lib', 'setup', 'setup-checks.js'), 'utf8');
     assert.deepEqual(checks.match(/\/items`|\?\$top=1`/g), ['/items`', '?$top=1`']);
@@ -261,7 +262,7 @@ describe('every item read the data layer and Setup can send names its columns', 
     }
   });
 
-  it('the longest addresses, on the real site\'s address: naming the columns adds the same to every read of a list (at most 179 characters since Prompt 52 Phase 3, which added EndTime; 171 since Prompt 21 Phase 3; 164 before); printed', async () => {
+  it('the longest addresses, on the real site\'s address: naming the columns adds the same to every read of a list (at most 206 characters since Prompt 72, which added IsLive, LiveSince and LiveUntil; 179 since Prompt 52 Phase 3, which added EndTime; 171 since Prompt 21 Phase 3; 164 before); printed', async () => {
     const fake = await site({ siteUrl: 'https://internal.global.deloitteonline.com/sites/PCOE' });
     // The reads that carry the most ids (lib/data/read-groups.js, admin-clients.js, admin-results.js), each id as long as it can be: a session id is a slug of
     // 40, a date, a start time and the last try of a duplicate (Prompt 21, Phase 3: <slug>-<yyyy-mm-dd>-<hhmm>-9, 58 characters; 51 before), a question id a
@@ -286,7 +287,7 @@ describe('every item read the data layer and Setup can send names its columns', 
     // (Prompt 21, Phase 3: a session's five columns of version 6 make PMSClientSessions the list that names the most; until then it was the visits'.)
     assert.ok(Object.keys(LISTS).every((key) => selectOf(key).length <= selectOf('sessions').length), 'the sessions name the most columns');
     assert.equal(selectOf('tracks').length + 1, 164);
-    assert.equal(selectOf('sessions').length + 1, 179);
+    assert.equal(selectOf('sessions').length + 1, 206);
   });
 });
 
@@ -321,7 +322,7 @@ describe('a create whose reply leaves a column out', () => {
     assert.deepEqual(made.sectionIds, KROGER);
     assert.equal(fake.item('sessions', 's-made').ClientId, 'c-kroger');
     const visit = await ds.beginVisit(crypto.randomUUID(), 's-made', 'c-kroger').catch((error) => error);
-    assert.equal(visit.code, 'session-not-active', 'not live: refused before anything is written');
+    assert.equal(visit.code, 'session-not-live', 'not live: refused before anything is written'); // (Prompt 72: 'session-not-active' until live became the session's own row)
   });
 });
 

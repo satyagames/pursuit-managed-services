@@ -75,7 +75,7 @@ test('the Live display is reached from Today and from Results, and shows the tal
   await page.setViewportSize({ width: 1440, height: 900 });
   await openAdmin(page, local);
   // From Today: the button sits with the participant link, and the Results tab is the one that is selected.
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   await expect(page.getByRole('heading', { name: 'Live results' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Results', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page).toHaveURL(new RegExp(`#live-display/${live.session.id}$`));
@@ -117,7 +117,7 @@ test('the Live display is reached from Today and from Results, and shows the tal
 test('it keeps up by itself: a new answer moves the bars and the counts without a reload, and a new activity appears', async ({ page }) => {
   const live = await liveKroger();
   await openAdmin(page, local);
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   const first = cards(page).first();
   await expect(first.getByRole('button', { name: /^Great Western Tea co\.: 2 people, 67%/ })).toBeVisible();
   await ds.saveParticipantResponses({
@@ -153,7 +153,7 @@ test('Full screen covers the page with large type, no navigation and a way out; 
   await liveKroger();
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openAdmin(page, local);
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   await expect(cards(page).first()).toBeVisible();
   const sizes = () => page.evaluate(() => ({
     prompt: parseFloat(getComputedStyle(document.querySelector('.result-card__prompt')!).fontSize),
@@ -228,7 +228,7 @@ test('Full screen covers the page with large type, no navigation and a way out; 
 test('Full screen on a phone and a tablet: the cards fit, nothing scrolls sideways, and the way out is a tap', async ({ page }) => {
   await liveKroger();
   await openAdmin(page, local);
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   await expect(cards(page).first()).toBeVisible();
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
@@ -307,7 +307,7 @@ test('Full screen shows ONE question at a time, and the whole card fits: 1920x10
   await liveKroger();
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openAdmin(page, local);
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   await expect(cards(page).first()).toBeVisible();
   const total = await cards(page).count();
   expect(total).toBeGreaterThanOrEqual(8);
@@ -365,7 +365,7 @@ test('a question too long for the room is made smaller until the card is whole, 
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   await openAdmin(page, local);
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   await expect(cards(page).first()).toBeVisible();
   for (const size of [{ width: 1280, height: 720 }, { width: 1024, height: 768 }]) {
     await page.setViewportSize(size);
@@ -407,7 +407,7 @@ test('Previous and Next, and the left and right arrow keys, walk the questions a
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.clock.install({ time: new Date() });
   await openAdmin(page, local);
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   await expect(cards(page).first()).toBeVisible();
   const total = await cards(page).count();
   await page.getByRole('button', { name: 'Full screen' }).click();
@@ -463,7 +463,7 @@ test('the controls fade with the way out when the pointer is idle, and come back
   await liveKroger();
   await page.setViewportSize({ width: 1280, height: 720 });
   await openAdmin(page, local);
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   await page.getByRole('button', { name: 'Full screen' }).click();
   const pager = page.locator('.live__pager');
   const exit = display(page).getByRole('button', { name: 'Exit full screen' });
@@ -507,7 +507,7 @@ test('Auto-advance is off until it is switched on, then moves to the next questi
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.clock.install({ time: new Date() });
   await openAdmin(page, local);
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   await expect(cards(page).first()).toBeVisible();
   const total = await cards(page).count();
   await page.getByRole('button', { name: 'Full screen' }).click();
@@ -581,7 +581,7 @@ test('Auto-advance is off until it is switched on, then moves to the next questi
 test('Export CSV downloads exactly the rows the tally has, through the one reader of answers', async ({ page }) => {
   const live = await liveKroger();
   await openAdmin(page, local);
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   await expect(meta(page)).toContainText(/7 answers/);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download CSV' }).click();
@@ -600,7 +600,7 @@ test('Export CSV downloads exactly the rows the tally has, through the one reade
 test('Export PDF and Export PPT download real files from the admin page, branded with the session\'s client and this product\'s name', async ({ page }) => {
   const live = await liveKroger();
   await openAdmin(page, local);
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   await expect(meta(page)).toContainText(/7 answers/);
 
   const pdfDownload = page.waitForEvent('download');
@@ -700,7 +700,7 @@ test('the address #live-display opens whichever session is live, and a picker wh
   await expect(meta(page)).toContainText(/7 answers from 3 iPads/);
 
   // Nothing live: a list of sessions to choose from, and choosing one opens it.
-  await ds.updateAppSettings({ activeSessionId: null, activeClientId: null });
+  await ds.stopLive(live.session.id); // (Prompt 72: it emptied the settings item's pointer)
   const second = await another(browser, local);
   await second.page.goto(`${adminUrl}#live-display`);
   await unlock(second.page);
@@ -729,7 +729,7 @@ test('the address #live-display opens whichever session is live, and a picker wh
 test('"Open in a new tab" is a link to the same session\'s wall display on the admin page, and a tab opened from it shows it after the PIN', async ({ page, context }) => {
   const live = await liveKroger();
   await openAdmin(page, local);
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   const link = page.getByRole('link', { name: 'Open the wall in a new tab' });
   await expect(link).toHaveAttribute('target', '_blank');
   // Phase 11a: the new tab is the wall (no names in it), told apart from the facilitator's own view by the end of its address.
@@ -745,7 +745,7 @@ test('"Open in a new tab" is a link to the same session\'s wall display on the a
 test('every capability the Master screen had is in the Live display: live tally, counts, brand colours, Full screen, CSV, PDF, PowerPoint, a session picker, Try again', async ({ page }) => {
   await liveKroger();
   await openAdmin(page, local);
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   await expect(meta(page)).toContainText(/\d+ answers from \d+ iPads · updated /);
   for (const name of ['Download CSV', 'Download PDF pack', 'Download PowerPoint pack', 'Show the wall full screen']) await expect(page.getByRole('button', { name })).toBeEnabled();
   await expect(display(page).locator(`.result-card :is(${CHART})`).first()).toBeVisible();
@@ -759,7 +759,7 @@ test('the wall at 1080p: a hero figure of 96 px, labels of 28 px, flat deep gree
   await liveKroger();
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openAdmin(page, local);
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   await expect(meta(page)).toContainText(/answers from/);
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Results');
   await page.getByRole('button', { name: 'Show the wall full screen' }).click();
@@ -797,7 +797,7 @@ test('Prompt 56 and 60: the wall is headed by its session, the three lead figure
   const heading = wallHeadingOf(session as unknown as { id: string; title?: string; date?: string }, client.name);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openAdmin(page, local);
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   await expect(meta(page)).toContainText(/answers from/);
   await expect(display(page).getByTestId('wall-figures'), 'the figures are the wall\'s only').toHaveCount(0);
   await expect(display(page).getByTestId('wall-live')).toHaveCount(0);

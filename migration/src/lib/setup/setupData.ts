@@ -62,12 +62,12 @@ export const runParticipantSelfTest = (onStep: (step: SelfTestStep) => void) => 
  */
 export const sessionRefusals = (): string[] => dataService.sessionEvidence().map(evidenceLine as (entry: unknown) => string);
 
-/** The settings item's live session, as Setup's Overview shows it (Prompt 50). */
-export type LiveSettings = { activeSessionId?: string; activeClientId?: string; activatedAt?: string };
+/** The settings item, as Setup holds it: the limit of live sessions is on it (Prompt 72); which sessions are live is on the sessions' own rows. */
+export type LiveSettings = { maxLiveSessions?: number | null };
 /**
  * The version of this site's lists (Phase 10c-2b), read from the AppSettings item as every page reads it: Setup never stops on it, it says
  * it. `problem` is null when the lists are this build's version, else the problem in six parts (lib/settings/deploy-problems.js); `settings` is the
- * item, whose live session the Overview shows (Prompt 50: the same one request, nothing more is asked).
+ * item (the same one request, nothing more is asked).
  */
 export async function readSiteSettings(): Promise<{ problem: ReturnType<typeof problem> | null; settings: LiveSettings | null }> {
   try {
@@ -86,17 +86,6 @@ export const readSizes = () => readListSizes(dataService.probeSharePointRead as 
   library: { title: string; present: boolean; words: string } | null;
 }>;
 
-/** (Prompt 50) The live session's client and session by name: both reads in one request (readLists, a $batch on SharePoint). */
-export async function readLiveNames(settings: LiveSettings): Promise<{ client: string; session: string } | null> {
-  if (!settings.activeSessionId) return null;
-  const read = dataService.readLists as unknown as (queries: { list: string; where: Record<string, unknown> }[]) => Promise<Record<string, unknown>[][]>;
-  const [clients, sessions] = await read([{ list: 'clients', where: { id: settings.activeClientId ?? '' } }, { list: 'sessions', where: { id: settings.activeSessionId } }]);
-  const session = sessions[0];
-  return {
-    client: String(clients[0]?.name ?? settings.activeClientId ?? ''),
-    session: session ? (sessionLabel(session) || settings.activeSessionId) : `${settings.activeSessionId} (no longer in the list)`,
-  };
-}
 /** (Prompt 50, Phase B) Whether the signed-in account owns the site (a site collection administrator or in the owners group); null on the local server. */
 export async function readOwner(): Promise<boolean | null> {
   const person = await (dataService.readSignedInPerson as unknown as () => Promise<{ owner: boolean } | null>)();

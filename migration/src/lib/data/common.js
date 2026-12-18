@@ -3,7 +3,7 @@
 // paced bulk work (runPaced). Built on core.js; keeps no state of its own.
 
 import { ID, selectOf } from '../schema/pms-schema.js';
-import { columnsOf, nextOf, pause, rowsIn, spEncode, spLiteral } from './encoding.js';
+import { columnsOf, nextOf, pause, rowsIn, spEncode, spEq, spLiteral } from './encoding.js';
 import { sharePoint, spDecode, spHttp, spItems, spListPath, spPages, spTitle } from './core.js';
 
 /** The one item in an AppId query's payload as { item, etag, ref }, or null: what spFind() makes of the same read. */
@@ -27,7 +27,7 @@ function spItemsAddress(list, where = {}, top = 200, only = null) {
   const columns = columnsOf(list);
   const clauses = Object.entries(where).map(([key, values]) => {
     if (!columns[key]) throw new Error(`Unsupported filter: ${key}`);
-    return `(${[values].flat().map((value) => `${columns[key]} eq ${spLiteral(value)}`).join(' or ')})`;
+    return `(${[values].flat().map((value) => spEq(list, key, value)).join(' or ')})`;
   });
   const query = `$top=${top}${clauses.length ? `&$filter=${clauses.join(' and ')}` : ''}`;
   return only ? `${spListPath(list)}/items?${query}&${selectOf(list, only)}` : spItems(list, query);

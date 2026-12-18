@@ -17,11 +17,6 @@
     "arity": 2
   },
   {
-    "name": "activateSession",
-    "kind": "async function",
-    "arity": 1
-  },
-  {
     "name": "addAccessRecord",
     "kind": "function",
     "arity": 2
@@ -262,6 +257,11 @@
     "arity": 1
   },
   {
+    "name": "goLive",
+    "kind": "function",
+    "arity": 1
+  },
+  {
     "name": "guestNameKey",
     "kind": "function",
     "arity": 1
@@ -317,6 +317,11 @@
     "arity": 2
   },
   {
+    "name": "listLiveSessions",
+    "kind": "function",
+    "arity": 0
+  },
+  {
     "name": "listOptions",
     "kind": "function",
     "arity": 1
@@ -345,6 +350,11 @@
     "name": "listSessions",
     "kind": "function",
     "arity": 0
+  },
+  {
+    "name": "liveLimit",
+    "kind": "function",
+    "arity": 1
   },
   {
     "name": "matrixRowFields",
@@ -552,6 +562,11 @@
     "arity": 4
   },
   {
+    "name": "serverNow",
+    "kind": "function",
+    "arity": 0
+  },
+  {
     "name": "sessionEvidence",
     "kind": "function",
     "arity": 0
@@ -597,7 +612,7 @@
     "arity": 1
   },
   {
-    "name": "startSession",
+    "name": "stopLive",
     "kind": "async function",
     "arity": 1
   },

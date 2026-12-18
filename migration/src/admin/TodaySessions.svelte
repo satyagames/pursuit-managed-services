@@ -3,7 +3,7 @@
   // "Client · 8:00–8:30 AM", View session (its Live display in Results), Copy participant link and Copy display link, and Reopen for a person
   // who may run it (Prompt 45's Reopen, kept: the design does not draw it). Another day's sessions are in the Day schedule itself (its date
   // navigator). The participant link is read when it is first copied. What View session and Reopen do is AdminToday's.
-  import { copyText, participantPageUrl } from '../lib/admin/admin-links.js';
+  import { copyText, sessionPageUrl } from '../lib/admin/admin-links.js';
   import { sessionName } from '../lib/admin/today-sessions.js';
   import { timeRange } from '../lib/admin/today-day.js';
   import Icon from './Icon.svelte';
@@ -37,7 +37,7 @@
         <strong>{name}</strong>
         <span class="muted small">{[clientName, timeRange(session)].filter(Boolean).join(' · ')}</span>
         <span class="previous__links">
-          <button class="previous__link" type="button" onclick={() => void copy(participantPageUrl(), 'Link copied')}>Copy participant link<span class="sr-only">: {name}</span></button>
+          <button class="previous__link" type="button" onclick={() => void copy(sessionPageUrl(session.id), 'Link copied')}>Copy participant link<span class="sr-only">: {name}</span></button>
           <button class="previous__link" type="button" onclick={() => void copy(wallOf(session), 'Display link copied')}>Copy display link<span class="sr-only">: {name}</span></button>
           {#if mayReopen(session)}<button class="previous__link" type="button" onclick={() => onReopen(session)} disabled={busy}>Reopen<span class="sr-only">: {name}</span></button>{/if}
         </span>

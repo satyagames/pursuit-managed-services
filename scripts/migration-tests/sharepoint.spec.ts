@@ -419,7 +419,8 @@ test('nothing live: the page says so in the default look, asks SharePoint very l
   await page.goto(pageUrl('index.html'));
   await expect(page.getByRole('heading', { name: "Today's experience isn't live yet" })).toBeVisible();
   await expect(page.getByText('Your facilitator will start it shortly. This page will update by itself.')).toBeVisible();
-  expect(fake.requests.map(shape).sort()).toEqual(['GET /web/currentuser', 'GET appsettings']);
+  // (Prompt 72: and the sessions that are live, one indexed read in the same round; it was the settings item's pointer.)
+  expect(fake.requests.map(shape).sort()).toEqual(['GET /web/currentuser', 'GET appsettings', 'GET sessions']);
   expect(await page.evaluate(() => [document.documentElement.hasAttribute('data-theme-pending'), document.documentElement.style.getPropertyValue('--bg-mid')])).toEqual([false, '']);
   await expect(page.getByRole('button', { name: 'Click here to begin' })).toHaveCount(0);
 

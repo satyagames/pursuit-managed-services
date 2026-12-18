@@ -7,16 +7,23 @@
 export const TAG_MAX = 60;
 
 const empty = (value) => value === null || value === undefined || value === '';
+const isTime = (value) => typeof value === 'string' && Number.isFinite(Date.parse(value));
 const whole = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
 
 const RULES = Object.freeze({
   appsettings: Object.freeze({
     fiscalYearStartMonth: (value) => (empty(value) || whole(value, 1, 12) ? null : 'Choose a month from January to December.'),
     minSample: (value) => (empty(value) || whole(value, 1, Number.MAX_SAFE_INTEGER) ? null : 'The minimum sample is a whole number, 1 or more.'),
+    maxLiveSessions: (value) => (empty(value) || whole(value, 1, 30) ? null : 'The limit of live sessions is a whole number from 1 to 30.'),
   }),
   clients: Object.freeze({
     industry: (value) => (empty(value) || (typeof value === 'string' && value.length <= TAG_MAX) ? null : `An industry is at most ${TAG_MAX} characters.`),
     region: (value) => (empty(value) || (typeof value === 'string' && value.length <= TAG_MAX) ? null : `A region is at most ${TAG_MAX} characters.`),
+  }),
+  sessions: Object.freeze({
+    isLive: (value) => (typeof value === 'boolean' ? null : 'A session is live or it is not.'),
+    liveSince: (value) => (empty(value) || isTime(value) ? null : 'The time a session went live is a date and time.'),
+    liveUntil: (value) => (empty(value) || isTime(value) ? null : 'The time a session is live until is a date and time.'),
   }),
 });
 

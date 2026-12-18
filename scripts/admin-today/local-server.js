@@ -14,6 +14,7 @@ import {
   archiveConfirm, clientUsage, clientUsedBy, qrAddress, qrFailureText, recentCodes, statusToast, tabHeadingId, usedByText,
 } from '../../migration/src/lib/admin/admin-clients.js';
 import { STRAYS, UNINDEXED } from '../sharepoint-fake.js';
+import { heldLive } from '../../migration/src/lib/admin/today-sessions.js';
 import { ROOT, realFetch, DAY, measured, EARLIER, usageScene, usageFromWholeLists, usageIds } from './fixtures.js';
 
 // ---- The local server ----------------------------------------------------------------------------
@@ -48,22 +49,26 @@ describe('on the local server', () => {
     assert.deepEqual(none, []);
   });
 
-  it('loads Today, goes live, polls and switches, on the same code path as SharePoint', async () => {
+  // (Prompt 72, the owner's decision of 18 Dec 2026: many sessions are live at once. Until then this read `status` (the one live client) and
+  // `participants` (its count) and called the second Go live a switch; now both sessions are live and each has its own count.)
+  it('loads Today, goes live, polls and goes live with a second client, on the same code path as SharePoint', async () => {
     const before = await loadToday(ds, { date: DAY });
-    assert.equal(before.status.live, false);
+    assert.deepEqual(heldLive(before.sessions), []);
     assert.equal(before.schema, null, 'there are no SharePoint lists to check locally');
     const result = await goLive(ds, { clientId: 'c-kroger', date: DAY });
     assert.equal(result.verified, true);
-    const poll = await pollToday(ds, before);
+    const poll = await pollToday(ds, { liveIds: [] });
     assert.equal(poll.changed, true);
-    assert.equal(poll.status.client.name, 'Kroger');
+    assert.deepEqual(poll.sessions.map((row) => row.clientId), ['c-kroger']);
     await ds.beginVisit(crypto.randomUUID(), `kroger-${DAY}`, 'c-kroger');
     const state = await loadToday(ds, { date: DAY });
-    assert.equal(state.participants, 1);
+    assert.equal(state.counts[`kroger-${DAY}`], 1);
     assert.equal(state.pickedClientId, 'c-kroger');
     await goLive(ds, { clientId: 'c-dominos', date: DAY });
-    assert.equal((await pollToday(ds, state)).status.client.name, "Domino's");
-    // Switching away did not end the first session or touch its participant.
+    const both = await pollToday(ds, { liveIds: [`kroger-${DAY}`] });
+    assert.equal(both.changed, true);
+    assert.deepEqual(both.sessions.map((row) => row.clientId).sort(), ['c-dominos', 'c-kroger'], 'both are live: the second did not take the place of the first');
+    // Going live with another client did not end the first session or touch its participant.
     assert.equal((await ds.getSession(`kroger-${DAY}`)).status, 'in-progress');
     assert.equal((await ds.listClientTracks(`kroger-${DAY}`)).length, 1);
   });
@@ -71,7 +76,7 @@ describe('on the local server', () => {
   it('a session whose id is not <slug>-<date> is made live with its client named, so that participants see it', async () => {
     await ds.createSession({ id: 's-older', clientId: 'c-kroger', date: '2026-09-18', sectionIds: [], status: 'in-progress' });
     await makeSessionLive(ds, 's-older');
-    const live = await ds.getLiveExperience();
+    const live = await ds.getLiveExperience({ sessionId: 's-older' }); // (Prompt 72: by its own link; other sessions are live beside it)
     assert.equal(live.status, 'live');
     assert.equal(live.session.id, 's-older');
   });

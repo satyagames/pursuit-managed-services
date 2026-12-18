@@ -2,7 +2,7 @@
 // filters and order, the counts of a page of rows, and the quick filters that preselect), and its reads and writes on the mocked SharePoint
 // (lib/setup/session-tools.js, composed from the data service's calls): the index in one request, the counts of a page in grouped reads (never one a
 // session), deleting several sessions through Results' own Delete session (lib/admin/session-delete.js) with only their items going, a 403 that stops
-// the run with the list's words, a run stopped part way and run again, the live session cleared (the settings item stays), and the unused guest codes
+// the run with the list's words, a run stopped part way and run again, a live session stopped (its own row; the settings item stays), and the unused guest codes
 // of ended sessions expired (nothing deleted).
 // Run: node --test scripts/test-setup-sessions.js (also part of npm test).
 import assert from 'node:assert/strict';
@@ -18,6 +18,7 @@ import {
   clearLiveSession, expireCodes, previewExpiry, previewSessionDelete, readSessionCounts, readSessionsIndex, runSessionDelete,
 } from '../migration/src/lib/setup/session-tools.js';
 import { createSharePointFake } from './sharepoint-fake.js';
+import { LIVE_ROW, liveAt } from './live-fixture.js';
 
 const realFetch = globalThis.fetch;
 const FAST = { gapMs: 0 };
@@ -34,20 +35,24 @@ const SESSIONS = [
   { id: 'kroger-2026-10-05', clientId: 'c-kroger', date: '2026-10-05', status: 'in-progress', title: 'Left open' },
 ];
 const LIVE = 'dominos-2026-12-08';
+// (Prompt 72: whether a session is live is on its own row; these rules used to be handed the id the settings item named.)
+const ROWS = liveAt(SESSIONS, LIVE);
 const TODAY = '2026-12-08';
 
 describe('the sessions, as rows (Prompt 50, Phase B)', () => {
-  it('a stage in a word: Live (the settings item names it), Ended, Upcoming, and Not ended for one in progress that is not live', () => {
-    assert.deepEqual(STAGES, { live: 'Live', ended: 'Ended', upcoming: 'Upcoming', open: 'Not ended' });
-    assert.equal(stageOf(SESSIONS[2], LIVE), 'live');
-    assert.equal(stageOf(SESSIONS[0], LIVE), 'ended');
-    assert.equal(stageOf(SESSIONS[3], LIVE), 'upcoming');
-    assert.equal(stageOf(SESSIONS[5], LIVE), 'open');
-    assert.equal(stageOf({ ...SESSIONS[0] }, SESSIONS[0].id), 'live', 'the live one is live whatever its status says');
+  it('a stage in a word: Live (its own row says so), Left open past its day, Ended, Upcoming, and Not ended for one in progress that is not live', () => {
+    assert.deepEqual(STAGES, { live: 'Live', left: 'Left open', ended: 'Ended', upcoming: 'Upcoming', open: 'Not ended' });
+    assert.equal(stageOf(ROWS[2]), 'live');
+    assert.equal(stageOf(ROWS[0]), 'ended');
+    assert.equal(stageOf(ROWS[3]), 'upcoming');
+    assert.equal(stageOf(ROWS[5]), 'open');
+    assert.equal(stageOf({ ...SESSIONS[5], isLive: true, liveUntil: '2026-10-05T23:59:59Z' }, Date.parse('2026-12-08T10:00:00Z')), 'left', 'marked live after its day: left open');
+    assert.equal(stageOf({ ...SESSIONS[0], isLive: true, liveUntil: '2999-01-01T00:00:00Z' }), 'ended', 'an ended session is never live');
+    assert.equal(stageOf(liveAt(SESSIONS, [LIVE, SESSIONS[4].id])[4]), 'live', 'several can be live');
   });
 
   it('every session of every client, newest first, with its client\'s name and when in words; a title that is the id is none', () => {
-    const rows = sessionRows(SESSIONS, CLIENTS, LIVE);
+    const rows = sessionRows(ROWS, CLIENTS);
     assert.deepEqual(rows.map((row) => row.id), ['dominos-2026-12-20', 'dominos-2026-12-08', 'kroger-2026-12-01', 'dominos-2026-11-02', 'kroger-2026-10-05', 'kroger-2024-01-10']);
     const live = rows.find((row) => row.id === LIVE);
     assert.equal(live.clientName, "Domino's");
@@ -55,11 +60,11 @@ describe('the sessions, as rows (Prompt 50, Phase B)', () => {
     assert.equal(live.title, 'Morning');
     assert.equal(live.stageWord, 'Live');
     assert.equal(rows.find((row) => row.id === 'kroger-2026-12-01').title, '');
-    assert.equal(sessionRows([{ id: 's-x', clientId: 'c-gone', date: '2026-01-01', status: 'completed' }], CLIENTS, '')[0].clientName, 'c-gone', 'a client that is gone shows its id');
+    assert.equal(sessionRows([{ id: 's-x', clientId: 'c-gone', date: '2026-01-01', status: 'completed' }], CLIENTS)[0].clientName, 'c-gone', 'a client that is gone shows its id');
   });
 
   it('search (client, title, id, day), a client, a stage and the order, together', () => {
-    const rows = sessionRows(SESSIONS, CLIENTS, LIVE);
+    const rows = sessionRows(ROWS, CLIENTS);
     assert.deepEqual(filterRows(rows, { search: 'dry' }).map((row) => row.id), ['kroger-2024-01-10']);
     assert.deepEqual(filterRows(rows, { search: 'DOMINO' }).length, 3);
     assert.deepEqual(filterRows(rows, { search: '10 jan 2024' }).map((row) => row.id), ['kroger-2024-01-10']);
@@ -83,7 +88,7 @@ describe('the sessions, as rows (Prompt 50, Phase B)', () => {
 });
 
 describe('the quick filters (Prompt 50, Phase B)', () => {
-  const rows = sessionRows(SESSIONS, CLIENTS, LIVE);
+  const rows = sessionRows(ROWS, CLIENTS);
   const counts = {
     'kroger-2026-12-01': { ipads: 3, answered: 2, codes: 2, unused: 0, lastVisit: null },
     'kroger-2024-01-10': { ipads: 1, answered: 0, codes: 0, unused: 0, lastVisit: null },
@@ -103,7 +108,7 @@ describe('the quick filters (Prompt 50, Phase B)', () => {
     assert.equal(cutoffOf({ date: '2026-11-03', today: TODAY }), '2026-11-03');
     assert.deepEqual(quickMatch(rows, counts, { kind: 'older', years: 2, today: TODAY }), ['kroger-2024-01-10']);
     assert.deepEqual(quickMatch(rows, counts, { kind: 'older', date: '2026-11-03', today: TODAY }), ['dominos-2026-11-02', 'kroger-2026-10-05', 'kroger-2024-01-10']);
-    assert.deepEqual(quickMatch(sessionRows(SESSIONS, CLIENTS, 'kroger-2024-01-10'), counts, { kind: 'older', years: 1, today: TODAY }), [], 'the live one is never picked');
+    assert.deepEqual(quickMatch(sessionRows(SESSIONS.map((session) => (session.id === 'kroger-2024-01-10' ? { ...session, status: 'in-progress', ...LIVE_ROW() } : session)), CLIENTS), counts, { kind: 'older', years: 1, today: TODAY }), [], 'a live one is never picked');
   });
 
   it('Upcoming that never started and are past: not started, before today, no iPad', () => {
@@ -124,7 +129,7 @@ async function scene(fake) {
   await ds.activateClient('c-kroger', '2026-12-01');
   // (A code made after Go live moved on, then ended as older builds did: it stayed unused.)
   fake.add('qrtokens', { AppId: 'code-old', Title: 'code-old', SessionId: OLD, ClientId: 'c-kroger', Used: false, CreatedAt: '2024-01-10T09:00:00Z' });
-  await ds.updateSession(OLD, { status: 'completed' });
+  await ds.updateSession(OLD, { status: 'completed', isLive: false }); // (an older build never marked a row live: Prompt 72)
   const tracks = [await ds.beginVisit(crypto.randomUUID(), ENDED, 'c-kroger'), await ds.beginVisit(crypto.randomUUID(), ENDED, 'c-kroger')];
   const section = await ds.getSection((await ds.getSession(ENDED)).sectionIds[0]);
   await ds.saveParticipantResponses({ trackId: tracks[0].id, sessionId: ENDED, clientId: 'c-kroger', responses: section.questionIds.slice(0, 2).map((questionId) => ({ questionId, answer: 'x', firstAnswer: 'x', attempts: 1, correct: null, answeredAt: '2026-12-01T10:00:00.000Z' })) });
@@ -162,10 +167,10 @@ describe('Sessions on the mocked SharePoint (Prompt 50, Phase B)', () => {
 
   const topLevel = () => fake.requests.filter((entry) => !entry.batched);
 
-  it('the index: every session (its index columns only), the clients\' names and the live session, in one request', async () => {
+  it('the index: every session (its index columns only, which say whether it is live) and the clients\' names, in one request', async () => {
     const index = await readSessionsIndex();
     assert.deepEqual(index.sessions.map((session) => session.id).sort(), [ENDED, OLD, LIVE_ID].sort());
-    assert.equal(index.liveId, LIVE_ID);
+    assert.deepEqual(index.sessions.filter((session) => session.isLive === true).map((session) => session.id), [LIVE_ID]);
     assert.ok(index.clients.some((client) => client.name === 'Kroger'));
     assert.equal(topLevel().length, 1, topLevel().map((entry) => entry.path).join('\n'));
     assert.ok(fake.requests.filter((entry) => entry.batched && entry.list === 'sessions').every((entry) => /\$select=/.test(decodeURIComponent(entry.path))));
@@ -245,15 +250,17 @@ describe('Sessions on the mocked SharePoint (Prompt 50, Phase B)', () => {
     assert.deepEqual(await holding(OLD), empty);
   });
 
-  it('Clear the live session: both ids empty, the settings item stays, nothing else written', async () => {
+  // (Prompt 72, the owner, 18 Dec 2026: this pinned "both ids of the settings item emptied". Live is the session's own row now, so the tool
+  // stops that session and the settings item is not written: scripts/test-setup-live.js holds the rest.)
+  it('Stop this session (it was Clear the live session): its own row comes off live, nothing ended, the settings item not written', async () => {
     const before = await ds.getAppSettings();
-    await clearLiveSession();
-    const after = await ds.getAppSettings();
-    assert.equal(after.activeSessionId, '');
-    assert.equal(after.activeClientId, '');
-    assert.equal(after.schemaVersion, before.schemaVersion, 'the settings item stays');
-    assert.deepEqual([...new Set(fake.writes().map((entry) => entry.list))], ['appsettings']);
-    assert.equal((await holding(LIVE_ID)).sessions, 1, 'the session itself is not touched');
+    await clearLiveSession(LIVE_ID);
+    assert.deepEqual(await ds.getAppSettings(), before, 'the settings item stays as it was');
+    assert.deepEqual([...new Set(fake.writes().map((entry) => entry.list))], ['sessions']);
+    const stopped = await ds.getSession(LIVE_ID);
+    assert.equal(stopped.isLive, false);
+    assert.notEqual(stopped.status, 'completed', 'nothing is ended');
+    assert.equal((await holding(LIVE_ID)).tracks, 1, 'its iPads stay');
   });
 
   it('Expire unused guest codes: of ended sessions only, marked used and expired, nothing deleted', async () => {

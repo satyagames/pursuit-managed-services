@@ -62,7 +62,7 @@ test('the head, the row under it, the strip and the two cards are the design\'s 
   await expect(list).toContainText('Open a session to see its results.');
   await expect(list.locator(`[data-open-session="${session.id}"]`)).toContainText('8 Dec 2026');
   // (Prompt 71, the owner, 17 Dec 2026: Results says the one rule's word; the session AppSettings names is Live there too, as on Today and Clients.)
-  await expect(list.locator(`[data-open-session="${session.id}"]`).locator('.session-list__status')).toHaveText('Live');
+  await expect(list.locator(`[data-open-session="${session.id}"]`).locator('.session-list__status')).toHaveText(/^Live \| \d+$/); // (Prompt 72: every live session's chip carries how many joined; it was "Live")
   const chosen = card(page, session.id);
   await expect(chosen.locator('.page-eyebrow')).toHaveText('Selected session');
   await expect(chosen).toContainText('Tue, 8 December 2026');

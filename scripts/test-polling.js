@@ -89,7 +89,7 @@ describe('the wait between two looks at the server', () => {
     }
   });
 
-  it('ten waiting iPads for five minutes use under 10% of the 3,000 requests SharePoint allows one account', () => {
+  it('ten waiting iPads for five minutes use under 10% of the budget of 3,000 requests for one account (the pages\' own budget: the site is SharePoint Server, whose farm sets the real limit)', () => {
     const random = seeded(2026);
     let requests = 0;
     for (let device = 0; device < 10; device += 1) {

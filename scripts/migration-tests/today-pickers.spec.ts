@@ -71,7 +71,9 @@ test('at 1,280, 1,440 and 1,920: the strip, the Day schedule\'s groups and rows,
     await expect(selectedRow(page)).toContainText('Leadership day');
     await expect(selectedRow(page)).toContainText('11:00');
     await expectToday(page, 'Upcoming');
-    await expect(page.getByTestId('one-live')).toContainText('One session can be live at a time.');
+    // (Prompt 72: it said "One session can be live at a time." here. Several can be: the notice is gone, and Kroger stays in the Live now panel.)
+    await expect(page.getByTestId('one-live')).toHaveCount(0);
+    await expect(page.getByTestId('live-now').locator('.livenow__card')).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Check again' })).toBeEnabled();
     await expect(goLive(page)).toBeVisible();
     await expect(page.getByTestId('end-session'), 'End session only on the live session').toHaveCount(0);
@@ -114,7 +116,7 @@ test('an empty day: No sessions scheduled and the link to Clients; a session add
   await expect(goLive(page)).toBeEnabled();
   await goLive(page).click();
   await expect(page.getByText('Verified: participants now see Acme Foods')).toBeVisible();
-  expect(await ds.getAppSettings()).toMatchObject({ activeSessionId: made.id, activeClientId: acme.id });
+  expect(await ds.getSession(made.id), 'live is on the session\'s own row (Prompt 72; it was the settings item\'s pointer)').toMatchObject({ isLive: true, clientId: acme.id });
   expect((await ds.listSessions()).filter((session: { clientId: string }) => session.clientId === acme.id), 'Go live made no session').toHaveLength(1);
   await expectToday(page, 'Live', 0);
   await expect(page.getByTestId('end-session')).toBeVisible();

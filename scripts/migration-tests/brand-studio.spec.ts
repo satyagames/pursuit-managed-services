@@ -843,7 +843,7 @@ test('what an open participant page does after a save is what Brand Studio says:
   // Longer than two of the local page's 3-second checks.
   await guest.page.waitForTimeout(7500);
   const since = guest.requests.slice(seen);
-  expect(since.some((entry) => entry.includes('appsettings')), 'the open page did check what is live').toBe(true);
+  expect(since.some((entry) => entry.includes('sessions')), 'the open page did check what is live (Prompt 72: its session\'s own row; it was the settings item)').toBe(true);
   expect(since.some((entry) => /GET clients/.test(entry)), 'but it never read the client again').toBe(false);
   expect(await mid(), 'and kept the old look').toBe('#0B648F');
   await guest.page.reload();

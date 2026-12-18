@@ -71,9 +71,9 @@ export async function setHidden(page: Page, hidden: boolean) {
 export const looks = (fake: Fake) => fake.requests.filter((entry) => !entry.path.endsWith('/contextinfo'));
 export const partsOf = (entry: Fake['requests'][number]) => (entry.parts ?? [entry]).map((part) => part.list);
 
-/** The page's own times between the looks it made: `POST $batch` (or a plain read of AppSettings) in the page's clock. */
+/** The page's own times between the looks it made: `POST $batch` (or, where a site cannot batch, the plain read of the session: Prompt 72, it was AppSettings) in the page's clock. */
 export async function lookTimes(page: Page) {
-  return (await calls(page)).filter((call) => call.url.endsWith('/$batch') || new RegExp(`${TITLE.appsettings}`).test(decodeURIComponent(call.url))).map((call) => call.at);
+  return (await calls(page)).filter((call) => call.url.endsWith('/$batch') || new RegExp(`${TITLE.sessions}`).test(decodeURIComponent(call.url))).map((call) => call.at);
 }
 
 export const gaps = (times: number[]) => times.slice(1).map((time, index) => time - times[index]);

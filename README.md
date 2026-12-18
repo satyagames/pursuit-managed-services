@@ -9,7 +9,7 @@ SharePoint lists: no server to run, nothing to install on the devices, nothing l
 | **What it is** | A tool for running a hosted workshop or client visit: planned sessions, guided activities, live results, exports |
 | **Who uses it** | Guests, producers (facilitators), admins, designers, leadership, and the developer who owns the SharePoint site |
 | **Where it runs** | Three single-file pages (`index.html`, `admin.html`, `setup.html`) in a SharePoint document folder, using each person's own SharePoint sign-in |
-| **Where data lives** | Eighteen SharePoint lists and one picture library on the same site (schema version 13) |
+| **Where data lives** | Eighteen SharePoint lists and one picture library on the same site (schema version 14) |
 | **Built with** | Svelte 5, TypeScript, Vite, Tailwind CSS 4; tested with Node's test runner, Playwright and axe |
 
 ## How to read this document
@@ -148,7 +148,7 @@ opens. On a laptop the page uses the whole screen.
 
 | Tab | For | What is on it | Roles |
 |---|---|---|---|
-| **Today** | Running the day | A **day schedule** (Live now, Upcoming, Ended; each session's time range, such as "9:30 – 10:00 AM CT"), an **All clients** filter and a date navigator, four counts for the day; choose a session to see what is not ready; **Go live** (checked: it says "Verified" only when SharePoint confirms what guests now see); End and Reopen; staff sign-in or guests with QR codes; sequential or open activities; the **Animations** switch; the participant link and its QR; the live session's state. | Producer, Super admin |
+| **Today** | Running the day | A **day schedule** (Live now, Upcoming, Ended; each session's time range, such as "9:30 – 10:00 AM CT"), an **All clients** filter and a date navigator, four counts for the day; choose a session to see what is not ready; **Go live** (checked: it says "Verified" only when SharePoint confirms what guests now see); End and Reopen; staff sign-in or guests with QR codes; sequential or open activities; the **Animations** switch; each session's own participant link and its QR; a **Live now** panel with every live session (several can be live at once, up to the limit Setup holds; [docs/MULTI-LIVE.md](docs/MULTI-LIVE.md)). | Producer, Super admin |
 | **Clients** | Setting a client up | The **client list** (name, Active or archived, Industry and Region tags, activity counts, last live date, **Live now**, paging, **Add client**). Add and Edit client are drawers (Industry is one of Deloitte's six). No sample-content notice (Activities shows it). Opening a client opens its **workspace**: a sidebar with **Sessions & team**, **Activities**, **Brand customization** and **Guests & QR** (below). Admins can archive and edit a client. | Admin, Producer, Designer, Super admin (each sees their own clients) |
 | **Results** | Reading the outcome | **Sessions**: three figures in a strip, the sessions' card, and the chosen session (At a glance, Charts, People a row each, **Restart...** and **Remove...** as dialogs, **Download** as one dialog of five files); every session, newest first, with its people and progress; the **Live results** page; the **Live display** and its full-screen **wall**; downloads; the **Leadership dashboard**; **Delete session** (permanent, after a warning, never the live one). | Producer, Leadership, Super admin |
 | **Templates** | The looks a client's brand can start from | **Brand templates** by industry (Deloitte's six): each a primary colour, an optional accent, the logo plate and a background, with no client's name, logo or colours. Add, edit (the Brand screen without its logo and words), reorder, hide, duplicate and delete. A look is copied into a client when it is used; changing one never changes a client. | Super admin, Admin |
@@ -194,7 +194,7 @@ own dialog, where Cancel and Escape answer no.
 
 | Group | Area | What it does |
 |---|---|---|
-| Overview | **Overview** | The site's health at a glance: lists' version, the strict check, the picture library, the live session, how full each list is against SharePoint's 5,000-item list-view limit, and the next steps. |
+| Overview | **Overview** | The site's health at a glance: lists' version, the strict check, the picture library, the live sessions, how full each list is against SharePoint's 5,000-item list-view limit, and the next steps. |
 | Set up | **This copy** | What this copy of the pages uses and where each value came from; where each list is. |
 | | **Lists** | **Show the plan** (reads only: what is missing and what it will not touch), **Create** (only adds; never deletes, renames or retypes a column), **Check Lists** (strict), **Mark the site as ready**. |
 | | **Admins** | The PIN list for facilitators; a name and a 6 to 12 digit PIN, stored only as a hash. Also the SharePoint groups the app uses, and the access lists' permissions (**Apply**). |
@@ -202,7 +202,7 @@ own dialog, where Cancel and Escape answer no.
 | | **Starter templates** | Optional: the 43 starter brand templates (a site that has the first 18 gets the 25 sector looks). **Check** says what is missing and writes nothing; **Install** adds only what is missing and never changes a look that is there. Create installs them when it makes the templates list. |
 | | **Self-test** | Optional, on a test site: a step-by-step check of how this SharePoint site answers, with each step's request count. |
 | | **Move content** | Import the seed file exported from another copy (never brings admins). |
-| Manage (site owners) | **Sessions** | Find sessions and see how much data each holds; delete the data of one or several; clear the live session; expire unused guest codes. |
+| Manage (site owners) | **Sessions** | Find sessions and see how much data each holds; delete the data of one or several; **Live sessions** (the limit of live sessions, 1 to 30, and Stop live or End for each live session); expire unused guest codes. |
 | | **Clients** | Delete a client for good with everything under it; remove the sample clients. |
 | | **Cleanup** | Find items that point at a session or client that no longer exists, and delete them. |
 
@@ -422,7 +422,7 @@ The full list and the reasons: [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/
 
 ## SharePoint at a glance
 
-Eighteen lists and one picture library, schema version 13. Every column is described in [SHAREPOINT-LISTS.md](SHAREPOINT-LISTS.md) (generated from the
+Eighteen lists and one picture library, schema version 14. Every column is described in [SHAREPOINT-LISTS.md](SHAREPOINT-LISTS.md) (generated from the
 schema); setting up, the settings file and what SharePoint does are in [docs/SHAREPOINT.md](docs/SHAREPOINT.md).
 
 | List | Holds |
@@ -525,7 +525,7 @@ A short checklist for a producer. Everything is on the admin page.
 **Afterwards**
 - [ ] **Results**: download the leader report (PDF), the summary pack, the CSVs.
 - [ ] Use **Hide names** before sharing any screen or file beyond the facilitation team.
-- [ ] Delete what you must not keep (**Delete session**); the live session cannot be deleted.
+- [ ] Delete what you must not keep (**Delete session**); a live session cannot be deleted.
 
 ---
 
@@ -588,7 +588,7 @@ The screens, the code and the lists use different words for some things.
 | Guest list | `visitorroster` | PMSGuestList | Named guests of a session |
 | Guest QR code | `qrtokens` | PMSGuestQRCodes | A single-use code that signs a guest in |
 | Visit log | `uservisitlogs` | PMSVisitLog | One row per browser tab, used to name staff in Results |
-| Live | `activeSessionId` | PMSAppSettings | The one session guests see now |
+| Live | `isLive`, `liveSince`, `liveUntil` | PMSClientSessions | A session guests can join now, by its own link (`index.html?s=<session>`); several can be live at once |
 | Wall | | | The full-screen results view for the projector, with no names |
 | Pack | | | The summary pack: PDF and PowerPoint made from the Live display |
 | Period | | | The fiscal period a session's date falls in, from the fiscal-year start month |

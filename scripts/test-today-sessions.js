@@ -2,11 +2,12 @@
 // now, Upcoming, Other clients), the session list (Live first, then upcoming by date and time), "Session name | Date & Time", the status words
 // (Upcoming, Live | N participants, In progress, Ended), the default selection, the per-user memory, the empty states, old links and the
 // listbox's keys. Plain JS, no DOM.
+import { liveAt } from './live-fixture.js';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NO_SESSIONS, clientGroups, clientSessionDefault, defaultPick, linkPick, listboxMove, recallPick, rememberPick, sessionName, sessionOptionLabel, sessionOptions,
-  sessionStatus, statusWords, timeWords, todayHash, todayParams, typeAheadIndex, whenWords,
+  sessionStatus, statusOf, statusWords, timeWords, todayHash, todayParams, typeAheadIndex, whenWords,
 } from '../migration/src/lib/admin/today-sessions.js';
 
 const NB = ' ';
@@ -29,7 +30,8 @@ const sessions = [
   { id: 'o-next', clientId: 'c-old', date: '2026-12-08', startTime: '', title: '', status: 'not-started' },
 ];
 const everyone = () => true;
-const base = { clients, sessions, liveId: 'k-live', today: TODAY, mayRun: everyone };
+// (Prompt 72: the live session is the one whose own row says so; the rules were handed its id, `liveId`, until then.)
+const base = { clients, sessions: liveAt(sessions, 'k-live'), today: TODAY, mayRun: everyone };
 
 describe('Today: the words of a session (Prompt 47)', () => {
   it('a time as the design writes it, 12-hour with AM or PM; nothing for no time', () => {
@@ -60,13 +62,19 @@ describe('Today: the words of a session (Prompt 47)', () => {
   });
 
   it('the status: Live (the live session, whatever its stored status), Upcoming, In progress, Ended (ended wins over live)', () => {
-    assert.equal(sessionStatus(sessions[0], 'k-live'), 'live');
-    assert.equal(sessionStatus({ ...sessions[1] }, 'k-next'), 'live');
-    assert.equal(sessionStatus(sessions[1], 'k-live'), 'upcoming');
-    assert.equal(sessionStatus(sessions[6], 'k-live'), 'in-progress');
-    assert.equal(sessionStatus(sessions[2], 'k-ended'), 'ended');
-    assert.equal(sessionStatus(sessions[0], null), 'in-progress');
-    assert.equal(sessionStatus(null, 'k-live'), '');
+    // (Prompt 72: the rule takes the clock; live is the session's own row. statusOf is the same rule by this device's clock.)
+    const clock = { now: Date.parse('2026-12-07T12:00:00'), today: undefined };
+    const live = { isLive: true, liveUntil: new Date('2026-12-07T23:59:59.999').toISOString() };
+    assert.equal(sessionStatus({ ...sessions[0], ...live }, clock), 'live');
+    assert.equal(sessionStatus({ ...sessions[1], ...live }, clock), 'live');
+    assert.equal(sessionStatus(sessions[1], clock), 'upcoming');
+    assert.equal(sessionStatus(sessions[6], clock), 'in-progress');
+    assert.equal(sessionStatus({ ...sessions[2], ...live }, clock), 'ended');
+    assert.equal(sessionStatus(sessions[0], clock), 'in-progress');
+    assert.equal(sessionStatus(null, clock), '');
+    assert.equal(statusOf(base.sessions[0], TODAY), 'live');
+    assert.equal(statusOf(base.sessions[1], TODAY), 'upcoming');
+    assert.equal(statusOf(liveAt(sessions, 'k-ended')[2], TODAY), 'ended');
   });
 
   it('the status words, as the pills say them', () => {
@@ -90,7 +98,7 @@ describe('Today: the client list (Prompt 47)', () => {
   });
 
   it('a client with an upcoming session but none live is in Upcoming with its soonest date; a group with no entries is not drawn', () => {
-    const groups = clientGroups({ ...base, liveId: null });
+    const groups = clientGroups({ ...base, sessions });
     assert.deepEqual(groups.map((group) => group.label), ['Upcoming', 'Other clients']);
     assert.deepEqual(groups[0].clients.map((entry) => [entry.id, entry.chip]), [['c-dominos', `Next: 9${NB}Dec`], ['c-kroger', `Next: 12${NB}Dec`]]);
   });
@@ -119,7 +127,7 @@ describe('Today: the client list (Prompt 47)', () => {
 
 describe('Today: the session list (Prompt 47)', () => {
   it('the client\'s live and upcoming sessions, Live first then by date and time; ended, in progress and past ones left out', () => {
-    const kroger = sessionOptions({ ...base, clientId: 'c-kroger', participants: 20 });
+    const kroger = sessionOptions({ ...base, clientId: 'c-kroger', counts: { 'k-live': 20 } });
     assert.deepEqual(kroger.map((option) => [option.id, option.kind, option.chip]), [['k-live', 'live', 'Live | 20 participants'], ['k-next', 'upcoming', 'Upcoming']]);
     assert.equal(kroger[1].label, `Kroger session | 12${NB}Dec${NB}2026, 9:30${NB}AM`);
     const dominos = sessionOptions({ ...base, clientId: 'c-dominos' });
@@ -151,7 +159,7 @@ describe('Today: the default selection (Prompt 47)', () => {
   });
 
   it('else the next upcoming session across the person\'s clients', () => {
-    assert.deepEqual(defaultPick({ ...base, liveId: null }), { clientId: 'c-dominos', sessionId: 'd-soon' });
+    assert.deepEqual(defaultPick({ ...base, sessions }), { clientId: 'c-dominos', sessionId: 'd-soon' });
   });
 
   it('a live session the person may not run is not selected', () => {
@@ -159,19 +167,19 @@ describe('Today: the default selection (Prompt 47)', () => {
   });
 
   it('else the remembered choice if it still exists (a session, or a client)', () => {
-    const none = { ...base, liveId: null, sessions: sessions.filter((session) => !['k-live', 'k-next', 'd-soon', 'd-later'].includes(session.id)) };
+    const none = { ...base, sessions: sessions.filter((session) => !['k-live', 'k-next', 'd-soon', 'd-later'].includes(session.id)) };
     assert.deepEqual(defaultPick({ ...none, remembered: { clientId: 'c-acme', sessionId: 'a-prog' } }), { clientId: 'c-acme', sessionId: 'a-prog' });
     assert.deepEqual(defaultPick({ ...none, remembered: { clientId: 'c-zeta', sessionId: 'gone' } }), { clientId: 'c-zeta', sessionId: '' });
     assert.deepEqual(defaultPick({ ...none, remembered: { clientId: 'c-gone', sessionId: 'gone' } }), { clientId: '', sessionId: '' });
   });
 
   it('else empty', () => {
-    assert.deepEqual(defaultPick({ ...base, liveId: null, sessions: [] }), { clientId: '', sessionId: '' });
+    assert.deepEqual(defaultPick({ ...base, sessions: [] }), { clientId: '', sessionId: '' });
   });
 
   it('after a client change: that client\'s live session, else its soonest upcoming, else none', () => {
     assert.equal(clientSessionDefault({ ...base, clientId: 'c-kroger' }), 'k-live');
-    assert.equal(clientSessionDefault({ ...base, liveId: null, clientId: 'c-kroger' }), 'k-next');
+    assert.equal(clientSessionDefault({ ...base, sessions, clientId: 'c-kroger' }), 'k-next');
     assert.equal(clientSessionDefault({ ...base, clientId: 'c-zeta' }), '');
   });
 });

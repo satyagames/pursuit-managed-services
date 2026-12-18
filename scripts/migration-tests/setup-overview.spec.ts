@@ -36,7 +36,7 @@ test('a ready site opens on the Overview: the version, the next step, the live s
   await expect(page.getByTestId('lists-version')).toContainText('The lists are the version this app needs.');
   await expect(overview.getByTestId('next-steps')).toContainText('Run Check Lists.');
   await expect(overview.getByTestId('overview-check')).toHaveText('Not checked yet.');
-  await expect(overview.getByTestId('overview-live')).toHaveText(/^Session .+ of client c-kroger$/);
+  await expect(overview.getByTestId('overview-live')).toHaveText('Not read yet. Press Refresh.'); // (Prompt 72: it was the settings item's pointer, "Session ... of client c-kroger"; live is on the sessions' rows, which the page does not read as it opens)
   await expect(overview.getByTestId('overview-sizes')).toContainText('Not read yet.');
   await expect(overview.getByTestId('lock-card')).toContainText('After setup, delete setup.html from the folder or limit it to site owners. It can make lists, add admins and delete data.');
   await expect(overview.getByTestId('lock-folder')).toHaveText(/\/Shared Documents\/staging-test\/$/);

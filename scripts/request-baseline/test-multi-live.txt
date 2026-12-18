@@ -1,0 +1,61 @@
+# Request baseline: scripts/test-multi-live.js on the mocked SharePoint REST (5 recordings).
+# Recorded at Prompt 72, Phase 1 (live on the session's own row: the read by IsLive, and Setup's one-time stamp of the old pointer's session), when the suite was first recorded.
+# Do not regenerate this file to make a comparison pass: a difference is a finding. See scripts/request-baseline.js.
+# One entry for each distinct request and how many times it was sent ("~": the count depends on timing). <uuid> and <time> are placeholders.
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSAdminUsers')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSAdminUsers')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/fields
+7 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/fields/getbyid('<uuid>')
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+15 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items?$filter=AppId eq 'default'&$top=2&$select=Id,AppId,ActiveSessionId,ActiveClientId,ActivatedAt,SchemaVersion,FiscalYearStartMonth,MinSample,AccessOverrides,MaxLiveSessions
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSAuditLog')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSAuditLog')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSBrandTemplates')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSBrandTemplates')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientImages')?$select=Id,BaseTemplate
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/fields
+21 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/fields/getbyid('<uuid>')
+2 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+1 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId eq 'att-ended'&$top=1&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
+1 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId eq 'att-later'&$top=1&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
+1 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId eq 'att-past'&$top=1&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
+2 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId eq 'att-today'&$top=1&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
+1 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId eq 'no-such-session'&$top=1&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
+1 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId eq 'nobody'&$top=2&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
+2 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId eq 's1'&$top=2&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
+1 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$top=200&$filter=(IsLive eq 1)&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSClients')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSClients')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSMailOutbox')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSMailOutbox')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSRoleAssignments')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSRoleAssignments')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSUsers')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSUsers')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/fields
+8 x GET /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+9 x GET /sites/cec/_api/web/lists?$select=Id,Title,BaseTemplate,Hidden,Description,EnableAttachments,EnableModeration,EnableVersioning
+7 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items(100000)
+7 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/fields/getbyinternalnameortitle('IsLive')
+4 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items(1)
+9 x POST /sites/cec/_api/contextinfo
+7 x POST /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/fields/createfieldasxml
+21 x POST /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/fields/createfieldasxml
+4 x POST /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items

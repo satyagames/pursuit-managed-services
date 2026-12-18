@@ -149,23 +149,6 @@ export const checkCounts = (checks) => ({
 });
 
 /**
- * The live session in words: "None"; its ids, as the settings item names them; or, once read, the client's and the session's names with when it
- * went live (`timeZone` only for the tests: the page uses the browser's).
- * @param {{ activeSessionId?: string, activeClientId?: string, activatedAt?: string } | null} settings
- * @param {{ client: string, session: string } | null} [names]
- * @param {string} [timeZone]
- */
-export function liveLine(settings, names = null, timeZone = undefined) {
-  if (!settings?.activeSessionId) return 'None';
-  if (!names) return `Session ${settings.activeSessionId} of client ${settings.activeClientId || '(none named)'}`;
-  const when = settings.activatedAt ? new Date(settings.activatedAt) : null;
-  const since = when && !Number.isNaN(when.getTime())
-    ? `, live since ${when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone })}, ${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone })}`
-    : '';
-  return `${names.client}, ${names.session}${since}`;
-}
-
-/**
  * The Overview's line for the health check "Sessions without their own activities" (lib/setup/setup-checks.js sessionsWithout), or how to read it.
  * @param {{ words: string, todo: string } | null} found
  */

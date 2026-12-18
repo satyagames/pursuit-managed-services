@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  CLEAR_LIVE_PHRASE, DANGER, backupRule, deleteLabel, gate, initial, manageGate, next, phraseMatches, previewWords, progressWords, sessionsPhrase,
+  DANGER, backupRule, deleteLabel, gate, initial, manageGate, next, phraseMatches, previewWords, progressWords, sessionsPhrase,
 } from '../migration/src/lib/setup/destructive.js';
 
 const PREVIEW = { count: 3, words: '3 sessions: 41 answers, 6 iPads, 120 guest codes, 14 pictures', refused: '' };
@@ -20,7 +20,6 @@ describe('the words of the danger zone (Prompt 50)', () => {
   it('the phrases to type are exact and in capitals; a delete button says what it deletes, never OK', () => {
     assert.equal(sessionsPhrase(1), 'DELETE 1 SESSION');
     assert.equal(sessionsPhrase(3), 'DELETE 3 SESSIONS');
-    assert.equal(CLEAR_LIVE_PHRASE, 'CLEAR LIVE SESSION');
     assert.equal(deleteLabel(1), 'Delete 1 session');
     assert.equal(deleteLabel(3), 'Delete 3 sessions');
   });

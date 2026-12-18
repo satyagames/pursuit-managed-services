@@ -4,10 +4,11 @@
 
 import { ID } from '../schema/pms-schema.js';
 import { READ_CHUNK, RESPONSE, chunked, columnsOf, indexById, nextOf, pick, rowsIn, spLiteral } from './encoding.js';
-import { getItem, getItems, queryItems, sharePoint, spByAppId, spDecode, spListPath, spReadOrBatch } from './core.js';
+import { getItem, getItems, queryItems, serverNow, sharePoint, spByAppId, spDecode, spListPath, spReadOrBatch } from './core.js';
 import { spAllRows, spItemsAddress, spOne } from './common.js';
-import { getAppSettings, notMade, versionFirst, versioned } from './records.js';
+import { notMade, versionFirst } from './records.js';
 import { inOrder } from './today.js';
+import { isLiveNow } from '../schema/live-rule.js';
 import { PARTICIPANT_SELECT, askRead, combineAnswers, decodeResponsesRow, readAnswers, spParticipants } from './responses.js';
 
 // ============================================================================
@@ -25,12 +26,15 @@ import { PARTICIPANT_SELECT, askRead, combineAnswers, decodeResponsesRow, readAn
 const spStampAddress = (clientId) => `${spListPath('sections')}/items?$top=200&$filter=(${columnsOf('sections').clientId} eq ${spLiteral(clientId)})&$select=Id,${ID},Modified`;
 
 /**
- * What an open participant page checks on its timer: AppSettings (did the facilitator change what is
- * live?), the session (has it ended? did its flow change?), the page's own track (was it restarted?) and,
- * for the hub, the client's activities. One request on SharePoint, however many of them are asked for.
+ * What an open participant page checks on its timer: its own session (has it ended? is it still live? did its flow change?), the page's own
+ * track (was it restarted?) and, for the hub, the client's activities. One request on SharePoint, however many of them are asked for. The
+ * settings item is not read (Prompt 72: live is the session's own row, so no row is read by every page).
  *
  *   readParticipantWatch({ sessionId, trackId, clientId, activitiesStamp })
- *   -> { settings, session, track, sections, activitiesStamp, requests }
+ *   -> { session, track, sections, activitiesStamp, requests }
+ *
+ * A page with no session yet (the plain link, waiting) asks `live: true` instead: the sessions that are live now, in the same one request, as
+ * `live` (one indexed read; the page opens it when there is exactly one, and shows nothing of them otherwise).
  *
  * Leave out what the page has no use for: with no `sessionId` there is no session read, with no `trackId`
  * no track, and `sections` is null unless a `clientId` is given. A record that does not exist reads as null.
@@ -40,24 +44,28 @@ const spStampAddress = (clientId) => `${spListPath('sections')}/items?$top=200&$
  * The small thing first (Prompt 26). With `activitiesStamp` (what the last look gave) the look asks only each activity's id and Modified: `sections` is null, and when
  * those moved the stamp it gives back is '', so the next look carries the activities themselves, in its one request. With '' it carries them, and says their stamp. Without
  * one it reads them as it always did. Every look is one request.
- * @param {{ sessionId?: string | null, trackId?: string | null, clientId?: string | null, activitiesStamp?: string }} [options]
+ * @param {{ sessionId?: string | null, trackId?: string | null, clientId?: string | null, activitiesStamp?: string, live?: boolean }} [options]
  */
-export async function readParticipantWatch({ sessionId = null, trackId = null, clientId = null, activitiesStamp = undefined } = {}) {
+export async function readParticipantWatch({ sessionId = null, trackId = null, clientId = null, activitiesStamp = undefined, live = false } = {}) {
+  const liveNow = (rows) => { const now = serverNow(); return rows.filter((row) => isLiveNow(row, now)); };
   if (!sharePoint) {
-    const [settings, session, track, owned] = await Promise.all([
-      getAppSettings(),
+    const [session, track, owned, marked] = await Promise.all([
       sessionId ? getItem('sessions', sessionId) : null,
       trackId ? getItem('tracks', trackId) : null,
       clientId ? queryItems('sections', { clientId }) : null,
+      live ? queryItems('sessions', { isLive: true }) : null,
     ]);
-    return { settings, session, track, sections: owned ? inOrder(owned, session) : null, requests: 1 + [sessionId, trackId, clientId].filter(Boolean).length };
+    return {
+      session, track, sections: owned ? inOrder(owned, session) : null, ...(live ? { live: liveNow(marked) } : {}),
+      requests: [sessionId, trackId, clientId, live].filter(Boolean).length,
+    };
   }
   const light = activitiesStamp !== undefined;
   const { data, requests } = await spReadOrBatch({
-    settings: spByAppId('appsettings', 'default'),
     ...(sessionId ? { session: spByAppId('sessions', sessionId) } : {}),
     ...(trackId ? { track: spByAppId('tracks', trackId) } : {}),
     ...(clientId ? { owned: activitiesStamp ? spStampAddress(clientId) : `${spItemsAddress('sections', { clientId })}${light ? ',Modified' : ''}` } : {}),
+    ...(live ? { live: spItemsAddress('sessions', { isLive: true }) } : {}),
   }).catch(notMade).catch(versionFirst);
   const session = sessionId ? spOne('sessions', sessionId, data.session)?.item ?? null : null;
   const rows = clientId ? await spAllRows(data.owned) : null;
@@ -66,11 +74,11 @@ export async function readParticipantWatch({ sessionId = null, trackId = null, c
   const stamp = clientId && light ? (activitiesStamp ? (stampOf() === activitiesStamp ? activitiesStamp : '') : stampOf()) : undefined;
   const owned = rows && !activitiesStamp ? rows.map((row) => spDecode('sections', row).item) : null;
   return {
-    settings: versioned(spOne('appsettings', 'default', data.settings)?.item ?? null),
     session,
     track: trackId ? spOne('tracks', trackId, data.track)?.item ?? null : null,
     sections: owned ? inOrder(owned, session) : null,
     ...(stamp === undefined ? {} : { activitiesStamp: stamp }),
+    ...(live ? { live: liveNow((await spAllRows(data.live)).map((row) => spDecode('sessions', row).item)) } : {}),
     requests,
   };
 }

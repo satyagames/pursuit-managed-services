@@ -4,6 +4,7 @@
 // which confidence check belong to the choice; the Reorder dialog's draft, its line and the one save it sends (only the rows that moved); the
 // head's count; the delete dialog's words; and a confidence check added to one session, which that session alone lists. What it does not hold:
 // the screens themselves (the client-content and content-activities specs, amended in Phase 8).
+import { liveAt } from './live-fixture.js';
 import './fresh-page.js';
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
@@ -14,7 +15,8 @@ import {
 } from '../migration/src/lib/admin/activities-view.js';
 import { addCheckActivity } from '../migration/src/lib/admin/session-activities.js';
 
-const settings = { activeSessionId: 'acme-2026-12-04' };
+// (Prompt 72: the live session is the one whose own row says so; the rules were handed the settings item until then.)
+const LIVE = 'acme-2026-12-04';
 const of = (id, date, more = {}) => ({ id, clientId: 'c-acme', date, startTime: '09:00', status: 'not-started', ...more });
 const sessions = [
   of('acme-2026-11-02', '2026-11-02', { status: 'completed' }),
@@ -25,7 +27,7 @@ const sessions = [
 
 describe('the session picker (design page 21)', () => {
   it('lists the client\'s sessions, the live one first, in the design\'s words, and the client\'s template last', () => {
-    const choices = sessionChoices(sessions, { clientId: 'c-acme', settings });
+    const choices = sessionChoices(liveAt(sessions, LIVE), { clientId: 'c-acme' });
     assert.deepEqual(choices.map((choice) => [choice.value, choice.label]), [
       ['acme-2026-12-04', '4 Dec 2026 · Live session'],
       ['acme-2027-01-15', '15 Jan 2027 · Upcoming'],
@@ -36,23 +38,23 @@ describe('the session picker (design page 21)', () => {
 
   it('names the time too when two sessions share a day', () => {
     const two = [of('a-1', '2027-01-15'), of('a-2', '2027-01-15', { startTime: '14:00' })];
-    assert.deepEqual(sessionChoices(two, { clientId: 'c-acme', settings: null }).map((choice) => choice.label).slice(0, 2),
+    assert.deepEqual(sessionChoices(two, { clientId: 'c-acme' }).map((choice) => choice.label).slice(0, 2),
       ['15 Jan 2027, 9:00 AM · Upcoming', '15 Jan 2027, 2:00 PM · Upcoming']);
   });
 
   it('a client with no session has the template alone', () => {
-    assert.deepEqual(sessionChoices([], { clientId: 'c-acme', settings }), [{ value: TEMPLATE, label: 'Client template', stage: '' }]);
+    assert.deepEqual(sessionChoices([], { clientId: 'c-acme' }), [{ value: TEMPLATE, label: 'Client template', stage: '' }]);
   });
 
   it('opens on the session the address names (View activities), else the live one, else the next one, else the template', () => {
-    const choices = sessionChoices(sessions, { clientId: 'c-acme', settings });
+    const choices = sessionChoices(liveAt(sessions, LIVE), { clientId: 'c-acme' });
     assert.equal(pickSession(choices, { asked: 'acme-2026-11-02' }), 'acme-2026-11-02');
     assert.equal(pickSession(choices, { asked: TEMPLATE }), TEMPLATE, 'the template may be asked for');
     assert.equal(pickSession(choices, { asked: 'not-a-session' }), 'acme-2026-12-04', 'a session not of this client is not opened');
     assert.equal(pickSession(choices, {}), 'acme-2026-12-04');
-    const none = sessionChoices(sessions, { clientId: 'c-acme', settings: null });
+    const none = sessionChoices(sessions, { clientId: 'c-acme' });
     assert.equal(pickSession(none, {}), 'acme-2026-12-04', 'nothing live: the soonest upcoming');
-    const ended = sessionChoices([sessions[0]], { clientId: 'c-acme', settings: null });
+    const ended = sessionChoices([sessions[0]], { clientId: 'c-acme' });
     assert.equal(pickSession(ended, {}), TEMPLATE, 'only ended sessions: the template');
   });
 });

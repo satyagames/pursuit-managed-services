@@ -103,8 +103,8 @@ describe('Mark the site as ready', () => {
   });
 
   // (Phase 10i: a LOWER version, 1 or 2, is raised once the check is clean; scripts/test-schema-upgrade.js holds that on the PCOE site of version 2.)
-  it('never lowers a higher version (14; 13 until Prompt 69, 4 until Phase 20, 5 until Prompt 21, 6 until its Phase 3, 7 until its Phase 4, 8 until its Phase 5, 9 until Prompt 23, 10 until Prompt 52 Phase 3, 11 until Prompt 54, 12 until Prompt 65), and leaves a value that is no version of these lists (0) as it is', async () => {
-    for (const [version, words] of [[14, 'Setup never lowers the version of the lists: upload the newer files.'], [0, null]]) {
+  it('never lowers a higher version (15; 14 until Prompt 72, 13 until Prompt 69, 4 until Phase 20, 5 until Prompt 21, 6 until its Phase 3, 7 until its Phase 4, 8 until its Phase 5, 9 until Prompt 23, 10 until Prompt 52 Phase 3, 11 until Prompt 54, 12 until Prompt 65), and leaves a value that is no version of these lists (0) as it is', async () => {
+    for (const [version, words] of [[15, 'Setup never lowers the version of the lists: upload the newer files.'], [0, null]]) {
       const site = await siteWith({ schemaVersion: version });
       const result = await ready(site);
       assert.deepEqual([result.ready, result.wrote], [false, null]);
@@ -132,13 +132,16 @@ describe('the pages, before and after', () => {
     const stops = [];
     site.ds.configure({ sharePoint: site.fake.settings, onStop: (code) => stops.push(code) });
     await assert.rejects(site.ds.getAppSettings(), (error) => error.code === 'PMS-LST-010');
-    await assert.rejects(site.ds.readParticipantWatch({}), (error) => error.code === 'PMS-LST-010');
+    // (Prompt 72: the participant's timer no longer reads the settings item, so it is not where a page stops; the page reads the item once
+    // when it opens, lib/participant/boot.js, and stops there. Until then this also expected the stop from readParticipantWatch({}).)
+    const { bootParticipant } = await import('../migration/src/lib/participant/boot.js');
+    await assert.rejects(bootParticipant(site.ds, { path: '/' }), (error) => error.code === 'PMS-LST-010');
     assert.deepEqual(stops, ['PMS-LST-010', 'PMS-LST-010']);
     site.ds.configure({ sharePoint: site.fake.settings });
     await ready(site);
     site.ds.configure({ sharePoint: site.fake.settings, onStop: (code) => stops.push(code) });
     assert.equal((await site.ds.getAppSettings()).schemaVersion, VERSION);
-    assert.equal((await site.ds.readParticipantWatch({})).settings.schemaVersion, VERSION);
+    assert.equal((await bootParticipant(site.ds, { path: '/' })).experience.reason, 'no-session');
     assert.deepEqual(await site.ds.listAdminUsers(), []);
     assert.equal(stops.length, 2, 'no stop after it');
   });

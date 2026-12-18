@@ -330,7 +330,8 @@ for (const [name, open] of [
 }
 
 describe('the participant watch: ONE request on SharePoint', () => {
-  it('reads AppSettings, the session, the track and the activities together, and says it cost one request', async () => {
+  // (Prompt 72: the look no longer reads the settings item. Live is the session's own row, so the session read says it: three reads, not four.)
+  it('reads the session, the track and the activities together, never the settings item, and says it cost one request', async () => {
     const { fake, session } = await sharePoint();
     const track = await ds.beginVisit(crypto.randomUUID(), session.id, 'c-kroger');
     ds.configure({ sharePoint: fake.settings }); // a fresh page
@@ -340,9 +341,9 @@ describe('the participant watch: ONE request on SharePoint', () => {
     assert.equal(watch.requests, 1);
     const sent = fake.select();
     assert.deepEqual(sent.filter((entry) => !entry.path.endsWith('/contextinfo')).map((entry) => entry.path.replace(/^.*\/_api/, '')), ['/$batch']);
-    assert.equal(sent.find((entry) => entry.path.endsWith('/$batch')).parts.length, 4, 'four reads in the one request');
-    assert.equal(watch.settings.activeSessionId, session.id);
-    assert.equal(watch.settings.activeClientId, 'c-kroger');
+    assert.deepEqual(sent.find((entry) => entry.path.endsWith('/$batch')).parts.map((part) => part.list), ['sessions', 'tracks', 'sections'], 'three reads in the one request');
+    assert.equal('settings' in watch, false);
+    assert.equal(watch.session.isLive, true);
     assert.equal(watch.session.id, session.id);
     assert.equal(watch.track.id, track.id);
     assert.deepEqual(watch.sections.map((section) => section.id), (await ds.getClientActivities('c-kroger', session)).map((section) => section.id));
@@ -350,22 +351,26 @@ describe('the participant watch: ONE request on SharePoint', () => {
     fake.reset();
     await ds.readParticipantWatch({ sessionId: session.id, trackId: track.id, clientId: null });
     assert.equal(fake.count(), 1);
-    assert.equal(fake.select()[0].parts.length, 3, 'without the hub: AppSettings, the session and the track');
-    measured.push(['a participant look on the hub (AppSettings, session, track, activities)', 1, '1 request']);
-    measured.push(['a participant look elsewhere (AppSettings, session, track)', 1, '1 request']);
+    assert.equal(fake.select()[0].parts.length, 2, 'without the hub: the session and the track');
+    measured.push(['a participant look on the hub (session, track, activities)', 1, '1 request']);
+    measured.push(['a participant look elsewhere (session, track)', 1, '1 request']);
   });
 
-  it('reads only what it is asked for: a page with no visit and nothing live is one plain read', async () => {
-    const { fake } = await sharePoint();
+  it('reads only what it is asked for: a page with no visit and no session reads the sessions that are live, in one plain read', async () => {
+    const { fake, session } = await sharePoint();
     ds.configure({ sharePoint: fake.settings });
     fake.reset();
-    const watch = await ds.readParticipantWatch({});
+    const watch = await ds.readParticipantWatch({ live: true });
     assert.equal(watch.requests, 1);
     assert.equal(fake.count(), 1);
     assert.equal(watch.session, null);
     assert.equal(watch.track, null);
     assert.equal(watch.sections, null);
-    assert.equal(watch.settings.activeClientId, 'c-kroger');
+    assert.deepEqual(watch.live.map((row) => [row.id, row.clientId]), [[session.id, 'c-kroger']]);
+    // (Asked for nothing, it sends nothing: until Prompt 72 the settings item was read whatever was asked.)
+    fake.reset();
+    assert.equal((await ds.readParticipantWatch({})).requests, 0);
+    assert.equal(fake.count(), 0);
   });
 
   it('a record that does not exist reads as null, not as a failure', async () => {
@@ -374,7 +379,7 @@ describe('the participant watch: ONE request on SharePoint', () => {
     const watch = await ds.readParticipantWatch({ sessionId: 'no-such-session', trackId: 'no-such-track', clientId: 'c-kroger' });
     assert.equal(watch.session, null);
     assert.equal(watch.track, null);
-    assert.equal(watch.settings.activeSessionId, session.id);
+    assert.equal((await ds.readParticipantWatch({ sessionId: session.id })).session.id, session.id);
   });
 
   it('notices an End session (the session\'s status) and a Reopen, in the same one request', async () => {
@@ -387,9 +392,9 @@ describe('the participant watch: ONE request on SharePoint', () => {
     const ended = await look();
     assert.equal(ended.session.status, 'completed');
     assert.equal(fake.count(), 1);
-    assert.equal(ended.settings.activeSessionId, session.id, 'AppSettings does not change on End, which is why the session is read too');
+    assert.equal(ended.session.isLive, false, 'End takes the session off live: its own row says both');
     await ds.reopenSession(session.id);
-    assert.equal((await look()).session.status, 'in-progress');
+    assert.deepEqual([(await look()).session.status, (await look()).session.isLive], ['in-progress', false], 'reopened, and not live until Go live is pressed');
   });
 
   it('where the site cannot batch it costs one request each, says so, and still works: the page then waits that much longer', async () => {
@@ -397,12 +402,12 @@ describe('the participant watch: ONE request on SharePoint', () => {
     const track = await ds.beginVisit(crypto.randomUUID(), session.id, 'c-kroger');
     fake.reset();
     const watch = await ds.readParticipantWatch({ sessionId: session.id, trackId: track.id, clientId: 'c-kroger' });
-    assert.equal(watch.requests, 4);
-    assert.equal(fake.count((entry) => !entry.path.endsWith('/contextinfo')), 4);
+    assert.equal(watch.requests, 3);
+    assert.equal(fake.count((entry) => !entry.path.endsWith('/contextinfo')), 3);
     assert.equal(watch.session.id, session.id);
     assert.equal(watch.track.id, track.id);
     assert.ok(watch.sections.length > 0);
-    measured.push(['the same look on a site that cannot batch', 4, '4 requests']);
+    measured.push(['the same look on a site that cannot batch', 3, '3 requests']);
   });
 
   it('a busy answer (429 or 503) is not retried and not turned into plain reads: it reaches the timer, with its Retry-After', async () => {
@@ -437,9 +442,9 @@ describe('the participant watch: ONE request on SharePoint', () => {
     // A 400 is the site saying it cannot: this look is plain reads, and so is every look after it, without asking for a batch again.
     fake.reset();
     fake.failNext({ status: 400, times: 1, when: (entry) => entry.path.endsWith('/$batch') });
-    assert.equal((await ds.readParticipantWatch({ sessionId: session.id, trackId: track.id, clientId: 'c-kroger' })).requests, 4);
+    assert.equal((await ds.readParticipantWatch({ sessionId: session.id, trackId: track.id, clientId: 'c-kroger' })).requests, 3);
     fake.reset();
-    assert.equal((await ds.readParticipantWatch({ sessionId: session.id, trackId: track.id, clientId: 'c-kroger' })).requests, 4);
+    assert.equal((await ds.readParticipantWatch({ sessionId: session.id, trackId: track.id, clientId: 'c-kroger' })).requests, 3);
     assert.equal(fake.count((entry) => entry.path.endsWith('/$batch')), 0, 'it did not ask for a batch again');
   });
 
@@ -447,11 +452,12 @@ describe('the participant watch: ONE request on SharePoint', () => {
     const { session } = await local();
     const track = await ds.beginVisit(crypto.randomUUID(), session.id, 'c-kroger');
     const watch = await ds.readParticipantWatch({ sessionId: session.id, trackId: track.id, clientId: 'c-kroger' });
-    assert.equal(watch.settings.activeSessionId, session.id);
+    assert.equal('settings' in watch, false);
     assert.equal(watch.session.id, session.id);
     assert.equal(watch.track.id, track.id);
     assert.ok(watch.sections.length > 0);
     assert.equal(typeof watch.requests, 'number');
+    assert.deepEqual((await ds.readParticipantWatch({ live: true })).live.map((row) => row.id), [session.id]);
     assert.equal((await ds.readParticipantWatch({})).session, null);
   });
 });

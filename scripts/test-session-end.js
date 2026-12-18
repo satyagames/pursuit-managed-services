@@ -3,6 +3,7 @@
 // forms take an end time that is optional and after the start (the data layer's own words, so the page and the write agree); what Add plans and
 // what Edit changes carry it (an empty one is not sent on Add, and clears on Edit); the Sessions rows give the day and the time range apart; the
 // end time is fixed with the start once a session runs (Prompt 49's rule); and the Sessions & team page's two counts and its live line.
+import { liveAt } from './live-fixture.js';
 import './fresh-page.js';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -65,11 +66,11 @@ describe('the end time on the Edit session form', () => {
 
 describe('the Sessions rows', () => {
   it('give the day and the time range apart, with the full label kept for what reads it', () => {
-    const [row] = sessionRows([of('a', DAY, '09:30', { endTime: '10:00' })], { clientId: 'c-kroger', settings: null });
+    const [row] = sessionRows([of('a', DAY, '09:30', { endTime: '10:00' })], { clientId: 'c-kroger' });
     assert.equal(row.day, '29 Oct 2026');
     assert.equal(row.time, '9:30–10:00 AM');
     assert.equal(row.when, '29 Oct 2026, 09:30');
-    const [bare] = sessionRows([of('b', DAY, '')], { clientId: 'c-kroger', settings: null });
+    const [bare] = sessionRows([of('b', DAY, '')], { clientId: 'c-kroger' });
     assert.equal(bare.time, '');
   });
 });
@@ -83,18 +84,19 @@ describe('the Sessions & team page\'s counts and live line (design page 17)', ()
       { userKey: 'b@x.com', role: 'Leadership', scopeType: 'session', clientId: 'c-kroger', sessionId: 'c' },
       { userKey: 'c@x.com', role: 'Producer', scopeType: 'client', clientId: 'c-dominos' },
     ];
-    assert.deepEqual(workspaceCounts({ sessions, settings: null, assignments, clientId: 'c-kroger' }), { past: 2, team: 2 });
+    assert.deepEqual(workspaceCounts({ sessions, assignments, clientId: 'c-kroger' }), { past: 2, team: 2 });
   });
-  it('names the live session, this client\'s or another\'s, and the rule', () => {
-    const live = { activeSessionId: 'c', activeClientId: 'c-kroger' };
-    assert.equal(liveLine({ settings: live, sessions, client: kroger, clients: [kroger] }), 'Live: Kroger · 30 Nov 2026. Only one session can be live at a time. A Producer starts sessions from Today.');
-    // (Prompt 71: another client's live session is named when the page holds it, as Clients' own read does, and it has not ended.)
+  // (Prompt 72, the owner's decision of 18 Dec 2026: many sessions are live at once. The line named the one live session and said "Only one
+  // session can be live at a time."; it now counts the sessions live by their own rows, this client's or another's, and names this client's.)
+  it('counts the live sessions, this client\'s or another\'s, and names this client\'s own', () => {
+    const today = '2026-11-30';
+    const none = 'Nothing is live. A Producer starts sessions from Today.';
+    assert.equal(liveLine({ sessions: liveAt(sessions, 'c'), client: kroger, today }), 'Live now: 1 session. Kroger: 30 Nov 2026 · 9:00 AM.');
     const dominos = { id: 'x-1', clientId: 'c-dominos', date: '2026-11-30', status: 'in-progress' };
-    assert.equal(liveLine({ settings: { activeSessionId: 'x-1', activeClientId: 'c-dominos' }, sessions: [...sessions, dominos], client: kroger, clients: [kroger, { id: 'c-dominos', name: 'Domino’s' }] }),
-      'Live: Domino’s. Only one session can be live at a time. A Producer starts sessions from Today.');
-    assert.equal(liveLine({ settings: { activeSessionId: 'x-1', activeClientId: 'c-dominos' }, sessions: [...sessions, { ...dominos, status: 'completed' }], client: kroger, clients: [kroger, { id: 'c-dominos', name: 'Domino’s' }] }),
-      'Only one session can be live at a time. A Producer starts sessions from Today.', 'ended: AppSettings still names it, but it is not live');
-    assert.equal(liveLine({ settings: null, sessions, client: kroger, clients: [kroger] }), 'Only one session can be live at a time. A Producer starts sessions from Today.');
+    assert.equal(liveLine({ sessions: liveAt([...sessions, dominos], 'x-1'), client: kroger, today }), 'Live now: 1 session.');
+    assert.equal(liveLine({ sessions: liveAt([...sessions, dominos], ['c', 'x-1']), client: kroger, today }), 'Live now: 2 sessions. Kroger: 30 Nov 2026 · 9:00 AM.');
+    assert.equal(liveLine({ sessions: liveAt([...sessions, { ...dominos, status: 'completed' }], 'x-1'), client: kroger, today }), none, 'ended: the mark may still be on its row, but it is not live');
+    assert.equal(liveLine({ sessions, client: kroger, today }), none);
   });
 });
 
