@@ -1,16 +1,17 @@
 // Today's client (dataService.js section 3; Phase 17 cut it out unchanged): making a client today's (activateClient), what the
 // participant page shows for it (getLiveExperience), an activity's questions, and the stamps of a visit (recordParticipantVisit,
-// noteTrackResumed). Reads the settings item, sessions, activities and questions; writes sessions, the settings item and the visit
-// log. Keeps nothing.
+// noteTrackResumed). Reads the settings item (Go live alone, for the lists' version and the limit), sessions, activities and questions;
+// writes sessions and the visit log. Keeps nothing.
 
 import { ID } from '../schema/pms-schema.js';
 import { READ_CHUNK, chunked, indexById, pick, spEncode } from './encoding.js';
 import {
-  createItem, deleteItem, getItem, getItems, queryItems, request, sharePoint, spFind, spHttp, spListPath, spRefs, updateItem,
+  createItem, deleteItem, getItem, getItems, queryItems, request, serverNow, sharePoint, spFind, spHttp, spListPath, spRefs, updateItem,
 } from './core.js';
-import { failure, getAppSettings, recordUserVisit, unscanned, updateAppSettings } from './records.js';
+import { failure, getAppSettings, liveProblem, makeLive, notMade, recordUserVisit, versionFirst } from './records.js';
 import { copyActivities, deleteActivity, templateOf } from './content-copy.js';
 import { isCheckActivity } from '../participant/confidence-check.js';
+import { isLiveNow } from '../schema/live-rule.js';
 
 // ============================================================================
 // 3. Today's client and per-participant responses
@@ -61,18 +62,18 @@ export async function fillNewSession(session, pace = {}) {
 export const sessionIdFor = (client, date) => `${slugify(client.slug) || slugify(client.name) || slugify(client.id)}-${date}`;
 
 /**
- * Admin "Go live": makes `clientId` today's client. Finds that client's session for `dateString`
- * (YYYY-MM-DD) or creates it with its own copy of the client's template (Prompt 52, Phase 3: fillNewSession), then points AppSettings at it.
+ * Admin "Go live" for a client and a day: finds that client's session for `dateString` (YYYY-MM-DD) or creates it with its own copy of the
+ * client's template (Prompt 52, Phase 3: fillNewSession), then makes it live as goLive() does (Prompt 72): one write, to the session's own row.
  * A session that exists keeps the activities it has: nothing the template gained since joins it (the owner's decision 3). The session's id is derived from the
  * client's slug and the date, and AppId is unique, so two admins pressing the button together end
- * up with the same single session. Resolves to { session, client, settings }.
+ * up with the same single session. Resolves to { session, client }.
  */
 export async function activateClient(clientId, dateString, pace = {}) {
   const date = String(dateString ?? '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
     throw failure('date-invalid', 'Give the date as YYYY-MM-DD.');
   }
-  // Read first: it is what was live before, and on lists of another version it stops here, before anything is written.
+  // Read first: on lists of another version it stops here, before anything is written.
   const before = await getAppSettings();
   const client = await getItem('clients', clientId);
   if (!client) throw failure('client-missing', 'That client no longer exists.');
@@ -100,14 +101,7 @@ export async function activateClient(clientId, dateString, pace = {}) {
   if (session.status === 'completed') {
     throw failure('session-ended', `${client.name}'s session for ${date} has ended. Reopen it before going live.`);
   }
-  if (before?.activeSessionId && before.activeSessionId !== sessionId) {
-    // Codes nobody scanned for the session being replaced stop working.
-    const stale = unscanned(await queryItems('qrtokens', { sessionId: before.activeSessionId }));
-    const expiredAt = new Date().toISOString();
-    await Promise.all(stale.map((token) => updateItem('qrtokens', token.id, { used: true, expiredAt })));
-  }
-  const settings = await updateAppSettings({ activeSessionId: sessionId, activeClientId: clientId, activatedAt: new Date().toISOString() });
-  return { session, client, settings };
+  return makeLive(sessionId, { settings: before, client });
 }
 
 /**
@@ -118,38 +112,56 @@ export async function activateClient(clientId, dateString, pace = {}) {
 const inOrder = (owned, session) => owned.filter((section) => (session?.sectionIds ?? []).includes(section.id)).sort(byOrder);
 
 /**
- * What a participant page needs to show today's experience, in as few requests as it can be done:
- * AppSettings first (pass it in if it was read already), then the Client, the Session and the
- * client's Sections side by side. Four requests.
- *   { status: 'live', settings, client, session, sections }
- *   { status: 'not-live' | 'archived', reason, settings, client: null, session: null, sections: [] }
- * `reason` is 'no-session', 'session-missing', 'session-ended', 'client-missing' or 'client-archived'.
+ * What a participant page needs to show a session, by the session (Prompt 72: never by the settings item, which is not read here):
+ *   getLiveExperience({ sessionId })            the session, then its client and that client's activities side by side. Three requests.
+ *   getLiveExperience({ sessionId, clientId })  the same three side by side, for a caller that holds the visit or the code (they name the client).
+ *   getLiveExperience()                         the plain link: the sessions that are live, in one indexed read. One live is opened (two more
+ *                                               requests); several are 'several-live', and nothing of any of them is handed on.
+ *   getLiveExperience({ live, visits })         the plain link for a caller that read the live sessions already (`live`, listLiveSessions();
+ *                                               the page reads them beside its first request), and with `visits` wants a staff session's
+ *                                               visits read beside its client and activities (answered as `visits`, null when unreadable).
+ *   { status: 'live', reason: null, client, session, sections }
+ *   { status: 'not-live' | 'archived', reason, client: null, session: null, sections: [] }
+ * `reason` is 'no-session', 'several-live', 'session-missing', 'session-not-live', 'session-ended' (ended, or left live past its day),
+ * 'client-missing' or 'client-archived'.
+ * @param {{ sessionId?: string | null, clientId?: string | null, live?: any[] | null, visits?: boolean } | null} [which]
  */
-export async function getLiveExperience(knownSettings) {
-  const settings = knownSettings === undefined ? await getAppSettings() : knownSettings;
-  if (!settings?.activeSessionId) return liveExperienceOf(settings, null, null, []);
-  // Go live writes the client beside the session. With no client named nothing is live (the session is still read, to say whether it
-  // is missing or has ended): the client is never looked for through the session.
-  if (!settings.activeClientId) return liveExperienceOf(settings, null, await getItem('sessions', settings.activeSessionId), []);
-  const [client, session, owned] = await Promise.all([
-    getItem('clients', settings.activeClientId),
-    getItem('sessions', settings.activeSessionId),
-    queryItems('sections', { clientId: settings.activeClientId }),
-  ]);
-  return liveExperienceOf(settings, client, session, owned);
+export async function getLiveExperience(which) {
+  const { sessionId = null, clientId = null, live: rows = null, visits = false } = which ?? {};
+  const first = (read) => read.catch(notMade).catch(versionFirst); // (a site of another version says so here: no settings read otherwise)
+  const now = serverNow();
+  if (sessionId && clientId) {
+    const [client, session, owned] = await first(Promise.all([getItem('clients', clientId), getItem('sessions', sessionId), queryItems('sections', { clientId })]));
+    return liveExperienceOf(client, session, owned, now);
+  }
+  let session;
+  if (sessionId) session = await first(getItem('sessions', sessionId));
+  else {
+    const live = (rows ?? await first(queryItems('sessions', { isLive: true }))).filter((row) => isLiveNow(row, now));
+    if (live.length !== 1) return liveExperienceOf(null, null, [], now, live.length ? 'several-live' : 'no-session');
+    [session] = live;
+  }
+  if (!session || liveProblem(session, now)) return liveExperienceOf(null, session, [], now);
+  // (`visits`: a session of staff has its visits read beside the other two, for Welcome's offer of an earlier one; the first screen can do
+  // without them, so a failed read is null.)
+  const beside = visits && session.participationMode !== 'client-visit'
+    ? queryItems('tracks', { sessionId: session.id }).catch((cause) => { console.warn('Could not look for an earlier visit of this account.', cause); return null; })
+    : undefined;
+  const [client, owned, tracks] = await Promise.all([getItem('clients', session.clientId), queryItems('sections', { clientId: session.clientId }), beside]);
+  const experience = liveExperienceOf(client, session, owned, now);
+  return beside ? { ...experience, visits: tracks } : experience;
 }
 
-/** getLiveExperience()'s answer for records that are already in hand: the active session, its client, and that client's activities. */
-async function liveExperienceOf(settings, client, session, owned) {
-  const off = (reason) => ({
-    status: reason === 'client-archived' ? 'archived' : 'not-live', reason, settings: settings ?? null, client: null, session: null, sections: [],
-  });
-  if (!settings?.activeSessionId) return off('no-session');
+/** getLiveExperience()'s answer for records that are already in hand: a session, its client, and that client's activities. */
+function liveExperienceOf(client, session, owned, now, known = null) {
+  const off = (reason) => ({ status: reason === 'client-archived' ? 'archived' : 'not-live', reason, client: null, session: null, sections: [] });
+  if (known) return off(known);
   if (!session) return off('session-missing');
-  if (session.status === 'completed') return off('session-ended');
+  const reason = liveProblem(session, now);
+  if (reason) return off(reason);
   if (!client || session.clientId !== client.id) return off('client-missing');
   if (client.status === 'archived') return off('client-archived');
-  return { status: 'live', reason: null, settings, client, session, sections: inOrder(owned, session) };
+  return { status: 'live', reason: null, client, session, sections: inOrder(owned, session) };
 }
 
 /** The hub's fuller refresh: the session (its flow and status) and the client's activities, side by side. Resolves to { session, sections }. */

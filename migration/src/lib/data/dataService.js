@@ -72,7 +72,7 @@ export {
   listClients, createClient, updateClient, updateClientWith, deleteClient, getSession, listSessions, createSession, updateSession,
   setSessionParticipationMode, deleteSession, getSection, getSectionContent, listSections, createSection, updateSection, getQuestion, listQuestions,
   createQuestion, updateQuestion, deleteQuestion, getOption, listOptions, createOption, updateOption, deleteOption, matrixRowFields, getClientTrack, listClientTracks,
-  findOpenSession, resumeClientTrack, endSession, reopenSession, getQrToken, listQrTokens, updateQrToken, qrTokenStatus, qrUrl, qrTokenFromSearch,
+  findOpenSession, resumeClientTrack, liveLimit, listLiveSessions, goLive, stopLive, endSession, reopenSession, getQrToken, listQrTokens, updateQrToken, qrTokenStatus, qrUrl, qrTokenFromSearch,
   getLanUrls, provisionQrToken, listAdminUsers, addAdminUser, responseOwner,
 } from './records.js';
 export {
@@ -90,7 +90,7 @@ export {
   openQrScan, beginVisit, prepareWrites,
 } from './qr-scan.js';
 export {
-  readLists, activateSession,
+  readLists,
 } from './today-clients.js';
 export {
   readActivityContent, COPY_SEPARATOR, copyIdFor, copyTitle, planCopy, copyActivities, duplicateActivity, deleteActivity,
@@ -120,7 +120,7 @@ export {
   searchDirectory, updateAccessRecord, removeAccessRecord,
 } from './access-people.js';
 export {
-  planSession, startSession, updateSessionPlan,
+  planSession, updateSessionPlan,
 } from './planning.js';
 export {
   saveSessionSummary, readSessionSummaries,

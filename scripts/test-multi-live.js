@@ -1,5 +1,5 @@
 // Prompt 72 (the owner, 18 Dec 2026): many sessions live at the same time. Live is a property of the session's own row (IsLive, LiveSince,
-// LiveUntil: schema version 14), not one pointer on the settings item; one rule says it (isLiveNow, lib/common/live-rule.js) and one rule says a
+// LiveUntil: schema version 14), not one pointer on the settings item; one rule says it (isLiveNow, lib/schema/live-rule.js) and one rule says a
 // session's status on every screen (sessionStatus, lib/admin/today-sessions.js). Run: node --test scripts/test-multi-live.js (part of npm test).
 //
 // Part 1 (Phase 1): the columns, the rule, the status, the server's clock, the Yes/No filter, and the one-time stamp Setup makes of a site whose
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { LISTS, VERSION, selectOf } from '../migration/src/lib/schema/pms-schema.js';
 import { META, RETIRED, columnsOf } from '../migration/src/lib/schema/pms-schema-meta.js';
-import { dayEnd, isLiveNow } from '../migration/src/lib/common/live-rule.js';
+import { dayEnd, isLiveNow } from '../migration/src/lib/schema/live-rule.js';
 import { sessionStatus, statusWord } from '../migration/src/lib/admin/today-sessions.js';
 import { create, markReady, showPlan, siteApi } from '../migration/src/lib/setup/provision.js';
 import { schemaSpecs } from '../migration/src/lib/setup/setup-checks.js';

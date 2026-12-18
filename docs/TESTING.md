@@ -105,7 +105,7 @@ seven sizes.
   the Today and Clients rules (readiness, what is live, the switch confirmation, slugs, the stored theme,
   contrast of the admin colours) and the request counts of Today's load, poll and Go live against the
   mocked SharePoint REST and the local server. Run it after touching `migration/src/lib/admin-*.js`,
-  `readLists` or `activateSession`. The browser side is `admin-today.spec.ts` (local server),
+  `readLists` or `goLive`. The browser side is `admin-today.spec.ts` (local server),
   `admin-sharepoint.spec.ts` (budgets and the schema blockers against the fake) and `admin-smoke.spec.ts`
   (Chromium and WebKit); `npm run test:migration` runs them.
 - `npm run test:content` — runs [scripts/test-admin-content.js](../scripts/test-admin-content.js) (also part of `npm test`): the

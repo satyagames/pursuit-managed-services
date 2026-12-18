@@ -2,7 +2,7 @@
 // a planned session's id, the New session form's rules and what it plans, the day's sessions in order ("1 of 2 today"), the words Upcoming, Live,
 // In progress and Ended for the existing Status values (Prompt 68: Not held; Prompt 71: Left open), the planning limits (lib/admin/plan-limits.js) and what Go live on
 // another day asks, and the one-live-session limit in plain words. Plain JS with JSDoc and no DOM (scripts/test-sessions-plan.js);
-// the Clients workspace and Today import it. Reads nothing and writes nothing: the data layer's planSession() and startSession() do.
+// the Clients workspace and Today import it. Reads nothing and writes nothing: the data layer's planSession() and goLive() do.
 //
 // A session's id is opaque everywhere: it is built here, once, and nothing reads a date or a time out of it.
 

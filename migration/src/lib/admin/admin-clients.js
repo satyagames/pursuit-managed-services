@@ -10,6 +10,7 @@
 import { legacyColours } from '../brand/legacy-colours.js';
 import { reviseClientTheme } from '../brand/client-theme.js';
 import { groupsOf } from '../data/read-groups.js';
+import { isLiveNow } from '../schema/live-rule.js';
 import { DEFAULT_PRIMARY } from '../brand/theme.js';
 
 /** A slug is lower-case words of a to z and 0 to 9 joined by single hyphens. It is the front of every session id. */
@@ -171,14 +172,12 @@ export function clientRows({ clients, sessions, sections, liveClientId }) {
 
 /**
  * Is this client live right now? Asked of the server at the moment of an archive, not of the page's
- * memory, because another admin may have gone live a moment ago. Two small reads.
+ * memory, because another admin may have gone live a moment ago. One small read: the client's sessions marked live (Prompt 72).
  * @param {any} api @param {string} clientId
  */
 export async function isClientLive(api, clientId) {
-  const settings = await api.getAppSettings();
-  if (!settings?.activeSessionId) return false;
-  const session = await api.getSession(settings.activeSessionId);
-  return Boolean(session) && session.status !== 'completed' && settings.activeClientId === clientId;
+  const now = api.serverNow?.() ?? Date.now();
+  return (await api.listLiveSessions({ clientId })).some((/** @type {any} */ session) => isLiveNow(session, now));
 }
 
 /**
@@ -198,12 +197,13 @@ const SESSIONS_TO_A_READ = 15;
  * @returns {Promise<{ live: boolean, sessions: any[], tracks: any[], tokens: any[] }>}
  */
 export async function clientUsage(api, clientId) {
-  const [settingRows, sessions] = await api.readLists([{ list: 'appsettings' }, { list: 'sessions', where: { clientId } }]);
+  const [sessions] = await api.readLists([{ list: 'sessions', where: { clientId } }]);
+  const now = api.serverNow?.() ?? Date.now();
   const groups = groupsOf(sessions.map((/** @type {any} */ session) => String(session.id)), SESSIONS_TO_A_READ);
   const found = groups.length === 0 ? [] : await api.readLists(groups.flatMap((ids) => [{ list: 'tracks', where: { sessionId: ids } }, { list: 'qrtokens', where: { sessionId: ids } }]));
   const own = (/** @type {any} */ row) => row.clientId === clientId;
   return {
-    live: settingRows.find((/** @type {any} */ row) => row.id === 'default')?.activeClientId === clientId,
+    live: sessions.some((/** @type {any} */ session) => isLiveNow(session, now)),
     sessions,
     tracks: found.filter((/** @type {any} */ _rows, /** @type {number} */ index) => index % 2 === 0).flat().filter(own),
     tokens: found.filter((/** @type {any} */ _rows, /** @type {number} */ index) => index % 2 === 1).flat().filter(own),

@@ -106,7 +106,7 @@ describe('the words of a session delete (Phase 16)', () => {
 
 // ---- On both adapters --------------------------------------------------------------------------------------------------------------------
 
-/** Kroger on DAY: two iPads with answers, one without, a guest on the roster with a code, two visit log entries; then Domino's goes live with one iPad. */
+/** Kroger on DAY: two iPads with answers, one without, a guest on the roster with a code, two visit log entries; then it is off live and Domino's goes live with one iPad. */
 async function scene() {
   await ds.activateClient('c-kroger', DAY);
   const tracks = [];
@@ -123,6 +123,9 @@ async function scene() {
   // (Prompt 21, Phase 5) each session's summary for the dashboard.
   const summary = (id, clientId) => ({ id, clientId, period: 'FY27-Q2', sessionDate: DAY, guests: 1, answers: 1, completed: 0, beforeCount: 0, afterCount: 0, pairedCount: 0, meanBefore: null, meanAfter: null, summaryJson: { feedback: { quotes: [{ name: 'Ada Guest', text: 'Good' }] } } });
   await ds.saveSessionSummary(summary(KROGER, 'c-kroger'));
+  // (Prompt 72: Domino's going live no longer takes Kroger off live, so Kroger is taken off live here, as the scene always had it: in progress,
+  // never ended, not live.)
+  await ds.stopLive(KROGER);
   await ds.activateClient('c-dominos', DAY);
   const other = await ds.beginVisit(crypto.randomUUID(), DOMINOS, 'c-dominos');
   await ds.saveSessionSummary(summary(DOMINOS, 'c-dominos'));

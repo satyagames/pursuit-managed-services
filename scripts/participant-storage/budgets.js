@@ -85,7 +85,9 @@ describe('boot: at most 8 requests to the first screen a participant can act on'
     measured.push(['boot, staff with an earlier visit today', fake.count(), 8]);
   });
 
-  it('when no client is live it stops after AppSettings', async () => {
+  // (Prompt 72: "what is live" is the sessions' own rows, one indexed read; the settings item is read at the open for the lists' version alone.
+  // Until then the item also said nothing was live, and the boot stopped after it: 2 requests, 3 now.)
+  it('when no session is live it stops after AppSettings and the one read of the sessions that are live', async () => {
     const fake = createSharePointFake();
     fake.install();
     ds.configure({ sharePoint: fake.settings });
@@ -93,7 +95,8 @@ describe('boot: at most 8 requests to the first screen a participant can act on'
     assert.equal(boot.experience.status, 'not-live');
     assert.equal(boot.experience.reason, 'no-session');
     assert.equal(boot.destination, '/welcome');
-    assert.deepEqual(fake.requests.map(shape).sort(), ['GET /web/currentuser', 'GET appsettings']);
+    assert.deepEqual(fake.requests.map(shape).sort(), ['GET /web/currentuser', 'GET appsettings', 'GET sessions']);
+    assert.match(fake.select({ list: 'sessions' })[0].query, /\(IsLive eq 1\)/, 'by the indexed IsLive');
     measured.push(['boot, nothing live', fake.count(), 8]);
   });
 
@@ -119,14 +122,21 @@ describe('boot: at most 8 requests to the first screen a participant can act on'
     assert.equal(boot.keepTrackInUrl, true);
   });
 
-  it('a visit from another day is turned away to Welcome', async () => {
+  // (Prompt 72, the owner's decision of 18 Dec 2026. Until then: "a visit from another day is turned away to Welcome": Domino's going live
+  // replaced Kroger, the visit was refused as 'session-not-active' and the page became Domino's. Now both are live and the visit carries on;
+  // it is turned away only when its own session is not live.)
+  it('another client going live leaves a visit where it is; a visit whose own session is taken off live is turned away to Welcome', async () => {
     const { session } = await liveSharePoint();
     const track = await newVisit(session.id);
     await ds.activateClient('c-dominos', DAY);
+    const still = await pageBoot(ds, { trackId: track.id, path: '/agenda' });
+    assert.deepEqual([still.code, still.track?.id, still.experience.client.id], [null, track.id, 'c-kroger']);
+    await ds.stopLive(session.id);
     const boot = await pageBoot(ds, { trackId: track.id, path: '/agenda' });
-    assert.equal(boot.code, 'session-not-active');
+    assert.equal(boot.code, 'session-not-live');
+    assert.equal(boot.notice, 'This session is not live any more. Ask your facilitator for help.');
     assert.equal(boot.track, null);
-    assert.equal(boot.experience.client.id, 'c-dominos', "and the page is now today's client");
+    assert.deepEqual([boot.experience.status, boot.experience.reason, boot.experience.client], ['not-live', 'session-not-live', null], 'nothing of another session is shown');
   });
 });
 

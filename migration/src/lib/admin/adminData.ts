@@ -3,6 +3,7 @@ import { readSessionResults } from '../results/session-results.js';
 import { confirmedTheme } from './sample-notice.js';
 import { activitiesOf } from './session-activities.js';
 import { withMotion } from '../brand/client-theme.js';
+import { livePointer } from './today-sessions.js';
 
 /**
  * One participant's answer to one question, as dataService.readSessionResponses() returns it from
@@ -151,8 +152,10 @@ async function guestResponses(sessionId: string, visitors: GuestVisitor[], track
  * client's activities and the client), and one more for the answers once a guest has joined. Null when no session is named and nothing is live.
  */
 export async function loadGuestState(sessionId: string | null = null): Promise<GuestState | null> {
-  const [settingRows, named] = await dataService.readLists([{ list: 'appsettings' }, ...(sessionId ? [{ list: 'sessions', where: { id: sessionId } }] : [])]) as unknown as [Settings[], GuestSession[] | undefined];
-  const settings = settingRows.find((row) => row.id === 'default');
+  // (Prompt 72, Phase 2: live is the session's own row. With no session named, the sessions marked live are read in the place of the one named.)
+  const [settingRows, rows] = await dataService.readLists([{ list: 'appsettings' }, { list: 'sessions', where: sessionId ? { id: sessionId } : { isLive: true } }]) as unknown as [Settings[], GuestSession[]];
+  const named = sessionId ? rows : undefined;
+  const settings = livePointer(settingRows.find((row) => row.id === 'default') ?? null, rows as never[]) as Settings;
   const activeSessionId = settings?.activeSessionId ?? null;
   const id = sessionId ?? activeSessionId;
   if (!id) return null;
@@ -178,17 +181,17 @@ export async function loadGuestState(sessionId: string | null = null): Promise<G
 
 /**
  * The refresh the screen makes every 15 seconds while it is on show: the roster, the codes and the tracks of the session shown, in ONE batch with
- * AppSettings (which says whether it is live now), and the answers only once a guest has joined. Resolves to the new state.
+ * the session's own row (which says whether it is live now: Prompt 72), and the answers only once a guest has joined. Resolves to the new state.
  */
 export async function refreshGuestState(state: GuestState): Promise<GuestState | null> {
   const id = state.session?.id;
   if (!id) return null;
-  const [settingRows, visitors, tokens, tracks] = await dataService.readLists([
-    { list: 'appsettings' },
+  const [sessionRows, visitors, tokens, tracks] = await dataService.readLists([
+    { list: 'sessions', where: { id } },
     { list: 'visitorroster', where: { sessionId: id } },
     { list: 'qrtokens', where: { sessionId: id } },
     { list: 'tracks', where: { sessionId: id } },
-  ]) as unknown as [Settings[], GuestVisitor[], GuestToken[], GuestTrack[]];
-  const activeSessionId = settingRows.find((row) => row.id === 'default')?.activeSessionId ?? null;
+  ]) as unknown as [GuestSession[], GuestVisitor[], GuestToken[], GuestTrack[]];
+  const activeSessionId = livePointer(null, sessionRows as never[]).activeSessionId;
   return { ...state, activeSessionId, visitors, tokens, tracks, responses: await guestResponses(id, visitors, tracks) };
 }

@@ -94,8 +94,8 @@ and the brand files (the Open Sans TTFs the font generators read among them).
   Phase 10c-2b: a visit is removed with `removeEmptyVisit`.)
 - **Section 5 of the data layer, `lib/data/today-clients.js` (Phase 5), is the admin's:** `readLists([{ list, where }])` answers several list
   reads as ONE `$batch` request on SharePoint (reads only; plain reads where the site cannot batch; plain parallel reads
-  locally; an empty `where` array matches nothing and sends nothing), `activateSession(sessionId)` makes an existing
-  session live (it sets `ActiveClientId` too; the legacy setter that did not, `setActiveSession`, left in Phase 10c-1), and
+  locally; an empty `where` array matches nothing and sends nothing), `activateSession(sessionId)` made an existing
+  session live until Prompt 72, whose `goLive({ sessionId })` writes the session's own row instead (it set `ActiveClientId` too; the legacy setter that did not, `setActiveSession`, left in Phase 10c-1), and
   `checkSharePointSchema({ batch: true })` reads every list's columns in one request. No new SharePoint column.
 - **Section 6, `lib/data/content-copy.js` and `lib/data/guests.js` (Phase 5b), is Content's and Guests':** all of it is built from the generic list calls both
   adapters implement, so the local Express adapter and SharePoint take the same path, and `scripts/test-admin-content.js` runs each

@@ -189,7 +189,7 @@ describe('Clients on the mocked SharePoint (Prompt 50, Phase C)', () => {
     await ds.createClient({ id: 'c-acme', name: 'Acme', status: 'active', createdAt: '2026-12-01T00:00:00Z' });
     const refused = await previewClientDelete(sampleTargets((await readClientsIndex()).clients).map((client) => client.id));
     assert.equal(refused.refused, liveClientWords("Domino's"));
-    await ds.updateAppSettings({ activeSessionId: '', activeClientId: '' });
+    await ds.stopLive('dominos-2026-12-08'); // (Prompt 72: live is the session's own row; until then this cleared the one pointer in AppSettings)
     const ids = sampleTargets((await readClientsIndex()).clients).map((client) => client.id).sort();
     assert.deepEqual(ids, ['c-dominos', 'c-kroger']);
     assert.equal((await runClientDelete(await previewClientDelete(ids), FAST)).state, 'done');

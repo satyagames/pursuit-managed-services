@@ -77,7 +77,8 @@ describe(`a copy with the prefix ${OTHER_PREFIX} uses its own lists and no other
     const untouched = (row) => row.AppId === 'default' && row.Id === 100_000 && !('ActiveSessionId' in row);
     for (const [title, rows] of fake.otherLists) assert.equal(rows.filter((row) => !untouched(row)).length, 0, `${title} holds something`);
     assert.ok(fake.lists.get('clients').some((row) => row.AppId === 'c-kroger'));
-    assert.equal(fake.item('appsettings', 'default').ActiveSessionId, session.id);
+    // (Prompt 72: Go live writes the session's own row, in the prefixed list; until then this read the pointer in the prefixed AppSettings.)
+    assert.ok(fake.item('sessions', session.id).LiveSince, 'the session went live on its own row');
     assert.equal(fake.item('tracks', guest.id).__metadata.type, `SP.Data.${OTHER_PREFIX}${TITLE.tracks}ListItem`, 'the item type is the list\'s own, read from the site and never built from a title');
     assert.ok([...fake.files.keys()].every((file) => file.startsWith(`/sites/cec/${OTHER_PREFIX}${TITLE.logoLibrary}/`)), [...fake.files.keys()].join(', '));
     assert.equal(fake.files.size, 1, 'the Brand Studio upload went to the prefixed library (the older unnamed upload left the data layer in Phase 10c-1)');

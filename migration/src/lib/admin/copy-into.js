@@ -9,7 +9,7 @@
 
 import { can } from '../access/can.js';
 import { writeAudit } from '../access/audit.js';
-import { pointerStatus } from './today-sessions.js';
+import { livePointer, pointerStatus } from './today-sessions.js';
 
 const CHECK_KIND = 'confidence-check';
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
@@ -188,7 +188,7 @@ export async function copyInto(data, { from, toClientId, toSessionId = '', conte
   if (!client) throw failure('client-missing', 'That client no longer exists.');
   const session = toSessionId ? sessions.find((entry) => entry.id === toSessionId) ?? null : null;
   if (toSessionId && !session) throw failure('session-missing', 'That session no longer exists.');
-  const refusal = copyRefusal({ client, session, settings: settingsRows[0] ?? null, access });
+  const refusal = copyRefusal({ client, session, settings: livePointer(settingsRows[0] ?? null, session ? [session] : []), access });
   if (refusal) throw failure('copy-refused', refusal);
 
   const mine = all.filter((section) => (toSessionId ? section.sessionId === toSessionId : !section.sessionId));

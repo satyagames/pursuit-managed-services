@@ -129,7 +129,7 @@ describe('updateSessionPlan', () => {
     const { fake, ds } = await siteWith();
     guarded(ds, SUPER);
     const made = await plan(ds, DAY, '09:00', 'Morning');
-    await ds.startSession(made.id); // (Status stays not-started: PMSAppSettings is what says live)
+    await ds.goLive({ sessionId: made.id }); // (Status stays not-started: PMSAppSettings is what says live)
     const running = (error) => error.code === 'session-running' && error.message === 'The session started while you were editing. Its date and time are fixed now.';
     fake.reset();
     await assert.rejects(ds.updateSessionPlan(made.id, { date: '2026-10-30' }), running);
@@ -150,7 +150,7 @@ describe('updateSessionPlan', () => {
     await assert.rejects(ds.updateSessionPlan(made.id, { title: 'x' }), AccessDenied);
     await assert.rejects(ds.updateSessionPlan(made.id, { date: '2026-10-30' }), AccessDenied);
     assert.equal(writes(fake), 0);
-    await ds.startSession(made.id);
+    await ds.goLive({ sessionId: made.id });
     await ds.updateSession(made.id, { activityFlow: 'free' });
     await ds.endSession(made.id);
   });
@@ -172,7 +172,7 @@ describe('saving the Edit form', () => {
     const { ds } = await siteWith();
     guarded(ds, SUPER);
     const made = await plan(ds, DAY, '09:00', 'Morning');
-    await ds.startSession(made.id);
+    await ds.goLive({ sessionId: made.id });
     await ds.endSession(made.id);
     await ds.saveSessionSummary({ id: made.id, clientId: 'c-kroger', period: 'FY27-Q2', sessionDate: DAY, guests: 3, summaryJson: { v: 1, title: 'Morning', startTime: '09:00', kinds: {} } });
     guarded(ds, ADMIN); // (an Admin edits; an Admin runs no session)

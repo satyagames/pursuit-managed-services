@@ -60,9 +60,13 @@ after(async () => {
   await rm(dataDir, { recursive: true, force: true });
 });
 
-/** A fresh, unstarted session, so each test is independent of the others. */
+/**
+ * A fresh, unstarted session, so each test is independent of the others. It is live by its own row (Prompt 72; until then this data folder, which
+ * has no settings item, let a visit begin in any session): written here, not through goLive(), whose limit of live sessions is not this file's.
+ */
 const newSession = () => ds.createSession({
   clientId: 'c-kroger', date: '2026-09-18', sectionIds: SECTION_IDS, status: 'not-started',
+  isLive: true, liveSince: new Date().toISOString(), liveUntil: new Date(Date.now() + 3_600_000).toISOString(),
 });
 
 /** A visit begun at Welcome: the page makes the id. */
@@ -214,7 +218,9 @@ describe('resume', () => {
     assert.equal(await ds.resumeClientTrack('trk-does-not-exist'), null);
   });
 
-  it('refuses to resume into a session that has ended, until it is reopened', async () => {
+  // (Prompt 72: End takes the session off live, and Reopen does not put it back: a person presses Go live again. Until then a reopened
+  // session took its visits back at once, because the settings item still pointed at it.)
+  it('refuses to resume into a session that has ended, until it is reopened and made live again', async () => {
     const session = await newSession();
     const track = await join(session.id);
     await ds.endSession(session.id);
@@ -222,6 +228,8 @@ describe('resume', () => {
     await assert.rejects(join(session.id), { code: 'session-ended' });
 
     assert.equal((await ds.reopenSession(session.id)).status, 'in-progress');
+    await assert.rejects(ds.resumeClientTrack(track.id), { code: 'session-not-live' });
+    await ds.goLive({ sessionId: session.id });
     assert.equal((await ds.resumeClientTrack(track.id)).id, track.id);
   });
 

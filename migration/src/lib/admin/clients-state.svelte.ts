@@ -24,6 +24,7 @@ import { liveStatus } from './admin-today.js';
 import { copyText, participantPageUrl, qrImage } from './admin-links.js';
 import { filterRows } from './clients-list.js';
 import { cleanTag, saveClientTags } from './client-tags.js';
+import { livePointer } from './today-sessions.js';
 
 export type Client = {
   id: string; name: string; slug?: string; status?: string; logoUrl?: string | null; primaryColor?: string; secondaryColor?: string; createdAt?: string;
@@ -208,7 +209,7 @@ export function createClients(props: ClientsProps) {
     // (Each client's counts come from these two grouped reads, never one read a client. The sessions are an index since Prompt 26.)
     // (Prompt 45: a role that holds some clients reads those clients, their sessions and their activities, as Content did; a global role the four.)
     const reach = reachNow();
-    const columns = ['clientId', 'date', 'status', 'endedAt'];
+    const columns = ['clientId', 'date', 'status', 'endedAt', 'isLive', 'liveSince', 'liveUntil'];
     const parts = reach && !reach.all
       ? [readQueries(reach, 'clients'), readQueries(reach, 'sessions').map((query) => ({ ...query, columns })), readQueries(reach, 'sections')]
       : [[{ list: 'clients' }], [{ list: 'sessions', columns }], [{ list: 'sections' }]];
@@ -242,10 +243,11 @@ export function createClients(props: ClientsProps) {
 
   function adopt([settingRows, clientRowsRead, sessionRows, sectionRows]: ClientRead) {
     clients = clientRowsRead;
-    settingsRows = settingRows;
     sessions = sessionRows;
     sections = sectionRows;
-    const settings = settingRows.find((row) => row.id === 'default') ?? null;
+    // (Prompt 72, Phase 2: live is read off the sessions' own rows; the screens below still take it as the pointer, until Phase 4.)
+    const settings = livePointer(settingRows.find((row) => row.id === 'default') ?? null, sessionRows);
+    settingsRows = [settings];
     const active = settings?.activeSessionId ? sessionRows.find((session) => session.id === settings.activeSessionId) ?? null : null;
     const status = liveStatus({ settings, session: active, clients: clientRowsRead } as never);
     liveClientId = status.live ? status.client.id : null;

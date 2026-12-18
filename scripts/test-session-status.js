@@ -205,7 +205,6 @@ function callsOf(text, name) {
 const DATA_ONLY = {
   'admin/AdminGuests.svelte': 1, // an ended session's guests and codes are read only (Prompt 66)
   'admin/LeaderDashboard.svelte': 1, // the Leadership dashboard counts ended sessions only (Prompt 21, Phase 5)
-  'lib/admin/admin-clients.js': 1, // archive refused while the client is live, asked of the server
   'lib/admin/admin-content.js': 1, // a check before deleting, for sessions not ended
   'lib/admin/admin-results.js': 3, // a visit's (track's) status, not a session's; Remove a visit only before the session ends
   'lib/admin/admin-today.js': 2, // liveStatus: an ended session is not live; Go live refuses an ended one
@@ -216,14 +215,12 @@ const DATA_ONLY = {
   'lib/admin/today-sessions.js': 4, // the rule itself (2), the live session Today offers, and an old link's pick
   'lib/admin/today-state.svelte.ts': 1, // End session is offered for the live session while it has not ended
   'lib/admin/today-view.js': 1, // the staff-mode notice, until a session ends
-  'lib/common/live-rule.js': 1, // Prompt 72: isLiveNow, the one rule for live (an ended session is never live); sessionStatus() asks it
-  'lib/common/poll-schedule.js': 1, // the participant page's poll: has the facilitator ended it
-  'lib/data/planning.js': 3, // a started or live session keeps its date; Go live refuses an ended one
-  'lib/data/qr-scan.js': 2, // a scan of an ended session; starting it
-  'lib/data/records.js': 4, // the data layer's own rules
+  'lib/common/poll-schedule.js': 2, // the participant page's poll: has the facilitator ended it; was it taken off live without being ended (Prompt 72)
+  'lib/data/planning.js': 2, // a started or live session keeps its date (Go live's own refusal went to records.js's goLive, Prompt 72)
+  'lib/data/qr-scan.js': 1, // starting it (a scan of an ended session is liveProblem's, in records.js, since Prompt 72)
+  'lib/data/records.js': 5, // the data layer's own rules, with Go live's refusal of an ended session and liveProblem (Prompt 72)
   'lib/data/removal.js': 1,
-  'lib/data/today-clients.js': 1,
-  'lib/data/today.js': 2,
+  'lib/data/today.js': 1, // activateClient refuses an ended session (getLiveExperience asks liveProblem since Prompt 72)
   'lib/exports/leader-report.js': 2, // the report's own line: Ended, or "Not ended when this report was made" (true of Left open too)
   'lib/setup/own-activities.js': 3, // Setup's tool: an ended session keeps its activities
   'lib/setup/session-tools.js': 1, // Setup's clean up: ended sessions but the live one

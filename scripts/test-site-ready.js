@@ -132,13 +132,16 @@ describe('the pages, before and after', () => {
     const stops = [];
     site.ds.configure({ sharePoint: site.fake.settings, onStop: (code) => stops.push(code) });
     await assert.rejects(site.ds.getAppSettings(), (error) => error.code === 'PMS-LST-010');
-    await assert.rejects(site.ds.readParticipantWatch({}), (error) => error.code === 'PMS-LST-010');
+    // (Prompt 72: the participant's timer no longer reads the settings item, so it is not where a page stops; the page reads the item once
+    // when it opens, lib/participant/boot.js, and stops there. Until then this also expected the stop from readParticipantWatch({}).)
+    const { bootParticipant } = await import('../migration/src/lib/participant/boot.js');
+    await assert.rejects(bootParticipant(site.ds, { path: '/' }), (error) => error.code === 'PMS-LST-010');
     assert.deepEqual(stops, ['PMS-LST-010', 'PMS-LST-010']);
     site.ds.configure({ sharePoint: site.fake.settings });
     await ready(site);
     site.ds.configure({ sharePoint: site.fake.settings, onStop: (code) => stops.push(code) });
     assert.equal((await site.ds.getAppSettings()).schemaVersion, VERSION);
-    assert.equal((await site.ds.readParticipantWatch({})).settings.schemaVersion, VERSION);
+    assert.equal((await bootParticipant(site.ds, { path: '/' })).experience.reason, 'no-session');
     assert.deepEqual(await site.ds.listAdminUsers(), []);
     assert.equal(stops.length, 2, 'no stop after it');
   });

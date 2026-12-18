@@ -21,6 +21,7 @@
 # Amended (2 entries) for the tests matching /a walk through what the three pages do, on the strict mock: no read without \$select, and each names its list's columns/, compared with the last commit's whole tree (its code and helpers, not only its suite). Nothing else was changed (scripts/request-baseline.js, amendment()).
 # Amended in Prompt 69: schema version 13 adds one list, PMSMailOutbox, so a read of every list's columns carries it after the seventeen, and requests that name the new list (Setup making it and reading its columns, the self-test and the named-reads walk reading it) are new; no `$select` changed; by scripts/schema-baseline/outbox-baselines.js, after the suites were run on dd61a8a's tree and on today's, request by request (in the two Setup suites, whose lanes interleave, as many of each request, not in order), and a fresh recording equalled the translation exactly. Nothing else was changed.
 # Amended in Prompt 72: schema version 14 adds PMSClientSessions.IsLive, LiveSince and LiveUntil and PMSAppSettings.MaxLiveSessions, so each read of a session names three columns more at the end of its `$select` and each read of the settings item one more (encoded too, in a mock's `__next` link), and Setup, where it makes the lists, makes the four columns and the index on IsLive. Translated by scripts/schema-baseline/live-baselines.js, which proves nothing else changed; not recorded again.
+# Amended (12 entries) for the tests matching /Go live with Kroger works: the session is Kroger's and holds both activities, the first time and the next|Results ties a session to its client|a walk through what the three pages do, on the strict mock: no read without \$select, and each names its list's columns|still resolves to the record as it was written, ClientId included, and takes what the reply says over it|it names each list that leaves a column out, and the column; the lists with nothing in them are not read twice/, compared with the last commit's whole tree (its code and helpers, not only its suite): Prompt 72, Phase 2 (the owner's decision of 18 Dec 2026): live is the session's own row; Go live writes that row and no longer the settings item, and the participant's reads go by the session. Nothing else was changed (scripts/request-baseline.js, amendment()).
 1 x GET /sites/PCOE/_api/web/lists/getbytitle('PMSActivities')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
 1 x GET /sites/PCOE/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
 1 x GET /sites/PCOE/_api/web/lists/getbytitle('PMSActivityQuestions')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
@@ -52,12 +53,10 @@
 2 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$top=1
 2 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$top=1&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
 14 x GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$top=200&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
-4 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
 1 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
-27 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items?$filter=AppId eq 'default'&$top=2&$select=Id,AppId,ActiveSessionId,ActiveClientId,ActivatedAt,SchemaVersion,FiscalYearStartMonth,MinSample,AccessOverrides,MaxLiveSessions
+9 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items?$filter=AppId eq 'default'&$top=2&$select=Id,AppId,ActiveSessionId,ActiveClientId,ActivatedAt,SchemaVersion,FiscalYearStartMonth,MinSample,AccessOverrides,MaxLiveSessions
 2 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items?$top=1
 2 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items?$top=1&$select=Id,AppId,ActiveSessionId,ActiveClientId,ActivatedAt,SchemaVersion,FiscalYearStartMonth,MinSample,AccessOverrides,MaxLiveSessions
-2 x GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items?$top=200&$select=Id,AppId,ActiveSessionId,ActiveClientId,ActivatedAt,SchemaVersion,FiscalYearStartMonth,MinSample,AccessOverrides,MaxLiveSessions
 1 x GET /sites/cec/_api/web/lists/getbytitle('PMSAuditLog')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
 2 x GET /sites/cec/_api/web/lists/getbytitle('PMSAuditLog')/items?$top=1
 1 x GET /sites/cec/_api/web/lists/getbytitle('PMSAuditLog')/items?$top=200&$select=Id,AppId,Actor,Action,TargetUser,Role,ClientId,SessionId,Detail,OccurredAt
@@ -67,10 +66,12 @@
 1 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientImages')?$select=Id,BaseTemplate
 5 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
 1 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
-18 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId eq 'kroger-2026-10-15'&$top=2&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
+27 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId eq 'kroger-2026-10-15'&$top=2&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
 1 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId eq 's-made'&$top=2&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
 2 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$top=1
 1 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$top=1&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
+1 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$top=200&$filter=(ClientId eq 'c-kroger')&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
+4 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$top=200&$filter=(IsLive eq 1)&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
 1 x GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$top=200&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
 14 x GET /sites/cec/_api/web/lists/getbytitle('PMSClients')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField
 1 x GET /sites/cec/_api/web/lists/getbytitle('PMSClients')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
@@ -87,6 +88,9 @@
 1 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items?$filter=AppId eq '<uuid>'&$top=2&$select=Id,AppId,ClientId,SessionId,VisitorId,Used,CreatedAt,UsedAt,ExpiredAt,ClientTrackId
 2 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items?$top=1
 2 x GET /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items?$top=200&$filter=(SessionId eq 'kroger-2026-10-15')&$select=Id,AppId,ClientId,SessionId,VisitorId,Used,CreatedAt,UsedAt,ExpiredAt,ClientTrackId
+1 x GET /sites/cec/_api/web/lists/getbytitle('PMSMailOutbox')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
+2 x GET /sites/cec/_api/web/lists/getbytitle('PMSMailOutbox')/items?$top=1
+1 x GET /sites/cec/_api/web/lists/getbytitle('PMSMailOutbox')/items?$top=200&$select=Id,AppId,RequestId,ToEmail,CcEmail,Subject,BodyHtml,Kind,TargetUser,RequestedBy,RequestedAt,Status,SentAt,Error
 1 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
 2 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items?$filter=SessionId eq 'kroger-2026-10-15'&$select=Id,AppId,SessionId,ClientId,TrackId,ResponsesJson&$top=200
 1 x GET /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items?$filter=TrackId eq '<uuid>'&$select=Id,AppId,SessionId,ClientId,TrackId,ResponsesJson&$top=5
@@ -109,8 +113,7 @@
 1 x GET /sites/cec/_api/web/lists/getbytitle('PMSUsers')/items?$top=200&$select=Id,AppId,FullName,Email,LoginName,JobTitle,Status,Source,AddedBy
 1 x GET /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
 2 x GET /sites/cec/_api/web/lists/getbytitle('PMSVisitLog')/items?$top=1
-5 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items(100000)
-9 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items(77)
+13 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items(77)
 1 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSGuestQRCodes')/items(111)
 1 x MERGE /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items(112)
 1 x POST /sites/PCOE/_api/contextinfo
@@ -130,14 +133,9 @@
 2 x POST /sites/cec/_api/$batch
     carries GET /sites/cec/_api/web/lists/getbytitle('PMSActivityQuestions')/items?$top=200&$filter=(AppId%20eq%20%27q-trivia-1~kroger-2026-10-15%27%20or%20AppId%20eq%20%27q-trivia-2~kroger-2026-10-15%27%20or%20AppId%20eq%20%27q-trivia-3~kroger-2026-10-15%27%20or%20AppId%20eq%20%27q-trivia-4~kroger-2026-10-15%27%20or%20AppId%20eq%20%27q-trivia-5~kroger-2026-10-15%27%20or%20AppId%20eq%20%27q-brand-1~kroger-2026-10-15%27)&$select=Id,AppId,SectionId,QuestionType,Prompt,OptionIds,SortOrder,Layout,Criteria
     carries GET /sites/cec/_api/web/lists/getbytitle('PMSAnswerOptions')/items?$top=200&$filter=(QuestionId%20eq%20%27q-trivia-1~kroger-2026-10-15%27%20or%20QuestionId%20eq%20%27q-trivia-2~kroger-2026-10-15%27%20or%20QuestionId%20eq%20%27q-trivia-3~kroger-2026-10-15%27%20or%20QuestionId%20eq%20%27q-trivia-4~kroger-2026-10-15%27%20or%20QuestionId%20eq%20%27q-trivia-5~kroger-2026-10-15%27%20or%20QuestionId%20eq%20%27q-brand-1~kroger-2026-10-15%27)&$select=Id,AppId,QuestionId,Label,OptionValue,Correct,ImageUrl
-1 x POST /sites/cec/_api/$batch
-    carries GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items?$filter=AppId%20eq%20%27default%27&$top=2&$select=Id,AppId,ActiveSessionId,ActiveClientId,ActivatedAt,SchemaVersion,FiscalYearStartMonth,MinSample,AccessOverrides,MaxLiveSessions
-    carries GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId%20eq%20%27kroger-2026-10-15%27&$top=2&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
-    carries GET /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items?$filter=AppId%20eq%20%27<uuid>%27&$top=2&$select=Id,AppId,SessionId,ClientId,JoinedVia,QrTokenId,VisitorId,ParticipantName,SharePointUserId,CreatedAt,ResumeCount,LastResumedAt,RestartedAt,RestartSectionId
-    carries GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$filter=(ClientId%20eq%20%27c-kroger%27)&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
-1 x POST /sites/cec/_api/$batch
+2 x POST /sites/cec/_api/$batch
     carries GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items?$top=200&$select=Id,AppId,ActiveSessionId,ActiveClientId,ActivatedAt,SchemaVersion,FiscalYearStartMonth,MinSample,AccessOverrides,MaxLiveSessions
-    carries GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$top=200&$filter=(ClientId%20eq%20%27c-kroger%27)&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
+    carries GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$top=200&$filter=(IsLive%20eq%201)&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
 2 x POST /sites/cec/_api/$batch
     carries GET /sites/cec/_api/web/lists/getbytitle('PMSAppSettings')/items?$top=200&$select=Id,AppId,ActiveSessionId,ActiveClientId,ActivatedAt,SchemaVersion,FiscalYearStartMonth,MinSample,AccessOverrides,MaxLiveSessions
     carries GET /sites/cec/_api/web/lists/getbytitle('PMSClients')/items?$top=200&$select=Id,AppId,Name,LogoUrl,PrimaryColor,SecondaryColor,CreatedAt,Slug,ThemeJson,ThemeVersion,Status,Industry,Region
@@ -149,6 +147,10 @@
     carries GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$filter=(ClientId%20eq%20%27c-kroger%27)&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
     carries GET /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items?$top=20&$filter=(SessionId%20eq%20%27kroger-2026-10-15%27)%20and%20(QrTokenId%20eq%20%27<uuid>%27)&$select=Id,AppId,SessionId,ClientId,JoinedVia,QrTokenId,VisitorId,ParticipantName,SharePointUserId,CreatedAt,ResumeCount,LastResumedAt,RestartedAt,RestartSectionId
     carries GET /sites/cec/_api/web/lists/getbytitle('PMSGuestList')/items?$filter=AppId%20eq%20%27<uuid>%27&$top=2&$select=Id,AppId,SessionId,GuestName,Enabled,GuestGroup,PictureUrl,Industry,Region
+1 x POST /sites/cec/_api/$batch
+    carries GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId%20eq%20%27kroger-2026-10-15%27&$top=2&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
+    carries GET /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items?$filter=AppId%20eq%20%27<uuid>%27&$top=2&$select=Id,AppId,SessionId,ClientId,JoinedVia,QrTokenId,VisitorId,ParticipantName,SharePointUserId,CreatedAt,ResumeCount,LastResumedAt,RestartedAt,RestartSectionId
+    carries GET /sites/cec/_api/web/lists/getbytitle('PMSActivities')/items?$top=200&$filter=(ClientId%20eq%20%27c-kroger%27)&$select=Id,AppId,Title,SortOrder,Enabled,IndustryTags,QuestionIds,ClientId,Description,Kind,SessionId
 1 x POST /sites/cec/_api/$batch
     carries GET /sites/cec/_api/web/lists/getbytitle('PMSClientSessions')/items?$filter=AppId%20eq%20%27kroger-2026-10-15%27&$top=2&$select=Id,AppId,ClientId,SessionDate,SectionIds,ActiveSectionId,Status,EndedAt,ParticipationMode,ActivityFlow,ConfidenceCheck,Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil
     carries GET /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items?$top=200&$filter=(SessionId%20eq%20%27kroger-2026-10-15%27)&$select=Id,AppId,SessionId,ClientId,JoinedVia,QrTokenId,VisitorId,ParticipantName,SharePointUserId,CreatedAt,ResumeCount,LastResumedAt,RestartedAt,RestartSectionId
@@ -201,7 +203,3 @@
 1 x POST /sites/cec/_api/web/lists/getbytitle('PMSParticipantAnswers')/items
 3 x POST /sites/cec/_api/web/lists/getbytitle('PMSParticipants')/items
 1 x POST /sites/cec/_api/web/lists/getbytitle('PMSSessionSummary')/items
-
-1 x GET /sites/cec/_api/web/lists/getbytitle('PMSMailOutbox')/items?$top=200&$select=Id,AppId,RequestId,ToEmail,CcEmail,Subject,BodyHtml,Kind,TargetUser,RequestedBy,RequestedAt,Status,SentAt,Error
-1 x GET /sites/cec/_api/web/lists/getbytitle('PMSMailOutbox')/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,RichText,AppendOnly,Required,ReadOnlyField,DisplayFormat
-2 x GET /sites/cec/_api/web/lists/getbytitle('PMSMailOutbox')/items?$top=1

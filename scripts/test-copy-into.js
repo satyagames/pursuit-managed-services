@@ -151,7 +151,7 @@ describe('who and what is refused, in words', () => {
 
   it('the write refuses a live session too, before anything is written', async () => {
     const { fake, ds } = await scene();
-    fake.item('appsettings', 'default').ActiveSessionId = 'acme-1';
+    Object.assign(fake.item('sessions', 'acme-1'), { IsLive: true, LiveUntil: new Date(Date.now() + 3_600_000).toISOString() }); // (Prompt 72: live is the session's own row)
     const source = await readCopySource(ds, 'c-avangrid');
     fake.reset();
     await assert.rejects(copyInto(ds, { from: FROM, toClientId: 'c-acme', toSessionId: 'acme-1', content: source, picked: ['sec-trivia~av-2'], gapMs: 0 }), /live session cannot receive a copy/);

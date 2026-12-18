@@ -7,6 +7,8 @@
 // page imports it.
 import * as dataService from '../data/dataService.js';
 import { INDEX_TOP } from '../common/paging.js';
+import { livePointer } from '../admin/today-sessions.js';
+import { isHeldLive } from '../schema/live-rule.js';
 import { clientRows, clientWords, liveClientWords, ownPictures } from './clients-browser.js';
 import { previewSessionDelete, runSessionDelete } from './session-tools.js';
 
@@ -15,11 +17,9 @@ const GROUP = 20;
 
 const plural = (/** @type {number} */ count, /** @type {string} */ one) => `${count} ${count === 1 ? one : `${one}s`}`;
 
-/** The live session's client, from the settings item: none when no session is live. @param {any[]} settings @param {any[]} sessions */
-function liveClientOf(settings, sessions) {
-  const live = settings.find((item) => item.id === 'default');
-  if (!live?.activeSessionId) return '';
-  return String(live.activeClientId || sessions.find((session) => session.id === live.activeSessionId)?.clientId || '');
+/** The client of the session that went live last (Prompt 72, Phase 2: from the sessions' own rows; Phase 5 marks every live one): none when no session is live. @param {any[]} _settings @param {any[]} sessions */
+function liveClientOf(_settings, sessions) {
+  return String(livePointer(null, sessions).activeClientId ?? '');
 }
 
 /** The items of `list` whose `field` is one of `values`, read GROUP values at a time. @param {any} data @param {string} list @param {string} field @param {string[]} values */
@@ -39,7 +39,7 @@ export async function readClientsIndex({ data = dataService } = {}) {
   const [[clients, sessions, sections, options, tracks, settings], answers] = await Promise.all([
     data.readLists([
       { list: 'clients' },
-      { list: 'sessions', columns: ['clientId'], top: INDEX_TOP },
+      { list: 'sessions', columns: ['clientId', 'isLive', 'liveSince', 'liveUntil'], top: INDEX_TOP },
       { list: 'sections', columns: ['clientId', 'questionIds'], top: INDEX_TOP },
       { list: 'options', columns: ['questionId', 'imageUrl'], top: INDEX_TOP },
       { list: 'tracks', columns: ['clientId'], top: INDEX_TOP },
@@ -61,7 +61,7 @@ export async function readClientsIndex({ data = dataService } = {}) {
 export async function previewClientDelete(ids, { data = dataService } = {}) {
   const [clients, sessions, sections, questions, options, settings] = await data.readLists([
     { list: 'clients' },
-    { list: 'sessions', columns: ['clientId'], top: INDEX_TOP },
+    { list: 'sessions', columns: ['clientId', 'status', 'isLive', 'liveSince', 'liveUntil'], top: INDEX_TOP },
     { list: 'sections', columns: ['clientId', 'questionIds'], top: INDEX_TOP },
     { list: 'questions', columns: ['sectionId'], top: INDEX_TOP },
     { list: 'options', columns: ['questionId', 'imageUrl'], top: INDEX_TOP },
@@ -69,8 +69,9 @@ export async function previewClientDelete(ids, { data = dataService } = {}) {
   ]);
   const wanted = new Set(ids);
   const going = clients.filter((/** @type {{ id: string }} */ client) => wanted.has(client.id));
-  const liveClientId = liveClientOf(settings, sessions);
-  const live = going.find((/** @type {{ id: string }} */ client) => client.id === liveClientId);
+  // (Prompt 72: a client is live while any session of its own says so on its row, left open included; several clients can be.)
+  const liveClients = new Set(sessions.filter((/** @type {any} */ session) => isHeldLive(session)).map((/** @type {any} */ session) => session.clientId));
+  const live = going.find((/** @type {{ id: string }} */ client) => liveClients.has(client.id));
   // (A question another client's activity, or a shared one, also names is not this client's to delete; nor is its answer option's picture.)
   const staying = sections.filter((/** @type {{ clientId?: string }} */ section) => !wanted.has(String(section.clientId ?? '')));
   const kept = new Set(staying.flatMap((/** @type {{ questionIds?: string[] }} */ section) => section.questionIds ?? []));

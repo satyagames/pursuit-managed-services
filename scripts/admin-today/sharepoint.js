@@ -101,7 +101,8 @@ describe('on SharePoint (mocked)', () => {
     assert.equal(next.participants, 1);
     assert.equal(fake.requests.length, 1);
 
-    // Another admin switches client.
+    // Another admin goes live with another client. (Prompt 72, Phase 2: both are live; until Phase 4's Live now panel the status line
+    // follows the session that went live last.)
     await ds.activateClient('c-dominos', DAY);
     fake.reset();
     next = await pollToday(page, state);
@@ -116,39 +117,46 @@ describe('on SharePoint (mocked)', () => {
     const bare = await freshPage({ sharePoint: empty.settings });
     empty.reset();
     const quiet = await pollToday(bare, { settings: null, clients: [] });
-    assert.equal(empty.requests.length, 1);
+    // (Prompt 72, Phase 2: the poll also asks which sessions are live, so it is one batch where it was one plain read; a page that has sent
+    // nothing yet fetches its write token for it, once.)
+    assert.deepEqual(empty.requests.filter((entry) => !entry.path.endsWith('/contextinfo')).map(shape), ['POST /$batch [appsettings, sessions]']);
     assert.equal(quiet.status.reason, 'no-session');
   });
 
-  it('Go live is activateClient and one read of AppSettings to prove it', async () => {
+  it('Go live is activateClient: the session\'s own row says it is live, and nothing is read back or written to AppSettings (Prompt 72)', async () => {
     const fake = await site();
     const page = await freshPage({ sharePoint: fake.settings });
     await loadToday(page, { date: DAY });
     fake.reset();
     const first = await goLive(page, { clientId: 'c-kroger', date: DAY });
     assert.equal(first.verified, true);
-    assert.equal(first.settings.activeClientId, 'c-kroger');
-    assert.equal(fake.requests.at(-1).method === 'GET' && fake.requests.at(-1).list === 'appsettings', true, 'the last request is the read-back');
+    assert.equal(first.session.isLive, true);
+    // (Prompt 72, the owner's decision of 18 Dec 2026: many sessions are live at once. Until then the last request read AppSettings back, to
+    // prove the one pointer named this session. There is no pointer: the answer of the session's own conditional write is the proof.)
+    assert.deepEqual([fake.requests.at(-1).method, fake.requests.at(-1).list], ['MERGE', 'sessions'], 'the last request is the write of the session\'s row');
+    assert.equal(fake.item('sessions', `kroger-${DAY}`).IsLive, true);
     const writes = fake.requests.filter((entry) => entry.method !== 'GET' && entry.path !== '/_api/contextinfo' && !entry.path.endsWith('/contextinfo'));
     // (Since Phase 10c-2b the AppSettings item is there before the first Go live: Setup makes it with the lists' version. Go live updates it.)
     // (Prompt 52, Phase 3, the owner's decision 3: the day's new session takes its own copy of the client's template. Until then: a session and the
     // AppSettings item, nothing else. Now: the session, which lists nothing yet; one batch that reads the template's questions and options; a row for
-    // each option, question and activity of the template; the session's list of the copies, last; then the AppSettings item.)
+    // each option, question and activity of the template; the session's list of the copies; then, since Prompt 72, the session's row again, live,
+    // where the AppSettings item was written until then.)
     const template = fake.lists.get('sections').filter((row) => row.ClientId === 'c-kroger' && !row.SessionId);
     const questionIds = template.flatMap((row) => JSON.parse(row.QuestionIds));
     const optionCount = fake.lists.get('questions').filter((row) => questionIds.includes(row.AppId)).flatMap((row) => JSON.parse(row.OptionIds)).length;
     const shapes = writes.map(shape);
-    assert.deepEqual([shapes[0], shapes[1], ...shapes.slice(-2)], ['POST sessions', 'POST /$batch [questions, options]', 'MERGE sessions', 'MERGE appsettings']);
+    assert.deepEqual([shapes[0], shapes[1], ...shapes.slice(-2)], ['POST sessions', 'POST /$batch [questions, options]', 'MERGE sessions', 'MERGE sessions']);
     const copies = shapes.slice(2, -2);
     assert.deepEqual([...new Set(copies)].sort(), ['POST options', 'POST questions', 'POST sections']);
     assert.deepEqual(['options', 'questions', 'sections'].map((list) => copies.filter((each) => each === `POST ${list}`).length), [optionCount, questionIds.length, template.length], 'one row for each row of the template, and nothing else is written');
     assert.ok(template.length >= 2 && questionIds.length >= 2, 'Kroger has a template to copy');
-    measured.push(['Go live, first of the day (new session with its copy of the template, the AppSettings item updated)', fake.requests.length, `${copies.length} of them the copy's rows`]);
+    assert.equal(writes.filter((entry) => entry.list === 'appsettings').length, 0, 'Go live writes nothing to AppSettings');
+    measured.push(['Go live, first of the day (new session with its copy of the template, then its row made live)', fake.requests.length, `${copies.length} of them the copy's rows`]);
 
     fake.reset();
     await goLive(page, { clientId: 'c-dominos', date: DAY });
-    assert.equal(fake.item('appsettings', 'default').ActiveClientId, 'c-dominos');
-    measured.push(['Go live, switching to another client (new session)', fake.requests.length, '']);
+    assert.deepEqual([fake.item('sessions', `dominos-${DAY}`).IsLive, fake.item('sessions', `kroger-${DAY}`).IsLive], [true, true], 'the second client is live beside the first, which is as it was');
+    measured.push(['Go live, a second client beside the first (new session)', fake.requests.length, '']);
 
     fake.reset();
     const again = await goLive(page, { clientId: 'c-dominos', date: DAY });
@@ -157,25 +165,27 @@ describe('on SharePoint (mocked)', () => {
     measured.push(['Go live, the same client and date again', fake.requests.length, '']);
   });
 
-  it('a double click and a second admin end with one session and one AppSettings item', async () => {
+  it('a double click and a second admin end with one session, live once, and one AppSettings item', async () => {
     const fake = await site();
     const one = await freshPage({ sharePoint: fake.settings });
     const two = await freshPage({ sharePoint: fake.settings });
     fake.reset();
     // The same page twice (a double click) shares the first call's answer; the other page is a second admin.
     const results = await Promise.all([goLive(one, { clientId: 'c-kroger', date: DAY }), goLive(one, { clientId: 'c-kroger', date: DAY }), goLive(two, { clientId: 'c-kroger', date: DAY })]);
-    assert.ok(results.every((result) => result.verified), 'all three read back the same settings');
+    assert.ok(results.every((result) => result.verified), 'all three end with the session live');
     assert.equal(fake.lists.get('sessions').filter((row) => row.AppId === `kroger-${DAY}`).length, 1);
     assert.equal(fake.lists.get('appsettings').length, 1);
-    assert.equal(fake.item('appsettings', 'default').ActiveSessionId, `kroger-${DAY}`);
+    assert.equal(fake.item('sessions', `kroger-${DAY}`).IsLive, true);
+    assert.equal(fake.lists.get('sessions').filter((row) => row.IsLive === true).length, 1);
     // The double click on one page was one run, not two: that page made one set of requests.
     assert.equal(results[0], results[1]);
   });
 
-  it('read-back notices when another admin switched it a moment later', async () => {
+  // (Prompt 72, the owner's decision of 18 Dec 2026. This test was "read-back notices when another admin switched it a moment later": with one
+  // pointer, the second admin's Go live took the first one's place and the page said so. Nothing is replaced now: both are live.)
+  it('another admin going live with another client a moment later takes nothing away: both sessions are live', async () => {
     const fake = await site();
     const page = await freshPage({ sharePoint: fake.settings });
-    // After this page's activation lands, another admin overwrites AppSettings before the read-back.
     fake.hooks.beforeMerge = null;
     const stand = { ...page, activateClient: async (...args) => {
       const result = await page.activateClient(...args);
@@ -183,8 +193,9 @@ describe('on SharePoint (mocked)', () => {
       return result;
     } };
     const result = await goLive(stand, { clientId: 'c-kroger', date: DAY });
-    assert.equal(result.verified, false);
-    assert.equal(result.settings.activeClientId, 'c-dominos');
+    assert.equal(result.verified, true);
+    assert.equal(result.session.id, `kroger-${DAY}`);
+    assert.deepEqual((await ds.listLiveSessions()).map((session) => session.id).sort(), [`dominos-${DAY}`, `kroger-${DAY}`]);
   });
 
   it('refuses an archived client, and a session that has ended', async () => {
@@ -197,7 +208,8 @@ describe('on SharePoint (mocked)', () => {
     await assert.rejects(goLive(page, { clientId: 'c-kroger', date: DAY }), { code: 'session-ended' });
   });
 
-  it('makes an existing session live whatever its id, naming its client, and retires the codes of the one it replaces', async () => {
+  // (Prompt 72: it "retired the codes of the one it replaced" until the owner's decision of 18 Dec 2026; it replaces nothing now.)
+  it('makes an existing session live whatever its id, by its own row, and leaves the other live session and its codes as they were', async () => {
     const fake = await site();
     await ds.createSession({ id: 's-legacy', clientId: 'c-dominos', date: '2026-09-18', sectionIds: [], status: 'in-progress' });
     const { session } = await ds.activateClient('c-kroger', DAY);
@@ -205,11 +217,12 @@ describe('on SharePoint (mocked)', () => {
     const page = await freshPage({ sharePoint: fake.settings });
     const result = await makeSessionLive(page, 's-legacy');
     assert.equal(result.verified, true);
-    assert.deepEqual([fake.item('appsettings', 'default').ActiveSessionId, fake.item('appsettings', 'default').ActiveClientId], ['s-legacy', 'c-dominos']);
-    assert.equal(fake.item('qrtokens', code.id).Used, true, "Kroger's unscanned code stopped working");
-    const live = await ds.getLiveExperience();
-    assert.equal(live.status, 'live', 'the participant page sees it as live (no stale ActiveClientId left behind)');
+    assert.deepEqual([fake.item('sessions', 's-legacy').IsLive, fake.item('sessions', session.id).IsLive], [true, true]);
+    assert.equal(fake.item('qrtokens', code.id).Used, false, "Kroger's unscanned code still works");
+    const live = await ds.getLiveExperience({ sessionId: 's-legacy' });
+    assert.equal(live.status, 'live', 'the participant page sees it as live by its own link');
     assert.equal(live.client.id, 'c-dominos');
+    assert.equal((await ds.getLiveExperience()).reason, 'several-live', 'and the plain link opens neither of two');
     await assert.rejects(makeSessionLive(page, 's-nobody'), { code: 'session-missing' });
   });
 
@@ -407,7 +420,7 @@ describe('on SharePoint (mocked)', () => {
     const fake = await site();
     const page = await freshPage({ sharePoint: fake.settings });
     await usageScene(page);
-    for (const [clientId, what, budget] of [['c-kroger', 'a client with two sessions', 2], ['c-dominos', 'the live client', 2], ['c-acme', 'a client with no session', 1]]) {
+    for (const [clientId, what, budget] of [['c-kroger', 'a client with two sessions', 2], ['c-dominos', 'a second live client', 2], ['c-acme', 'a client with no session', 1]]) {
       const expected = await usageFromWholeLists(page, clientId);
       fake.reset();
       const usage = await clientUsage(page, clientId);
@@ -418,7 +431,8 @@ describe('on SharePoint (mocked)', () => {
       measured.push([`what uses ${what} (was 4 requests, three of them whole lists that grow with every session)`, fake.count(), String(budget)]);
     }
     const kroger = usageIds(await clientUsage(page, 'c-kroger'));
-    assert.deepEqual([kroger.live, kroger.sessions, kroger.tracks.length, kroger.tokens.length], [false, [`kroger-${EARLIER}`, `kroger-${DAY}`], 2, 2]);
+    // (Prompt 72: Kroger stays live when Domino's goes live after it.)
+    assert.deepEqual([kroger.live, kroger.sessions, kroger.tracks.length, kroger.tokens.length], [true, [`kroger-${EARLIER}`, `kroger-${DAY}`], 2, 2]);
     assert.deepEqual(usageIds(await clientUsage(page, 'c-acme')), { live: false, sessions: [], tracks: [], tokens: [] });
     assert.equal((await clientUsage(page, 'c-dominos')).live, true);
   });

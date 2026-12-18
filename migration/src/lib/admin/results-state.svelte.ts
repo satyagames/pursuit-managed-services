@@ -24,6 +24,7 @@ import { RESULTS_INDEX } from './list-index.js';
 import { createLoader } from './loader.svelte.js';
 import { can } from '../access/can.js';
 import { reachOf, readQueries, sessionsFor } from '../access/scope.js';
+import { livePointer } from './today-sessions.js';
 
 export type Session = { id: string; clientId: string; date?: string; sectionIds?: string[]; status?: string };
 export type Client = { id: string; name: string };
@@ -399,14 +400,14 @@ export function createResults(props: ResultsProps) {
     const settingsRead = local ? Promise.resolve(null) : dataService.getAppSettings() as Promise<{ activeSessionId?: string | null } | null>;
     if (!reach || reach.all) {
       const [sessions, clients] = await dataService.readLists(RESULTS_INDEX as never) as unknown as [Session[], Client[]];
-      return [sessions, clients, await settingsRead];
+      return [sessions, clients, livePointer(await settingsRead, sessions as never[])];
     }
     const wantedSessions = readQueries(reach, 'sessions');
     const wantedClients = readQueries(reach, 'clients');
     const answers = await dataService.readLists([...wantedSessions, ...wantedClients]) as unknown as unknown[][];
     const sessions = sessionsFor(access, answers.slice(0, wantedSessions.length).flat() as Session[]);
     const clients = answers.slice(wantedSessions.length).flat() as Client[];
-    return [sessions, clients, await settingsRead];
+    return [sessions, clients, livePointer(await settingsRead, sessions as never[])];
   }
 
   /** Whether this role may do an action to a session (a role with no access, before there were roles, may do all). */

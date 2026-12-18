@@ -10,6 +10,13 @@
 export const isLiveNow = (session, now) => session?.status !== 'completed' && session?.isLive === true && now < Date.parse(session.liveUntil ?? '');
 
 /**
+ * Is this session still marked live: live now, or left open past its day (not ended, IsLive)? What refuses a delete, and what a person must
+ * stop or end. Never what lets a guest in: that is isLiveNow.
+ * @param {{ status?: string, isLive?: boolean } | null | undefined} session
+ */
+export const isHeldLive = (session) => session?.status !== 'completed' && session?.isLive === true;
+
+/**
  * The end of the local day `now` falls on, as an instant: what Go live writes as LiveUntil. After it the session takes no guests and says
  * "Left open" until a person ends it; nothing is written when it passes.
  * @param {number} now

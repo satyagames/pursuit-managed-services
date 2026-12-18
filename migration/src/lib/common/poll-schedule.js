@@ -89,5 +89,11 @@ export const ENDED_NOTICE_ROUTES = Object.freeze(['/', '/welcome', '/agenda']);
 /** Does the "session ended" notice replace the screen at `location`? A participant mid-activity finishes it; the finale stays as it is. */
 export const showsEndedNotice = (location) => ENDED_NOTICE_ROUTES.includes((location ?? '').split('?')[0] || '/');
 
-/** Has the facilitator ended this session? (`Sessions.Status` is 'completed' once End session was pressed, and goes back on Reopen.) */
-export const sessionHasEnded = (session) => session?.status === 'completed';
+/**
+ * Has this session ended for a guest? `Sessions.Status` is 'completed' once End session was pressed (and goes back on Reopen); and a session left
+ * live past its day (Prompt 72, D4: IsLive with LiveUntil behind `now`) behaves as ended, though nothing is written until a person ends it.
+ * @param {{ status?: string, isLive?: boolean, liveUntil?: string | null } | null | undefined} session @param {number} [now]
+ */
+export const sessionHasEnded = (session, now = Date.now()) => session?.status === 'completed' || (session?.isLive === true && !(now < Date.parse(session.liveUntil ?? '')));
+/** Was this session taken off live without being ended (Setup's Stop live)? Not ended, and not marked live. */
+export const sessionOffLive = (session) => Boolean(session) && session.status !== 'completed' && session.isLive !== true;

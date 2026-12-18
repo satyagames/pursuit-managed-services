@@ -222,11 +222,13 @@ describe('Go live and Start no longer add the client\'s activities to a session 
     const { session } = await ds.activateClient('c-acme', DAY, FAST);
     assert.equal(session.id, `acme-${DAY}`);
     assert.deepEqual(session.sectionIds, [`sec-a~acme-${DAY}`, `sec-b~acme-${DAY}`]);
-    assert.equal(row(fake, 'appsettings', 'default').ActiveSessionId, `acme-${DAY}`);
+    // (Prompt 72: Go live writes the session's own row, once; until then the settings item's pointer, each time.)
+    assert.equal(row(fake, 'sessions', `acme-${DAY}`).IsLive, true);
+    assert.equal(row(fake, 'appsettings', 'default').ActiveSessionId ?? null, null);
     fake.reset();
     const again = await ds.activateClient('c-acme', DAY, FAST);
     assert.deepEqual(again.session.sectionIds, [`sec-a~acme-${DAY}`, `sec-b~acme-${DAY}`]);
-    assert.ok(fake.writes().every((entry) => entry.list === 'appsettings'), 'nothing but the settings item is written');
+    assert.deepEqual(fake.writes(), [], 'live already: nothing is written');
   });
 
   it('an activity added to the client\'s template after the session was made does not join it: not at Go live, not at Start', async () => {
@@ -236,7 +238,7 @@ describe('Go live and Start no longer add the client\'s activities to a session 
     addActivity(fake, 'sec-late', { title: 'Late', order: 3 });
     const live = await ds.activateClient('c-acme', DAY, FAST);
     assert.deepEqual(live.session.sectionIds, [`sec-a~acme-${DAY}`, `sec-b~acme-${DAY}`]);
-    const started = await ds.startSession(S);
+    const started = await ds.goLive({ sessionId: S });
     assert.deepEqual(started.session.sectionIds, [`sec-a~${S}`, `sec-b~${S}`]);
     assert.deepEqual(listed(fake, S), [`sec-a~${S}`, `sec-b~${S}`]);
     assert.deepEqual(owned(fake, ''), ['sec-a', 'sec-b', 'sec-late'], 'it is in the template, for the sessions planned from now on');
@@ -276,7 +278,7 @@ describe('a participant is shown the activities their session lists, and no othe
   it('a session from before version 10 that names the client\'s shared rows is shown those rows', async () => {
     const { fake, ds } = await acme();
     addSession(fake, 'acme-old', { sectionIds: ['sec-b', 'sec-a'] });
-    await ds.activateSession('acme-old');
+    await ds.goLive({ sessionId: 'acme-old' });
     const experience = await ds.getLiveExperience();
     assert.deepEqual(experience.sections.map((section) => section.id), ['sec-a', 'sec-b'], 'what it names, in the activities\' order');
   });

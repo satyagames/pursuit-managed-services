@@ -3,7 +3,7 @@
 //
 // What this holds, on the mocked SharePoint REST: SchemaVersion on the item `default` of PMSAppSettings is read and never written; this
 // build is for version 14 (13 until Prompt 72, 12 until Prompt 69, 11 until Prompt 65, 10 until Prompt 54, 9 until Prompt 52 Phase 3, 8 until Prompt 23, 7 until Prompt 21 Phase 5, 6 until its Phase 4, 5 until its Phase 3, 4 until Prompt 21, 3 until Phase 20, 2 until Phase 10i); a missing item, a missing list or no SchemaVersion is PMS-LST-010, a lower version PMS-LST-011 and a higher one
-// PMS-LST-012, from every read of that item (getAppSettings, readLists, readParticipantWatch) and at no extra request; the data layer
+// PMS-LST-012, from every read of that item (getAppSettings, readLists; readParticipantWatch too until Prompt 72, whose timer does not read the item) and at no extra request; the data layer
 // hands the code to the page's stop handler (lib/settings/start.ts) and throws it; the local server has no version. What it does not hold: what
 // the real site answers. A page opened on the real site before Setup has run is QA-TESTING.md's to see.
 import './fresh-page.js';
@@ -46,7 +46,8 @@ describe('the version of the lists', () => {
     assert.equal(settings[0].schemaVersion, 14);
     assert.equal(fake.count((entry) => entry.parts), 1, 'one $batch, as before');
     fake.reset();
-    assert.equal((await ds.readParticipantWatch({})).settings.schemaVersion, 14);
+    // (Prompt 72: the participant's timer no longer reads the item, so its look says nothing of the version; the page's open still does.)
+    assert.equal('settings' in (await ds.readParticipantWatch({ sessionId: 's' })), false);
     assert.equal(fake.count(), 1);
     assert.deepEqual(stops, []);
   });
@@ -92,9 +93,10 @@ describe('the version of the lists', () => {
       await assert.rejects(ds.readLists([{ list: 'appsettings' }, { list: 'clients' }]), coded(code));
       assert.equal(fake.count((entry) => entry.parts), 1);
       fake.reset();
-      await assert.rejects(ds.readParticipantWatch({ sessionId: 's' }), coded(code));
+      // (Prompt 72: the look reads the session, not the item: where the lists hold the columns it names, it is answered. The page's open stops.)
+      assert.equal((await ds.readParticipantWatch({ sessionId: 's' })).session, null);
       assert.equal(fake.count(), 1);
-      assert.deepEqual(stops, [code, code, code]);
+      assert.deepEqual(stops, [code, code]);
     });
   }
 
@@ -127,7 +129,8 @@ describe('the version of the lists', () => {
     const page = await pageOn(ready);
     ready.add('clients', { AppId: 'c-a', Title: 'A', Name: 'A', Slug: 'a', Status: 'active' });
     await page.ds.activateClient('c-a', '2026-10-14');
-    assert.deepEqual([ready.item('appsettings', 'default').ActiveClientId, ready.item('appsettings', 'default').SchemaVersion], ['c-a', 14], 'the version is read, never written');
+    // (Prompt 72: Go live writes the session's own row; the item is read for its version and the limit, and not written at all.)
+    assert.deepEqual([ready.item('sessions', 'a-2026-10-14').IsLive, ready.item('appsettings', 'default').ActiveClientId ?? null, ready.item('appsettings', 'default').SchemaVersion], [true, null, 14], 'the version is read, never written');
   });
 
   it('a page with no stop handler (Setup, a test) is only thrown the code; and the local server has no version to check', async () => {

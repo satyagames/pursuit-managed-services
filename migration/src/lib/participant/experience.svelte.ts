@@ -18,7 +18,8 @@ import { APP_NAME } from '../common/app-name.js';
 import { clientView } from '../brand/brand.svelte.js';
 import { resolveClientTheme } from '../brand/client-theme.js';
 import type { Question } from './pager-logic.js';
-import { sessionHasEnded } from '../common/poll-schedule.js';
+import { sessionHasEnded, sessionOffLive } from '../common/poll-schedule.js';
+import { isLiveNow } from '../schema/live-rule.js';
 import { applyTheme, resetTheme } from '../brand/theme.js';
 import { setMotionEnabled } from '../motion/motion.js';
 
@@ -33,12 +34,11 @@ export type Activity = {
   questionIds?: string[];
   clientId?: string | null;
 };
-type Session = { id: string; clientId: string; date?: string; status?: string; participationMode?: string; activityFlow?: string | null; confidenceCheck?: boolean | null; sectionIds?: string[] };
+type Session = { id: string; clientId: string; date?: string; status?: string; isLive?: boolean; liveUntil?: string | null; participationMode?: string; activityFlow?: string | null; confidenceCheck?: boolean | null; sectionIds?: string[] };
 type Client = { id: string; name?: string; logoUrl?: string | null; primaryColor?: string | null; secondaryColor?: string | null; theme?: unknown; themeVersion?: number | null };
 export type LiveExperience = {
   status: 'live' | 'not-live' | 'archived';
   reason: string | null;
-  settings: { activeSessionId?: string | null; activeClientId?: string | null; activatedAt?: string | null } | null;
   client: Client | null;
   session: Session | null;
   sections: Activity[];
@@ -51,7 +51,7 @@ const assetUrl = embeddedAssetUrl as unknown as (url: string | null) => string |
 export const experience = $state({
   /** 'loading' until the boot sequence has answered. */
   status: 'loading' as 'loading' | LiveExperience['status'],
-  /** Why nothing is live: 'no-session', 'session-missing', 'session-ended', 'client-missing', 'client-archived'. */
+  /** Why nothing is live: 'no-session', 'several-live', 'session-missing', 'session-not-live', 'session-ended', 'client-missing', 'client-archived'. */
   reason: null as string | null,
   clientId: null as string | null,
   clientName: APP_NAME,
@@ -84,9 +84,7 @@ export const experience = $state({
   activitiesVersion: 0,
 });
 
-/** What identifies "today": if any of these change, the page shows something else. */
-let liveKey = '';
-const keyOf = (settings: LiveExperience['settings']) => JSON.stringify([settings?.activeSessionId ?? null, settings?.activeClientId ?? null, settings?.activatedAt ?? null]);
+const serverNow = dataService.serverNow as () => number;
 
 let activities: Activity[] = [];
 /** The live session as last read: at boot, and again whenever the hub's timer asks for it. */
@@ -115,7 +113,6 @@ export function showTheme() {
 export function adoptExperience(live: LiveExperience, { themed = true } = {}) {
   const isLive = live.status === 'live' && live.client !== null && live.session !== null;
   const theme = resolveClientTheme(isLive ? live.client : null);
-  liveKey = keyOf(live.settings);
   experience.status = live.status;
   experience.reason = live.reason;
   experience.clientId = isLive ? live.client!.id : null;
@@ -133,7 +130,8 @@ export function adoptExperience(live: LiveExperience, { themed = true } = {}) {
   experience.backgroundFocus = theme.assets.backgroundFocus ?? null;
   experience.themeVersion = theme.version;
   experience.ended = false;
-  experience.watchSessionId = live.settings?.activeSessionId ?? null;
+  // (Prompt 72: the page watches the session it shows, by its own row; with none, the plain link's look reads the sessions that are live.)
+  experience.watchSessionId = isLive ? live.session!.id : null;
   activities = isLive ? live.sections : [];
   liveSession = isLive ? live.session : null;
   handoff = isLive ? { session: live.session!, sections: live.sections, at: Date.now() } : null;
@@ -161,8 +159,16 @@ export function adoptExperience(live: LiveExperience, { themed = true } = {}) {
   });
 }
 
-/** Has the facilitator made something else live since this page booted? */
-export const isStale = (settings: LiveExperience['settings']) => keyOf(settings) !== liveKey;
+/**
+ * Is what a page with no visit shows out of date (Prompt 72)? Given what its timer read: `session`, the session it shows (taken off live, or
+ * gone: an ended one is said by adoptWatch, not here), or `live`, the sessions live now, for a page that shows none (the plain link waiting:
+ * out of date when none, one or several is no longer what it says).
+ */
+export function isStale({ session = null, live = null }: { session?: Session | null; live?: Session[] | null }) {
+  if (experience.status === 'live') return !session || sessionOffLive(session);
+  if (live) return Math.min(live.length, 2) !== (experience.reason === 'several-live' ? 2 : experience.reason === 'no-session' ? 0 : -1);
+  return isLiveNow(session, serverNow());
+}
 
 /**
  * The client's activities, fresh from the server: one request. With `withSession` the session is
@@ -202,7 +208,7 @@ export function adoptWatch({ session, sections }: { session: Session | null; sec
   if (session && liveSession && session.id === liveSession.id) {
     const flow = session.activityFlow === 'open' ? 'open' : 'sequential';
     if (experience.activityFlow !== flow) { experience.activityFlow = flow; changed = true; }
-    experience.ended = sessionHasEnded(session);
+    experience.ended = sessionHasEnded(session, serverNow());
     liveSession = session;
   }
   if (sections && JSON.stringify(sections) !== JSON.stringify(activities)) { activities = sections; changed = true; activityContent.stale(); }

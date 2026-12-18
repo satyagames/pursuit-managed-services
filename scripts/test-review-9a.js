@@ -251,14 +251,17 @@ describe('a read the first screen can do without does not stop it (F-11)', () =>
     const live = { status: 'live', reason: null, settings: { activeSessionId: 's1', activeClientId: 'c1' }, client: { id: 'c1' }, session: { id: 's1', clientId: 'c1', participationMode: 'staff' }, sections: [{ id: 'sec1', enabled: true, questionIds: ['q1'] }] };
     const asked = [];
     const base = {
-      getAppSettings: async () => live.settings, getCurrentUser: async () => ({ id: '42', displayName: 'Casey' }), getLiveExperience: async () => live,
+      getAppSettings: async () => live.settings, getCurrentUser: async () => ({ id: '42', displayName: 'Casey' }),
+      // (Prompt 72: the page reads the live sessions beside its first request, and the data layer reads a staff session's visits beside the
+      // client and activities, answering null when they cannot be read.)
+      listLiveSessions: async () => [live.session], getLiveExperience: async (which) => ({ ...live, ...(which?.visits ? { visits: [] } : {}) }),
       getClientTrack: async () => null, getParticipantResponses: async () => null,
       listClientTracks: async () => [], getSectionQuestions: async (section) => { asked.push(section.questionIds); return [{ id: 'q1', options: [] }]; },
     };
     const warn = console.warn;
     console.warn = () => {};
     try {
-      const noTracks = await bootParticipant({ ...base, listClientTracks: async () => { throw new TypeError('Load failed'); } }, { path: '/' });
+      const noTracks = await bootParticipant({ ...base, getLiveExperience: async () => ({ ...live, visits: null }) }, { path: '/' });
       assert.equal(noTracks.experience.status, 'live');
       assert.equal(noTracks.accountChecked, false, 'Welcome looks for itself when it opens');
       // (Phase 10j: the boot reads no activity; the page reads them all once its first screen is up, lib/participant/activity-content.js.)

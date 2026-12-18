@@ -195,7 +195,7 @@ A client's page (Clients, **Sessions and team**) and Today's start ([RULES.md](R
    It needs `clients.manage`: the write guard refuses anyone else before anything is sent.
 3. **Client team**: Add is `grantRole()` for each place (one `PMSRoleAssignments` item and one audit line each); Remove is `removeRole()`, which reads
    both access lists for the guard's `record()` check first, as on People.
-4. **Today, a planned session**: Go live is `startSession()`: the settings item, the session and its client, the codes nobody scanned for the session it replaces marked used, the settings item written
+4. **Today, a planned session**: Go live is `goLive({ sessionId })` (Prompt 72; `startSession()` until then): the settings item read (the limit of live sessions), the session with its version and its client, one indexed read of the sessions that are live (the limit), and one conditional write of the session's own row (`IsLive`, `LiveSince`, `LiveUntil`). No other session is touched and the settings item is not written
    (`events.run`), then one read of the settings item to prove it. A session keeps the activities it was planned with: nothing is added at Go live (Prompt 52, Phase 3). With nothing planned for the client that day, Go live is `activateClient()`, which makes the
    session and gives it its copy of the template, as planning does.
    One session is live at a time: the settings item names one.

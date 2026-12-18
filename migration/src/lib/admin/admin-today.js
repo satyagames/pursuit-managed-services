@@ -22,6 +22,8 @@ import { isCheckActivity } from '../participant/confidence-check.js';
 import { activitiesOf } from './session-activities.js';
 import { withoutRetiredLogo } from '../brand/retired-logos.js';
 import { daySessionPick } from './session-plan.js';
+import { livePointer } from './today-sessions.js';
+import { isLiveNow } from '../schema/live-rule.js';
 import { reachOf, scopedReader } from '../access/scope.js';
 import { clientKey, workspaceHash } from './workspace.js';
 
@@ -178,7 +180,7 @@ export async function loadToday(api, { clientId = null, date = localDate(), keep
     read([{ list: 'appsettings' }, { list: 'clients' }, { list: 'sessions' }, { list: 'sections' }]),
     schema,
   ]);
-  const settings = settingsOf(settingRows);
+  const settings = livePointer(settingsOf(settingRows), sessions);
   const active = settings?.activeSessionId ? sessions.find((session) => session.id === settings.activeSessionId) ?? null : null;
   const status = liveStatus({ settings, session: active, clients, elsewhere: scoped });
   const chosen = choose ? choose({ clients, sessions, status }) : null;
@@ -207,11 +209,11 @@ export async function pollToday(api, known) {
   const knownSession = known.settings?.activeSessionId ?? null;
   const [settingRows, sessionRows, trackRows] = await read([
     { list: 'appsettings' },
-    { list: 'sessions', where: { id: knownSession ?? [] } },
+    { list: 'sessions', where: { isLive: true } },
     { list: 'tracks', where: { sessionId: knownSession ?? [] } },
   ]);
-  const settings = settingsOf(settingRows);
-  let session = sessionRows[0] ?? null;
+  const settings = livePointer(settingsOf(settingRows), sessionRows);
+  let session = sessionRows.find((row) => row.id === knownSession) ?? null;
   let tracks = trackRows;
   let clients = known.clients;
   const nextSession = settings?.activeSessionId ?? null;
@@ -252,16 +254,14 @@ export function goLive(api, { clientId, date }) {
   if (running) return running;
   const run = (async () => {
     const result = await api.activateClient(clientId, date);
-    const settings = await api.getAppSettings();
-    const verified = settings?.activeSessionId === result.session.id && settings?.activeClientId === result.client.id;
-    return { session: result.session, client: result.client, settings, verified };
+    return { session: result.session, client: result.client, settings: livePointer(null, [result.session]), verified: isLiveNow(result.session, api.serverNow?.() ?? Date.now()) };
   })().finally(() => { going.delete(key); });
   going.set(key, run);
   return run;
 }
 
 /**
- * The Producer's Start (Prompt 21, Phase 3): makes a planned session live through the data layer's startSession(), the only thing that makes a planned
+ * The Producer's Start (Prompt 21, Phase 3): makes a planned session live through the data layer's goLive({ sessionId }) (Prompt 72; startSession() until then), the only thing that makes a planned
  * session live, then reads AppSettings back, as goLive() does. Pressing it twice on this page gets the first press's answer.
  * Resolves to { session, client, settings, verified }.
  * @param {any} api @param {string} sessionId
@@ -271,10 +271,8 @@ export function startPlannedSession(api, sessionId) {
   const running = going.get(key);
   if (running) return running;
   const run = (async () => {
-    const result = await api.startSession(sessionId);
-    const settings = await api.getAppSettings();
-    const verified = settings?.activeSessionId === result.session.id && settings?.activeClientId === result.client.id;
-    return { session: result.session, client: result.client, settings, verified };
+    const result = await api.goLive({ sessionId });
+    return { session: result.session, client: result.client, settings: livePointer(null, [result.session]), verified: isLiveNow(result.session, api.serverNow?.() ?? Date.now()) };
   })().finally(() => { going.delete(key); });
   going.set(key, run);
   return run;
@@ -290,10 +288,8 @@ export function makeSessionLive(api, sessionId) {
   const running = going.get(key);
   if (running) return running;
   const run = (async () => {
-    const result = await api.activateSession(sessionId);
-    const settings = await api.getAppSettings();
-    const verified = settings?.activeSessionId === result.session.id && settings?.activeClientId === result.client.id;
-    return { session: result.session, client: result.client, settings, verified };
+    const result = await api.goLive({ sessionId });
+    return { session: result.session, client: result.client, settings: livePointer(null, [result.session]), verified: isLiveNow(result.session, api.serverNow?.() ?? Date.now()) };
   })().finally(() => { going.delete(key); });
   going.set(key, run);
   return run;

@@ -7,7 +7,7 @@
 import { READ_CHUNK, chunked, distinct } from './encoding.js';
 import { createItem, deleteItem, getItem, getItems, queryItems, updateItem } from './core.js';
 import { PACE, runPaced } from './common.js';
-import { failure, getAppSettings } from './records.js';
+import { failure } from './records.js';
 import { readLists } from './today-clients.js';
 import { COPIED_FROM } from '../schema/aop-rules.js';
 /** @typedef {import('./common.js').PaceOptions} PaceOptions */
@@ -319,9 +319,9 @@ export async function deleteActivity(sectionId, { content = null, unlist = true,
     });
   }
   if (section.clientId && unlist) {
-    // The session that owns it no longer lists it (Prompt 52, Phase 3). A row no session owns may still be listed by the live session of a
-    // site from before version 10: that session no longer counts it, as before.
-    const ownerId = section.sessionId || (await getAppSettings())?.activeSessionId;
+    // The session that owns it no longer lists it (Prompt 52, Phase 3). (A row no session owns is listed by none: Setup gave every activity
+    // of a site from before version 10 its session, and there is no one live session to look in since Prompt 72.)
+    const ownerId = section.sessionId;
     const session = ownerId ? await getItem('sessions', ownerId) : null;
     if (session?.clientId === section.clientId && (session.sectionIds ?? []).includes(sectionId)) {
       await updateItem('sessions', session.id, { sectionIds: session.sectionIds.filter((id) => id !== sectionId) }).catch(() => {});

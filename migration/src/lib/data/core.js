@@ -92,7 +92,7 @@ function spSite() {
   }
   return site.href.replace(/\/+$/, '');
 }// (Prompt 72) The server's clock: every answer's Date header says how far this device is from it, at no request (an iPad's clock can be wrong). serverNow(): now by it, to the header's second, else this device's.
-let clockSkew = 0; const noteClock = (response) => { const at = Date.parse(response.headers?.get?.('Date') ?? ''); if (Number.isFinite(at)) clockSkew = at - Date.now(); }; const serverNow = () => Date.now() + clockSkew;
+let clockSkew = 0; let clockRead = false; const noteClock = (response) => { const skew = Date.parse(response.headers?.get?.('Date') ?? '') - Date.now(); if (Number.isFinite(skew) && (!clockRead || skew > clockSkew || clockSkew - skew > 2000)) { clockSkew = skew; clockRead = true; } }; const serverNow = () => Date.now() + clockSkew; // (the header drops the milliseconds, so the largest reading is the nearest; one over 2 s lower is a clock that was set)
 
 // `idempotent` marks a write that is safe to send twice (it replaces a whole value, or a repeat is
 // caught by the unique AppId), so a 503/504 is retried for it the way it always was for a GET. `ladder: false` is the ladder's own proofs.

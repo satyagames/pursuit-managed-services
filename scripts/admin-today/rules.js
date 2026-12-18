@@ -231,9 +231,13 @@ describe('switching away from a live client', () => {
     assert.match(watcher, /document\.hidden/, 'a hidden page does not check');
     assert.match(watcher, /visibilitychange', onVisibility/, 'and checks as soon as it comes back');
     assert.match(app, /async function followFacilitator[\s\S]*clearTrack\(\);[\s\S]*navigateTo\('\/welcome'\)/, 'it drops the visit and lands on Welcome');
-    assert.match(app, /settings\.activeSessionId !== track\.sessionId\) \{\s*await followFacilitator/, 'a visit is dropped when the active session is no longer its own');
+    // (Prompt 72, the owner's decision of 18 Dec 2026: many sessions are live at once. Until then: "a visit is dropped when the active session
+    // is no longer its own", read from the one pointer. Another session going live is nothing to this page now; a visit starts again only
+    // when its OWN session is taken off live. The confirmation whose words this test checks goes with Phase 4 of that prompt.)
+    assert.match(app, /else if \(track && sessionOffLive\(session\)\) \{[\s\S]{0,260}void restoreParticipant\(\);/, 'a visit starts again when its own session is taken off live');
+    assert.doesNotMatch(app, /activeSessionId/, 'and the page reads no pointer');
     const cache = await readFile(path.join(ROOT, 'migration/src/lib/participant/experience.svelte.ts'), 'utf8');
-    assert.match(cache, /export const isStale/, 'a page with no visit follows too');
+    assert.match(cache, /export (const|function) isStale/, 'a page with no visit follows too');
   });
 });
 

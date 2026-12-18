@@ -5,8 +5,9 @@
 import { ID, LISTS, VERSION, versionSelect } from '../schema/pms-schema.js';
 import { AOP_LIMITS, criteriaProblem, fteProblem, guestPictureProblem } from '../schema/aop-rules.js';
 import { indexById, pick, spLiteral, rowsIn } from './encoding.js';
+import { dayEnd, isLiveNow } from '../schema/live-rule.js';
 import {
-  baseUrl, createItem, deleteItem, fits, getItem, getItemWithVersion, getItems, listItems, onStop, queryItems, readLanUrls, sharePoint, spSite, spCreate,
+  baseUrl, createItem, currentAccessGuard, deleteItem, fits, getItem, getItemWithVersion, getItems, listItems, onStop, queryItems, readLanUrls, request, serverNow, sharePoint, spSite, spCreate,
   spFind, spHttp, spListPath, spMerge, updateItem, updateItemIfUnchanged,
 } from './core.js';
 
@@ -260,10 +261,12 @@ export const getClientTrack = (id) => getItem('tracks', id);
 /** A session's tracks in the order they joined; every track if no sessionId is given. */
 export const listClientTracks = (sessionId) =>
   sessionId === undefined ? listItems('tracks') : queryItems('tracks', { sessionId });
-/** The client's session that hasn't ended, or null. */
-export async function findOpenSession(clientId) {
+/** The client's session that hasn't ended, or null; with `liveFirst`, its session that is live now (the one that went live last) before any other. */
+export async function findOpenSession(clientId, liveFirst = false) {
   const sessions = await queryItems('sessions', { clientId });
-  return sessions.find((session) => session.status !== 'completed') ?? null;
+  const now = serverNow();
+  const live = liveFirst ? sessions.filter((session) => isLiveNow(session, now)).sort((a, b) => String(a.liveSince ?? '').localeCompare(String(b.liveSince ?? ''))).at(-1) : null;
+  return live ?? sessions.find((session) => session.status !== 'completed') ?? null;
 }
 
 /**
@@ -276,24 +279,90 @@ export async function resumeClientTrack(clientTrackId) {
   const track = await getItem('tracks', clientTrackId);
   const session = track && (await getItem('sessions', track.sessionId));
   if (!session) return null;
-  const settings = await getAppSettings();
-  if (settings && settings.activeSessionId !== track.sessionId) {
-    throw failure('session-not-active', 'This visit is no longer the active session. Ask your facilitator for help.');
-  }
-  if (session.status === 'completed') throw failure('session-ended', 'This session has ended.');
+  // (Prompt 72: the visit's own session says whether it carries on, whichever other sessions are live.)
+  const reason = liveProblem(session, serverNow());
+  if (reason === 'session-not-live') throw failure(reason, 'This session is not live any more. Ask your facilitator for help.');
+  if (reason) throw failure('session-ended', 'This session has ended.');
   return updateItem('tracks', track.id, {
     lastResumedAt: new Date().toISOString(),
     resumeCount: (track.resumeCount ?? 0) + 1,
   });
 }
 
+// ---- Live (Prompt 72): a property of the session's own row ---------------------
+// Several sessions are live together. Go live is one write, to the session's own row (IsLive, LiveSince, LiveUntil); nothing here writes
+// another session, another session's codes or the settings item. lib/schema/live-rule.js is the one rule that reads them.
+
+/** Why a session takes no guests now, or null: 'session-ended' (ended, or left live past its day), 'session-not-live'. */
+const liveProblem = (session, now) => (session.status === 'completed' ? 'session-ended'
+  : session.isLive !== true ? 'session-not-live' : isLiveNow(session, now) ? null : 'session-ended');
+
+/** The most sessions that can be live at once: PMSAppSettings.MaxLiveSessions, 1 to 30; empty (or not a whole number) reads as 10. */
+export const liveLimit = (settings) => {
+  const value = settings?.maxLiveSessions;
+  return Number.isInteger(value) ? Math.min(30, Math.max(1, value)) : 10;
+};
+
 /**
- * Admin: ends a session. QR codes nobody has scanned yet end with it: they are
- * marked used, so a scan can no longer start a track.
+ * The sessions marked live, in one indexed read (IsLive eq 1); `where` narrows it ({ clientId }, for a role that holds one client). A row left
+ * live past its day is among them: isLiveNow says which are live now, and the others are "Left open".
+ * @param {Record<string, string>} [where]
+ */
+export const listLiveSessions = (where = {}) => queryItems('sessions', { isLive: true, ...where });
+
+/**
+ * Go live, the one place (Prompt 72): the session's own row is written, with the version it was read at, and nothing else. A session that is
+ * live is answered as live with no write; one left live past its day is continued (LiveUntil renewed, LiveSince kept). Refused: a session or
+ * client that is gone, an ended session, an archived client, and, for a session that is not live, the limit (`live-cap`, with `limit`): the
+ * sessions live now are counted in one indexed read, of the whole site (a count: none of it is handed on). Two people pressing together: on
+ * different sessions both are written; on the same one the second finds it live. Resolves to { session, client }.
+ * @param {{ sessionId: string }} which
+ */
+export const goLive = ({ sessionId }) => makeLive(sessionId);
+
+/** goLive() for a caller that holds the settings item, read first (the lists' version stops there), and maybe the client. */
+async function makeLive(sessionId, known = {}) {
+  const settings = known.settings === undefined ? await getAppSettings() : known.settings;
+  for (let attempt = 0; ; attempt += 1) {
+    const read = await getItemWithVersion('sessions', sessionId);
+    if (!read) throw failure('session-missing', 'That session no longer exists.');
+    const session = read.item;
+    currentAccessGuard()?.live?.(sessionId, session.clientId); // (who runs this client's sessions: asked before anything else is read)
+    const client = known.client?.id === session.clientId ? known.client : await getItem('clients', session.clientId);
+    if (!client) throw failure('client-missing', 'That session\'s client no longer exists.');
+    if (client.status === 'archived') throw failure('client-archived', `${client.name} is archived. Restore it before going live.`);
+    if (session.status === 'completed') throw failure('session-ended', 'That session has ended. Reopen it before going live.');
+    const now = serverNow();
+    if (isLiveNow(session, now)) return { session, client };
+    const limit = liveLimit(settings);
+    const live = (await request('GET', '/sessions?isLive=true')).filter((row) => isLiveNow(row, now));
+    if (live.length >= limit) {
+      throw Object.assign(failure('live-cap', `The limit of ${limit} live sessions is reached. End one first, or ask a Super admin to raise the limit in Setup.`), { limit });
+    }
+    const since = session.isLive === true && session.liveSince ? {} : { liveSince: new Date(now).toISOString() };
+    try {
+      return { session: { ...session, ...(await updateItemIfUnchanged('sessions', sessionId, { isLive: true, ...since, liveUntil: dayEnd(now) }, read.etag)) }, client };
+    } catch (error) {
+      if (error.status !== 412 || attempt >= 2) throw error; // (written meanwhile: read it again; it may be live now)
+    }
+  }
+}
+
+/** Takes a session off live and ends nothing: its status, its codes and its answers stay (Setup's Stop live). Null when the session is gone. */
+export async function stopLive(sessionId) {
+  const session = await getItem('sessions', sessionId);
+  if (session) currentAccessGuard()?.live?.(sessionId, session.clientId);
+  return session ? { ...session, ...(await updateItem('sessions', sessionId, { isLive: false })) } : null;
+}
+
+/**
+ * Admin: ends a session, and takes it off live. QR codes nobody has scanned yet end with it: they are
+ * marked used, so a scan can no longer start a track. Only its own: no other session or its codes is touched.
  */
 export async function endSession(sessionId) {
+  currentAccessGuard()?.live?.(sessionId);
   const now = new Date().toISOString();
-  const session = await updateItem('sessions', sessionId, { status: 'completed', endedAt: now });
+  const session = await updateItem('sessions', sessionId, { status: 'completed', endedAt: now, isLive: false });
   const waiting = unscanned(await queryItems('qrtokens', { sessionId }));
   await Promise.all(waiting.map((token) => updateItem('qrtokens', token.id, { used: true, expiredAt: now })));
   return session;
@@ -338,17 +407,16 @@ export const qrTokenFromSearch = (search) => new URLSearchParams(search).get(QR_
 export const getLanUrls = () => readLanUrls();
 
 /**
- * Admin: pre-provisions a single-use QR token for a client. It joins `sessionId`, or the live session, or the client's open session if none is
- * given: upcoming or live alike (Prompt 66), never one that has ended, nor of an archived client.
+ * Admin: pre-provisions a single-use QR token for a client. It joins `sessionId`, or, if none is given, the client's live session, else its
+ * open session: upcoming or live alike (Prompt 66), never one that has ended, nor of an archived client.
  */
 /** @param {string} clientId @param {string} [sessionId] @param {{ visitorId?: string | null }} [options] */
 export async function provisionQrToken(clientId, sessionId, options = {}) {
   const { visitorId = null } = options;
-  const settings = await getAppSettings();
+  await getAppSettings(); // (first: on lists of another version nothing is made)
   const client = await getItem('clients', clientId);
   if (!client) throw failure('client-missing', 'That client no longer exists.');
-  const targetSessionId = sessionId ?? settings?.activeSessionId;
-  const session = targetSessionId ? await getSession(targetSessionId) : await findOpenSession(clientId);
+  const session = sessionId ? await getSession(sessionId) : await findOpenSession(clientId, true);
   if (!session) throw failure('session-missing', `${client.name} has no open session to join.`);
   if (client.status === 'archived') throw failure('client-archived', `${client.name} is archived. Restore it before adding guests or codes.`);
   if (session.clientId !== clientId) throw failure('client-session-mismatch', 'The selected session belongs to a different client.');
@@ -390,4 +458,4 @@ export const addAdminUser = (fields) => createItem('adminusers', fields);
 export const responseOwner = (response) => response.clientTrackId ?? response.clientId ?? null;
 
 // Shared with the other parts of lib/data (dataService.js does not pass these on).
-export { failure, guestSession, notMade, unscanned, versionFirst, versioned };
+export { failure, guestSession, liveProblem, makeLive, notMade, versionFirst, versioned };

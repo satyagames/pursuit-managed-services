@@ -1,5 +1,6 @@
 <script lang="ts">
   import Select from './ui/Select.svelte';
+  import { livePointer } from '../lib/admin/today-sessions.js';
   import { tick, untrack } from 'svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { createLoader } from '../lib/admin/loader.svelte.js';
@@ -93,15 +94,21 @@
   const reach = untrack(() => (access ? reachOf(access) : null));
   const scoped = Boolean(reach && !reach.all);
 
+  /** (Prompt 72, Phase 2) The settings rows with live read off the sessions marked live, as the screens below still take it. */
+  const pointerRows = (settingRows: unknown, liveRows: unknown) => [livePointer((settingRows as { id: string }[]).find((row) => row.id === 'default') ?? null, liveRows as never[])];
+
   /** One batch on SharePoint: who is live, the clients, and every activity (or the same three as Clients has just read them). */
   async function read(): Promise<ContentRead> {
     if (given) return [given.settings, given.clients, given.sections] as unknown as ContentRead;
     if (scoped) {
       const wanted = [{ list: 'clients' }, { list: 'sections' }].map(({ list }) => readQueries(reach!, list as 'clients' | 'sections'));
-      const answers = await dataService.readLists([{ list: 'appsettings' }, ...wanted.flat()]) as unknown as unknown[][];
-      return [answers[0], answers.slice(1, 1 + wanted[0].length).flat(), answers.slice(1 + wanted[0].length).flat()] as unknown as ContentRead;
+      const live = readQueries(reach!, 'sessions').map((query) => ({ ...query, where: { ...(query.where ?? {}), isLive: true } }));
+      const answers = await dataService.readLists([{ list: 'appsettings' }, ...wanted.flat(), ...live]) as unknown as unknown[][];
+      const after = 1 + wanted[0].length + wanted[1].length;
+      return [pointerRows(answers[0], answers.slice(after).flat()), answers.slice(1, 1 + wanted[0].length).flat(), answers.slice(1 + wanted[0].length, after).flat()] as unknown as ContentRead;
     }
-    return dataService.readLists([{ list: 'appsettings' }, { list: 'clients' }, { list: 'sections' }]) as unknown as Promise<ContentRead>;
+    const [settingRows, clientRows, sectionRows, liveRows] = await dataService.readLists([{ list: 'appsettings' }, { list: 'clients' }, { list: 'sections' }, { list: 'sessions', where: { isLive: true } }]) as unknown as unknown[][];
+    return [pointerRows(settingRows, liveRows), clientRows, sectionRows] as unknown as ContentRead;
   }
 
   // Through the one loader (Prompt 51, lib/admin/loader.svelte.ts). (Prompt 26: a global role's three reads are drawn at once from what this page

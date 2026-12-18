@@ -14,6 +14,7 @@
 // (scripts/test-setup-own-activities.js). No DOM. Only the Setup page imports it.
 import * as dataService from '../data/dataService.js';
 import { INDEX_TOP } from '../common/paging.js';
+import { livePointer } from '../admin/today-sessions.js';
 import { copyTemplateToSession, templateOf } from '../admin/session-activities.js';
 import { DANGER } from './destructive.js';
 import { sessionRows } from './sessions-browser.js';
@@ -102,7 +103,7 @@ const answeredNow = async (/** @type {any} */ data, /** @type {string} */ sessio
  */
 export async function readOwnActivities({ data = dataService } = {}) {
   const [sessions, clients, sections, settings] = await data.readLists([
-    { list: 'sessions', columns: ['clientId', 'date', 'status', 'title', 'startTime', 'sectionIds'], top: INDEX_TOP },
+    { list: 'sessions', columns: ['clientId', 'date', 'status', 'title', 'startTime', 'sectionIds', 'isLive', 'liveSince', 'liveUntil'], top: INDEX_TOP },
     { list: 'clients', columns: ['name', 'status'] },
     { list: 'sections', columns: ['clientId', 'sessionId', 'title', 'order'], top: INDEX_TOP },
     { list: 'appsettings' },
@@ -113,7 +114,7 @@ export async function readOwnActivities({ data = dataService } = {}) {
     if (session.status === 'completed' || owners.has(session.id)) continue;
     if (await answeredNow(data, session.id)) answered.push(session.id);
   }
-  return planOwnActivities({ sessions, clients, sections, answered, liveId: settings.find((/** @type {any} */ item) => item.id === 'default')?.activeSessionId ?? null });
+  return planOwnActivities({ sessions, clients, sections, answered, liveId: livePointer(null, sessions).activeSessionId ?? null }); // (Prompt 72, Phase 2: by the sessions' own rows)
 }
 
 /**

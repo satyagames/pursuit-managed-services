@@ -57,8 +57,9 @@ async function pcoe() {
   });
   fake.add('visitorroster', { AppId: 'guest-before', Title: 'guest-before', SessionId: 'dominos-2026-10-14', DisplayName: 'Avery Stone', Enabled: true });
   fake.dropColumns([...PHASE_20_COLUMNS, ...PHASE_21_COLUMNS, ...PHASE_21C_COLUMNS, ...PHASE_21D_COLUMNS, ...PHASE_21E_COLUMNS, ...PHASE_23_COLUMNS, ...PHASE_52_COLUMNS, ...PHASE_65_COLUMNS, ...PHASE_72_COLUMNS]);
-  // (Go live rewrote the item: it is read again.)
-  fake.item('appsettings', 'default').SchemaVersion = 2;
+  // (Prompt 72: Go live no longer writes the settings item. A site of version 2 named its one live session there, so the pointer is put as that
+  // build's Go live left it; the session's own IsLive went with the columns dropped above.)
+  Object.assign(fake.item('appsettings', 'default'), { ActiveSessionId: SESSION, ActiveClientId: 'c-dominos', SchemaVersion: 2 });
   fake.reset();
   return { fake, track };
 }
@@ -178,6 +179,8 @@ describe('Setup brings it to version 14 (13 until Prompt 72; 12 until Prompt 69;
     const stops = [];
     ds.configure({ sharePoint: fake.settings, onStop: (code) => stops.push(code) });
     assert.equal((await ds.getAppSettings()).schemaVersion, 14);
+    // (Prompt 72: the session the old pointer named was for an earlier day, so the upgrade left it off live; a facilitator presses Go live.)
+    await ds.goLive({ sessionId: SESSION });
     // A member of staff visits, as the participant page logs it (App.svelte, logEntry).
     const now = await ds.beginVisit(crypto.randomUUID(), SESSION, 'c-dominos', { sharePointUserId: '17' });
     await ds.recordParticipantVisit({

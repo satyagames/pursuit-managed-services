@@ -5,9 +5,9 @@
 //
 // Part 1: the data layer on the mocked SharePoint: guests, codes and a guest's code for an upcoming session, while another is live and while
 // nothing is; an ended session and an archived client refused; a Producer given Kroger prepares Kroger's sessions only.
-// Part 2: going live does not destroy codes made beforehand: the replaced live session's unscanned codes still expire (the rule as it was); an
-// upcoming session's codes are never expired by another going live or ending; going live with the prepared session keeps its guests and codes.
-// Part 3: a code scanned before its session is live: the "not started yet" words, the code not used up, no visit written; it works after Go live.
+// Part 2: going live does not destroy codes made beforehand: no session's codes are expired by another going live or ending (Prompt 72: Go live
+// replaces nothing; until then the replaced live session's unscanned codes expired); going live with the prepared session keeps its guests and codes.
+// Part 3: a code scanned before its session is live: the "This session is not live" words, the code not used up, no visit written; it works after Go live.
 // Part 4: the screen's rules: the session picker's order, labels and default, the address, the readiness link, the head's words, no dead end.
 import './fresh-page.js';
 import assert from 'node:assert/strict';
@@ -47,7 +47,8 @@ let pages = 0;
 async function siteAs(access, { live = null, archived = false } = {}) {
   const fake = createSharePointFake();
   fake.install();
-  Object.assign(fake.lists.get('appsettings')[0], { ActiveSessionId: live, ActiveClientId: live ? live.split('-')[0] : null, ActivatedAt: null, FiscalYearStartMonth: null, MinSample: null, AccessOverrides: null });
+  // (Prompt 72: a live session is live by its own row, below; until then the settings item named it.)
+  Object.assign(fake.lists.get('appsettings')[0], { ActiveSessionId: null, ActiveClientId: null, ActivatedAt: null, FiscalYearStartMonth: null, MinSample: null, AccessOverrides: null });
   fake.add('clients', { AppId: 'kroger', Title: 'Kroger', Name: 'Kroger', Slug: 'kroger', Status: archived ? 'archived' : 'active' });
   fake.add('clients', { AppId: 'globex', Title: 'Globex', Name: 'Globex', Slug: 'globex', Status: 'active' });
   const session = (id, clientId, date, more = {}) => fake.add('sessions', { AppId: id, Title: '', ClientId: clientId, SessionDate: `${date}T00:00:00Z`, SectionIds: '[]', Status: 'not-started',
@@ -55,7 +56,7 @@ async function siteAs(access, { live = null, archived = false } = {}) {
   session(UPCOMING, 'kroger', '2026-12-18');
   session(LATER, 'kroger', '2026-12-20');
   session(ENDED, 'kroger', '2026-12-01', { Status: 'completed', EndedAt: '2026-12-01T12:00:00Z' });
-  session(GLOBEX, 'globex', TODAY, { Status: 'in-progress' });
+  session(GLOBEX, 'globex', TODAY, { Status: 'in-progress', ...(live === GLOBEX ? { IsLive: true, LiveSince: new Date().toISOString(), LiveUntil: new Date(Date.now() + 3_600_000).toISOString() } : {}) });
   const ds = await import(`../migration/src/lib/data/dataService.js?guests66=${pages += 1}`);
   ds.configure({ sharePoint: fake.settings });
   const guard = writeGuard(access, ds.sharePointListTitles(), { now: () => NOW });
@@ -125,17 +126,20 @@ describe('Part 2: going live does not destroy codes made beforehand', () => {
   const realFetch = globalThis.fetch;
   afterEach(() => { globalThis.fetch = realFetch; });
 
-  it('another session going live, or ending, leaves an upcoming session\'s codes as they are; the replaced live session\'s unscanned codes expire as before', async () => {
+  // (Prompt 72, the owner's decision of 18 Dec 2026: several sessions are live together, and Go live replaces nothing. Until then this read
+  // "the replaced live session's unscanned codes expire as before", and Globex's code was expired by Kroger going live.)
+  it('another session going live, or ending, leaves every other session\'s codes as they are: an upcoming one\'s and a live one\'s alike', async () => {
     const { fake, ds } = await siteAs(SUPER, { live: GLOBEX });
     await ds.addGuests(UPCOMING, ['Casey Park', 'Morgan Day']);
     await ds.provisionGuestCodes(UPCOMING);
     fake.add('qrtokens', { AppId: 'globex-code', Title: 'g', ClientId: 'globex', SessionId: GLOBEX, Used: false, ExpiredAt: null });
     const before = tokensOf(fake, UPCOMING).map((row) => ({ ...row }));
-    await ds.startSession(LATER); // (Globex is replaced: its unscanned code expires, the rule as it was)
-    assert.equal(tokensOf(fake, GLOBEX)[0].Used, true);
-    assert.ok(tokensOf(fake, GLOBEX)[0].ExpiredAt);
+    await ds.goLive({ sessionId: LATER }); // (Globex stays live beside it: its unscanned code is as it was)
+    assert.deepEqual([tokensOf(fake, GLOBEX)[0].Used, tokensOf(fake, GLOBEX)[0].ExpiredAt ?? null], [false, null]);
+    assert.equal(fake.item('sessions', GLOBEX).IsLive, true);
     await ds.endSession(LATER);
-    await ds.startSession(GLOBEX);
+    assert.deepEqual([tokensOf(fake, GLOBEX)[0].Used, tokensOf(fake, GLOBEX)[0].ExpiredAt ?? null], [false, null], 'ending Kroger\'s session expires only its own codes');
+    await ds.goLive({ sessionId: GLOBEX });
     const now = tokensOf(fake, UPCOMING);
     assert.deepEqual(now.map((row) => [row.AppId, row.Used, row.ExpiredAt ?? null]), before.map((row) => [row.AppId, false, null]));
   });
@@ -145,7 +149,7 @@ describe('Part 2: going live does not destroy codes made beforehand', () => {
     await ds.provisionGuestCodes(UPCOMING);
     const guests = items(fake, 'visitorroster').map((row) => row.AppId).sort();
     const codes = tokensOf(fake, UPCOMING).map((row) => row.AppId).sort();
-    await ds.startSession(UPCOMING);
+    await ds.goLive({ sessionId: UPCOMING });
     assert.deepEqual(items(fake, 'visitorroster').map((row) => row.AppId).sort(), guests);
     assert.deepEqual(tokensOf(fake, UPCOMING).map((row) => row.AppId).sort(), codes);
     assert.ok(tokensOf(fake, UPCOMING).every((row) => row.Used === false && !row.ExpiredAt));
@@ -158,21 +162,22 @@ describe('Part 3: a code scanned before its session is live', () => {
   afterEach(() => { globalThis.fetch = realFetch; });
 
   for (const [what, live] of [['nothing is live', null], ['another client is live', GLOBEX]]) {
-    it(`while ${what}: the guest reads "not started yet", the code stays unused, no visit is written; after Go live it works`, async () => {
+    it(`while ${what}: the guest reads "This session is not live", the code stays unused, no visit is written; after Go live it works`, async () => {
       const { fake, ds } = await siteAs(SUPER, { live });
       await ds.addGuests(UPCOMING, ['Casey Park']);
       await ds.provisionGuestCodes(UPCOMING);
       const [code] = tokensOf(fake, UPCOMING);
       ds.setAccessGuard(null); // (the participant page installs no guard)
       const scan = await ds.openQrScan(code.AppId);
-      assert.equal(scan.failure?.code, 'session-not-active');
-      assert.equal(scan.failure.message, 'This session has not started yet. Please try again when your host says it is time.');
+      // (Prompt 72: 'session-not-active', "This session has not started yet. ..." until live became the session's own row.)
+      assert.equal(scan.failure?.code, 'session-not-live');
+      assert.equal(scan.failure.message, 'This session is not live. Please try again when your host says it is time.');
       assert.equal(tokensOf(fake, UPCOMING)[0].Used, false, 'the single-use code is not used up');
       assert.equal(items(fake, 'tracks').length, 0, 'no visit is started');
       assert.equal(items(fake, 'uservisitlogs').length, 0, 'no visit is logged');
-      await assert.rejects(scan.claim(), { code: 'session-not-active' });
+      await assert.rejects(scan.claim(), { code: 'session-not-live' });
       assert.equal(tokensOf(fake, UPCOMING)[0].Used, false);
-      await ds.startSession(UPCOMING);
+      await ds.goLive({ sessionId: UPCOMING });
       const later = await ds.openQrScan(code.AppId);
       assert.equal(later.failure, null);
       const track = await later.claim();

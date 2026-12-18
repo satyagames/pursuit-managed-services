@@ -85,23 +85,27 @@ test('user setup stores the active session, visitor roster and idempotent visit 
   assert.equal(mock.calls.filter((call) => call.method === 'GET' && call.url.includes(`getbytitle('${TITLE.uservisitlogs}')/items?$filter=`)).length, 0);
 });
 
-test('configured active session blocks stale visits, resumes and QR scans', async () => {
+// (Prompt 72: live is the session's own row. Until then the settings item pointed at session-b, and these were refused as 'session-not-active';
+// now session-a is refused because it is not live itself, whatever else is.)
+test('a session that is not live blocks visits, resumes and QR scans, whichever other session is live', async () => {
   const mock = mockSharePoint();
-  Object.assign(mock.lists.get('appsettings')[0], { ActiveSessionId: 'session-b' });
   mock.add('clients', { AppId: 'client-a', Name: 'Company A' });
   mock.add('sessions', { AppId: 'session-a', ClientId: 'client-a', Status: 'in-progress', SectionIds: '[]' });
-  mock.add('sessions', { AppId: 'session-b', ClientId: 'client-a', Status: 'in-progress', SectionIds: '[]' });
+  mock.add('sessions', { AppId: 'session-b', ClientId: 'client-a', Status: 'in-progress', SectionIds: '[]', IsLive: true, LiveUntil: LIVE_UNTIL });
   mock.add('tracks', { AppId: 'track-old', SessionId: 'session-a', ClientId: 'client-a', ResumeCount: 0 });
   mock.add('qrtokens', { AppId: 'token-old', ClientId: 'client-a', SessionId: 'session-a', Used: false });
-  await assert.rejects(service.beginVisit('visit-new', 'session-a', 'client-a'), { code: 'session-not-active' });
-  await assert.rejects(service.resumeClientTrack('track-old'), { code: 'session-not-active' });
+  await assert.rejects(service.beginVisit('visit-new', 'session-a', 'client-a'), { code: 'session-not-live' });
+  await assert.rejects(service.resumeClientTrack('track-old'), { code: 'session-not-live' });
   const scan = await quietly(() => service.openQrScan('token-old'));
-  assert.equal(scan.failure.code, 'session-not-active');
-  await assert.rejects(scan.claim(), { code: 'session-not-active' });
+  assert.equal(scan.failure.code, 'session-not-live');
+  await assert.rejects(scan.claim(), { code: 'session-not-live' });
   // (Prompt 66: a code may be made ahead for a session that is not the live one, so provisionQrToken no longer refuses it; the scan still does.)
   assert.equal(mock.lists.get('tracks').length, 1);
   assert.equal(mock.lists.get('qrtokens')[0].Used, false);
 });
+
+/** A LiveUntil a live session's row holds: the end of a day that is not over. */
+const LIVE_UNTIL = new Date(Date.now() + 3_600_000).toISOString();
 
 /** Runs `work` with console.warn silent: this file's stub has no "who is signed in", which a scan asks for and can do without. */
 async function quietly(work) {
@@ -113,10 +117,9 @@ async function quietly(work) {
 test('a visitor\'s QR scan keeps the roster name and the code is single-use', async () => {
   const mock = mockSharePoint();
   mock.add('clients', { AppId: 'client-a', Name: 'Example Company' });
-  mock.add('sessions', { AppId: 'session-a', ClientId: 'client-a', Status: 'not-started', ParticipationMode: 'client-visit' });
+  // (Prompt 72: the session is live by its own row; until then the settings item named it.)
+  mock.add('sessions', { AppId: 'session-a', ClientId: 'client-a', Status: 'not-started', ParticipationMode: 'client-visit', IsLive: true, LiveUntil: LIVE_UNTIL });
   mock.add('visitorroster', { AppId: 'visitor-a', SessionId: 'session-a', GuestName: 'Jordan Lee', Enabled: true });
-  // (A provisioned site has the AppSettings item; until Phase 10c-2b this test had none, which let any session hand out codes.)
-  Object.assign(mock.lists.get('appsettings')[0], { ActiveSessionId: 'session-a', ActiveClientId: 'client-a' });
   const token = await service.provisionQrToken('client-a', 'session-a', { visitorId: 'visitor-a' });
   const track = await (await service.openQrScan(token.id)).claim();
   assert.equal(track.visitorId, 'visitor-a');

@@ -20,7 +20,7 @@
 import { ID, LISTS, VERSION, selectOf } from '../schema/pms-schema.js';
 import { LIBRARY_KEY, TEMPLATE, FIELD_OPTIONS, literal, listAddress, results, readSite } from './provision-site.js';
 import { descriptionOf, count, makePlan } from './provision-plan.js';
-import { dayEnd } from '../common/live-rule.js';
+import { dayEnd } from '../schema/live-rule.js';
 // (Prompt 44: reading the site is lib/setup/provision-site.js, the plan lib/setup/provision-plan.js; their names are passed on here, as before. Create stays here.)
 export { LIBRARY_KEY, BUSY_LISTS, MADE_BY, SETTINGS_PENDING, TEMPLATE, listAddress, siteApi, readSite } from './provision-site.js';
 export { definition, listSettings, makePlan } from './provision-plan.js';

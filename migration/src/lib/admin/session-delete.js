@@ -1,5 +1,6 @@
 import * as dataService from '../data/dataService.js';
 import { dayWords } from '../access/people.js';
+import { isHeldLive } from '../schema/live-rule.js';
 
 // "Delete session..." on Admin → Results (Phase 16): what deleting a session's data removes, in which order, what it refuses, and the words the screen,
 // the tests and the documents use. Plain JS with JSDoc and no DOM; the requests are the data service's (dataService.listItemKeys and deleteByKey,
@@ -106,7 +107,7 @@ export const cardCounts = (card) => ({
 
 /**
  * Everything a delete of `sessionId` would remove, read now: each list's items, the numbers the warning shows, and whether the session is live.
- * One read per list (more for a list of over 200 items), one for the answers, and the settings item last, just before anything is removed.
+ * One read per list (more for a list of over 200 items), one for the answers, and the session itself last, just before anything is removed.
  * @param {string} sessionId
  * @param {{ data?: any }} [options]
  */
@@ -115,10 +116,12 @@ export async function planSessionDelete(sessionId, { data = dataService } = {}) 
   const items = {};
   for (const { list, key } of SESSION_OWNED) items[list] = await data.listItemKeys(list, { [key]: sessionId });
   const { answers } = await data.readSessionResponsesChecked(sessionId);
-  const settings = await data.getAppSettings();
+  // (Prompt 72: live is the session's own row, read last, just before anything is removed. A session left live past its day is refused too:
+  // a person ends it first.)
+  const session = await data.getSession(sessionId);
   const counts = { ipads: items.tracks.length, answers: answers.length, codes: items.qrtokens.length };
   const total = Object.values(items).reduce((sum, found) => sum + found.length, 0);
-  return { items, counts, total, live: settings?.activeSessionId === sessionId, exists: items.sessions.length > 0 };
+  return { items, counts, total, live: isHeldLive(session), exists: items.sessions.length > 0 };
 }
 
 const same = (/** @type {Record<string, number>} */ a, /** @type {Record<string, number>} */ b) => a.ipads === b.ipads && a.answers === b.answers && a.codes === b.codes;

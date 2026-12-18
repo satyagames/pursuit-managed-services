@@ -135,7 +135,7 @@ describe('a session\'s id: existing ids keep working, a new one is <slug>-<yyyy-
     const { ds } = await siteWith();
     const { session } = await ds.activateClient('c-kroger', DAY);
     assert.equal(session.id, `kroger-${DAY}`);
-    assert.equal((await ds.getAppSettings()).activeSessionId, `kroger-${DAY}`);
+    assert.equal((await ds.getSession(`kroger-${DAY}`)).isLive, true); // (Prompt 72: live by its own row; the settings item named it until then)
     assert.equal(sessionLabel(session), '29 Oct 2026', 'no time and no title: the date alone');
   });
 
@@ -168,11 +168,11 @@ describe('two sessions on one day', () => {
     const one = await ds.planSession(planSessionFor(ds, kroger, { date: DAY, startTime: '09:00', title: '' }, { sessions: [], now: NOW }));
     const two = await ds.planSession(planSessionFor(ds, dominos, { date: DAY, startTime: '09:00', title: '' }, { sessions: [one], now: NOW }));
     assert.deepEqual([one.id, two.id], ['kroger-2026-10-29-0900', 'dominos-2026-10-29-0900']);
-    await ds.startSession(one.id);
+    await ds.goLive({ sessionId: one.id });
     const krogerCode = await ds.provisionQrToken('c-kroger');
     const krogerVisit = crypto.randomUUID();
     await ds.beginVisit(krogerVisit, one.id, 'c-kroger');
-    await ds.startSession(two.id);
+    await ds.goLive({ sessionId: two.id });
     const dominosCode = await ds.provisionQrToken('c-dominos');
     const dominosVisit = crypto.randomUUID();
     await ds.beginVisit(dominosVisit, two.id, 'c-dominos');
@@ -181,8 +181,10 @@ describe('two sessions on one day', () => {
     assert.equal(tracks.find((row) => row.AppId === krogerVisit)?.SessionId, one.id);
     assert.equal(tracks.find((row) => row.AppId === dominosVisit)?.SessionId, two.id);
     assert.deepEqual((await ds.listClientTracks(one.id)).map((track) => track.id), [krogerVisit], 'a session\'s visits are its own');
-    // (Kroger's code was not scanned, so starting Domino's retired it: codes nobody scanned for the session replaced stop working.)
-    assert.equal((await ds.getQrToken(krogerCode.id)).used, true);
+    // (Prompt 72: both sessions are live together, and starting Domino's leaves Kroger's unscanned code as it was. Until then it retired it:
+    // "codes nobody scanned for the session replaced stop working".)
+    assert.equal((await ds.getQrToken(krogerCode.id)).used, false);
+    assert.deepEqual([(await ds.getSession(one.id)).isLive, (await ds.getSession(two.id)).isLive], [true, true]);
   });
 
   // (Prompt 52, Phase 3, the owner's decision 3. Until then: "starting a planned session takes in activities added since it was planned, as Go live
@@ -193,12 +195,12 @@ describe('two sessions on one day', () => {
     const client = await ds.getClient('c-kroger');
     const planned = await ds.planSession(planSessionFor(ds, client, { date: DAY, startTime: '10:00', title: '' }, { sessions: [], now: NOW }));
     const added = await ds.createSection({ id: 'kroger-late', title: 'Added later', order: 99, enabled: true, industryTags: [], questionIds: [], clientId: 'c-kroger', description: '' });
-    const { session, settings } = await ds.startSession(planned.id);
+    const { session, client: liveClient } = await ds.goLive({ sessionId: planned.id });
     assert.ok(!session.sectionIds.includes(added.id));
     assert.deepEqual(session.sectionIds, planned.sectionIds, 'the session lists what it was planned with');
     assert.ok(planned.sectionIds.length > 0 && planned.sectionIds.every((id) => id.endsWith(`~${planned.id}`)), 'its own copies');
-    assert.equal(settings.activeSessionId, planned.id);
-    assert.equal(settings.activeClientId, 'c-kroger');
+    // (Prompt 72: live by its own row; until then the settings item named the session and its client.)
+    assert.deepEqual([session.isLive, liveClient.id], [true, 'c-kroger']);
   });
 });
 
@@ -326,12 +328,12 @@ describe('Today: the Admin plans, the Producer starts', () => {
     guarded(ds, ADMIN);
     const planned = await ds.planSession(planSessionFor(ds, client, { date: DAY, startTime: '09:00', title: '' }, { sessions: [], now: NOW }));
     fake.reset();
-    await assert.rejects(ds.startSession(planned.id), AccessDenied, 'an Admin may not start a session');
+    await assert.rejects(ds.goLive({ sessionId: planned.id }), AccessDenied, 'an Admin may not start a session');
     assert.equal(fake.count((entry) => entry.method !== 'GET' && !String(entry.path).endsWith('/contextinfo')), 0, 'nothing written');
     guarded(ds, PRODUCER);
     const started = await startPlannedSession(ds, planned.id);
     assert.equal(started.verified, true);
-    assert.equal((await ds.getAppSettings()).activeSessionId, planned.id);
+    assert.equal((await ds.getSession(planned.id)).isLive, true); // (Prompt 72: the session's own row; the settings item's pointer until then)
   });
 
   it('readiness: with nothing planned for the client that day, a person who may not plan is told to ask an Admin (Go live stays off)', () => {

@@ -35,7 +35,7 @@ export async function site(options = {}) {
 
 export const EARLIER = '2026-10-10';
 export const idsOf = (rows) => rows.map((row) => row.id).sort();
-/** Kroger: an earlier day with a visit, then today with a visit and two codes. Domino's, live last: a visit and a code. Acme: no session. */
+/** Kroger: an earlier day with a visit, then today with a visit and two codes. Domino's, live last (beside Kroger since Prompt 72): a visit and a code. Acme: no session. */
 export async function usageScene(page) {
   await page.activateClient('c-kroger', EARLIER);
   await page.beginVisit(crypto.randomUUID(), `kroger-${EARLIER}`, 'c-kroger');
@@ -50,9 +50,9 @@ export async function usageScene(page) {
 }
 /** The same answer worked out the way the screen used to: every session, visit and code there is, picked through here. */
 export async function usageFromWholeLists(page, clientId) {
-  const [sessions, tracks, tokens, settings] = await Promise.all([page.listSessions(), page.listClientTracks(), page.listQrTokens(), page.getAppSettings()]);
+  const [sessions, tracks, tokens] = await Promise.all([page.listSessions(), page.listClientTracks(), page.listQrTokens()]);
   const own = (row) => row.clientId === clientId;
-  return { live: settings?.activeClientId === clientId, sessions: idsOf(sessions.filter(own)), tracks: idsOf(tracks.filter(own)), tokens: idsOf(tokens.filter(own)) };
+  return { live: sessions.some((session) => own(session) && session.isLive === true), sessions: idsOf(sessions.filter(own)), tracks: idsOf(tracks.filter(own)), tokens: idsOf(tokens.filter(own)) };
 }
 export const usageIds = (usage) => ({ live: usage.live, sessions: idsOf(usage.sessions), tracks: idsOf(usage.tracks), tokens: idsOf(usage.tokens) });
 /** Every address a stretch of the log asked for, a batch's parts included, as list title and query. */

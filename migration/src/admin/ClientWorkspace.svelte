@@ -9,6 +9,7 @@
   // Prompt 52, Phase 4 (design page 17): two counts (past sessions, the client's team), the live line, then Sessions and Team access, each a
   // card. Industry and Region are set in Clients' drawer now (Add client, Edit client details), and shown under the client's name.
   import * as dataService from '../lib/data/dataService.js';
+  import { livePointer } from '../lib/admin/today-sessions.js';
   import { createLoader } from '../lib/admin/loader.svelte.js';
   import AsyncPanel from './ui/AsyncPanel.svelte';
   import { DEFAULT_FISCAL_START, liveLine, workspaceCounts } from '../lib/admin/session-plan.js';
@@ -57,7 +58,7 @@
       dataService.listAccessRecords('roleassignments'),
     ]),
     adopt: ([[settingRows, sessionRows], people, roles]) => {
-      settings = (settingRows as any[]).find((row) => row.id === 'default') ?? null;
+      settings = livePointer((settingRows as any[]).find((row) => row.id === 'default') ?? null, sessionRows as any[]);
       sessions = sessionRows as any[];
       onSessions(sessions);
       users = [...(people as any[])].sort((a, b) => String(a.fullName || a.email || a.id).localeCompare(String(b.fullName || b.email || b.id)));

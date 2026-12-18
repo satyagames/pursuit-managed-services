@@ -8,7 +8,7 @@
 
 import { dayWords, sessionTitle } from '../access/people.js';
 import { nb } from './text-wrap.js';
-import { dayEnd, isLiveNow } from '../common/live-rule.js';
+import { dayEnd, isLiveNow } from '../schema/live-rule.js';
 import { recall, remember } from './admin-defaults.js';
 
 /** The empty state: the Session field's placeholder, the open list's one row, and why Go live is off. */
@@ -66,6 +66,15 @@ export const statusWord = (session, clock) => { const kind = sessionStatus(sessi
 // pointer asks the one rule through these: the session the pointer names is given the row a live session has (IsLive, LiveUntil the end of
 // the day), and nothing else is changed. Removed with the last reader of the pointer.
 const pointed = (session, liveId, now) => (session && liveId && session.id === liveId ? { ...session, isLive: true, liveUntil: dayEnd(now) } : session);
+/**
+ * (Prompt 72, Phase 2: nothing writes the pointer any more.) The settings item as a screen that still reads the pointer holds it, read off the
+ * sessions' own rows: the session that went live last among those live now, its client and when. Removed with the last reader (Phases 4 and 5).
+ * @param {any} settings @param {any[]} sessions @param {number} [now]
+ */
+export function livePointer(settings, sessions, now = Date.now()) {
+  const live = (sessions ?? []).filter((session) => isLiveNow(session, now)).sort((a, b) => String(a.liveSince ?? '').localeCompare(String(b.liveSince ?? ''))).at(-1) ?? null;
+  return { ...(settings ?? { id: 'default' }), activeSessionId: live?.id ?? null, activeClientId: live?.clientId ?? null, activatedAt: live?.liveSince ?? null };
+}
 /** sessionStatus() for a screen that still holds the pointer. @param {any} session @param {string | null | undefined} liveId @param {string} today */
 export const pointerStatus = (session, liveId, today, now = Date.now()) => sessionStatus(pointed(session, liveId, now), { now, today });
 /** statusWord() for a screen that still holds the pointer. @param {any} session @param {string | null | undefined} liveId @param {string} today */

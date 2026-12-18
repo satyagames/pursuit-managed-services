@@ -167,8 +167,11 @@ export const LOOK_FIELDS = Object.freeze(['theme', 'themeVersion', 'primaryColor
  * only from settings.manage; a client takes its brand from a Designer (brand.edit), but its Industry and Region only from clients.manage.
  */
 export const FIELD_WRITES = Object.freeze({
-  appsettings: Object.freeze({ fiscalYearStartMonth: 'settings.manage', minSample: 'settings.manage', accessOverrides: 'access.configure' }),
+  appsettings: Object.freeze({ fiscalYearStartMonth: 'settings.manage', minSample: 'settings.manage', accessOverrides: 'access.configure', maxLiveSessions: 'settings.manage' }),
   clients: Object.freeze({ industry: 'clients.manage', region: 'clients.manage' }),
+  // (Prompt 72: live is the session's own row. The list's rule lets those who plan a session or edit its activities write it; making it live,
+  // or taking it off live, is running it: events.run, for that session's client. No cell of the matrix changed.)
+  sessions: Object.freeze({ isLive: 'events.run', liveSince: 'events.run', liveUntil: 'events.run' }),
 });
 
 const CELL = Object.freeze({ yes: 'Yes', view: 'View', option: 'Option', no: '-' });

@@ -71,7 +71,7 @@ describe('on the local server', () => {
   it('a session whose id is not <slug>-<date> is made live with its client named, so that participants see it', async () => {
     await ds.createSession({ id: 's-older', clientId: 'c-kroger', date: '2026-09-18', sectionIds: [], status: 'in-progress' });
     await makeSessionLive(ds, 's-older');
-    const live = await ds.getLiveExperience();
+    const live = await ds.getLiveExperience({ sessionId: 's-older' }); // (Prompt 72: by its own link; other sessions are live beside it)
     assert.equal(live.status, 'live');
     assert.equal(live.session.id, 's-older');
   });

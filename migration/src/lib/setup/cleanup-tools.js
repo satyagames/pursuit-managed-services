@@ -6,12 +6,13 @@
 // service, or a test's stand-in (scripts/test-setup-orphans.js). Only the Setup page imports it.
 import * as dataService from '../data/dataService.js';
 import { INDEX_TOP } from '../common/paging.js';
+import { livePointer } from '../admin/today-sessions.js';
 import { ORPHAN_RULES, findOrphans, orphanWords } from './orphans.js';
 
 /** How many ids one filtered read names. */
 const GROUP = 20;
 /** The columns the scan reads of a list, where its rule's field is not all (an id is always read). */
-const COLUMNS = Object.freeze({ sections: ['clientId', 'questionIds'], sessionsummary: ['clientId'] });
+const COLUMNS = Object.freeze({ sections: ['clientId', 'questionIds'], sessionsummary: ['clientId'], sessions: ['clientId', 'isLive', 'liveSince', 'liveUntil'] });
 
 const plural = (/** @type {number} */ count, /** @type {string} */ one) => `${count} ${count === 1 ? one : `${one}s`}`;
 
@@ -36,7 +37,7 @@ export async function scanOrphans({ data = dataService } = {}) {
   /** @type {Record<string, any[]>} */
   const index = { clients: answers[0] };
   read.forEach((rule, at) => { index[rule.list] = answers[at + 1]; });
-  const liveSessionId = String(answers.at(-1).find((/** @type {{ id: string }} */ item) => item.id === 'default')?.activeSessionId ?? '');
+  const liveSessionId = String(livePointer(null, index.sessions ?? []).activeSessionId ?? ''); // (Prompt 72, Phase 2: by the sessions' own rows)
   const found = findOrphans(index, { liveSessionId });
   // (The answer items are read by the gone sessions' ids, so each one found is an orphan.)
   const responses = await keysOf(data, 'responses', 'sessionId', found.goneSessions);

@@ -44,7 +44,8 @@ describe('Part 1: settings.manage, and the columns a list\'s rule does not decid
   });
   it('the guarded columns: the two settings need settings.manage, a client\'s tags clients.manage', () => {
     // (Prompt 65: and the access grid's column, access.configure's: nobody's on the admin page.)
-    assert.deepEqual(FIELD_WRITES, { appsettings: { fiscalYearStartMonth: 'settings.manage', minSample: 'settings.manage', accessOverrides: 'access.configure' }, clients: { industry: 'clients.manage', region: 'clients.manage' } });
+    // (Prompt 72: and the limit of live sessions, a setting; a session's three live columns are events.run's, scripts/test-go-live.js.)
+    assert.deepEqual(FIELD_WRITES, { appsettings: { fiscalYearStartMonth: 'settings.manage', minSample: 'settings.manage', accessOverrides: 'access.configure', maxLiveSessions: 'settings.manage' }, clients: { industry: 'clients.manage', region: 'clients.manage' }, sessions: { isLive: 'events.run', liveSince: 'events.run', liveUntil: 'events.run' } });
   });
   it('a Producer may still write the live session to the settings item, never the two settings', () => {
     const guard = guardOf(PRODUCER);

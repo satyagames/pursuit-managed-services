@@ -528,14 +528,16 @@ describe('the first screen (part D)', () => {
     assert.equal(opened.value.accountChecked, true, 'the account was looked for, and has no visit today');
   });
 
-  it('the visits of the session are read in round 2, beside the client, the session and the activities', async () => {
+  it('the visits of the session are read in round 2, beside the client and the activities (the live sessions in round 1, Prompt 72)', async () => {
     const { fake, session } = await liveSite();
     const earlier = await begin(ds, session);
     fake.reset();
     const page = await freshPage(fake);
     const waves = [];
     const opened = await measure(fake, () => bootParticipant(page, { path: '/' }), (released) => waves.push(released.map((entry) => entry.list ?? entry.path.split('/_api')[1]).sort()));
-    assert.deepEqual(waves, [['/web/currentuser', 'appsettings'], ['clients', 'sections', 'sessions', 'tracks'], ['responses']]);
+    // (Prompt 72: the session was read in round 2 by the id the settings item named. It is found in round 1 now, by the one indexed read of
+    // the sessions that are live, beside the settings item, which is read for the lists' version alone.)
+    assert.deepEqual(waves, [['/web/currentuser', 'appsettings', 'sessions'], ['clients', 'sections', 'tracks'], ['responses']]);
     assert.equal(opened.value.accountTrack.id, earlier.id);
     assert.equal(opened.value.accountOwn, null, 'its answers were read: none yet');
   });
@@ -718,7 +720,7 @@ async function until(ready, what) {
 describe('beginning a visit (part C)', () => {
   const sent = (fake, filter) => fake.select(filter).map((entry) => `${entry.method} ${entry.list ?? entry.path.split('/_api')[1]}`);
 
-  it('the checks are one round, AppSettings and the session side by side, and the session is read once', async () => {
+  it('the check is one round, the session alone (AppSettings is not read, Prompt 72), and the session is read once', async () => {
     const { fake, session } = await liveSite();
     const page = await freshPage(fake);
     const boot = await bootParticipant(page, { path: '/' });
@@ -726,7 +728,7 @@ describe('beginning a visit (part C)', () => {
     fake.reset();
     const measured = await measure(fake, () => begin(page, session));
     assert.equal(measured.rounds, 2);
-    assert.deepEqual(sent(fake, (entry) => entry.method === 'GET').sort(), ['GET appsettings', 'GET sessions'], 'nothing else is read, the session once');
+    assert.deepEqual(sent(fake, (entry) => entry.method === 'GET').sort(), ['GET sessions'], 'nothing else is read, the session once');
     assert.deepEqual(sent(fake, (entry) => entry.method !== 'GET'), ['POST tracks', 'MERGE sessions'], 'the visit, then (after the click) the session');
     assert.equal(measured.later.requests, 1, 'the session is moved on after the click, which does not wait for it');
   });
@@ -739,7 +741,7 @@ describe('beginning a visit (part C)', () => {
     await begin(first, session);
     await until(() => fake.item('sessions', session.id).Status === 'in-progress', 'the session is in progress');
     const [merge] = fake.select({ method: 'MERGE', list: 'sessions' });
-    assert.equal(merge.ifMatch, version, 'If-Match: the version AppSettings and the session were checked at');
+    assert.equal(merge.ifMatch, version, 'If-Match: the version the session was checked at');
     const later = await freshPage(fake);
     await afterFirstScreen(later, await bootParticipant(later, { path: '/' }));
     fake.reset();
@@ -797,40 +799,45 @@ describe('beginning a visit (part C)', () => {
     assert.equal(fake.count((entry) => entry.path.endsWith('/contextinfo')), 1, 'the write token, asked for again');
   });
 
-  it('the checks keep their order: what AppSettings says wins over anything the session read says, with the code and words of c7848e5', async () => {
+  // (Prompt 72, the owner's decision of 18 Dec 2026: many sessions are live at once. This test was "the checks keep their order: what
+  // AppSettings says wins over anything the session read says, with the code and words of c7848e5": the one pointer refused a visit to any
+  // session it did not name ('session-not-active', "Your facilitator changed the active session..."). There is no pointer and AppSettings
+  // is not read: the session's own row decides.)
+  it('the check is the session\'s own row: another session going live is nothing to it; off live, ended, missing and a failed read each say so', async () => {
     const said = async (page, sessionId) => {
       try { await page.beginVisit(crypto.randomUUID(), sessionId, KROGER, { waitForSession: false }); return 'begun'; } catch (error) { return [error.code ?? error.status, error.message]; }
     };
-    const NOT_ACTIVE = ['session-not-active', 'Your facilitator changed the active session. Ask them for the current check-in link.'];
-    // Something else is live: AppSettings refuses, whatever the session read finds (the session itself, nothing, or a failure).
+    const NOT_LIVE = ['session-not-live', 'This session is not live. Please try again when your host says it is time.'];
+    // Something else went live too: this session is as live as it was.
     {
       const { fake, session } = await liveSite();
       await ds.activateClient('c-dominos', DAY);
-      assert.deepEqual(await said(await freshPage(fake), session.id), NOT_ACTIVE, 'the session is there');
-      assert.deepEqual(await said(await freshPage(fake), 'no-such-session'), NOT_ACTIVE, 'no such session: still not active, never missing');
-      fake.failNext({ status: 500, times: 1, when: (entry) => entry.list === 'sessions' && entry.method === 'GET' });
-      assert.deepEqual(await said(await freshPage(fake), session.id), NOT_ACTIVE, 'the session read failed: still not active');
-      assert.equal(fake.count((entry) => entry.list === 'tracks' && entry.method !== 'GET'), 0, 'and nothing is written');
+      fake.reset();
+      assert.equal(await said(await freshPage(fake), session.id), 'begun', 'the session is live, whatever else is');
+      assert.equal(fake.count({ list: 'appsettings' }), 0, 'and AppSettings was not read');
+      assert.deepEqual(await said(await freshPage(fake), 'no-such-session'), ['session-missing', 'That session no longer exists.']);
     }
-    // AppSettings cannot be read: its own failure, as before, whatever the session read did.
+    // Taken off live, then ended: refused in words, and nothing is written.
     {
       const { fake, session } = await liveSite();
-      fake.failNext({ status: 500, times: 1, message: 'The settings are busy.', when: (entry) => entry.list === 'appsettings' });
-      assert.deepEqual(await said(await freshPage(fake), session.id), [500, 'SharePoint (500): The settings are busy.']);
-      fake.failNext({ status: 500, times: 1, message: 'The settings are busy.', when: (entry) => entry.list === 'appsettings' });
-      fake.failNext({ status: 500, times: 1, message: 'The session is busy.', when: (entry) => entry.list === 'sessions' && entry.method === 'GET' });
-      assert.deepEqual(await said(await freshPage(fake), session.id), [500, 'SharePoint (500): The settings are busy.'], 'both failed: AppSettings first');
+      await ds.stopLive(session.id);
+      assert.deepEqual(await said(await freshPage(fake), session.id), NOT_LIVE);
+      await ds.endSession(session.id);
+      assert.deepEqual(await said(await freshPage(fake), session.id), ['session-ended', 'This session has ended.']);
+      assert.equal(fake.count((entry) => entry.list === 'tracks' && entry.method !== 'GET'), 0, 'and nothing is written');
     }
-    // AppSettings agrees, and the session read fails: the session read's failure, as before.
+    // The session read fails: its own failure.
     {
       const { fake, session } = await liveSite();
       fake.failNext({ status: 500, times: 1, message: 'The session is busy.', when: (entry) => entry.list === 'sessions' && entry.method === 'GET' });
       assert.deepEqual(await said(await freshPage(fake), session.id), [500, 'SharePoint (500): The session is busy.']);
     }
-    // The lists are of another version: the stop code AppSettings carries, before anything else.
+    // The lists are of another version (the read names a column they lack, which SharePoint answers with 400): the stop code, read from
+    // AppSettings then and only then.
     {
       const { fake, session } = await liveSite();
       fake.item('appsettings', 'default').SchemaVersion = 2;
+      fake.failNext({ status: 400, times: 1, when: (entry) => entry.list === 'sessions' && entry.method === 'GET' });
       assert.deepEqual(await said(await freshPage(fake), session.id), ['PMS-LST-011', 'PMS-LST-011']);
       fake.item('appsettings', 'default').SchemaVersion = 3;
     }

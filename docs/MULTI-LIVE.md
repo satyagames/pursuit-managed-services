@@ -268,7 +268,7 @@ What changes, by kind:
 - **Columns** (`migration/src/lib/schema/pms-schema.js`, described in `pms-schema-meta.js` in the same order, `since: 14`): `PMSClientSessions.IsLive`
   (Yes/No, indexed), `LiveSince`, `LiveUntil` (dates); `PMSAppSettings.MaxLiveSessions` (a number, staff pages only). `VERSION` is 14. The pointer
   columns stay in the schema and are not in `RETIRED`.
-- **The rule**: `isLiveNow(session, now)` and `dayEnd(now)` in `migration/src/lib/common/live-rule.js`. `sessionStatus(session, { now, today })`
+- **The rule**: `isLiveNow(session, now)` and `dayEnd(now)` in `migration/src/lib/schema/live-rule.js`. `sessionStatus(session, { now, today })`
   (`migration/src/lib/admin/today-sessions.js`) asks it; a session with `IsLive` past its `LiveUntil` is "Left open".
 - **A bridge, for this phase and the next two only**: the screens that still hold the settings item's pointer ask the rule through
   `pointerStatus` and `pointerWord` (same file), which give the pointed session a live row in memory. They go with the last reader of the
@@ -286,7 +286,7 @@ What changes, by kind:
   "every indexed column is filtered on by a recorded request".
 - **Tests adapted for the new signature only** (Prompt 71's, each still asserts the same words): `scripts/test-session-status.js` (the rule's own
   calls take the clock and the live case carries `IsLive` on its row; the source scan holds `sessionStatus` to two arguments and `pointerStatus`
-  to three; `lib/common/live-rule.js` joins the list of data rules), `scripts/test-today-sessions.js` and `scripts/test-plan-limits.js` (the
+  to three; `lib/schema/live-rule.js` joins the list of data rules), `scripts/test-today-sessions.js` and `scripts/test-plan-limits.js` (the
   direct calls).
 - **Pins moved by the version and the four columns** (numbers only): the version in `scripts/test-schema-version.js`, `test-schema-10.js`,
   `test-schema-11.js`, `test-schema-13.js`, `test-access.js`, `test-guest-group.js`, `test-column-names.js`, `test-sessions-plan.js`,
@@ -299,3 +299,51 @@ What changes, by kind:
   equal to the translation, entry for entry. Twelve files changed. An increase, not a reduction: it is the cost of the columns, as in every
   earlier schema version, and it is listed in the pull request for the owner.
 
+
+### Phase 2: the data layer
+
+- **Go live** is `goLive({ sessionId })` (`makeLive` in `migration/src/lib/data/records.js`): the settings item (the limit), the session with
+  its version and its client, the access ask, one indexed read of the sessions that are live (`IsLive eq 1`, counted by `isLiveNow`), and one
+  conditional write of the session's own row (`IsLive`, `LiveSince`, `LiveUntil` the end of the day by the server's clock). A 412 is read
+  again, three times at most. A session that is live already is answered as it is, with no write. Over the limit it throws `live-cap` with
+  the limit. No other session is touched, no code is retired and the settings item is not written. `activateClient(clientId, date)` still
+  finds or makes the day's session with its copy of the template, then calls the same function. `activateSession` and `startSession` are
+  gone; `stopLive(sessionId)`, `listLiveSessions(where)` and `liveLimit(settings)` are new (the surface is 139 names).
+- **Stop and End**: `stopLive` writes `IsLive` false and nothing else; `endSession` also writes it. **Reopen does not put a session back
+  live**: a person presses Go live again (a question for the owner in the pull request).
+- **Access**: the matrix is as it was. On SharePoint a write to a session names no client, so the guard is asked before it
+  (`guard.live(sessionId, clientId)` in `migration/src/lib/access/guard.js`, `events.run` for that client); the three live columns and the
+  limit have their own rows in `FIELD_WRITES` and their value rules in `field-values.js`. A scoped role's read of the live sessions is
+  narrowed to its own places (`scopedReader` in `lib/access/scope.js`).
+- **The participant page** reads by the session: `getLiveExperience({ sessionId, clientId })` for a visit, `getLiveExperience({ sessionId })`
+  for a link, and the plain link's rule (`getLiveExperience()` or `{ live, visits }`): one live session is opened, none is `no-session`,
+  several are `several-live` and nothing of any of them is handed on. `readParticipantWatch` reads no settings item; with `live: true` it adds
+  the one indexed read. `beginVisit`, `openQrScan` and `resumeClientTrack` judge by the session's own row (`liveProblem`): `session-not-live`
+  or `session-ended` (ended, or live past its day). The boot (`lib/participant/boot.js`) is two rounds as before: the live sessions are read
+  beside the settings item, which the page still reads once, for the lists' version alone (a question in the pull request).
+- **The server's clock** keeps the largest reading (the header drops the milliseconds), so it no longer steps back by up to a second.
+- **The rule** gained `isHeldLive(session)` (live now or left open): what refuses a delete. `session-delete.js` and Setup's client delete ask it.
+- **Bridges, until Phases 4 and 5**: `livePointer(settings, sessions, now)` (`lib/admin/today-sessions.js`) gives the admin screens and Setup's
+  delete and clean-up tools the shape the pointer had, from the session that went live last. Today's switch confirmation, Setup's "live
+  session" line, `LiveFixes` and `clearLiveSession` still speak of one live session; they are rebuilt in those phases.
+- **Tests, failing first**: `scripts/test-go-live.js` (31 tests; at first run none passed: `goLive`, `stopLive`, `listLiveSessions` and
+  `liveLimit` did not exist). Recorded as `scripts/request-baseline/test-go-live.txt`.
+- **Tests that pinned one live session, changed with the code** (the owner's decision of 18 Dec 2026; each says so where it changed):
+  `scripts/test-golive-access.js` (Go live writes the session's row, not the settings item), `test-guests-before-live.js` and
+  `participant-storage/phase-9b-10c.js` (codes are retired three ways, not five: another Go live retires none), `test-sessions-plan.js`,
+  `test-session-edit.js`, `test-session-activities.js`, `test-sessions.js`, `test-copy-into.js`, `test-session-delete.js` and
+  `test-setup-clients.js` (live by the row; a scene stops a session where it used to be replaced), `test-schema-version.js` and
+  `test-site-ready.js` (the timer no longer checks the version; the boot does), `test-schema-upgrade.js` (the old pointer is put by hand; Go
+  live after the upgrade), `test-sharepoint.js`, `test-named-reads.js`, `test-live-display.js` and `test-list-namespace.js` (the watch's parts,
+  the new refusal), `test-participant-waits.js` (the live sessions in round 1; beginning a visit reads the session alone; the order-of-checks
+  test became the row's own checks), `test-review-9a.js` (the boot's stand-in), `admin-today/sharepoint.js`, `rules.js`, `local-server.js` and
+  `fixtures.js` (no read-back; a second Go live takes nothing away; the source scan follows the page), `participant-storage/adapters.js`,
+  `budgets.js`, `phase-9a.js` and `fixtures.js` (the refusals; a page with nothing live sends 3 requests where it sent 2; the local data
+  folder's limit is 30), `test-reporting-settings.js`, `test-brand.js`, `test-session-status.js`, `test-data-surface.js` and
+  `participant-storage/site-checks.js` (lists of names and counts).
+- **Request baselines**: amended with `--amend --code`, test by test (the tests whose requests differ from the last commit, found with
+  `--explain`; every other test proved to send what it sent). Requests in the changed entries, before and after: `test-participant-storage`
+  2307 to 2212, `test-admin-today` 913 to 865, `test-live-display` 631 to 586, `test-session-delete` 545 to 506, `test-participant-names` 151
+  to 142, `test-leader-report-pdf` 150 to 141, `test-admin-content` 144 to 140, `test-named-reads` 67 to 57, `test-review-9a` 4 to 0,
+  `test-sharepoint` 16 to 16 (other addresses). One grew: `test-site-ready` 0 to 4, because its test now opens the participant page's boot
+  where it called the timer's read. Nine suites are unchanged.

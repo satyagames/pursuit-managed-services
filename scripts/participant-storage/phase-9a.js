@@ -68,11 +68,16 @@ describe('beginVisit: one visit however often it is pressed, and no need to writ
       await ds.endSession(session.id);
       assert.deepEqual(await said(session.id), ['session-ended', 'This session has ended.']);
       await ds.reopenSession(session.id);
-      // Something else is live now.
+      // (Prompt 72: reopened, it is not live until Go live is pressed again; and a session left live past its day has ended for a guest. Until
+      // then the refusal here was 'session-not-active', "Your facilitator changed the active session. ...", once another client went live.)
+      assert.deepEqual(await said(session.id), ['session-not-live', 'This session is not live. Please try again when your host says it is time.']);
+      await ds.updateSession(session.id, { isLive: true, liveUntil: '2026-01-01T23:59:59.999Z' });
+      assert.deepEqual(await said(session.id), ['session-ended', 'This session has ended.']);
+      await ds.updateSession(session.id, { isLive: false });
+      // Something else going live changes nothing for this session.
       const other = await ds.activateClient('c-dominos', '2026-12-03');
-      assert.deepEqual(await said(session.id), ['session-not-active', 'Your facilitator changed the active session. Ask them for the current check-in link.']);
+      assert.deepEqual(await said(session.id), ['session-not-live', 'This session is not live. Please try again when your host says it is time.']);
       // No such session.
-      await ds.updateAppSettings({ activeSessionId: 'no-such-session' });
       assert.deepEqual(await said('no-such-session'), ['session-missing', 'That session no longer exists.']);
       assert.equal(await tracksOf(session.id), 0);
       assert.equal(await tracksOf(other.session.id), 0);
@@ -177,10 +182,10 @@ describe('openQrScan: the device that gets the code removes what an earlier, cut
         settings = { sharePoint: fake.settings };
       } else {
         useLocal();
-        await ds.activateClient('c-kroger', '2026-12-10');
         settings = { baseUrl: localBase };
       }
-      const session = (await ds.getLiveExperience()).session;
+      // (Prompt 72: the session Go live answers with. Until then "the live session" was asked for, and there was only ever one.)
+      const { session } = await ds.activateClient('c-kroger', adapter === 'SharePoint' ? DAY : '2026-12-10');
       const [token] = await visitorCodes(session, 1);
       const before = (await ds.listClientTracks(session.id)).length;
 

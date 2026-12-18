@@ -321,7 +321,7 @@ describe('a create whose reply leaves a column out', () => {
     assert.deepEqual(made.sectionIds, KROGER);
     assert.equal(fake.item('sessions', 's-made').ClientId, 'c-kroger');
     const visit = await ds.beginVisit(crypto.randomUUID(), 's-made', 'c-kroger').catch((error) => error);
-    assert.equal(visit.code, 'session-not-active', 'not live: refused before anything is written');
+    assert.equal(visit.code, 'session-not-live', 'not live: refused before anything is written'); // (Prompt 72: 'session-not-active' until live became the session's own row)
   });
 });
 
