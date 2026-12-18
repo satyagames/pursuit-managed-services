@@ -5,8 +5,8 @@
 // The budget is 8 requests to the first screen a participant can act on (plan 4.3), and since Phase 10j two rounds (requests that wait for
 // each other, one after another; scripts/test-participant-waits.js counts them):
 //
-//   round 1   AppSettings (the lists' version)    (+ the signed-in user and the sessions that are live, Prompt 72; or the
-//                                                    visit's Track and its own Responses item when the link has ?t=)
+//   round 1   AppSettings (the lists' version)    (+ the signed-in user and the session the link names, else the sessions that
+//                                                    are live, Prompt 72; or the visit's Track and its own Responses item with ?t=)
 //   round 2   Client, Sections(ClientId)           side by side, with the visit's Session, or on the plain link the session's
 //                                                  Tracks (has this account visited today?)
 //   round 3   that earlier visit's Responses item, only when there is one
@@ -51,11 +51,12 @@ const VISIT_PATHS = ['/agenda', '/quiz', '/feedback', '/thank-you', '/check-in',
 
 /**
  * @param {any} api migration/src/lib/data/dataService.js (or a stand-in with the same functions).
- * @param {{ trackId?: string | null, qrToken?: string | null, path?: string, content?: { start(sections: any[]): Promise<void> } | null }} [request]
+ * @param {{ trackId?: string | null, qrToken?: string | null, sessionId?: string | null, path?: string, content?: { start(sections: any[]): Promise<void> } | null }} [request]
+ *   `sessionId` is the session the page's link names (?s=, Prompt 72); a visit (`trackId`) and a code go by their own session.
  *   `content` is the page's holder of the activities' questions (lib/participant/activity-content.js): a QR scan has it read them beside the claim.
  * @returns {Promise<BootResult>}
  */
-export async function bootParticipant(api, { trackId = null, qrToken = null, path = '/', content = null } = {}) {
+export async function bootParticipant(api, { trackId = null, qrToken = null, sessionId = null, path = '/', content = null } = {}) {
   /** @type {BootResult} */
   const result = {
     experience: /** @type {any} */ (null), user: null, userDeferred: false, track: null, pictureUrl: null, own: undefined,
@@ -100,23 +101,23 @@ export async function bootParticipant(api, { trackId = null, qrToken = null, pat
     }
     return result;
   } else {
-    // (Prompt 72) By the session, never by the settings item (read here for the lists' version alone). The plain link's rule needs the
-    // sessions that are live: one indexed read, beside the first request. A site of another version fails that read too, and says so
-    // through the settings read, so its own failure is held until that one has answered.
-    const [, track, own, user, liveRows] = await Promise.all([
+    // (Prompt 72) By the session, never by the settings item (read here for the lists' version alone). With no visit, the session the link
+    // names (?s=), else the plain link's rule (the one live session), is asked for beside that first request, with a staff session's visits
+    // (Phase 10j), so that Welcome can offer the one this account already has; the first screen can do without those. A site of another
+    // version fails that read too and says so through the settings read, so its own failure is held until that one has answered.
+    const held = (/** @type {unknown} */ cause) => ({ failed: cause });
+    const [, track, own, user, opened] = await Promise.all([
       api.getAppSettings(),
       trackId ? api.getClientTrack(trackId) : null,
       trackId ? api.getParticipantResponses(trackId) : undefined,
       trackId ? null : whoIsSignedIn(),
-      trackId ? null : api.listLiveSessions().catch((cause) => ({ failed: cause })),
+      trackId ? null : api.getLiveExperience({ sessionId, visits: true }).catch(held),
     ]);
-    if (liveRows?.failed) throw liveRows.failed;
+    if (opened?.failed) throw opened.failed;
     result.user = user;
-    // A visit's own session, which its record names with its client (three reads side by side); with no visit, the one live session, its
-    // client and activities, and for a member of staff the visits of the session (Phase 10j), so that Welcome can offer the one they
-    // already have. The first screen can do without those: if they cannot be read, Welcome looks for itself when it opens.
-    const { visits = null, ...experience } = await api.getLiveExperience(track ? { sessionId: track.sessionId, clientId: track.clientId } : trackId ? null : { live: liveRows, visits: Boolean(user?.id) });
-    const tracks = experience.status === 'live' ? visits : null;
+    // A visit's own session, which its record names with its client (three reads side by side). A visit that is gone falls back to the link.
+    const { visits = null, ...experience } = opened ?? await api.getLiveExperience(track ? { sessionId: track.sessionId, clientId: track.clientId } : { sessionId });
+    const tracks = experience.status === 'live' && user?.id ? visits : null;
     result.experience = experience;
     const live = result.experience.status === 'live';
 

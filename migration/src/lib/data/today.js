@@ -117,17 +117,16 @@ const inOrder = (owned, session) => owned.filter((section) => (session?.sectionI
  *   getLiveExperience({ sessionId, clientId })  the same three side by side, for a caller that holds the visit or the code (they name the client).
  *   getLiveExperience()                         the plain link: the sessions that are live, in one indexed read. One live is opened (two more
  *                                               requests); several are 'several-live', and nothing of any of them is handed on.
- *   getLiveExperience({ live, visits })         the plain link for a caller that read the live sessions already (`live`, listLiveSessions();
- *                                               the page reads them beside its first request), and with `visits` wants a staff session's
- *                                               visits read beside its client and activities (answered as `visits`, null when unreadable).
+ *   ...({ visits: true })                       with a named session or on the plain link: a staff session's visits are read beside its
+ *                                               client and activities (answered as `visits`, null when they cannot be read).
  *   { status: 'live', reason: null, client, session, sections }
  *   { status: 'not-live' | 'archived', reason, client: null, session: null, sections: [] }
  * `reason` is 'no-session', 'several-live', 'session-missing', 'session-not-live', 'session-ended' (ended, or left live past its day),
  * 'client-missing' or 'client-archived'.
- * @param {{ sessionId?: string | null, clientId?: string | null, live?: any[] | null, visits?: boolean } | null} [which]
+ * @param {{ sessionId?: string | null, clientId?: string | null, visits?: boolean } | null} [which]
  */
 export async function getLiveExperience(which) {
-  const { sessionId = null, clientId = null, live: rows = null, visits = false } = which ?? {};
+  const { sessionId = null, clientId = null, visits = false } = which ?? {};
   const first = (read) => read.catch(notMade).catch(versionFirst); // (a site of another version says so here: no settings read otherwise)
   const now = serverNow();
   if (sessionId && clientId) {
@@ -137,7 +136,7 @@ export async function getLiveExperience(which) {
   let session;
   if (sessionId) session = await first(getItem('sessions', sessionId));
   else {
-    const live = (rows ?? await first(queryItems('sessions', { isLive: true }))).filter((row) => isLiveNow(row, now));
+    const live = (await first(queryItems('sessions', { isLive: true }))).filter((row) => isLiveNow(row, now));
     if (live.length !== 1) return liveExperienceOf(null, null, [], now, live.length ? 'several-live' : 'no-session');
     [session] = live;
   }

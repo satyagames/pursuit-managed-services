@@ -347,3 +347,26 @@ What changes, by kind:
   to 142, `test-leader-report-pdf` 150 to 141, `test-admin-content` 144 to 140, `test-named-reads` 67 to 57, `test-review-9a` 4 to 0,
   `test-sharepoint` 16 to 16 (other addresses). One grew: `test-site-ready` 0 to 4, because its test now opens the participant page's boot
   where it called the timer's read. Nine suites are unchanged.
+
+### Phase 3: the participant page
+
+- **A session's link** is `index.html?s=<sessionId>` (`sessionLink` and `sessionFromSearch` in `migration/src/lib/participant/session-link.js`).
+  The page (`migration/src/App.svelte`) hands the id to its boot, to the look after a change and to the timer, so a page opened from a link
+  shows that session and reads no other: with three sessions live, nothing of another session or client is asked for.
+- **The boot** (`migration/src/lib/participant/boot.js`) is two rounds of requests on every link: the settings item (the lists' version)
+  beside the signed-in user and the session (the one the link names, else the sessions that are live); then that session's client and
+  activities, with a staff session's visits (`getLiveExperience({ sessionId, visits: true })`). A visit (`?t=`) and a personal code go by their
+  own session, whatever the link says.
+- **The plain link** (decision D7): one live session is opened, none waits, several show "Several sessions are live." and "Use the link or QR
+  code your facilitator gave you." No client, activity or visit is read then, and no client or session is named.
+- **The words of a page that shows no session** are `notLiveWords(reason)` in the same module; `migration/src/routes/NotLive.svelte` draws them
+  (the styleguide shows the three).
+- **After its day** (`dayIsOver`): a session left live past `LiveUntil` has ended to a guest ("This session has ended."). The look that finds
+  it is the last one that asks the server about it; after that the timer only sends on answers still waiting to be saved. Nothing is written
+  when the day passes. A session a person ended is still watched for a Reopen, as before.
+- **Bytes**: the participant page is 198,149 B gzip; `main` builds to 197,397 B in the same session (`npm run build:svelte:release`, gzip level
+  9): **+752 B** for Phases 1 to 3. `PHASE_72` in `scripts/bundle-budget.js` allows exactly that, and `scripts/test-bundle-budget.js` holds the
+  page to it; the ceiling is not raised. The number is at the top of the pull request for the owner. (The bundle suite was red on `main`
+  before this prompt: Prompt 69 left its numbers for the owner to measure, and the admin page stands over its budget there.)
+- **Tests, failing first**: `scripts/test-participant-live.js` (10 tests; at first run 8 failed, the two that passed being Phase 2's data
+  layer). No request baseline moved in this phase.

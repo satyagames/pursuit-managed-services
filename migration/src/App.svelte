@@ -13,6 +13,7 @@
   import { modeOf, sessionHasEnded, sessionOffLive, showsEndedNotice } from './lib/common/poll-schedule.js';
   import { applyRestart, restartedQuestionIds, restoreAnswers, resumePendingSaves } from './lib/participant/participantData.js';
   import { visitGoneNotice } from './lib/participant/visit-notice.js';
+  import { dayIsOver, sessionFromSearch } from './lib/participant/session-link.js';
   import { clearTrack, offerEarlierVisit, participant, setGuestPicture, setTrack, type ParticipantTrack } from './lib/participant/session.svelte.js';
   import { isSignedOut } from './lib/participant/sign-in.js';
   import { openSignInPopup } from './lib/common/sign-in-popup.js';
@@ -73,6 +74,10 @@
   })));
   // `?preview=<clientId>`: one client's screens, read-only, whether or not it is live (routes/PreviewRoot.svelte).
   const previewId = new URLSearchParams(window.location.search).get('preview');
+  /** The session this page's link names (index.html?s=<sessionId>, Prompt 72): the page shows that session and no other. */
+  const linkSessionId = sessionFromSearch(window.location.search);
+  /** The session this page watched was left live past its day: it has ended to a guest, and the timer asks the server nothing more about it. */
+  let dayOver = false;
   let restartMessage = $state('');
   let failedWatches = 0;
   let watcher: PageWatcher | undefined;
@@ -230,7 +235,8 @@
     const requestedTrackId = currentTrackIdFromUrl();
     let boot: Boot | null = null;
     try {
-      boot = await bootParticipant(dataService, { trackId: requestedTrackId, qrToken, path: router.location || '/', content: activityContent });
+      dayOver = false;
+      boot = await bootParticipant(dataService, { trackId: requestedTrackId, qrToken, sessionId: linkSessionId, path: router.location || '/', content: activityContent });
       participant.sharePointUserId = boot.user?.id ?? null;
       participant.sharePointDisplayName = boot.user?.displayName ?? '';
       showExperience(boot.experience as LiveExperience);
@@ -273,7 +279,7 @@
 
   /** What a page with no visit shows is out of date: a session went live, or the one it shows was taken off live (Prompt 72). */
   async function followFacilitator() {
-    const live = await dataService.getLiveExperience() as LiveExperience;
+    const live = await dataService.getLiveExperience(linkSessionId ? { sessionId: linkSessionId } : undefined) as LiveExperience;
     clearTrack();
     showExperience(live);
     void holdActivityContent(); // today's other activities: read ahead, as after the first screen
@@ -302,11 +308,14 @@
   let activitiesStamp = '';
   async function checkServer(): Promise<{ requests: number }> {
     const trackId = participant.clientTrackId;
+    // (Prompt 72) Past its day the session is not looked at again: nothing brings it back but a person. Answers still waiting are sent on.
+    if (dayOver) { resumePendingSaves(); return { requests: 0 }; }
     const onHub = router.location.split('?')[0] === '/agenda';
     let watch: Awaited<ReturnType<typeof dataService.readParticipantWatch>>;
     try {
-      // With a visit, its own session; without one, the session the page shows (Welcome); with neither ("not live yet"), the sessions that are live.
-      const watched = participant.sessionId ?? experience.sessionId ?? experience.watchSessionId;
+      // With a visit, its own session; without one, the session the page shows (Welcome), else the one its link names; with none of those
+      // (the plain link, "not live yet"), the sessions that are live.
+      const watched = participant.sessionId ?? experience.sessionId ?? experience.watchSessionId ?? linkSessionId;
       watch = await dataService.readParticipantWatch({
         sessionId: watched,
         ...(watched ? {} : { live: true }),
@@ -332,6 +341,8 @@
     participant.connectionLost = false;
     participant.signedOut = false;
     resumePendingSaves();
+    // (Prompt 72) Left live past its day: this look shows it as ended, and is the last one.
+    if (dayIsOver(session, dataService.serverNow())) dayOver = true;
 
     try {
       if (!trackId) {

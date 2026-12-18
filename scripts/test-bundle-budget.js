@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { PAGES, ROOT, analyzePage } from './analyze-bundle.js';
-import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, PHASE_57, PHASE_58, PHASE_61, PHASE_62, PHASE_63, PHASE_65, PHASE_66, PHASE_67, PHASE_68, PHASE_69, checkBudgets, utilityClasses } from './bundle-budget.js';
+import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, PHASE_57, PHASE_58, PHASE_61, PHASE_62, PHASE_63, PHASE_65, PHASE_66, PHASE_67, PHASE_68, PHASE_69, PHASE_72, checkBudgets, utilityClasses } from './bundle-budget.js';
 import { SAMPLE_PICTURE_NAMES } from '../migration/src/lib/setup/sample-pictures.js';
 import { pageProblems } from './release-proofs.js';
 
@@ -817,6 +817,17 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.equal(PHASE_69.adminAllowance, PHASE_69.adminAfter - PHASE_69.adminBefore, 'the admin allowance is the measured growth');
     assert.ok(built.admin.htmlGzip <= PHASE_69.adminAfter, `the admin page grew past what Prompt 69 measured, by ${built.admin.htmlGzip - PHASE_69.adminAfter} B`);
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
+  });
+
+  it('Prompt 72 (many live sessions) grew the participant page by the 752 B it measured and no more, kept it under its ceiling, and put nothing of the admin\'s or Setup\'s on it', () => {
+    console.log(`  Prompt 72: the participant page ${bytes(PHASE_72.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip (+${bytes(built.participant.htmlGzip - PHASE_72.participantBefore)}; allowed +${bytes(PHASE_72.participantAllowance)}); the admin page ${bytes(PHASE_72.adminBefore)} -> ${bytes(built.admin.htmlGzip)}; Setup ${bytes(PHASE_72.setupBefore)} -> ${bytes(built.setup.htmlGzip)}`);
+    assert.equal(PHASE_72.participantAfter, PHASE_72.participantBefore + PHASE_72.participantAllowance, 'the allowance is the measured growth, exactly');
+    assert.ok(built.participant.htmlGzip <= PHASE_72.participantAfter, `the participant page grew past what Prompt 72 measured, by ${built.participant.htmlGzip - PHASE_72.participantAfter} B`);
+    assert.ok(built.participant.htmlGzip < BUDGET.participantCeiling, 'and it is under its ceiling, which is not raised');
+    assert.match(built.participant.html, /several-live/, 'the participant page carries the plain link\'s rule');
+    assert.match(built.participant.html, /Several sessions are live\./, 'and its words');
+    // (Go live itself, with the limit and its words, is in the data layer's one door, which every page carries whole: as activateClient was.)
+    assert.doesNotMatch(built.participant.html, /Left open|Live now|Show all \(/, 'the staff\'s status words and the Live now panel are not on the participant page');
   });
 
   it('the Tailwind rules check can fail: a rule added to the participant page, or one taken away, is found', () => {

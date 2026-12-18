@@ -252,9 +252,8 @@ describe('a read the first screen can do without does not stop it (F-11)', () =>
     const asked = [];
     const base = {
       getAppSettings: async () => live.settings, getCurrentUser: async () => ({ id: '42', displayName: 'Casey' }),
-      // (Prompt 72: the page reads the live sessions beside its first request, and the data layer reads a staff session's visits beside the
-      // client and activities, answering null when they cannot be read.)
-      listLiveSessions: async () => [live.session], getLiveExperience: async (which) => ({ ...live, ...(which?.visits ? { visits: [] } : {}) }),
+      // (Prompt 72: the data layer reads a staff session's visits beside the client and activities, answering null when they cannot be read.)
+      getLiveExperience: async (which) => ({ ...live, ...(which?.visits ? { visits: [] } : {}) }),
       getClientTrack: async () => null, getParticipantResponses: async () => null,
       listClientTracks: async () => [], getSectionQuestions: async (section) => { asked.push(section.questionIds); return [{ id: 'q1', options: [] }]; },
     };
