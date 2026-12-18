@@ -881,11 +881,14 @@ export const PHASE_69 = Object.freeze({
  * Prompt 72 (18 Dec 2026): many sessions live at the same time. Live is the session's own row (schema version 14: IsLive, LiveSince,
  * LiveUntil), so the participant page reads by the session: the link that names one (?s=), the plain link's rule, the rule for "live now" and
  * the day's end, and the words of a page that shows no session. MEASURED in the prompt's session, on `main` (a3c63f6) and on the branch, with
- * `npm run build:svelte:release` and gzip level 9: the participant page 197,397 B -> 198,149 B, +752 B. The prompt asked for "a few hundred
+ * `npm run build:svelte:release` and gzip level 9: the participant page 197,397 B -> 198,203 B, +806 B (+752 B at Phase 3;
+ * +54 B in Phase 7, for the page that keeps watching a session that has ended or left live). The prompt asked for "a few hundred
  * bytes", and for the measured number to be put to the owner: it is at the top of the pull request. The ceiling (BUDGET.participantCeiling) is
- * not touched. The admin page and Setup are measured at the end of the prompt (its last phase fills them in).
+ * not touched. The admin page and Setup, measured the same way at the end of the prompt (Phase 7): the admin page 899,651 B -> 899,993 B
+ * (+342 B: the Live now panel in, the switch dialog and the pointer's readers out); Setup 964,306 B -> 968,298 B (+3,992 B: the Live
+ * sessions card).
  */
 export const PHASE_72 = Object.freeze({
-  participantBefore: 197_397, participantAllowance: 752, participantAfter: 198_149,
-  adminBefore: 899_651, adminAfter: null, setupBefore: 964_306, setupAfter: null,
+  participantBefore: 197_397, participantAllowance: 806, participantAfter: 198_203,
+  adminBefore: 899_651, adminAfter: 899_993, setupBefore: 964_306, setupAfter: 968_298,
 });

@@ -110,6 +110,14 @@ time. A tap on a box rates it Low, then Medium, then High, then clears it; press
 the next one to rate; **Clear all** is under the three dots and can be undone for eight seconds. Once every box is rated the guest sees their own
 ratings at a glance, then presses **Send**.
 
+## Several sessions live at once (Prompt 72)
+
+A Producer goes live with each session from **Today**; several can be live together, up to the limit a site owner sets in Setup (Manage,
+Sessions, **Live sessions**; 10 unless changed). Each live session has its own link and QR code (Today's share panel, for the session
+chosen): give a room the link of its own session. A guest who opens the plain address with several sessions live is told "Several sessions
+are live. Use the link or QR code your facilitator gave you." and sees no list. A session nobody ended takes no guests after its day and
+says "Left open" until someone presses End. More: [MULTI-LIVE.md](MULTI-LIVE.md).
+
 ## If the error stays
 
 - Ask them to sign out of Microsoft 365 in that browser and sign in with the work account they were added with (a personal account, or a second

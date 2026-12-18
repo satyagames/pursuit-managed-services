@@ -7,6 +7,7 @@
 import './fresh-page.js';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { readFileSync, readdirSync } from 'node:fs';
 import { LISTS, VERSION, selectOf } from '../migration/src/lib/schema/pms-schema.js';
 import { META, RETIRED, columnsOf } from '../migration/src/lib/schema/pms-schema-meta.js';
 import { dayEnd, isLiveNow } from '../migration/src/lib/schema/live-rule.js';
@@ -219,5 +220,43 @@ describe('Setup brings a site of version 13 up: the columns, then the one-time s
     assert.equal(again.wrote, null);
     assert.equal(fake.writes().length, 0, 'nothing is written');
     assert.equal(fake.item('sessions', 'att-today').IsLive, false, 'and the session is not made live again');
+  });
+});
+
+// ---- Part 7 (Phase 7): the old pointer is nobody's to read ------------------------------------------------------------------------------------
+describe('the source: the settings item\'s old pointer (ActiveSessionId, ActiveClientId, ActivatedAt)', () => {
+  const root = new URL('../migration/src/', import.meta.url);
+  const files = readdirSync(root, { recursive: true }).map(String).filter((name) => /\.(js|ts|svelte)$/.test(name)).map((name) => name.replaceAll('\\', '/'));
+  const naming = (pattern, among = files) => among.filter((name) => pattern.test(readFileSync(new URL(name, root), 'utf8'))).sort();
+  /** Everything but the schema's two files, which define the columns. */
+  const code = files.filter((name) => !name.startsWith('lib/schema/'));
+  /** Where the pointer may be named, and why. Everything else under migration/src says nothing of it. */
+  const MAY_NAME = {
+    'lib/schema/pms-schema.js': 'the columns stay in the schema (not retired: a site of version 13 still holds them)',
+    'lib/schema/pms-schema-meta.js': 'their descriptions',
+    'lib/setup/provision.js': 'the one-time move, as Setup raises a site past version 13',
+    'lib/setup/live-sessions.js': 'Setup\'s check: the old setting naming a session that is not marked live',
+    'lib/admin/session-delete.js': 'a line of the lists a session delete does not scan, with why (it reads nothing)',
+    'lib/setup/orphans.js': 'a line of the lists the orphan scan does not scan, with why (it reads nothing)',
+  };
+
+  it('is named only by the schema, the one-time move, Setup\'s check and two "not scanned" notes', () => {
+    assert.deepEqual(naming(/activeSessionId|activeClientId|activatedAt/i), Object.keys(MAY_NAME).sort());
+  });
+
+  it('is read as a value in two places only: the move and Setup\'s check', () => {
+    assert.deepEqual(naming(/[.?]\s*(activeSessionId|ActiveSessionId|activeClientId|ActiveClientId|activatedAt|ActivatedAt)\b/, code), ['lib/setup/live-sessions.js', 'lib/setup/provision.js']);
+  });
+
+  it('is written by nothing: no object outside the schema sets it', () => {
+    assert.deepEqual(naming(/(activeSessionId|ActiveSessionId|activeClientId|ActiveClientId|activatedAt|ActivatedAt)\s*:\s*(?!')/, code), []);
+  });
+
+  it('the two "not scanned" notes say what is true now', async () => {
+    const { KEPT } = await import('../migration/src/lib/admin/session-delete.js');
+    const { ORPHAN_KEPT } = await import('../migration/src/lib/setup/orphans.js');
+    for (const entry of [...KEPT, ...ORPHAN_KEPT].filter((kept) => kept.list === 'appsettings')) {
+      assert.match(entry.why, /^Until version 13 it named the live (session|client)\. Live is on the session's own row now: nothing reads it but Setup's check, and nothing writes it\.$/, entry.field);
+    }
   });
 });

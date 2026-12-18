@@ -15,13 +15,15 @@ export async function mockApi(page: Page) {
     { id: 'client-a', name: 'Synthetic Alpha', primaryColor: '#0060A9', secondaryColor: '#E31837', logoUrl: null },
     { id: 'client-b', name: 'Synthetic Beta', primaryColor: '#008044', secondaryColor: '#E31837', logoUrl: null },
   ];
-  const sessions = clients.map((client, index) => ({ id: `session-${index ? 'b' : 'a'}`, clientId: client.id, sectionIds: ['section-a', 'section-b'], status: 'in-progress', participationMode: 'staff', date: '2026-10-09' }));
+  const sessions = clients.map((client, index) => ({ id: `session-${index ? 'b' : 'a'}`, clientId: client.id, sectionIds: ['section-a', 'section-b'], status: 'in-progress', participationMode: 'staff', date: '2026-10-09',
+    // (Prompt 72: live is the session's own row. Synthetic Alpha is live, far past any run of these tests; Synthetic Beta is not.)
+    isLive: index === 0, liveSince: index === 0 ? '2026-10-09T09:00:00.000Z' : null as string | null, liveUntil: index === 0 ? '2999-12-31T23:59:59.000Z' : null as string | null }));
   const track = { id: 'track-a', sessionId: 'session-a', clientId: 'client-a', restartedAt: null, restartSectionId: null as string | null, resumeCount: 0, joinedVia: 'manual', createdAt: null as string | null };
   const tracks = [track];
   const tokens: { id: string; clientId: string; sessionId: string; visitorId?: string | null; used: boolean; createdAt: string; usedAt: null; clientTrackId: null; expiredAt?: string | null }[] = [];
   const visitors: { id: string; sessionId: string; displayName: string; enabled: boolean }[] = [];
-  // What Go live writes: the live session, and its client beside it.
-  const appsettings: { id: string; activeSessionId: string; activeClientId: string }[] = [{ id: 'default', activeSessionId: 'session-a', activeClientId: 'client-a' }];
+  // (Prompt 72: Go live writes the session's row, above. The settings item names no session; it was { activeSessionId, activeClientId }.)
+  const appsettings: { id: string }[] = [{ id: 'default' }];
   const visitLogs: Record<string, unknown>[] = [];
   const sections = ['a', 'b'].map((suffix, index) => ({ id: `section-${suffix}`, title: `Module ${suffix.toUpperCase()}`, enabled: true, order: index, questionIds: [`question-${suffix}`], clientId: 'client-a' }));
   const questions = ['a', 'b'].map((suffix) => ({ id: `question-${suffix}`, sectionId: `section-${suffix}`, prompt: `Question ${suffix.toUpperCase()}`, type: 'single-select', optionIds: [`option-${suffix}-1`, `option-${suffix}-2`] }));

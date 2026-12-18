@@ -57,7 +57,9 @@ test('Today loads in at most 6 requests from the PIN, with nothing live and with
     const served = await openAdmin(page, fake);
     fake.reset();
     await unlock(page);
-    await expect(page.getByTestId('go-live-why').or(goLiveButton(page)).first()).toBeVisible();
+    // (Prompt 72: a live session is known from its own row as Today loads, so Go live is never drawn for it; the screen has loaded when End
+    // session is there. Until then the page learnt what was live a read later, and Go live showed for a moment.)
+    await expect(live ? page.getByTestId('end-session') : page.getByTestId('go-live-why').or(goLiveButton(page)).first()).toBeVisible();
     await expect(page.getByTestId('readiness-summary')).not.toContainText('Checking');
     await quiet(page);
     const sent = fake.requests.map(shape);
@@ -89,7 +91,8 @@ test('the status panel refreshes with one request every 10 seconds, none while t
     await quiet(page);
     windows.push(fake.requests.length);
     expect(fake.requests.map(shape), `window ${window}`).toEqual(['POST /$batch']);
-    expect(fake.requests[0].parts!.map(shape)).toEqual(['GET appsettings', 'GET sessions', 'GET tracks']);
+    // (Prompt 72: the sessions marked live and their iPads; the settings item is no longer in it. It was appsettings, sessions, tracks.)
+    expect(fake.requests[0].parts!.map(shape)).toEqual(['GET sessions', 'GET tracks']);
   }
   expect(Math.max(...windows)).toBeLessThanOrEqual(2);
 
@@ -107,18 +110,20 @@ test('the status panel refreshes with one request every 10 seconds, none while t
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
   await expect.poll(() => fake.requests.length).toBe(1);
 
-  // Another admin makes Domino's live: one refresh finds out (2 requests), and the page then reloads itself once.
+  // Another admin makes Domino's live: one refresh finds out (ONE request since Prompt 72; it was 2), and the page then reloads itself once.
+  // Kroger stays live and stays selected; Domino's joins it in the Live now panel.
   await onSite(fake, (ds) => ds.activateClient('c-dominos', today));
   fake.reset();
   await page.clock.runFor(10_000);
-  await expect(page.locator('section[data-live]')).toContainText("Domino's");
+  await expect(page.getByTestId('live-now').locator('.livenow__card')).toHaveCount(2);
+  await expect(page.getByTestId('live-now')).toContainText("Domino's");
   await quiet(page);
   const found = fake.requests.map(shape);
   expect(found.slice(0, 2)).toEqual(['POST /$batch', 'POST /$batch']);
-  measured.poll = { perTenSeconds: windows, hiddenTab: 0, whenSomethingElseBecameLive: { toFindOut: 2, thenThePageReloads: found.length - 2 } };
+  measured.poll = { perTenSeconds: windows, hiddenTab: 0, whenSomethingElseBecameLive: { toFindOut: 1, thenThePageReloads: found.length - 1 } };
 });
 
-test('Go live costs only what it needs: the session, AppSettings, and one read to prove it', async ({ page }) => {
+test('Go live costs only what it needs: one write, to the session\'s own row, and one read to prove it', async ({ page }) => {
   const fake = await site();
   await planToday(fake, 'c-kroger', 'kroger');
   await planToday(fake, 'c-dominos', 'dominos');
@@ -136,16 +141,17 @@ test('Go live costs only what it needs: the session, AppSettings, and one read t
   const first = fake.requests.map(shape);
   // (Since Phase 10c-2b the AppSettings item is there before the first Go live: Setup makes it, with the lists' version. Go live updates it.
   // Prompt 47: the session was planned, so Go live finds it and makes none: until then Today's Go live made <slug>-<date>, one POST more.)
-  expect(fake.requests.filter((entry) => entry.method !== 'GET' && entry.list).map(shape)).toEqual(['MERGE appsettings']);
-  // (The read that proves it, then, because the session already existed, the one read that says how many are in it, as a planned session's
-  // Go live always did: Prompt 47.)
-  expect(first.at(-2)).toBe('GET appsettings');
-  expect(fake.requests.at(-1)!.parts!.map(shape)).toEqual(['GET appsettings', 'GET sessions', 'GET tracks']);
-  expect(first.length, first.join(' | ')).toBeLessThanOrEqual(14);
+  // (Prompt 72, the owner, 18 Dec 2026: Go live wrote the settings item, 'MERGE appsettings'. It writes the session's own row and nothing else.)
+  expect(fake.requests.filter((entry) => entry.method !== 'GET' && entry.list).map(shape)).toEqual(['MERGE sessions']);
+  // (The settings item is read once, for the limit, and never written; the last request is the refresh, which says how many are in it.)
+  expect(first.filter((entry) => entry === 'GET appsettings')).toHaveLength(1);
+  expect(fake.requests.at(-1)!.parts!.map(shape)).toEqual(['GET sessions', 'GET tracks']);
+  expect(first.length, first.join(' | ')).toBeLessThanOrEqual(9);
   measured.goLive_firstOfTheDay = { requests: first.length, breakdown: first };
-  expect(fake.item('appsettings', 'default')).toMatchObject({ ActiveSessionId: `kroger-${today}`, ActiveClientId: 'c-kroger' });
+  expect(fake.item('sessions', `kroger-${today}`)).toMatchObject({ IsLive: true });
+  expect(fake.item('appsettings', 'default').ActiveSessionId ?? null, 'the old pointer is not written').toBeNull();
 
-  // Switching with nobody in the first client: no confirmation, and nothing is written but AppSettings (the new session was planned).
+  // A second client goes live beside the first: no confirmation, and nothing is written but its own session's row (it was the settings item).
   await pickClient(page, "Domino's");
   await quiet(page);
   fake.reset();
@@ -153,7 +159,9 @@ test('Go live costs only what it needs: the session, AppSettings, and one read t
   await expect(page.getByText("Verified: participants now see Domino's")).toBeVisible();
   await quiet(page);
   const switched = fake.requests.map(shape);
-  expect(fake.requests.filter((entry) => entry.method !== 'GET' && !/contextinfo|\$batch/.test(entry.path)).map(shape)).toEqual(['MERGE appsettings']);
+  expect(fake.requests.filter((entry) => entry.method !== 'GET' && !/contextinfo|\$batch/.test(entry.path)).map(shape)).toEqual(['MERGE sessions']);
+  expect(switched.length, switched.join(' | ')).toBeLessThanOrEqual(8);
+  expect(fake.item('sessions', `kroger-${today}`), 'Kroger is still live').toMatchObject({ IsLive: true });
   measured.goLive_switchingClient = { requests: switched.length, breakdown: switched };
 
   // The client that is live has no Go live to press again (Prompt 38: the bar offers the wall instead), and nothing is sent.

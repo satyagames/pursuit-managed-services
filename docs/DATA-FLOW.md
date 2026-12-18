@@ -138,7 +138,7 @@ sequenceDiagram
   R->>D: Delete permanently: deleteSessionData(id, expected numbers)
   D->>S: listItemKeys for each list of SESSION_OWNED (one read each, another per 200 items), the answers for the numbers
   D->>S: PMSAppSettings, last, just before anything is removed
-  D-->>R: refused: the live session, or numbers that changed (the dialog shows them and asks again)
+  D-->>R: refused: a live session, or numbers that changed (the dialog shows them and asks again)
   D->>S: deleteByKey, one request an item, paced (3 at a time): answers, visit log, iPads, guest list, guest codes
   D->>S: the session item, only when everything else is gone
   D-->>R: { deleted, left, leftovers, refused }: the card goes, or stays with "Stopped: N items are left" and Try again
@@ -293,7 +293,7 @@ The dashboard reads totals, never answers ([RULES.md](RULES.md) has the rules):
    sessions and activities in one batch (to find its latest session), then the questions and options of that session's activities in
    another; what the target holds is read, in a third, only for the activities it already has by name. Ticking and the Review step read
    nothing: the plan is worked out in the page (`planCopyInto`, `lib/admin/copy-into.js`).
-2. **Copy** reads the target again (its client, its sessions, the live session's id and its activities, one batch) and refuses in words a
+2. **Copy** reads the target again (its client, its sessions, which say on their own rows whether they are live, and its activities, one batch) and refuses in words a
    live, started or ended session, an archived client, or a role that may not edit. Then, paced three at a time: for each activity to
    update, its new options, its new questions, its own row with the new list of questions, and the removal of what it had; for the new
    activities, the data layer's `copyActivities` (options, questions, the activity, switched off); last, the session's list of activities
@@ -308,9 +308,9 @@ The dashboard reads totals, never answers ([RULES.md](RULES.md) has the rules):
 | Participant, waiting (Welcome, hub, finale, "not live") | 20 s ±20% | ONE request (`readParticipantWatch`); 3 a minute against a budget of 4 |
 | Participant, a question on screen | 60 s | |
 | Participant, hidden tab | never | one look at once when shown again (not within 5 s of the last) |
-| Today | 10 s | one `$batch`; two when something else became live |
+| Today | 10 s | one `$batch` (the sessions marked live and every live session's participants), with one session live or ten; when the set of live sessions changed the screen loads again |
 | Content, Guests and QR | 15 s | |
-| Results | 15 s | the live session only |
+| Results | 15 s | the live sessions only: one request with one live session, two when several are live, never one a session |
 | Live display | 12 s | one request; the structure (3 requests) every 5 minutes; 5.6 a minute against a budget of 6 |
 | Any page, on the local server | 2 to 3 s | no throttle there |
 

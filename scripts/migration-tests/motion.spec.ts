@@ -103,7 +103,7 @@ test.describe('the Live display, Auto-advance, with reduced motion', () => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.clock.install({ time: new Date() });
     await openAdmin(page, local);
-    await page.getByRole('button', { name: 'Live display' }).click();
+    await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
     const cards = page.locator('.result-card');
     await expect(cards.first()).toBeVisible();
     await page.getByRole('button', { name: 'Full screen' }).click();

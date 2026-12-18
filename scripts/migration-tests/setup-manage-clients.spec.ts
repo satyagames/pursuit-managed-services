@@ -98,7 +98,7 @@ test('Remove sample clients refuses while a sample client is live, in words, and
   fake.reset();
   await page.getByTestId('samples-danger').getByRole('button', { name: /Deletes data for good/ }).click();
   await page.getByTestId('samples-remove').getByRole('button', { name: 'Find the sample clients' }).click();
-  await expect(page.getByTestId('samples-remove').getByRole('status')).toHaveText("Domino's is live now. End its session in Today, or go live with another client, before deleting it.");
+  await expect(page.getByTestId('samples-remove').getByRole('status')).toHaveText("Domino's has a live session. End it in Today, or stop it in Setup's Live sessions, before deleting the client."); // (Prompt 72: it was "is live now. End its session in Today, or go live with another client, before deleting it.")
   await expect(page.getByTestId('samples-remove-run')).toHaveCount(0);
   expect(fake.requests.filter((entry) => !isRead(entry))).toEqual([]);
 });

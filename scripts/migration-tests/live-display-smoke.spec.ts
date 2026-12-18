@@ -29,7 +29,7 @@ test('smoke: the Live display shows the tally, goes full screen and leaves it, a
   ] });
   await page.setViewportSize({ width: 1280, height: 720 }); // (before full screen: Chromium will not resize a window that is in the browser's own full screen)
   await openAdmin(page, local);
-  await page.getByRole('button', { name: 'Live display' }).click();
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
   await expect(page.getByRole('heading', { name: 'Live results' })).toBeVisible();
   await expect(page.locator('.live__meta')).toContainText('3 answers from 1 iPad ');
   await expect(page.locator('.result-card .bars').first()).toBeVisible();

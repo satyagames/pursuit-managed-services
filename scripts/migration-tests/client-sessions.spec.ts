@@ -61,7 +61,8 @@ test.describe('a client\'s page: sessions and team', () => {
     const fake = await site(me('pulmathur', 'Mathur, Pulkit'));
     const served = await open(page, fake, BEFORE_DAY);
     await openKroger(page);
-    await expect(page.getByTestId('one-live-limit')).toContainText('Only one session can be live at a time.'); // (Prompt 52, design page 8)
+    // (Prompt 72, the owner, 18 Dec 2026: it said "Only one session can be live at a time." Several can be; the line says what is live.)
+    await expect(page.getByTestId('live-line')).toHaveText('Nothing is live. A Producer starts sessions from Today.');
     await axe(page, 'a client\'s page');
     await page.locator('.part__head').getByRole('button', { name: 'Add session' }).click();
     await pickDate(page.getByLabel(/^Visit date/), DAY);
@@ -149,7 +150,7 @@ test.describe('Today: the Admin plans, the Producer starts', () => {
 
   // (Prompt 47: Today listed the client's sessions in its Session field. Prompt 52, design pages 1 and 2: the day's schedule, one row a session; only
   // today's sessions can go live, a later day's show their scheduled start, so the two are planned today.)
-  test('a Producer picks one of the day\'s two sessions and starts it; the next is told plainly that one session is live at a time', async ({ page }) => {
+  test('a Producer picks one of the day\'s two sessions and starts it, then the other: both are live, and nothing says only one can be', async ({ page }) => {
     const day = localDate(new Date());
     const fake = await site(me('raedla', 'Aedla, Rajeshwar'));
     planned(fake, `kroger-${day}-0900`, '09:00', 'Morning', 1, day);
@@ -169,14 +170,18 @@ test.describe('Today: the Admin plans, the Producer starts', () => {
     await expect(ready).toBeVisible();
     await page.getByRole('button', { name: 'Go live' }).click();
     await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();
-    expect(fake.item('appsettings', 'default').ActiveSessionId).toBe(`kroger-${day}-0900`);
+    expect(fake.item('sessions', `kroger-${day}-0900`).IsLive).toBe(true);
     await pickTodaySession(page, `kroger-${day}-1400`);
-    await expect(page.getByTestId('one-live')).toContainText('One session can be live at a time. Going live with this one takes the place of Kroger, ');
-    await expect(page.getByTestId('one-live')).toContainText('Morning for participants; that session is not ended.');
+    // (Prompt 72, the owner, 18 Dec 2026: it said "One session can be live at a time. Going live with this one takes the place of Kroger, Morning".
+    // Go live replaces nothing: there is no notice, and the readiness says both can be live.)
+    await expect(page.getByTestId('one-live')).toHaveCount(0);
+    await expect(page.getByText(/takes the place of/)).toHaveCount(0);
     await expect(ready).toBeVisible();
     await page.getByRole('button', { name: 'Go live' }).click();
     await expect(page.getByText('Verified: participants now see Kroger')).toBeVisible();
-    expect(fake.item('appsettings', 'default').ActiveSessionId).toBe(`kroger-${day}-1400`);
+    expect(fake.item('sessions', `kroger-${day}-1400`).IsLive).toBe(true);
+    expect(fake.item('sessions', `kroger-${day}-0900`).IsLive, 'the first is still live').toBe(true);
+    expect(fake.item('appsettings', 'default').ActiveSessionId ?? null, 'and the old pointer is not written').toBeNull();
     expect(served.unexpected).toEqual([]);
   });
 });
@@ -283,7 +288,7 @@ test.describe('a client\'s page: editing a session', () => {
     await openKroger(page);
     await row(page, 'kroger-a').getByRole('button', { name: /^Edit session / }).click();
     await pickTime(page.getByLabel(/^Start time/), '10:00');
-    fake.item('appsettings', 'default').ActiveSessionId = 'kroger-a';
+    Object.assign(fake.item('sessions', 'kroger-a'), { IsLive: true, LiveSince: new Date().toISOString(), LiveUntil: '2999-12-31T23:59:59.000Z' }); // (Prompt 72: live is the session's own row)
     await page.getByTestId('save-session').click();
     await expect(page.getByRole('alert').filter({ hasText: 'started' }).first()).toContainText('The session started while you were editing. Its date and time are fixed now.');
     await expect(page.getByText('The session is running, so its date and time are fixed.')).toBeVisible();

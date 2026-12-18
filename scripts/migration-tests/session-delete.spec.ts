@@ -31,6 +31,7 @@ async function site() {
     await seedPack(ds, samplePack());
     await ds.activateClient('c-kroger', '2026-10-01');
     await ds.beginVisit(crypto.randomUUID(), 'kroger-2026-10-01', 'c-kroger');
+    await ds.stopLive('kroger-2026-10-01'); // (Prompt 72: the next Go live used to take its place; now it is stopped, so that the site is as it was)
     const old = (await ds.activateClient('c-kroger', '2026-10-09')).session as { id: string; sectionIds: string[] };
     const tracks = [await ds.beginVisit(crypto.randomUUID(), old.id, 'c-kroger'), await ds.beginVisit(crypto.randomUUID(), old.id, 'c-kroger')];
     const section = (await ds.getSection(old.sectionIds[0])) as { questionIds: string[] };
@@ -190,12 +191,13 @@ test('the warning passes axe, keeps focus inside, and its buttons have names (Ph
   }
 });
 
-// A session that can be deleted is never the live one, so a page open on it is already at Welcome, saying its visit is not the active session.
+// A session that can be deleted is never a live one. (Prompt 72: a page open on its visit shows that session, which has ended; until then it
+// was sent to the live session's Welcome, "saying its visit is not the active session".)
 test("a participant page open on a deleted session ends cleanly, and the deleted session's guest code says so in words (Phase 16)", async ({ page }) => {
   const { fake, tracks, code } = await site();
   await serveSharePoint(page, fake);
   await page.goto(`${pageUrl('index.html')}#/agenda?t=${tracks[1].id}`);
-  await expect(page.getByRole('button', { name: /Click here to begin|Activities/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This session has ended.' })).toBeVisible();
   await onSite(fake, async (ds) => {
     const { deleteSessionData } = await import('../../migration/src/lib/admin/session-delete.js');
     await deleteSessionData(OLD, { data: ds, gapMs: 0 });
@@ -225,7 +227,7 @@ test('when the last session is deleted, focus goes to the Results heading and th
   await onSite(fake, async (ds) => {
     await seedPack(ds, samplePack());
     await ds.activateClient('c-kroger', '2026-10-09');
-    await ds.updateAppSettings({ activeSessionId: null, activeClientId: null });
+    await ds.stopLive('kroger-2026-10-09'); // (Prompt 72: it emptied the settings item's pointer)
   });
   await serveSharePoint(page, fake);
   await page.goto(`${pageUrl('admin.html')}#results`);

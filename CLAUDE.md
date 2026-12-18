@@ -24,6 +24,7 @@ On the Windows checkout the system Node is 20: run Node 22 from `.local/node22/n
 | The local server alone / one page alone | `npm run dev:api`; `npm run dev:svelte` (5173), `npm run dev:svelte:admin` (5175), `npm run dev:svelte:setup` (5176) |
 | Build the files to upload (pages + `pms-config.txt` in `build-svelte/upload/`) | `npm run build` (`-- --zip`) |
 | Build the three pages only | `npm run build:svelte:release` (into `build-svelte/release/`) |
+| The load rehearsal (10 live sessions, 500 iPads, the mocked SharePoint) | `npm run load:multilive` |
 | Fast checks, after every change | `npm run check:svelte`, then `npm test` (about 20 s; its files are `scripts/tests.manifest.json`), `npm run docs:check`; after a build, `npm run test:refactor` for a change of structure |
 | Results and exports | `npm run test:report`, `npm run test:report:mutations`, `npm run oracle -- --seeds 500`, `npm run test:charts` |
 | Browsers | `npm run test:migration` (Chromium, WebKit, Firefox; about 45 min) |
@@ -61,7 +62,9 @@ On the Windows checkout the system Node is 20: run Node 22 from `.local/node22/n
 4. **Behaviour the tests pin stays pinned.** Write the failing test first and show it failing; never loosen or delete a test that guards live
    behaviour; never re-record a request baseline to make it pass (`--amend` only, see [docs/TESTING.md](docs/TESTING.md)).
 5. **SharePoint:** every item read names its columns (`selectOf`); a duplicate is 409 for 400, 409 or 500; no column named like a list-item property
-   (`DisplayName`); a list title only through `spTitle()` / `sharePointListTitles()`; schema version 11; the settings file is `pms-config.txt`.
+   (`DisplayName`); a list title only through `spTitle()` / `sharePointListTitles()`; schema version 14; the settings file is `pms-config.txt`. **Live** (Prompt 72) is the session's own row
+   (`IsLive`, `LiveSince`, `LiveUntil`), asked only through `lib/schema/live-rule.js`; several sessions are live at once; nothing reads or writes
+   the settings item's old pointer but Setup's one-time move and its check ([docs/MULTI-LIVE.md](docs/MULTI-LIVE.md)).
    **Access** (Prompt 21): one check, `can()` in `lib/access/can.js`, over the reviewed role matrix (`lib/access/access-matrix.js`); the data layer
    asks the page's write guard before every write and throws `AccessDenied`; screens never decide access alone.
 6. **Only the data layer fetches** (`lib/data/core.js`; everything else imports `lib/data/dataService.js`, or for a call only the staff pages make, `lib/data/staffService.js`, which nothing the participant page reaches may import), and `lib/settings/settings-file.js`, the settings file. Sounds and confetti only through

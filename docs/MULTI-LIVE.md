@@ -6,8 +6,11 @@ overnight stops taking guests after its day and says "Left open" until a person 
 unchanged; the plain participant link opens the one live session, waits when there is none, and says so (with no list) when there are several;
 nothing is ended or cleaned up automatically.
 
-This document is the plan (Phase 0, written before any code), then the record of each phase. **State of the code: the plan below is not built
-until the phase that builds it is recorded under "The record".**
+This document is the plan (Phase 0, written before any code), then the record of each phase, then the limits, the rollout and the rollback.
+**State of the code: all seven phases are built and recorded under "The record".** The decision is in
+[DECISIONS.md](DECISIONS.md#many-sessions-live-at-the-same-time-prompt-72), the rules to keep in
+[RULES.md](RULES.md#rules-from-prompt-72-many-sessions-live-at-the-same-time-keep-them-holding), what it costs in
+[perf/MULTI-LIVE.md](perf/MULTI-LIVE.md).
 
 ## Phase 0: what the code does today (read on `main` at a3c63f6, schema version 13)
 
@@ -364,8 +367,8 @@ What changes, by kind:
 - **After its day** (`dayIsOver`): a session left live past `LiveUntil` has ended to a guest ("This session has ended."). The look that finds
   it is the last one that asks the server about it; after that the timer only sends on answers still waiting to be saved. Nothing is written
   when the day passes. A session a person ended is still watched for a Reopen, as before.
-- **Bytes**: the participant page is 198,149 B gzip; `main` builds to 197,397 B in the same session (`npm run build:svelte:release`, gzip level
-  9): **+752 B** for Phases 1 to 3. `PHASE_72` in `scripts/bundle-budget.js` allows exactly that, and `scripts/test-bundle-budget.js` holds the
+- **Bytes**: the participant page is 198,203 B gzip at the end of the prompt; `main` builds to 197,397 B in the same session
+  (`npm run build:svelte:release`, gzip level 9): **+806 B** (+752 B for Phases 1 to 3, +54 B for Phase 7's fix to the page's watch). `PHASE_72` in `scripts/bundle-budget.js` allows exactly that, and `scripts/test-bundle-budget.js` holds the
   page to it; the ceiling is not raised. The number is at the top of the pull request for the owner. (The bundle suite was red on `main`
   before this prompt: Prompt 69 left its numbers for the owner to measure, and the admin page stands over its budget there.)
 - **Tests, failing first**: `scripts/test-participant-live.js` (10 tests; at first run 8 failed, the two that passed being Phase 2's data
@@ -468,3 +471,104 @@ What changes, by kind:
   again with nine live and 450 participants.
 - Starting a visit writes the session's row once, for the first iPad of a session (not started to in progress): as before this work.
   It is on the session's own row, so ten sessions starting together do not meet.
+
+### Phase 7: the words, the documents, the rollout
+
+- **The source scan** (`scripts/test-multi-live.js`, part 7; it failed first on the two "not scanned" notes): the old pointer is named only
+  by the schema, Setup's one-time move, Setup's check and two notes of lists a delete does not scan; it is read as a value in the move and
+  the check only; nothing sets it.
+- **The quota's words** (`migration/src/lib/common/poll-schedule.js`): the 3,000 requests in 5 minutes were SharePoint Online's figure. The
+  site is SharePoint Server, which has no fixed quota for a user; the header now says so and names the farm's two settings. No timing changed.
+- **The documents**: README, CLAUDE.md, [DECISIONS.md](DECISIONS.md), [RULES.md](RULES.md), [SHAREPOINT.md](SHAREPOINT.md),
+  [DATA-FLOW.md](DATA-FLOW.md), [ONBOARDING.md](ONBOARDING.md), [TESTING.md](TESTING.md), QA-TESTING.md (items 612 to 626), MODULES.md
+  (generated). The records of earlier prompts (the REFACTOR documents, `docs/history/`) are left as they were written.
+- **The browser specs** (`scripts/migration-tests/`, run on Chromium in the prompt's session; the pages were built first). Before any spec
+  was touched `main` failed 26 of 887 and the branch 195: the specs still pinned one live session. Each spec that did was brought over in
+  this phase, with a note at the place saying what it was: `admin-today`, `participant`, `clients`, `client-sessions`, `end-session`,
+  `session-delete`, `polling` (and `polling-support.ts`), `admin-sharepoint`, `admin-content`, `admin-guests`, `today-pickers`,
+  `results-design`, `live-display`, `live-display-smoke`, `motion`, `schema-upgrade`, `setup-manage`, `setup-manage-clients`,
+  `setup-overview`, `setup-provision`, `settings-file`, `sharepoint`, `brand-studio`, `foundation`, `refactor-baseline`, and the local
+  server's fixture (`fixtures.ts`). What changed in them: "going live for a second client asks to switch" is now "both are live, each with its
+  own link"; "a page left open follows the facilitator" is now "it stays with its own session, and moves only when its own stops";
+  Reopen is followed by Go live where the test goes on answering; the look's batch is `sessions` + `tracks` with no settings item; Setup's
+  "Clear live" is the Live sessions card.
+- **Three faults the specs found, fixed here** (tests in `scripts/test-participant-live.js`, failing first):
+  a page that shows "This session has ended." or a session taken off live kept no session to watch, so a guest's page reloaded after End did
+  not come back when the session was reopened and went live (`liveExperienceOf` now names the session in those two answers, and the page
+  watches it); the first screen on the local server read the visit log it does not need (`lib/participant/boot.js`); and the Live now cards'
+  buttons carried their client's name as hidden text, which the line-endings spec counts as wrapped words (they are `aria-label`s now).
+- **The browsers' start-up baselines** (`scripts/request-baseline/browser-participant-start.*.txt`) were amended by hand, not re-recorded:
+  each read of a session names the three new columns, and the plain link's first read of "the pointed session by its id" is the read of the
+  sessions that are live. The same number of requests. Chromium was run against it; the Firefox and WebKit files follow the same rule and
+  were not run.
+- **Not run in the prompt's session**: WebKit and Firefox (only Chromium is installed), `npm run test:a11y` beyond Chromium, and
+  `npm run test:refactor` (its pictures were recorded on Windows). They are the owner's checks, at the top of the pull request.
+
+## The limits
+
+- **The limit of live sessions is soft.** It is counted in one indexed read just before the write, so two people going live at the same
+  moment with different sessions can pass it by one. A session left open is not counted.
+- **A page left open does not notice a new version of the lists.** The participant's timer no longer reads the settings item; the page reads
+  it once as it opens. After an upgrade, refresh the iPads.
+- **`IsLive eq 1`** is how a Yes/No column is filtered. The mocked SharePoint answers it; the real farm has not been asked yet (QA-TESTING.md
+  item 613).
+- **Results' live refresh** finds a new live session when more than one is already known or on Refresh; with exactly one known and shown, a
+  second that goes live is found on the next Refresh or reload, as a new session was before.
+- **The Live display for a role that holds only some clients** chooses among the sessions the role holds, not among every live session.
+- **Reopen does not put a session back live**; Go live does.
+- **Today's load and Clients read the clients, sessions and activities whole**, in pages: it grows with every session made (not changed here).
+- **The farm's throttling is not known.** The rehearsal counts requests; it cannot say how the farm answers 25 a second. Ask the farm
+  administrator for the web application's Resource Throttling: "HTTP Request Monitoring and Throttling" and the "List View Threshold".
+
+## The rollout
+
+1. Choose a time when no session is live or about to be: an iPad of the previous release reads the old pointer and will look stale.
+2. Take a backup (Setup, Backup).
+3. Upload `index.html`, `admin.html`, `setup.html` and `pms-config.txt` (`npm run build`, the folder `build-svelte/upload/`).
+4. Open Setup as a site owner: Lists, **Show the plan** (four columns: `IsLive`, `LiveSince`, `LiveUntil` of PMSClientSessions and
+   `MaxLiveSessions` of PMSAppSettings), **Create**, then **Mark the site as ready**: "Raised the lists from version 13 to version 14.", and,
+   when the old pointer named a session of today that had not ended, that the session is still live until the end of the day. Pressing it
+   again changes nothing.
+5. Refresh every iPad and every open admin page.
+6. In Setup, Manage, Sessions, **Live sessions**: set the limit if 10 is not wanted, and press Show live sessions to see what is live.
+7. Give each room the link or QR code of its own session (Today, the session chosen, the share panel).
+
+## The rollback
+
+The previous release works with one live session and reads the pointer, which this release does not write. Its pages also stop on lists of
+version 14 (`PMS-LST`), and Setup never lowers a version. So, to go back:
+
+1. In this release, End (or Stop live in Setup) every live session.
+2. Upload the previous release's four files.
+3. In SharePoint, open the list PMSAppSettings, the item `default`, and set `SchemaVersion` back to 13 by hand. The four new columns stay;
+   the previous release does not read them.
+4. Go live from the previous release's Today, which writes the pointer again. A pointer left from before the upgrade may name an old
+   session: the previous release's Setup, Manage, Sessions, Clear the live session empties it.
+
+Nothing of a session's answers, guests or codes is changed by going back.
+
+## The words that are new or changed
+
+- Participant: "Several sessions are live." / "Use the link or QR code your facilitator gave you."; "This session has ended." / "Thank you.
+  Your answers are saved." (also for a session left live past its day); a link naming a session that is not live or does not exist shows
+  the existing "Today's experience isn't live yet".
+- Go live at the limit: "The limit of {n} live sessions is reached. End one first, or ask a Super admin to raise the limit in Setup."
+  A wrong limit: "The limit of live sessions is a whole number from 1 to 30."
+- Today: the **Live now** panel ("{n} live"; a card's "Live since {time} · {n} participants" or "Left open"; Open, Live display, End;
+  "Show all ({n})"). Readiness, two sessions on one date: "Both can be live at once: each session has its own link and QR code."; a date
+  that is not today: "Check the date. People with this session's link see it as soon as you go live, whatever the date." After Go live that
+  the site does not confirm: "Not verified: {list} does not show the {name} session as live. Another admin may have stopped or ended it.
+  Check the status above." Gone: "One session can be live at a time. Going live with this one takes the place of ...", the switch dialog,
+  "A session you have not been given is live".
+- A client's page: "Live now: {n} session(s). {client}: {day · time, ...}." or "Nothing is live. A Producer starts sessions from Today."
+  (it was "Only one session can be live at a time. A Producer starts sessions from Today."); a live row's "Live | {n} participants".
+- Results: a live session's chip "Live | {n}". Live display with no session named and several live: "Several sessions are live. Choose one."
+- Setup: **Live sessions** ("Several sessions can be live at once, each with its own link and QR code. Stop live and End change one session
+  and delete nothing."; "Limit"; "The most sessions that can be live at once."; "Save the limit"; "Show live sessions" / "Read again";
+  "{n} of {limit} live now."; a row's "Live" / "Left open" / "Ended, still marked live", "since ...", "until ...", "{n} participants";
+  "Stop live", "End"; the questions "Stop this session being live?" and "End this session?"; "No session is live."). The checks: "Left
+  open: {name} was live until {when} and takes no guests now. End it, or stop it."; "{name} has ended but is still marked live. Stop it.";
+  "The setting older versions used names {name} as live, but that session is not live. If guests should be in it, go live with it from
+  Today." Overview: "Live sessions" with "None", "{n} sessions live: ...", "{n} left open: ...", "Not read yet. Press Refresh." Sessions: the
+  stage "Left open" and "Left open: end or stop it first". Clients: "{name} has a live session. End it in Today, or stop it in Setup's Live
+  sessions, before deleting the client." Gone: "Clear the live session" and its phrase CLEAR LIVE SESSION.

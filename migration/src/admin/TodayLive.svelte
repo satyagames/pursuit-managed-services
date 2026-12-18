@@ -36,9 +36,9 @@
           <span class="muted small"><span class="chip" data-kind={card.leftOpen ? 'warning' : 'live'}>{card.state}</span> {card.since} · {card.joined}</span>
         </div>
         <div class="livenow__actions">
-          <button class="btn" type="button" onclick={() => onOpen(card)} aria-current={card.id === selectedId ? 'true' : undefined}>Open<span class="sr-only">: {card.clientName}, {card.title}</span></button>
-          <button class="btn" type="button" onclick={() => onDisplay(card)}><Icon name="bar-chart" size={16} />Live display<span class="sr-only">: {card.clientName}, {card.title}</span></button>
-          {#if card.mayEnd}<button class="btn btn--danger" type="button" onclick={() => onEnd(card)} disabled={busy}>End<span class="sr-only">: {card.clientName}, {card.title}</span></button>{/if}
+          <button class="btn" type="button" aria-label="Open: {card.clientName}, {card.title}" onclick={() => onOpen(card)} aria-current={card.id === selectedId ? 'true' : undefined}>Open</button>
+          <button class="btn" type="button" aria-label="Live display: {card.clientName}, {card.title}" onclick={() => onDisplay(card)}><Icon name="bar-chart" size={16} />Live display</button>
+          {#if card.mayEnd}<button class="btn btn--danger" type="button" aria-label="End: {card.clientName}, {card.title}" onclick={() => onEnd(card)} disabled={busy}>End</button>{/if}
         </div>
       </li>
     {/each}

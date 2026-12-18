@@ -9,7 +9,8 @@ const appPath = (page: string) => `${sharePointFolderPath}${page}`;
 const released = (name: string) => new URL(`../../build-svelte/release/${name}`, import.meta.url);
 
 const client = { id: 'client-a', name: 'Synthetic Alpha', primaryColor: '#0060A9', secondaryColor: '#E31837', logoUrl: null };
-const session = { id: 'session-a', clientId: 'client-a', sectionIds: [], status: 'in-progress', participationMode: 'staff', date: '2026-10-09' };
+// (Prompt 72: live is the session's own row; it was the settings item's activeSessionId.)
+const session = { id: 'session-a', clientId: 'client-a', sectionIds: [], status: 'in-progress', participationMode: 'staff', date: '2026-10-09', isLive: true, liveSince: '2026-10-09T09:00:00.000Z', liveUntil: '2999-12-31T23:59:59.000Z' };
 
 /** Just enough API for the participant page to reach Welcome. `withClient: false` leaves no client or active session. */
 async function mockStartup(page: Page, { withClient = true } = {}) {
@@ -18,8 +19,8 @@ async function mockStartup(page: Page, { withClient = true } = {}) {
     const [list, id] = new URL(request.url()).pathname.slice('/api/'.length).split('/');
     const send = (json: unknown, status = 200) => route.fulfill({ status, json });
     if (request.method() === 'POST') return send({ id: `new-${list}`, ...(request.postDataJSON() ?? {}) }, 201);
-    if (list === 'appsettings') return send(withClient ? { id: 'default', activeSessionId: session.id, activeClientId: client.id } : { id: 'default' });
-    if (list === 'sessions') return send(id ? session : [session]);
+    if (list === 'appsettings') return send({ id: 'default' });
+    if (list === 'sessions') return send(id ? session : withClient ? [session] : []);
     if (list === 'clients') return send(id ? client : [client]);
     return send([]);
   });

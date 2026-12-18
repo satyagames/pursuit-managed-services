@@ -2643,8 +2643,9 @@ rule changed.
 
 The decisions are in [DECISIONS.md](DECISIONS.md#one-rule-for-a-sessions-status-left-open-prompt-71) (the owner, 17 Dec 2026).
 
-- **One rule.** A session's status is `sessionStatus(session, liveId, today)` (`lib/admin/today-sessions.js`) and nothing else, in this order:
-  Ended (stored `completed`; never live, never left open), Live (the session `PMSAppSettings` names), Left open (stored `in-progress`, its day
+- **One rule.** A session's status is `sessionStatus(session, { now, today })` (`lib/admin/today-sessions.js`; until Prompt 72 it took the
+  settings item's `liveId`) and nothing else, in this order:
+  Ended (stored `completed`; never live, never left open), Live (its own row says so: Prompt 72), Left open (stored `in-progress`, its day
   before today) or In progress (stored `in-progress`, today, later or no date), Not held (before today) or Upcoming. The words: Live | N
   participants (Today's pill), Live, In progress, Left open, Ended, Not held, Upcoming (`statusWords`, `statusWord`). `today` is the browser's
   day and has no default: every call gives it (`''` only where the day cannot matter, as Copy activities' refusal). A screen that shows a
@@ -2662,6 +2663,33 @@ The decisions are in [DECISIONS.md](DECISIONS.md#one-rule-for-a-sessions-status-
 - **Data, not words**: the places that compare the stored Status to decide what may be written, read, counted or refused (the data layer, the
   write guard, Copy activities' refusal, the delete dialog's point, the Leadership dashboard's ended sessions, the leader report's own line,
   Setup's tools) are listed with their reasons in `scripts/test-session-status.js` and are not the status a screen shows.
+
+## Rules from Prompt 72 (many sessions live at the same time; keep them holding)
+
+The decisions are in [DECISIONS.md](DECISIONS.md#many-sessions-live-at-the-same-time-prompt-72) (the owner, 18 Dec 2026); the design and
+the record in [MULTI-LIVE.md](MULTI-LIVE.md). Where a rule of Prompt 71 above speaks of the session `PMSAppSettings` names, of `liveId` or of
+`liveStatus`, this is what holds now.
+
+- **Live is the session's own row.** `IsLive`, `LiveSince`, `LiveUntil` of `PMSClientSessions`. Whether a session is live is asked of
+  `lib/schema/live-rule.js` and nowhere else: `isLiveNow(session, now)` (not ended, `IsLive`, now before `LiveUntil`) lets a guest in;
+  `isHeldLive(session)` (not ended, `IsLive`) is what a person must stop or end and what refuses a delete. A session's status on a screen
+  is `sessionStatus(session, { now, today })` (`statusOf` and `wordOf` for a screen that holds the day).
+- **Go live writes one row.** `goLive({ sessionId })` (`lib/data/records.js`) writes the session's own item with the version it read, and
+  nothing else: never another session, another session's codes or the settings item. `stopLive` writes `IsLive` false and ends nothing;
+  `endSession` ends that session and expires only its own unused codes. A new way to go live goes through `goLive`.
+- **The old pointer is nobody's.** Nothing under `migration/src` reads `ActiveSessionId`, `ActiveClientId` or `ActivatedAt` but Setup's
+  one-time move (`lib/setup/provision.js`) and Setup's check (`lib/setup/live-sessions.js`); nothing writes them. No pointer write "for
+  older pages". `scripts/test-multi-live.js` scans the source.
+- **The limit.** `liveLimit(settings)`: `MaxLiveSessions`, 1 to 30, 10 when empty. Go live refuses at it with "The limit of {n} live
+  sessions is reached. End one first, or ask a Super admin to raise the limit in Setup."; Today says the same before the press.
+- **A guest's page goes by its session.** The link is `index.html?s=<sessionId>` (`lib/participant/session-link.js`); the page reads that
+  session, its client and its activities and nothing of another. With no session named it never lists sessions: one live opens, several say
+  so. No request is added to the participant's timer, and the timer never reads the settings item.
+- **No request for each live session**, on any timer or load: Today, Results, the Live display's chooser and Setup read every live session
+  in one query (`IsLive eq 1`, indexed) and their participants in one batch.
+- **Nothing ends or stops a session by itself.** After its day a live session takes no guests and says "Left open"; a person presses End
+  or Stop live.
+- **The scale is rehearsed**, not assumed: `npm run load:multilive` after a change to the participant's timer, the saves, Go live or End.
 
 ## Architecture (Prompt 44; keep it holding)
 

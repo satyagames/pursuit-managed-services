@@ -111,7 +111,8 @@ export async function bootParticipant(api, { trackId = null, qrToken = null, ses
       trackId ? api.getClientTrack(trackId) : null,
       trackId ? api.getParticipantResponses(trackId) : undefined,
       trackId ? null : whoIsSignedIn(),
-      trackId ? null : api.getLiveExperience({ sessionId, visits: true }).catch(held),
+      // (The visits are for an account's earlier visit: the local server has no account, so they are not asked for there.)
+      trackId ? null : api.getLiveExperience({ sessionId, visits: api.isSharePointMode?.() ?? true }).catch(held),
     ]);
     if (opened?.failed) throw opened.failed;
     result.user = user;

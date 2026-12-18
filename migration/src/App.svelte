@@ -348,7 +348,12 @@
       if (!trackId) {
         // Nobody has a visit on this page yet (Welcome, or "isn't live yet"): this tells it when the facilitator goes live, or takes
         // the session it shows off live, so nobody has to reload by hand.
-        if (isStale({ session, live: live ?? null })) { await followFacilitator(); return { requests }; }
+        // (A page whose address names a visit starts again by that visit, which is how a guest's page reloaded after End comes back.)
+        if (isStale({ session, live: live ?? null })) {
+          if (currentTrackIdFromUrl()) void restoreParticipant();
+          else await followFacilitator();
+          return { requests };
+        }
       } else if (track && sessionOffLive(session)) {
         // (Prompt 72) This visit's own session was taken off live, not ended: start again, which says so. Another session going live is nothing to this page.
         void restoreParticipant();

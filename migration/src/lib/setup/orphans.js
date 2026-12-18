@@ -29,7 +29,7 @@ export const ORPHAN_RULES = Object.freeze([
 /** The lists that name a session or a client and are never scanned, and why: a session delete's own (KEPT), and their client columns. */
 export const ORPHAN_KEPT = Object.freeze([
   ...KEPT,
-  Object.freeze({ list: 'appsettings', field: 'activeClientId', why: 'It names the live client, whose session is live; it is read, never written.' }),
+  Object.freeze({ list: 'appsettings', field: 'activeClientId', why: 'Until version 13 it named the live client. Live is on the session\'s own row now: nothing reads it but Setup\'s check, and nothing writes it.' }),
   Object.freeze({ list: 'roleassignments', field: 'clientId', why: 'A role given for a client is access, not the client\'s data; a role for a deleted client matches nothing.' }),
   Object.freeze({ list: 'auditlog', field: 'clientId', why: 'The audit list only grows (decision J): its lines are kept whatever is deleted.' }),
 ]);

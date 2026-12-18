@@ -145,7 +145,7 @@ async function participant(page: Page, { live = true, check = false } = {}) {
     if (check) Object.assign(session, { confidenceCheck: true });
   }
   Object.assign(fixture.records.tracks[0], { visitorId: 'visitor-jordan', participantName: 'Jordan Lee', createdAt: `${DAY}T09:00:00.000Z` });
-  if (!live) Object.assign(records.appsettings[0], { activeSessionId: '', activeClientId: '' });
+  if (!live) for (const session of records.sessions) Object.assign(session, { isLive: false }); // (Prompt 72: it emptied the settings item's pointer)
   return fixture;
 }
 const at = (hash: string) => `${sharePointFolderPath}/index.html${hash}`;

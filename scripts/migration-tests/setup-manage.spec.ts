@@ -5,10 +5,11 @@ import { SESSION_OWNED } from '../../migration/src/lib/admin/session-delete.js';
 import { axeCheck, describeFindings } from './a11y-support.js';
 import { isRead, newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, type Fake } from './sharepoint.js';
 import { chooseOption } from './fields.js';
+import { answerSetup } from './setup-ask.js';
 
 // Prompt 50, Phase B: Setup's Manage → Sessions, a site owner's. Nothing is read until Read sessions; the danger zone is folded; a row's Delete data...
 // shows what would go and asks for the exact phrase before its button is on; two sessions need a backup taken in this visit; a quick filter counts before
-// it selects; Stop ends a run part way and Run again deletes what is left; Clear the live session and Expire unused guest codes; anyone who does not own
+// it selects; Stop ends a run part way and Run again deletes what is left; Live sessions (Prompt 72) and Expire unused guest codes; anyone who does not own
 // the site sees the tools off, in words. No sideways scroll at 1440 or 1024 px; axe finds nothing. In Chromium and WebKit; the words are the page's.
 
 const shots = fileURLToPath(new URL('../../test-results/setup/', import.meta.url));
@@ -150,20 +151,38 @@ test('Stop ends a run part way and says what is left; Run again deletes only tha
   expect(rowsOf(fake, 'sessions').some((row) => row.AppId === DOMINOS_OLD)).toBe(false);
 });
 
-test('Clear the live session: the exact phrase, then no session is live and the settings item stays', async ({ page }) => {
+// (Prompt 72, the owner, 18 Dec 2026: this was "Clear the live session: the exact phrase, then no session is live and the settings item stays".
+// Live is on the session's own row and several can be live, so the tool is the Live sessions card: every live session, Stop live for one.)
+test('Live sessions: every live session is listed with the limit; Stop live asks, stops that one alone, ends nothing and leaves the settings item', async ({ page }) => {
   const fake = await managedSite();
+  await onSite(fake, (ds) => ds.activateClient('c-kroger', '2026-12-09'));
   await openSetup(page, fake);
-  const clear = page.getByTestId('clear-live');
-  await clear.getByRole('button', { name: 'Show the live session' }).click();
-  await expect(page.getByTestId('clear-live-preview')).toContainText("Live now: Domino's, ");
-  await expect(page.getByTestId('clear-live-run')).toBeDisabled();
-  await page.getByTestId('clear-live-phrase').fill('CLEAR LIVE SESSION');
-  await page.getByTestId('clear-live-run').click();
-  await expect(page.getByTestId('clear-live-report')).toHaveText('The live session was cleared. Participants now see that no session is live; the session and its answers are kept.');
-  const [settings] = rowsOf(fake, 'appsettings');
-  expect(settings.ActiveSessionId ?? '').toBe('');
-  expect(settings.ActiveClientId ?? '').toBe('');
-  await expect(page.getByTestId('overview-live')).toHaveText('None');
+  const live = page.getByTestId('live-sessions');
+  await expect(live.getByTestId('live-limit')).toHaveValue('10');
+  const settingsBefore = JSON.stringify(rowsOf(fake, 'appsettings'));
+  await live.getByRole('button', { name: 'Show live sessions' }).click();
+  await expect(live.getByTestId('live-sessions-status')).toContainText('2 of 10 live now.');
+  const rows = live.getByTestId('live-sessions-rows').locator('li');
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByTestId('overview-live')).toContainText('2 sessions live: ');
+  const dominos = live.locator(`li[data-session="${DOMINOS_LIVE}"]`);
+  await expect(dominos).toContainText("Domino's");
+  await expect(dominos.locator('.setup-stage')).toHaveText('Live');
+  // No stops nothing.
+  await dominos.getByRole('button', { name: /^Stop live/ }).click();
+  expect(await answerSetup(page, false)).toContain('Stop this session being live?');
+  expect(rowsOf(fake, 'sessions').find((row) => row.AppId === DOMINOS_LIVE)?.IsLive).toBe(true);
+  // Yes stops Domino's alone: its row is not live and has not ended; Kroger's is as it was; the settings item is not written.
+  await dominos.getByRole('button', { name: /^Stop live/ }).click();
+  await answerSetup(page, true);
+  await expect(live.getByTestId('live-sessions-status')).toContainText('is no longer live. Nothing was ended.');
+  await expect(rows).toHaveCount(1);
+  const stopped = rowsOf(fake, 'sessions').find((row) => row.AppId === DOMINOS_LIVE)!;
+  expect(stopped.IsLive).toBe(false);
+  expect(stopped.Status).not.toBe('completed');
+  expect(rowsOf(fake, 'sessions').find((row) => row.AppId === 'kroger-2026-12-09')?.IsLive).toBe(true);
+  expect(JSON.stringify(rowsOf(fake, 'appsettings'))).toBe(settingsBefore);
+  await expect(page.getByTestId('overview-live')).not.toContainText("Domino's");
 });
 
 test('Expire unused guest codes: a count first, then the codes of ended sessions only, nothing deleted', async ({ page }) => {
@@ -188,7 +207,8 @@ test('someone who does not own the site: the Manage tools are off, in words, and
   await openSetup(page, fake);
   await expect(card(page).getByTestId('manage-refused')).toHaveText('Ask a site owner. These tools delete data.');
   await expect(card(page).getByRole('button', { name: 'Read sessions' })).toBeDisabled();
-  await expect(page.getByTestId('clear-live').getByRole('button', { name: 'Show the live session' })).toBeDisabled();
+  await expect(page.getByTestId('live-sessions').getByRole('button', { name: 'Show live sessions' })).toBeDisabled(); // (Prompt 72: it was Show the live session)
+  await expect(page.getByTestId('live-limit')).toBeDisabled();
   await expect(page.getByRole('navigation', { name: 'Setup areas' }).getByRole('link', { name: /^Sessions/ })).toContainText('Optional');
   expect(fake.requests.some((entry) => entry.list === 'sessions' || entry.list === 'tracks')).toBe(false);
 });

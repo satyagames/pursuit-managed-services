@@ -34,14 +34,15 @@ test('a page waiting on Welcome looks once every ~20 seconds, one request each: 
   await freezeClock(page, fake);
   await advance(page, FIVE_MINUTES);
   const sent = looks(fake);
-  // ONE request each: a $batch of AppSettings, the session and the visit's own track. Nothing else is asked.
+  // ONE request each: a $batch of the session and the visit's own track. Nothing else is asked. (Prompt 72: the settings item was in it too;
+  // the timer no longer reads it.)
   expect(sent.every((entry) => entry.path.endsWith('/$batch')), sent.map((entry) => entry.path).join(' ')).toBe(true);
-  expect(sent.every((entry) => partsOf(entry).sort().join() === ['appsettings', 'sessions', 'tracks'].sort().join())).toBe(true);
+  expect(sent.every((entry) => partsOf(entry).sort().join() === ['sessions', 'tracks'].sort().join())).toBe(true);
   expect(sent.length, 'one look about every 20 seconds (16 to 24)').toBeGreaterThanOrEqual(12);
   expect(sent.length).toBeLessThanOrEqual(19);
   expect(sent.length / 5, 'at most 4 requests a minute on average').toBeLessThanOrEqual(4);
   expect(fake.requests.filter((entry) => entry.faulted)).toEqual([]);
-  measured.welcomeIdle5Minutes = { requests: sent.length, perMinute: sent.length / 5, parts: 3 };
+  measured.welcomeIdle5Minutes = { requests: sent.length, perMinute: sent.length / 5, parts: 2 };
 });
 
 test('the Activities hub looks the same way, with the client\'s activities in the same one request', async ({ page }) => {
@@ -54,10 +55,10 @@ test('the Activities hub looks the same way, with the client\'s activities in th
   expect(sent.length).toBeGreaterThanOrEqual(12);
   expect(sent.length).toBeLessThanOrEqual(19);
   expect(sent.every((entry) => entry.path.endsWith('/$batch'))).toBe(true);
-  expect(sent.every((entry) => partsOf(entry).sort().join() === ['appsettings', 'sections', 'sessions', 'tracks'].sort().join())).toBe(true);
+  expect(sent.every((entry) => partsOf(entry).sort().join() === ['sections', 'sessions', 'tracks'].sort().join())).toBe(true);
   // The hub reads nothing of its own: no list read outside those batches.
   expect(fake.requests.filter((entry) => !entry.path.endsWith('/$batch') && !entry.path.endsWith('/contextinfo'))).toEqual([]);
-  measured.hubIdle5Minutes = { requests: sent.length, perMinute: sent.length / 5, parts: 4 };
+  measured.hubIdle5Minutes = { requests: sent.length, perMinute: sent.length / 5, parts: 3 };
 });
 
 test('with a question on screen it looks once a minute, and sends nothing else until an answer is saved', async ({ page }) => {
@@ -70,7 +71,7 @@ test('with a question on screen it looks once a minute, and sends nothing else u
   expect(sent.length, 'about once a minute: 48 to 72 seconds apart').toBeGreaterThanOrEqual(4);
   expect(sent.length).toBeLessThanOrEqual(6);
   expect(sent.every((entry) => entry.path.endsWith('/$batch'))).toBe(true);
-  expect(sent.every((entry) => partsOf(entry).sort().join() === ['appsettings', 'sessions', 'tracks'].sort().join()), 'no activities: the hub is not open').toBe(true);
+  expect(sent.every((entry) => partsOf(entry).sort().join() === ['sessions', 'tracks'].sort().join()), 'no activities: the hub is not open').toBe(true);
   expect(sent.length / 5, 'at most 1.2 requests a minute with a question on screen').toBeLessThanOrEqual(1.2);
   measured.questionOnScreen5Minutes = { requests: sent.length, perMinute: sent.length / 5 };
   // Answering is what costs requests then: one write, and the look still on its own clock.
@@ -98,7 +99,8 @@ test('the waits are jittered: no two are the same length, they stay within 20% o
   measured.jitter = { looks: waits.length + 1, min: Math.min(...waits), max: Math.max(...waits), mean: Math.round(mean) };
 });
 
-test('on a site that cannot batch a look is three plain reads and the wait is three times as long, so the rate is the same: still at most 4 requests a minute', async ({ page }) => {
+// (Prompt 72: a look was three plain reads and the wait three times as long; without the settings item it is two and twice.)
+test('on a site that cannot batch a look is two plain reads and the wait is twice as long, so the rate is the same: still at most 4 requests a minute', async ({ page }) => {
   const { fake, codes } = await liveSite(1);
   // The site refuses every $batch (a 400 from the batch endpoint is how SharePoint says it cannot): the page reads one by one from then on.
   fake.failNext({ status: 400, times: 1000, when: (entry) => entry.path.endsWith('/$batch') });
@@ -108,9 +110,9 @@ test('on a site that cannot batch a look is three plain reads and the wait is th
   const sent = looks(fake);
   expect(sent.filter((entry) => entry.path.endsWith('/$batch')).length, 'it does not keep asking for a batch').toBeLessThanOrEqual(1);
   const reads = sent.filter((entry) => !entry.path.endsWith('/$batch'));
-  expect(reads.map((entry) => entry.list).sort().filter((list) => ['appsettings', 'sessions', 'tracks'].includes(list!)).length).toBe(reads.length);
+  expect(reads.map((entry) => entry.list).sort().filter((list) => ['sessions', 'tracks'].includes(list!)).length).toBe(reads.length);
   expect(reads.length / 5, `${reads.length} plain reads in five minutes`).toBeLessThanOrEqual(4);
-  expect(reads.length, 'about 3 reads a look, a look every ~60 s').toBeGreaterThanOrEqual(9);
+  expect(reads.length, 'about 2 reads a look, a look every ~40 s').toBeGreaterThanOrEqual(9);
   measured.noBatch5Minutes = { requests: reads.length, perMinute: reads.length / 5 };
 });
 
@@ -126,7 +128,7 @@ test('a hidden tab sends nothing, and when it is shown again it looks once at on
   await setHidden(page, false);
   await quiet(page);
   expect(looks(fake).length, 'shown again: one look, at once').toBe(1);
-  expect(partsOf(looks(fake)[0]).sort()).toEqual(['appsettings', 'sessions', 'tracks']);
+  expect(partsOf(looks(fake)[0]).sort()).toEqual(['sessions', 'tracks']);
   // And the timer carries on from there.
   fake.reset();
   await advance(page, 60_000);
@@ -221,7 +223,7 @@ test('when a question closes the page looks soon (if a while has passed), when o
   expect(looks(fake).length, 'a look soon after leaving the question').toBeGreaterThanOrEqual(1);
 });
 
-test('ten iPads on one account, idle for five minutes: under 10% of the 3,000 requests SharePoint allows it', async ({ browser }) => {
+test('ten iPads on one account, idle for five minutes: under 10% of the budget of 3,000 requests (the pages\' own budget; the farm sets the real limit)', async ({ browser }) => {
   test.setTimeout(240_000);
   const { fake, codes } = await liveSite(10);
   const pages = await openMany(browser, fake, codes);

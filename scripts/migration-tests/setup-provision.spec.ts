@@ -277,7 +277,10 @@ test('a new site from nothing: plan, Create (which marks it ready), an admin, th
   await page.getByRole('button', { name: 'Click here to begin' }).click();
   await expect(page.locator('button.activity').first()).toBeVisible();
   await expect.poll(() => fake.lists.get('tracks')!.length, { message: 'the participant\'s visit is on the site' }).toBe(1);
-  expect(fake.item('appsettings', 'default')).toMatchObject({ SchemaVersion: VERSION, ActiveClientId: 'c-kroger' });
+  expect(fake.item('appsettings', 'default')).toMatchObject({ SchemaVersion: VERSION });
+  // (Prompt 72: live is the session's own row; the settings item's ActiveClientId is not written.)
+  expect(fake.lists.get('sessions')!.filter((row) => row.IsLive === true).map((row) => row.ClientId)).toEqual(['c-kroger']);
+  expect(fake.item('appsettings', 'default').ActiveClientId ?? null).toBeNull();
   expect(fake.strays, 'nothing reached a list that is not this copy\'s').toEqual([]);
   expect(fake.requests.some((entry) => entry.method === 'DELETE')).toBe(false);
   expect(served.unexpected).toEqual([]);

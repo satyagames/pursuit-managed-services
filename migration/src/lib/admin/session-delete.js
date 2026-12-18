@@ -33,7 +33,7 @@ export const SESSION_OWNED = Object.freeze([
 
 /** The lists that name a session and are never changed by a delete, and why. */
 export const KEPT = Object.freeze([
-  Object.freeze({ list: 'appsettings', field: 'activeSessionId', why: 'It names the live session, which is refused; it is read, never written.' }),
+  Object.freeze({ list: 'appsettings', field: 'activeSessionId', why: 'Until version 13 it named the live session. Live is on the session\'s own row now: nothing reads it but Setup\'s check, and nothing writes it.' }),
   // (Prompt 21) who was given a session, and the audit list, are not the session's data: decision J keeps every line of the audit list.
   Object.freeze({ list: 'roleassignments', field: 'sessionId', why: 'A role given for a session is access, not the session\'s data; a role for a deleted session matches nothing.' }),
   Object.freeze({ list: 'auditlog', field: 'sessionId', why: 'The audit list only grows (decision J): its lines are kept whatever is deleted.' }),

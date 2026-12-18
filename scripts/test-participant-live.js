@@ -143,4 +143,26 @@ describe('after its day', () => {
     assert.match(app, /participant\.sessionId \?\? experience\.sessionId \?\? experience\.watchSessionId \?\? linkSessionId/, 'the timer watches the link\'s session when the page shows none');
     assert.doesNotMatch(app, /getAppSettings|activeSessionId/, 'and the page itself never reads the settings item or a pointer');
   });
+
+  // (Phase 7, found by scripts/migration-tests/end-session.spec.ts: a guest's page reloaded after End lost its visit when the session was
+  // reopened and went live again. It watched the sessions that are live, as the plain link does, and followed the plain link.)
+  it('a page whose session has ended, or is not live yet, is told which session to watch; the plain link is told none', async () => {
+    const { ds, page } = await site(['k1', 'k2']);
+    await ds.endSession('k1');
+    const ended = await page.getLiveExperience({ sessionId: 'k1', clientId: 'kroger' });
+    assert.deepEqual([ended.status, ended.reason, ended.session, ended.sessionId], ['not-live', 'session-ended', null, 'k1']);
+    const waiting = await page.getLiveExperience({ sessionId: 'a1' });
+    assert.deepEqual([waiting.reason, waiting.session, waiting.sessionId], ['session-not-live', null, 'a1']);
+    await ds.goLive({ sessionId: 'a1' });
+    const several = await page.getLiveExperience();
+    assert.deepEqual([several.reason, several.sessionId], ['several-live', null], 'several live: no session is named');
+    assert.equal((await page.getLiveExperience({ sessionId: 'nobody' })).sessionId, null, 'a session that does not exist');
+  });
+
+  it('the page watches that session and, when it goes live again, starts again from its own visit', async () => {
+    const app = await readFile(path.join(ROOT, 'migration/src/App.svelte'), 'utf8');
+    const experience = await readFile(path.join(ROOT, 'migration/src/lib/participant/experience.svelte.ts'), 'utf8');
+    assert.match(experience, /experience\.watchSessionId = isLive \? live\.session!\.id : live\.sessionId \?\? null;/);
+    assert.match(app, /if \(isStale\(\{ session, live: live \?\? null \}\)\) \{\s*if \(currentTrackIdFromUrl\(\)\) void restoreParticipant\(\);\s*else await followFacilitator\(\);/, 'an address that names a visit starts again by the visit');
+  });
 });

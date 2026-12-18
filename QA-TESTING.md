@@ -95,6 +95,10 @@
    Item 586 first (schema version 13 on a copy), then 596.
 48. Items **606 to 611** (Prompt 71: "Left open" on every screen for AT&T "Check Session 400", End session on it, an Admin with no button,
    no stale "Live:" on Clients, In progress until the next day, Past sessions). At the end of this file.
+49. Items **612 to 626** (Prompt 72: many sessions live at once. On a COPY of the site first: the upgrade to version 14 and the move of today's
+   live session, `IsLive eq 1` on the farm, three sessions live with their own links, answers in the right session, End one, left open past
+   midnight, the limit, who may end, Setup's Live sessions, the plain link, a rehearsal with the farm administrator). At the end of this file.
+   Items 232, 269 and 609 describe one live session at a time and are superseded by these.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -257,7 +261,7 @@ with a finger (44×44 pt minimum). Run the console audit in section 6 on each sc
 
 ### Live display (admin → Results, or Today → Live display; it was the Master screen, `#/master-results/<sessionId>`)
 
-- [ ] `admin.html#live-display` opens the live session's display; with nothing live it lists sessions to choose from.
+- [ ] `admin.html#live-display` opens the live session's display; with several live it says "Several sessions are live. Choose one." and lists them; with nothing live it lists sessions to choose from.
 - [ ] Charts and open-text comments match what was submitted; the counts ("N answers from M iPads") update within about 12 seconds on SharePoint
       (2 on the local server), with no reload.
 - [ ] Each question is a chart of its own kind. Since Prompt 59 the admin view draws them as the 11 Dec 2026 design does (every bar one dark green on a
@@ -1597,7 +1601,8 @@ adds. Use a test copy of the site first, after items 216 to 228.
     that date and the 09:00 session, press **Go live**: Verified. Check in one iPad by a QR code (Clients, **Generate QR**) and answer one activity.
     Then pick the 14:00 session: **expect** "One session can be live at a time. Going live with this one takes the place of Kroger, ..." under the
     button; press **Go live**, check in a second iPad and answer. **Expect** on Results two sessions, each with its own iPad and answers, and the first
-    iPad's unscanned codes no longer working. The known limit: only one session is live at a time.
+    iPad's unscanned codes no longer working. The known limit: only one session is live at a time. **Superseded by Prompt 72** (items 614 to
+    616): both sessions are live together, nothing takes the place of anything, and the first session's codes keep working.
 233. **An Admin cannot start, a Producer cannot plan.** *(Still to see.)* As an Admin: **expect** no Today in the menu (Phase 4: an Admin has no
     Events module) and no Go live on the client's page; Today's words "Only a Producer or a Super admin starts a session. You can plan sessions on the
     client's page under Clients." remain for a role that reaches Today without the right to start. As a Producer, on a date with nothing planned for the client:
@@ -1726,7 +1731,7 @@ nothing there. Proven on the mocked SharePoint and the built pages (RELEASE-21G.
     no PIN. **Expect** the counts Setup reports to match the rows.
 269. **Two sessions in a day.** *(Still to see; items 231 to 233.)* On Kroger plan 09:00 and 14:00 on one day, run the first, end it, run the second:
     **expect** each QR code to open its own session, each session's answers only on its own Results card and in its own summary, and "1 of 2 today",
-    "2 of 2 today". Two live at the same moment is not supported (one live session at a time, open item 5).
+    "2 of 2 today". Two live at the same moment is supported since Prompt 72 (items 614 to 616).
 270. **Leadership sees only their scope.** *(Still to see; items 249 and 250.)* As Leadership on Kroger, and as Leadership for FY27 Q2 on all clients,
     open Results with the browser's network tab: **expect** no request naming another client's session or answers for the one on Kroger, and the period
     holder to see only sessions inside FY27 Q2.
@@ -2679,8 +2684,61 @@ by itself; only End session changes a status.
 608. **An Admin sees no button.** *(Still to see.)* As an Admin (no Producer role), open the same card. **Expect** the words of item 606 and no
      End session button.
 609. **No stale "Live:".** *(Still to see.)* With Solventum ended and nothing gone live since, open Clients > AT&T and Clients > Solventum.
-     **Expect** the line "Only one session can be live at a time. A Producer starts sessions from Today." alone, never "Live: Solventum".
+     **Expect** the line "Nothing is live. A Producer starts sessions from Today." alone (the words since Prompt 72), never "Live: Solventum".
 610. **In progress until tomorrow.** *(Still to see; needs two days.)* Go live with a session today, let a guest join, then go live with another
      session. **Expect** the first "In progress" on Today, Clients and Results today, and "Left open" on each the next day.
 611. **Past sessions.** *(Still to see.)* On Clients > AT&T, read the "Past sessions" count. **Expect** it counts the ended sessions and the left-open
      one, and not a session that was never started (Not held).
+
+### Prompt 72: many sessions live at the same time
+
+The design, the limits, the rollout and the rollback: [docs/MULTI-LIVE.md](docs/MULTI-LIVE.md). None of it has met the real site: the node
+suites and the load rehearsal run on the mocked SharePoint. Do items 612 and 613 on a copy of the site first.
+
+612. **The upgrade to version 14, and today's live session.** *(Still to do.)* On the copy, with one session of today live in the previous
+     release: upload the new files, open Setup as the owner, Lists, Show the plan. **Expect** four columns to add (`IsLive`, `LiveSince`,
+     `LiveUntil` on PMSClientSessions, `MaxLiveSessions` on PMSAppSettings) and nothing else. Create, then Mark the site as ready. **Expect**
+     "Raised the lists from version 13 to version 14." and that the session that was live is still live until the end of the day; in
+     SharePoint, that session's item with IsLive Yes, LiveSince the time Go live was pressed and LiveUntil tonight; `ActiveSessionId` as it was.
+     Press Mark the site as ready again: **expect** nothing written. Check that `IsLive` is indexed (the list's settings, Indexed columns).
+613. **`IsLive eq 1` on the farm.** *(Still to see.)* Open Today with that session live. **Expect** the Live now panel with its card. In the
+     browser's Network panel ([docs/DEVTOOLS-NETWORK.md](docs/DEVTOOLS-NETWORK.md)) find the read of PMSClientSessions with `$filter=IsLive eq 1`:
+     **expect** 200 and that session. If the farm answers 400 or nothing, write its words down: the filter must change before anything else.
+614. **Three sessions live at once.** *(Still to see.)* As a Producer, go live with a session of Kroger, a session of another client, and a
+     second session of Kroger. **Expect** each Go live to say Verified, no question about another session, three cards in Live now, "Live now
+     3" in the counts, and each session's own link (`index.html?s=...`) and QR code on its share panel. Picture: the panel.
+615. **An iPad on each.** *(Still to see.)* Open each link on its own iPad, start, answer an activity. **Expect** each iPad to show its own
+     client's brand and activities, and in Results each session's card to hold its own iPad and answers only; the chips say "Live | 1".
+616. **End one.** *(Still to see.)* End the first Kroger session from its card in Live now. **Expect** its iPad to show "This session has
+     ended.", the other two iPads to go on answering, their guest codes still working, and two cards left.
+617. **Two people at once.** *(Still to see.)* Two Producers press Go live on different sessions at the same moment. **Expect** both live.
+     Then both press Go live on the same session: **expect** both to see it live and one LiveSince.
+618. **Left open past midnight.** *(Still to see; needs two days.)* Leave a session live overnight. **Expect**, the next day: its iPad says
+     "This session has ended."; Today, the client's page and Results say "Left open"; its card in Live now says Left open with End; nothing
+     in SharePoint changed by itself (IsLive still Yes). Press Go live on it: **expect** it live again until tonight, LiveSince unchanged.
+619. **The limit.** *(Still to see.)* In Setup, Live sessions, set the limit to 2 and Save. With two sessions live, choose a third on Today.
+     **Expect** Go live disabled with "The limit of 2 live sessions is reached. End one first, or ask a Super admin to raise the limit in
+     Setup." Raise it to 3: **expect** Go live to work. A session already live is never refused. Try 0 and 31: **expect** "The limit of live
+     sessions is a whole number from 1 to 30." and nothing saved.
+620. **Who may end.** *(Still to see.)* As a Producer who is on Kroger's team only, open Today with another client's session live. **Expect**
+     no card for it, or a card with no End, and no way to end it; as an Admin with no Producer role, **expect** no End on any card.
+621. **Setup's Live sessions.** *(Still to see.)* As the owner: Show live sessions. **Expect** every live session with since, until and its
+     participants, "n of limit live now." Stop live on one: **expect** the question, then its row gone, its iPad "isn't live yet", its
+     status in Results not Ended, and Go live from Today bringing it back with its codes working. As someone who is not an owner, **expect**
+     the card's buttons disabled.
+622. **The health checks.** *(Still to see.)* With the session of item 618 left open, Show live sessions. **Expect** "Left open: ... End it,
+     or stop it." If item 612's pointer names a session that was since stopped, **expect** "The setting older versions used names ... as
+     live, but that session is not live. ..." and nothing written by reading it.
+623. **The plain link.** *(Still to see.)* Open `index.html` with no `?s=`: with one session live **expect** that session; with several
+     "Several sessions are live." and "Use the link or QR code your facilitator gave you.", with no client or session named anywhere on the
+     page; with none, the "isn't live yet" screen, which opens the session by itself once exactly one is live.
+624. **An iPad of the old page.** *(Still to see.)* Leave one iPad on the previous release's page across the upgrade. **Expect** it to look
+     stale or stop on the lists' version; refresh it and **expect** it to work. This is why the rollout says refresh the iPads.
+625. **A rehearsal with the farm administrator.** *(Still to do.)* Before a day of several rooms: as many devices as can be gathered, opened
+     within a minute on three or more live sessions, left waiting five minutes, then answering. The farm administrator watches the web
+     application's requests, and says what its Resource Throttling is set to ("HTTP Request Monitoring and Throttling", the "List View
+     Threshold") and whether it answers 429 or 503 under load. **Record** the figures here; compare with `npm run load:multilive`
+     (docs/perf/MULTI-LIVE.md: 25 requests a second for 500 waiting iPads). Watch the pages for "Retry" notices.
+626. **A keyboard and a screen reader.** *(Still to see.)* Reach every card of Live now and its Open, Live display and End with Tab; **expect**
+     each button to say which session it is for, and Live and Left open said in words, never by colour alone. The same on Setup's rows.
+

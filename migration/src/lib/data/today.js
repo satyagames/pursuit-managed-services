@@ -120,7 +120,8 @@ const inOrder = (owned, session) => owned.filter((section) => (session?.sectionI
  *   ...({ visits: true })                       with a named session or on the plain link: a staff session's visits are read beside its
  *                                               client and activities (answered as `visits`, null when they cannot be read).
  *   { status: 'live', reason: null, client, session, sections }
- *   { status: 'not-live' | 'archived', reason, client: null, session: null, sections: [] }
+ *   { status: 'not-live' | 'archived', reason, client: null, session: null, sections: [], sessionId }
+ * `sessionId` is the session that has ended or is not live yet, for the page to watch (the one the caller named, or its visit's); else null.
  * `reason` is 'no-session', 'several-live', 'session-missing', 'session-not-live', 'session-ended' (ended, or left live past its day),
  * 'client-missing' or 'client-archived'.
  * @param {{ sessionId?: string | null, clientId?: string | null, visits?: boolean } | null} [which]
@@ -153,7 +154,7 @@ export async function getLiveExperience(which) {
 
 /** getLiveExperience()'s answer for records that are already in hand: a session, its client, and that client's activities. */
 function liveExperienceOf(client, session, owned, now, known = null) {
-  const off = (reason) => ({ status: reason === 'client-archived' ? 'archived' : 'not-live', reason, client: null, session: null, sections: [] });
+  const off = (reason) => ({ status: reason === 'client-archived' ? 'archived' : 'not-live', reason, client: null, session: null, sections: [], sessionId: /^session-(ended|not-live)$/.test(reason) ? session?.id ?? null : null });
   if (known) return off(known);
   if (!session) return off('session-missing');
   const reason = liveProblem(session, now);

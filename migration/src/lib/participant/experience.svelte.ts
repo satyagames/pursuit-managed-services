@@ -41,6 +41,8 @@ export type LiveExperience = {
   reason: string | null;
   client: Client | null;
   session: Session | null;
+  /** Of an answer that is not live: the session that has ended or is not live yet (Prompt 72), which the page watches. */
+  sessionId?: string | null;
   sections: Activity[];
 };
 
@@ -131,7 +133,8 @@ export function adoptExperience(live: LiveExperience, { themed = true } = {}) {
   experience.themeVersion = theme.version;
   experience.ended = false;
   // (Prompt 72: the page watches the session it shows, by its own row; with none, the plain link's look reads the sessions that are live.)
-  experience.watchSessionId = isLive ? live.session!.id : null;
+  // A session that has ended or is not live yet is watched too, by the id the data layer hands back, so that the page sees it go live.
+  experience.watchSessionId = isLive ? live.session!.id : live.sessionId ?? null;
   activities = isLive ? live.sections : [];
   liveSession = isLive ? live.session : null;
   handoff = isLive ? { session: live.session!, sections: live.sections, at: Date.now() } : null;

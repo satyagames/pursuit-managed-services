@@ -1,8 +1,13 @@
 // When a page that stays open looks at the server again. Plain JS with JSDoc and no DOM, so
 // scripts/test-polling.js can hold every rule to its number.
 //
-// The budget (PMS-IMPLEMENTATION-PLAN.md 4.3, in git history at 7347c72; MIGRATION-PLAN.md "Polling budget"): SharePoint Online allows
-// 3,000 requests per signed-in user per 5 minutes, and ten iPads can share one account. A participant page that
+// The budget (PMS-IMPLEMENTATION-PLAN.md 4.3, in git history at 7347c72; MIGRATION-PLAN.md "Polling budget"): 3,000 requests per signed-in
+// user per 5 minutes, with ten iPads sharing one account. That figure was taken from SharePoint Online's published limit. The site is
+// SharePoint Server (on premises; Prompt 72 corrected these words): it has no fixed quota for a user. What throttles there is the farm's own:
+// the web application's Resource Throttling in Central Administration, of which two settings matter here and are the farm administrator's to
+// say: "HTTP Request Monitoring and Throttling" (on, the server answers 503 or 429 under load, which the pages obey by Retry-After) and the
+// "List View Threshold" (5,000 by default: every filtered query must filter on an indexed column). The budget is kept as it was, because it
+// is the careful one; no timing here changed with the words. A participant page that
 // is only waiting (Welcome, the Activities hub, the finale, "not live yet") may use 4 requests a minute on
 // average; it uses 3. While a question is on screen the traffic is the answers it saves, so the page looks
 // again only once a minute. A check is ONE request (a $batch of reads, dataService.readParticipantWatch), and
