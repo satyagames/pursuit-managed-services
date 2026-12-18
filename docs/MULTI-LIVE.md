@@ -451,3 +451,20 @@ What changes, by kind:
   (the phrase CLEAR LIVE SESSION is gone with the tool), `scripts/test-setup-overview.js` (the live line moved to
   `scripts/test-setup-live.js`, of every live session), `scripts/test-setup-clients.js` (several live clients; the refusal's words),
   `scripts/test-setup-orphans.js` (several live sessions).
+
+### Phase 6: the scale proof
+
+- **The load rehearsal**: `npm run load:multilive` (`scripts/load-multilive.js`; plain Node, no dependency, the mocked SharePoint). 10
+  sessions live, 500 iPads, each a page of its own; it asserts what the prompt asks and prints a table. A run's figures, the arithmetic
+  (25 requests a second waiting, about 8 looks and 8 saves a second answering, about 5,500 requests for 500 iPads to open) and the before
+  and after of `npm run perf` are in [docs/perf/MULTI-LIVE.md](perf/MULTI-LIVE.md); how to read it is in [docs/TESTING.md](TESTING.md).
+- **The query audit**: the same document lists every query made on a timer or as a page opens, with its filter and index. Every filter
+  is on the key or an indexed column; `IsLive` is the new one. Found and left as it was: Today's load and Clients read the clients, the
+  sessions and the activities whole, in pages, which grows with every session made (an open item for the owner).
+- **`npm run perf -- --check`** exits 1 on `main` and on this branch. This branch misses no target `main` meets and meets two `main` misses
+  (Welcome's first minute: 12 requests, 13.8 kB). No target of [docs/perf/TARGETS.md](perf/TARGETS.md) was changed.
+- **The admin's cost is flat**: `scripts/test-live-now.js` holds Today's refresh to one request with one session live and with ten, and
+  the load to no request more; `scripts/test-setup-live.js` holds Setup's card to two with two live and with ten; the rehearsal checks both
+  again with nine live and 450 participants.
+- Starting a visit writes the session's row once, for the first iPad of a session (not started to in progress): as before this work.
+  It is on the session's own row, so ten sessions starting together do not meet.

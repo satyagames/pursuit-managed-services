@@ -21,6 +21,7 @@
     "go-live": "node scripts/go-live.js",
     "test": "node scripts/run-tests.js",
     "perf": "node scripts/perf-journeys.js",
+    "load:multilive": "node scripts/load-multilive.js",
     "perf:results": "node scripts/perf-results.js",
     "console:errors": "node scripts/console-errors.js",
     "test:schema": "node scripts/run-tests.js --suite test:schema",
