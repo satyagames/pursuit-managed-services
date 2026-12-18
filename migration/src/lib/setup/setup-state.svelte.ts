@@ -7,11 +7,12 @@
 
 import { addEntry, type Entry } from './activity.js';
 import {
-  checkSharePointSchema, listAdminRows, markSiteReady, readLiveNames, readOwner, readSiteSettings, readSizes, type LiveSettings, type ReadyResult,
+  checkSharePointSchema, listAdminRows, markSiteReady, readOwner, readSiteSettings, readSizes, type LiveSettings, type ReadyResult,
   type SchemaList,
 } from './setupData.js';
 import { manageGate } from './destructive.js';
 import { checkCounts } from './overview.js';
+import { readLive, type LiveRow } from './live-sessions.js';
 
 type Version = { state: 'reading' | 'ok' | 'problem' | 'error'; words: string };
 type Sizes = Awaited<ReturnType<typeof readSizes>>;
@@ -20,7 +21,8 @@ export const page = $state({
   busy: false,
   version: { state: 'reading', words: '' } as Version,
   settings: null as LiveSettings | null,
-  liveNames: null as { client: string; session: string } | null,
+  /** Every session marked live, as the Live sessions card reads them (Prompt 72): null until Overview's Refresh or the card reads them. */
+  live: null as LiveRow[] | null,
   checks: [] as SchemaList[],
   checked: false,
   ready: false,
@@ -138,7 +140,7 @@ export async function readTheSizes() {
 }
 
 /**
- * Overview's Refresh: the version and the live session (one read), the admins (one), the live session's names (one), and the sizes again if they were
+ * Overview's Refresh: the version (one read), the admins (one), the sessions marked live (two at most: Prompt 72), and the sizes again if they were
  * read. Reads only.
  */
 export async function refreshOverview(local: boolean) {
@@ -147,13 +149,13 @@ export async function refreshOverview(local: boolean) {
   page.overviewStatus = 'Reading...';
   try {
     if (local) {
-      // (The local server's lists have no version to read; its settings item names the live session as the site's does.)
+      // (The local server's lists have no version to read.)
       page.settings = (await readSiteSettings()).settings;
       await loadAdmins();
     } else {
       await readVersion();
     }
-    page.liveNames = page.settings ? await readLiveNames(page.settings) : null;
+    page.live = (await readLive()).rows;
     if (page.sizes && !local) await readTheSizes();
     page.overviewStatus = 'Read again just now. Nothing on the site was changed.';
   } catch (cause) {

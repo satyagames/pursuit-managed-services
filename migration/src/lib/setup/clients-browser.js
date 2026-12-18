@@ -11,7 +11,7 @@ export const SAMPLE_PHRASE = 'REMOVE SAMPLE CLIENTS';
 export const NO_SAMPLES = 'No sample clients here.';
 
 /** A live client refused, in the words Clients uses when it refuses to archive one. @param {string} name */
-export const liveClientWords = (name) => `${name} is live now. End its session in Today, or go live with another client, before deleting it.`;
+export const liveClientWords = (name) => `${name} has a live session. End it in Today, or stop it in Setup's Live sessions, before deleting the client.`;
 
 const plural = (/** @type {number} */ count, /** @type {string} */ one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
@@ -51,9 +51,10 @@ export function ownPictures({ client, options, others, otherOptions }) {
 /**
  * Every client as a row, by name.
  * @param {{ clients: any[], sessions: { clientId: string }[], sections: { id: string, clientId?: string, questionIds?: string[] }[],
- *   options: { questionId: string, imageUrl?: string | null }[], tracks: { id: string, clientId?: string }[], answerIds: string[], liveClientId: string }} index
+ *   options: { questionId: string, imageUrl?: string | null }[], tracks: { id: string, clientId?: string }[], answerIds: string[], liveClientIds?: Iterable<string> }} index
  */
-export function clientRows({ clients, sessions, sections, options, tracks, answerIds, liveClientId }) {
+export function clientRows({ clients, sessions, sections, options, tracks, answerIds, liveClientIds = [] }) {
+  const liveClients = new Set(liveClientIds);
   const answered = new Set(answerIds);
   return clients.map((client) => {
     const own = sections.filter((section) => section.clientId === client.id);
@@ -63,7 +64,7 @@ export function clientRows({ clients, sessions, sections, options, tracks, answe
     const otherOptions = options.filter((option) => !questionIds.has(option.questionId));
     return {
       id: client.id, name: String(client.name || client.id), status: client.status === 'archived' ? 'Archived' : 'Active',
-      live: Boolean(liveClientId) && client.id === liveClientId, sample: isSampleClient(client),
+      live: liveClients.has(client.id), sample: isSampleClient(client),
       sessions: sessions.filter((session) => session.clientId === client.id).length, activities: own.length, questions: questionIds.size,
       answered: tracks.filter((track) => track.clientId === client.id && answered.has(track.id)).length,
       pictures: ownPictures({ client, options: mine, others, otherOptions }).length,

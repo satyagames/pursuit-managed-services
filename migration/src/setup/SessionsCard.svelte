@@ -32,7 +32,7 @@
   let counts = $state<Record<string, Counts>>({});
   let status = $state('');
   let failed = $state(false);
-  const STAGES = [{ value: '', label: 'All stages' }, { value: 'upcoming', label: 'Upcoming' }, { value: 'live', label: 'Live' }, { value: 'ended', label: 'Ended' }, { value: 'open', label: 'Not ended' }];
+  const STAGES = [{ value: '', label: 'All stages' }, { value: 'upcoming', label: 'Upcoming' }, { value: 'live', label: 'Live' }, { value: 'left', label: 'Left open' }, { value: 'ended', label: 'Ended' }, { value: 'open', label: 'Not ended' }];
   let filters = $state({ search: '', clientId: '', stage: '', order: 'newest' as 'newest' | 'oldest' });
   let at = $state(1);
   let selected = $state(new Set<string>());
@@ -58,9 +58,9 @@
       if (!(await ensureOwner(local))) { status = ''; return; }
       const index = await readSessionsIndex();
       clients = index.clients;
-      rows = sessionRows(index.sessions, index.clients, index.liveId);
+      rows = sessionRows(index.sessions, index.clients);
       counts = {};
-      selected = new Set([...selected].filter((id) => rows!.some((row) => row.id === id && row.stage !== 'live')));
+      selected = new Set([...selected].filter((id) => rows!.some((row) => row.id === id && row.stage !== 'live' && row.stage !== 'left')));
       status = `Read ${rows.length} session${rows.length === 1 ? '' : 's'}. Nothing on the site was changed.`;
       onRead();
     } catch (cause) {

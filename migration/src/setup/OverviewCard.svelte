@@ -6,7 +6,8 @@
   import SetupCard from './SetupCard.svelte';
   import { BUILD } from '../lib/settings/built-settings.js';
   import { VERSION } from '../lib/schema/pms-schema.js';
-  import { LOCK_LINE, checkSummary, liveLine, ownActivitiesLine, sizeRows, type areaStatuses } from '../lib/setup/overview.js';
+  import { liveLine } from '../lib/setup/live-sessions.js';
+  import { LOCK_LINE, checkSummary, ownActivitiesLine, sizeRows, type areaStatuses } from '../lib/setup/overview.js';
   import { CHECK_OWN_ACTIVITIES } from '../lib/setup/setup-checks.js';
   import { templatesLine } from '../lib/setup/starter-templates.js';
   import { message, page, readTheSizes, refreshOverview } from '../lib/setup/setup-state.svelte.js';
@@ -32,7 +33,7 @@
       : page.version.state === 'reading' ? 'Reading the version of the lists...'
         : page.version.state === 'ok' ? `Version ${VERSION}, ready.` : page.version.words);
   const admins = $derived(page.admins === null ? 'Not read yet.' : page.admins.length === 0 ? 'None yet.' : `${page.admins.length} ${page.admins.length === 1 ? 'admin' : 'admins'}.`);
-  const live = $derived(page.settings || page.version.state === 'ok' ? liveLine(page.settings, page.liveNames) : 'Not read yet.');
+  const live = $derived(liveLine(page.live));
   const rows = $derived(page.sizes ? sizeRows(page.sizes.lists) : []);
 
   async function copyFolder() {
@@ -94,7 +95,7 @@
     <div><dt>Picture library</dt><dd data-testid="overview-library">{local ? ONLY_SHAREPOINT : page.sizes?.library?.words ?? 'Not read yet: press Read sizes.'}</dd></div>
     <div><dt>Build</dt><dd data-testid="overview-build">{BUILD}</dd></div>
     <div><dt>Admins</dt><dd data-testid="overview-admins">{admins}</dd></div>
-    <div><dt>Live session</dt><dd data-testid="overview-live">{live}</dd></div>
+    <div><dt>Live sessions</dt><dd data-testid="overview-live">{live}</dd></div>
     <div><dt>Templates</dt><dd data-testid="overview-templates">{templatesLine(page.templates)}</dd></div>
     <div><dt>{CHECK_OWN_ACTIVITIES}</dt><dd data-testid="overview-own-activities">{ownActivitiesLine(page.ownActivities)}</dd></div>
   </dl>

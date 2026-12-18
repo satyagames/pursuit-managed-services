@@ -38,12 +38,13 @@ export const ORPHAN_KEPT = Object.freeze([
 
 /**
  * The orphans of a site, from its items as read (each list's items with their id and the field its rule names; `responses` the answer items, else
- * none). Transitive: a question of an activity whose client is gone is an orphan too. The live session, and what is its, never is. An activity with no
+ * none). Transitive: a question of an activity whose client is gone is an orphan too. A live session, and what is its, never is. An activity with no
  * client is shared, never an orphan; a question no activity names and whose activity is not given is left alone.
- * @param {Record<string, any[] | undefined>} index @param {{ liveSessionId?: string }} [options]
+ * @param {Record<string, any[] | undefined>} index @param {{ liveSessionIds?: Iterable<string> }} [options] the sessions still marked live (Prompt 72: several can be)
  * @returns {{ lists: OrphanLists, goneSessions: string[], count: number }}
  */
-export function findOrphans(index, { liveSessionId = '' } = {}) {
+export function findOrphans(index, { liveSessionIds = [] } = {}) {
+  const live = new Set(liveSessionIds);
   const of = (/** @type {string} */ list) => index[list] ?? [];
   const ids = (/** @type {any[]} */ items) => items.map((item) => String(item.id));
   const clients = new Set(ids(of('clients')));
@@ -53,8 +54,8 @@ export function findOrphans(index, { liveSessionId = '' } = {}) {
   const lostQuestions = of('questions').filter((question) => question.sectionId && !sections.has(String(question.sectionId)) && !named.has(question.id));
   const questions = new Set(ids(of('questions').filter((question) => !lostQuestions.includes(question))));
   const lostOptions = of('options').filter((option) => option.questionId && !questions.has(String(option.questionId)));
-  const lostSessions = of('sessions').filter((session) => session.id !== liveSessionId && !clients.has(String(session.clientId ?? '')));
-  const sessions = new Set([...ids(of('sessions').filter((session) => !lostSessions.includes(session))), ...(liveSessionId ? [liveSessionId] : [])]);
+  const lostSessions = of('sessions').filter((session) => !live.has(session.id) && !clients.has(String(session.clientId ?? '')));
+  const sessions = new Set([...ids(of('sessions').filter((session) => !lostSessions.includes(session))), ...live]);
   const gone = (/** @type {unknown} */ id) => Boolean(id) && !sessions.has(String(id));
   /** @type {OrphanLists} */
   const lists = {};

@@ -12,9 +12,6 @@ export const DANGER = Object.freeze({
   required: 'Download a backup first. This delete needs one, taken in this visit.',
 });
 
-/** The phrase that clears the live session. */
-export const CLEAR_LIVE_PHRASE = 'CLEAR LIVE SESSION';
-
 const plural = (/** @type {number} */ count, /** @type {string} */ one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 /** The phrase that deletes `count` sessions: "DELETE 3 SESSIONS". @param {number} count */

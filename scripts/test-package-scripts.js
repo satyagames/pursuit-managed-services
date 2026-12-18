@@ -149,7 +149,7 @@ const ADDED_70 = ['scripts/test-mail-send.js', 'scripts/test-send-email.js'];
 /** Prompt 71: the one rule for a session's status, every screen's word, and the scans that keep it one rule. */
 const ADDED_71 = ['scripts/test-session-status.js'];
 /** Prompt 72: many sessions live at the same time (the session's own live columns, the one rule, Go live, the participant's routing). */
-const ADDED_72 = ['scripts/test-multi-live.js', 'scripts/test-go-live.js', 'scripts/test-participant-live.js', 'scripts/test-live-now.js'];
+const ADDED_72 = ['scripts/test-multi-live.js', 'scripts/test-go-live.js', 'scripts/test-participant-live.js', 'scripts/test-live-now.js', 'scripts/test-setup-live.js'];
 
 describe('the test manifest (scripts/tests.manifest.json)', async () => {
   const { allFiles, filesFor, readManifest } = await import('./run-tests.js');

@@ -401,8 +401,8 @@ What changes, by kind:
   session. Of the sessions on a page, the one that went live last opens by itself; the others open on a click.
 - **Live display** with no session named: one live session opens by itself; several are listed to choose from ("Several sessions are live.
   Choose one."); none lists every session, as before. A role that holds only some places chooses from the sessions it holds.
-- **Setup** still asks "which session is live" in four tools; until Phase 5 they take the one that went live last from
-  `migration/src/lib/setup/live-bridge.js`.
+- **Setup** still asks "which session is live" in four tools; until Phase 5 they take the one that went live last, through a small
+  bridge module of Setup's that Phase 5 removes.
 - **Tests, failing first**: `scripts/test-live-now.js` (16 tests). On the commit before, it cannot load (`heldLive`, `live-now.js` and the
   rest do not exist): 0 of 16 pass.
 - **Tests that pinned one live session, changed with the code** (each says why in a comment beside it):
@@ -419,3 +419,35 @@ What changes, by kind:
 - **Request baselines**: amended with `--amend --code`, test by test. Requests in the changed entries: `test-admin-today` 204 to 202,
   `test-named-reads` 5 to 3. No other suite moved.
 - **The browser specs** (`scripts/migration-tests/`) still hold the pointer in their fixtures and words; they are brought over after Phase 5.
+
+### Phase 5: Setup
+
+- **Live sessions** (Manage, under Sessions; a site owner's; `migration/src/setup/LiveSessionsCard.svelte`, rules and reads in
+  `migration/src/lib/setup/live-sessions.js`). The limit's field (1 to 30; "The most sessions that can be live at once."), saved to
+  `MaxLiveSessions` of the settings item. **Show live sessions** reads every session marked live in two requests however many there are
+  (the sessions marked live with the clients' names and the settings item; then every live session's iPads together), one when nothing is
+  live. Each row: client and title, Live or Left open, since, until, participants, **Stop live** and **End**. Both ask first.
+- **Stop live** writes one column of that session (`IsLive` false) and ends nothing; **End** is the data layer's End session. This is what
+  `clearLiveSession` is now: it was "Clear the live session", which emptied the settings item's pointer after a typed phrase. The phrase and
+  the tool are gone; the settings item is not written by either button.
+- **Health checks**, shown above the rows, each a sentence: a session marked live after its day ("Left open: ... End it, or stop it."), a
+  session that has ended but is still marked live ("... Stop it."), and the setting older versions used naming a session that is not marked
+  live, has not ended and is of today or a later day ("... go live with it from Today."). The last is the only place outside Apply's
+  one-time move that reads `ActiveSessionId`; nothing writes it.
+- **Overview**: the line is "Live sessions": "None", one session with when it went live, or "2 sessions live: ...", with "1 left open: ..."
+  and "1 ended but still marked live: ..." after it. It says "Not read yet. Press Refresh." until Refresh or the card reads the sessions:
+  the settings item the page reads as it opens no longer says which session is live, and the page asks nothing more as it opens.
+- **Sessions browser**: a session's stage is by its own row; a new stage, "Left open", which like Live cannot be ticked or deleted.
+  Clients: a client is live while any session of its own is marked live; several can be. Its refusal now reads "{name} has a live session.
+  End it in Today, or stop it in Setup's Live sessions, before deleting the client." Orphans: every session marked live, and what is its, is
+  left alone. Expire unused guest codes: of every ended session.
+- The reads of the settings item that only served "which session is live" are gone from the sessions index, the clients index, the client
+  delete's preview, the orphan scan and the codes' preview (each was one part of a batch: the same number of requests).
+- **Tests, failing first**: `scripts/test-setup-live.js` (11 tests). Before the code it cannot load (`lib/setup/live-sessions.js` does not
+  exist): 0 pass.
+- **Tests that pinned one live session, changed with the code**: `scripts/test-setup-sessions.js` (the stage by the row, not by the
+  settings item's id; the index no longer returns `liveId`; "Clear the live session: both ids empty" became "Stop this session: its own row,
+  the settings item not written"; the scene's session that an older build ended is not marked live), `scripts/test-setup-destructive.js`
+  (the phrase CLEAR LIVE SESSION is gone with the tool), `scripts/test-setup-overview.js` (the live line moved to
+  `scripts/test-setup-live.js`, of every live session), `scripts/test-setup-clients.js` (several live clients; the refusal's words),
+  `scripts/test-setup-orphans.js` (several live sessions).

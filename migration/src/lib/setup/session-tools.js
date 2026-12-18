@@ -2,12 +2,11 @@
 // name there would add to the participant page: none is added). The index of every session in one request; the counts of a page of rows in grouped reads
 // (iPads and guest codes in one $batch, the answer items in one read, for up to COUNT_GROUP sessions: never one read a session); deleting sessions
 // through Results' own Delete session (lib/admin/session-delete.js: imported, not copied), one after another, with the recheck it makes before each
-// session, Stop between and within them, and words for a stop, a refusal (403) and a change; clearing the live session (the settings item stays); and
+// session, Stop between and within them, and words for a stop, a refusal (403) and a change; stopping a live session (its own row; nothing ended); and
 // the unused guest codes of ended sessions marked used and expired, as Go live and End session do (nothing deleted). `data` is the data service, or a
 // test's stand-in (scripts/test-setup-sessions.js). Only the Setup page imports it.
 import * as dataService from '../data/dataService.js';
 import { INDEX_TOP } from '../common/paging.js';
-import { latestLive } from './live-bridge.js';
 import { DELETE_SESSION, countsText, deleteSessionData, planSessionDelete } from '../admin/session-delete.js';
 import { previewWords } from './destructive.js';
 import { countsFrom } from './sessions-browser.js';
@@ -20,18 +19,15 @@ const COUNT_GROUP = 20;
 const plural = (/** @type {number} */ count, /** @type {string} */ one) => `${count} ${count === 1 ? one : `${one}s`}`;
 
 /**
- * Every session (its index columns), the clients' names and the live session's id: one request (a $batch on SharePoint).
+ * Every session (its index columns, which say whether it is live: Prompt 72) and the clients' names: one request (a $batch on SharePoint).
  * @param {{ data?: any }} [options]
  */
 export async function readSessionsIndex({ data = dataService } = {}) {
-  const [sessions, clients, settings] = await data.readLists([
+  const [sessions, clients] = await data.readLists([
     { list: 'sessions', columns: SESSION_COLUMNS, top: INDEX_TOP },
     { list: 'clients', columns: ['name', 'status'] },
-    { list: 'appsettings' },
   ]);
-  const live = settings.find((/** @type {{ id: string }} */ item) => item.id === 'default');
-  // (Prompt 72, Phase 2: live is the session's own row. Until Phase 5's Live sessions card this index marks one: the one that went live last.)
-  return { sessions, clients, liveId: String(latestLive(sessions)?.id ?? ''), settings: live ?? null };
+  return { sessions, clients };
 }
 
 /**
@@ -125,21 +121,23 @@ export async function runSessionDelete(preview, { data = dataService, signal = n
   return { state: 'done', words: `Deleted ${preview.words}. Nothing is left.`, deleted };
 }
 
-/** Clear the live session: the settings item names none (ActiveSessionId and ActiveClientId empty); the item and the session stay. @param {{ data?: any }} [options] */
-export const clearLiveSession = ({ data = dataService } = {}) => data.updateAppSettings({ activeSessionId: '', activeClientId: '' });
+/**
+ * Stop this session (Prompt 72: it was "clear the live session", which emptied the settings item's pointer): the session comes off live, one
+ * column of its own row; nothing is ended, and its codes and answers stay. The settings item is not written.
+ * @param {string} sessionId @param {{ data?: any }} [options]
+ */
+export const clearLiveSession = (sessionId, { data = dataService } = {}) => data.stopLive(sessionId);
 
 /**
- * The guest codes nobody scanned of the ended sessions (the live one never): the sessions' index and the codes' (session and Used only), in one request.
+ * The guest codes nobody scanned of the ended sessions (an ended session is never live: lib/schema/live-rule.js): the sessions' index and the codes' (session and Used only), in one request.
  * @param {{ data?: any }} [options]
  */
 export async function previewExpiry({ data = dataService } = {}) {
-  const [sessions, codes, settings] = await data.readLists([
+  const [sessions, codes] = await data.readLists([
     { list: 'sessions', columns: ['status'], top: INDEX_TOP },
     { list: 'qrtokens', columns: ['sessionId', 'used'], top: INDEX_TOP },
-    { list: 'appsettings' },
   ]);
-  const liveId = settings.find((/** @type {{ id: string }} */ item) => item.id === 'default')?.activeSessionId;
-  const ended = new Set(sessions.filter((/** @type {{ id: string, status?: string }} */ session) => session.status === 'completed' && session.id !== liveId).map((/** @type {{ id: string }} */ session) => session.id));
+  const ended = new Set(sessions.filter((/** @type {{ id: string, status?: string }} */ session) => session.status === 'completed').map((/** @type {{ id: string }} */ session) => session.id));
   const waiting = codes.filter((/** @type {{ sessionId: string, used?: boolean }} */ code) => ended.has(code.sessionId) && !code.used);
   const count = new Set(waiting.map((code) => code.sessionId)).size;
   return {

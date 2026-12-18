@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  AREAS, LOCK_LINE, SIZE_LIMIT_LINE, STATUS_WORDS, areaStatuses, checkSummary, liveLine, nextSteps, opensOnSetup, sizeRows, sizeState,
+  AREAS, LOCK_LINE, SIZE_LIMIT_LINE, STATUS_WORDS, areaStatuses, checkSummary, nextSteps, opensOnSetup, sizeRows, sizeState,
 } from '../migration/src/lib/setup/overview.js';
 import { readListSizes } from '../migration/src/lib/setup/setup-checks.js';
 
@@ -125,13 +125,7 @@ describe('the words of the Overview', () => {
     assert.equal(checkSummary({ lists: 16, problems: 1, listsWithProblems: 1 }), '16 lists checked: 1 problem in 1 list.');
   });
 
-  it('the live session: None, its ids, or its names once read, with when it went live', () => {
-    assert.equal(liveLine(null), 'None');
-    assert.equal(liveLine({ activeSessionId: '', activeClientId: '' }), 'None');
-    assert.equal(liveLine({ activeSessionId: 's-1', activeClientId: 'c-1' }), 'Session s-1 of client c-1');
-    assert.equal(liveLine({ activeSessionId: 's-1', activeClientId: 'c-1', activatedAt: '2026-12-07T09:05:00Z' }, { client: 'Kroger', session: 'Morning' }, 'UTC'),
-      'Kroger, Morning, live since 7 Dec 2026, 09:05');
-  });
+  // (Prompt 72: the Overview's live line is of every session marked live: lib/setup/live-sessions.js liveLine, scripts/test-setup-live.js.)
 
   it('the Lock this page line names what the page can do', () => {
     assert.equal(LOCK_LINE, 'After setup, delete setup.html from the folder or limit it to site owners. It can make lists, add admins and delete data.');
