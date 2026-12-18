@@ -159,7 +159,7 @@
     }
   ],
   "sharePoint": {
-    "schemaVersion": 13,
+    "schemaVersion": 14,
     "lists": [
       {
         "key": "clients",
@@ -199,7 +199,7 @@
       {
         "key": "appsettings",
         "title": "PMSAppSettings",
-        "purpose": "One item, `default`: which session and client are live, and the version of the lists. Every page reads it first. Setup writes it when it makes the lists; nobody makes it by hand. A second item, `site-groups`, holds the ids of the PMS groups as JSON in its Title, written by Setup's Apply (Prompt 27); the participant page never reads it."
+        "purpose": "One item, `default`: the version of the lists and the site's settings (until version 13 also which session was live; since Prompt 72 that is on each session's own row). Every page reads it as it opens. Setup writes it when it makes the lists; nobody makes it by hand. A second item, `site-groups`, holds the ids of the PMS groups as JSON in its Title, written by Setup's Apply (Prompt 27); the participant page never reads it."
       },
       {
         "key": "visitorroster",

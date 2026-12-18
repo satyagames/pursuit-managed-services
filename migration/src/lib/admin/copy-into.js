@@ -9,7 +9,7 @@
 
 import { can } from '../access/can.js';
 import { writeAudit } from '../access/audit.js';
-import { sessionStatus } from './today-sessions.js';
+import { pointerStatus } from './today-sessions.js';
 
 const CHECK_KIND = 'confidence-check';
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
@@ -90,7 +90,7 @@ export function copyRefusal({ client, session, settings, access = null }) {
   if (access && !can(access, 'content.edit', { clientId: client.id, ...(session ? { sessionId: session.id } : {}) })) return `Your role cannot change ${client.name}'s activities. Ask an admin if you need to.`;
   if (client.status === 'archived') return `${client.name} is archived. Restore it on Clients before adding activities.`;
   // (Prompt 71: the day cannot matter here, so none is given: a started session, In progress or Left open, keeps its activities on any day.)
-  const stage = session ? sessionStatus(session, settings?.activeSessionId, '') : '';
+  const stage = session ? pointerStatus(session, settings?.activeSessionId, '') : '';
   if (stage === 'live') return 'A live session cannot receive a copy. Choose another session, or the client template.';
   if (stage === 'ended') return 'This session has ended. An ended session keeps its activities as they were.';
   if (stage === 'in-progress') return 'This session has started. A session that has started keeps its activities as they are.';

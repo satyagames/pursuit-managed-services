@@ -20,10 +20,15 @@ const SOLVENTUM = { id: 'solventum', name: 'Solventum' };
 const clients = [ATT, SOLVENTUM];
 const of = (id, date, startTime, status, more = {}) => ({ id, clientId: 'att', date, startTime, title: id, status, sequence: 1, ...more });
 
+// (Prompt 72) The clock the rule is given, and what a live session's row holds.
+const CLOCK = { now: Date.parse(`${TODAY}T12:00:00`), today: TODAY };
+const LIVE = { isLive: true, liveSince: `${TODAY}T08:00:00.000Z`, liveUntil: new Date(`${TODAY}T23:59:59.999`).toISOString() };
+
 // One session per case. The owner's own: "Check Session 400", planned for 16 Dec 4:00 PM, run (3 guests, 6 answers), never ended.
 const CASES = [
   { session: of('ended', TODAY, '09:00', 'completed'), word: 'Ended', card: 'Ended', action: 'Reopen' },
-  { session: of('live', TODAY, '10:00', 'in-progress'), word: 'Live', card: 'Live', action: '' },
+  // (Prompt 72: live is the session's own row, IsLive and a LiveUntil not yet reached. LIVE_ID stays for the screens that still hold the pointer.)
+  { session: of('live', TODAY, '10:00', 'in-progress', LIVE), word: 'Live', card: 'Live', action: '' },
   // (Today's card for a session of today that has not gone live shows its readiness and Go live, which continues it, not a status chip.)
   { session: of('started', TODAY, '11:00', 'in-progress'), word: 'In progress', card: null, action: 'Continue' },
   { session: of('att-2026-12-16-1600', '2026-12-16', '16:00', 'in-progress', { title: 'Check Session 400' }), word: 'Left open', card: 'Left open', action: 'End session' },
@@ -41,7 +46,7 @@ function wordsOf(session, list = sessions, liveId = LIVE_ID) {
   const item = [...schedule.groups.flatMap((group) => group.items), ...schedule.previous].find((entry) => entry.session.id === session.id);
   const settings = { activeSessionId: liveId };
   return {
-    rule: statusWord(session, liveId, TODAY),
+    rule: statusWord(session, CLOCK),
     todayRow: stageChip(item.stage).word,
     todayCard: phaseChip(selectedPhase({ session, liveId, today: TODAY }))?.word ?? null,
     previous: sessionRowWords(session, liveId, TODAY).state,
@@ -52,23 +57,24 @@ function wordsOf(session, list = sessions, liveId = LIVE_ID) {
 
 describe('the rule (sessionStatus): ended, live, in progress or left open, not held or upcoming', () => {
   it('in that order, with today required', () => {
-    assert.deepEqual(sessions.map((session) => sessionStatus(session, LIVE_ID, TODAY)), ['ended', 'live', 'in-progress', 'left-open', 'not-held', 'upcoming']);
-    assert.equal(sessionStatus.length, 3, 'today has no default: a screen that leaves it out cannot fall back on a wrong word');
-    assert.equal(sessionStatus({ ...CASES[0].session }, 'ended', TODAY), 'ended', 'an ended session is never live');
-    assert.equal(sessionStatus({ ...CASES[3].session }, CASES[3].session.id, TODAY), 'live', 'the session AppSettings names, not ended, is live whatever its day');
-    assert.equal(sessionStatus(of('x', '', '', 'in-progress'), null, TODAY), 'in-progress', 'no date: it can still be continued');
-    assert.equal(sessionStatus(of('x', '2026-12-20', '', 'in-progress'), null, TODAY), 'in-progress');
-    assert.equal(sessionStatus(null, null, TODAY), '');
+    // (Prompt 72: the rule takes the clock, { now, today }, in place of the pointer's id; a live session says so on its own row.)
+    assert.deepEqual(sessions.map((session) => sessionStatus(session, CLOCK)), ['ended', 'live', 'in-progress', 'left-open', 'not-held', 'upcoming']);
+    assert.equal(sessionStatus.length, 2, 'the clock has no default: a screen that leaves it out cannot fall back on a wrong word');
+    assert.equal(sessionStatus({ ...CASES[0].session, ...LIVE }, CLOCK), 'ended', 'an ended session is never live');
+    assert.equal(sessionStatus({ ...CASES[3].session, ...LIVE }, CLOCK), 'live', 'a session that is live, not ended, is live whatever its day');
+    assert.equal(sessionStatus(of('x', '', '', 'in-progress'), CLOCK), 'in-progress', 'no date: it can still be continued');
+    assert.equal(sessionStatus(of('x', '2026-12-20', '', 'in-progress'), CLOCK), 'in-progress');
+    assert.equal(sessionStatus(null, CLOCK), '');
   });
 
   it('the words: Live | N participants on Today\'s pill, Live elsewhere, and the new Left open', () => {
     assert.equal(statusWords('left-open'), 'Left open');
     assert.equal(statusWords('live', 3), 'Live | 3 participants');
-    assert.deepEqual(CASES.map((entry) => statusWord(entry.session, LIVE_ID, TODAY)), CASES.map((entry) => entry.word));
+    assert.deepEqual(CASES.map((entry) => statusWord(entry.session, CLOCK)), CASES.map((entry) => entry.word));
   });
 
   it('only Live and In progress are running: the Results refresh note and the wall\'s Live mark', () => {
-    assert.deepEqual(sessions.map((session) => isRunning(sessionStatus(session, LIVE_ID, TODAY))), [false, true, true, false, false, false]);
+    assert.deepEqual(sessions.map((session) => isRunning(sessionStatus(session, CLOCK))), [false, true, true, false, false, false]);
   });
 });
 
@@ -210,6 +216,7 @@ const DATA_ONLY = {
   'lib/admin/today-sessions.js': 4, // the rule itself (2), the live session Today offers, and an old link's pick
   'lib/admin/today-state.svelte.ts': 1, // End session is offered for the live session while it has not ended
   'lib/admin/today-view.js': 1, // the staff-mode notice, until a session ends
+  'lib/common/live-rule.js': 1, // Prompt 72: isLiveNow, the one rule for live (an ended session is never live); sessionStatus() asks it
   'lib/common/poll-schedule.js': 1, // the participant page's poll: has the facilitator ended it
   'lib/data/planning.js': 3, // a started or live session keeps its date; Go live refuses an ended one
   'lib/data/qr-scan.js': 2, // a scan of an ended session; starting it
@@ -224,12 +231,13 @@ const DATA_ONLY = {
 };
 
 describe('one rule in the source', () => {
-  it('every call of sessionStatus() gives today (three arguments)', async () => {
+  it('every call of sessionStatus() gives the clock (two arguments), and a screen that still holds the pointer gives today (pointerStatus, three)', async () => {
     const short = [];
     for (const file of await sourceFiles()) {
       const text = await readFile(file, 'utf8');
       // (A bare "sessionStatus()" is a comment naming the rule, not a call.)
-      for (const args of callsOf(text, 'sessionStatus')) if (args.length && args.length !== 3) short.push(`${rel(file)}: sessionStatus(${args.join(', ')})`);
+      for (const args of callsOf(text, 'sessionStatus')) if (args.length && args.length !== 2) short.push(`${rel(file)}: sessionStatus(${args.join(', ')})`);
+      for (const args of callsOf(text, 'pointerStatus')) if (args.length && args.length !== 3) short.push(`${rel(file)}: pointerStatus(${args.join(', ')})`);
     }
     assert.deepEqual(short, []);
   });

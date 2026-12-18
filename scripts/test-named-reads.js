@@ -244,7 +244,7 @@ describe('every item read the data layer and Setup can send names its columns', 
     const named = (line) => /selectOf\(|versionSelect\(|PARTICIPANT_SELECT|\$select=Id,\$\{ID\}|\/\\\$select=\/\.test\(query\) \? .*: spItems\(list, query\)/.test(line);
     assert.deepEqual(found.filter((entry) => !named(entry.line)).map((entry) => `${entry.where}: ${entry.line}`), []);
     assert.ok(found.some((entry) => entry.where.startsWith('migration/src/lib/data/') && /selectOf\(/.test(entry.line)), 'the data layer builds its item reads with selectOf');
-    assert.equal(found.filter((entry) => entry.where.startsWith('migration/src/lib/setup/provision.js')).length, 2, 'Setup\'s two reads of the settings item');
+    assert.equal(found.filter((entry) => entry.where.startsWith('migration/src/lib/setup/provision.js')).length, 3, 'Setup\'s two reads of the settings item, and (Prompt 72) its one read of the session the old pointer names');
     // The one read that names no columns on purpose: Setup's probe of what a site leaves out (one item, `$top=1`, which the strict mock answers).
     const checks = await readFile(path.join(ROOT, 'migration', 'src', 'lib', 'setup', 'setup-checks.js'), 'utf8');
     assert.deepEqual(checks.match(/\/items`|\?\$top=1`/g), ['/items`', '?$top=1`']);
@@ -261,7 +261,7 @@ describe('every item read the data layer and Setup can send names its columns', 
     }
   });
 
-  it('the longest addresses, on the real site\'s address: naming the columns adds the same to every read of a list (at most 179 characters since Prompt 52 Phase 3, which added EndTime; 171 since Prompt 21 Phase 3; 164 before); printed', async () => {
+  it('the longest addresses, on the real site\'s address: naming the columns adds the same to every read of a list (at most 206 characters since Prompt 72, which added IsLive, LiveSince and LiveUntil; 179 since Prompt 52 Phase 3, which added EndTime; 171 since Prompt 21 Phase 3; 164 before); printed', async () => {
     const fake = await site({ siteUrl: 'https://internal.global.deloitteonline.com/sites/PCOE' });
     // The reads that carry the most ids (lib/data/read-groups.js, admin-clients.js, admin-results.js), each id as long as it can be: a session id is a slug of
     // 40, a date, a start time and the last try of a duplicate (Prompt 21, Phase 3: <slug>-<yyyy-mm-dd>-<hhmm>-9, 58 characters; 51 before), a question id a
@@ -286,7 +286,7 @@ describe('every item read the data layer and Setup can send names its columns', 
     // (Prompt 21, Phase 3: a session's five columns of version 6 make PMSClientSessions the list that names the most; until then it was the visits'.)
     assert.ok(Object.keys(LISTS).every((key) => selectOf(key).length <= selectOf('sessions').length), 'the sessions name the most columns');
     assert.equal(selectOf('tracks').length + 1, 164);
-    assert.equal(selectOf('sessions').length + 1, 179);
+    assert.equal(selectOf('sessions').length + 1, 206);
   });
 });
 

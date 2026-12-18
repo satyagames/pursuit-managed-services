@@ -26,6 +26,8 @@ const RESPONSE = columnsOf('responses');
 const spError = (status, message) => Object.assign(new Error(message), { status });
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const spLiteral = (value) => `'${encodeURIComponent(String(value).replace(/'/g, "''"))}'`;
+/** One comparison of a filter: quoted text, but a Yes/No column against 1 or 0, unquoted, as SharePoint's REST compares one (Prompt 72: IsLive eq 1). */
+const spEq = (list, key, value) => `${LISTS[list].fields[key].column} eq ${kindOf(list, key) === 'yesno' ? Number(String(value) === 'true') : spLiteral(value)}`;
 // A list's title on this site (Phase 10b). Several copies of the app can share a site, each with lists of its own: the settings
 // may put a prefix in front of every title (`listPrefix`) and may name any one list outright (`lists`, by key). A page whose
 // settings have neither gets the usual title, so its requests are character for character what they were before Phase 10b.
@@ -77,5 +79,5 @@ const READ_CHUNK = 20;
 // Shared with the other parts of lib/data (dataService.js does not pass these on).
 export {
   READ_CHUNK, RESPONSE, chunked, columnsOf, nextOf, rowsIn, distinct, fieldsOf, indexById, kindOf, pause, pick, retryAfterMs, spEncode, spError, spLibraryIn,
-  spLiteral, spParseObject, spTitleIn,
+  spEq, spLiteral, spParseObject, spTitleIn,
 };

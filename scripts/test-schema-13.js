@@ -35,7 +35,7 @@ const COLUMNS = [
 
 describe('schema version 13 (Prompt 69)', () => {
   it('the lists are version 13, and there are eighteen', () => {
-    assert.equal(VERSION, 13);
+    assert.equal(VERSION, 14); // (13 until Prompt 72, which added a session's own live columns: scripts/test-multi-live.js)
     assert.equal(Object.keys(LISTS).length, 18);
     assert.equal(LISTS.mailoutbox.title, 'PMSMailOutbox');
     assert.equal(Object.keys(LISTS).at(-1), 'mailoutbox', 'after the lists it always had');

@@ -56,6 +56,13 @@
 // row a press of Send, however often it is pressed) and ToEmail (the second net, the same message within two minutes). A site of version 12 lacks it; the
 // admin page and Setup stop there (PMS-LST-011) until Setup has made it. The participant page never reads it: its build leaves the list out.
 //
+// Schema version 14 (Prompt 72): many sessions live at the same time. Live is a property of the session's own row: PMSClientSessions gains IsLive
+// (Yes/No, indexed: the live sessions are read by it), LiveSince (when Go live was pressed) and LiveUntil (the end of that local day: after it the
+// session takes no guests and every screen says "Left open" until a person ends it). PMSAppSettings gains MaxLiveSessions (the most sessions that
+// can be live at once, 1 to 30; empty reads as 10; the participant page's build leaves it out). ActiveSessionId, ActiveClientId and ActivatedAt
+// stay columns of this file: only Setup's one-time stamp and its health check read them, and nothing writes them (not retired yet). A site of
+// version 13 lacks the four, and every read of a session names its three, so a page of this build stops there (PMS-LST-011) until Setup has added them.
+//
 // A list is its title before any prefix (the settings may put one in front, or name the list outright) and its fields: the
 // property of a record, then the internal name of the column that holds it, then its kind when it is not text: `number`,
 // `yesno`, `date`, `array` (a JSON list kept as plain text) or `object` (a JSON object kept as plain text); then `indexed` for a
@@ -66,11 +73,11 @@
 /** The column every list is keyed by: the app's own id of a record, never SharePoint's numeric ID. Indexed and unique. */
 export const ID = 'AppId';
 /**
- * The version of the lists this build is made for (Phase 10c-2b: schema v2; Phase 10i: 3; Phase 20: 4; Prompt 21: 5; Prompt 21, Phase 3: 6; Phase 4: 7; Phase 5: 8; Prompt 23: 9; Prompt 52, Phase 3: 10; Prompt 54: 11; Prompt 65: 12; Prompt 69: 13). The site says its own in PMSAppSettings.SchemaVersion,
+ * The version of the lists this build is made for (Phase 10c-2b: schema v2; Phase 10i: 3; Phase 20: 4; Prompt 21: 5; Prompt 21, Phase 3: 6; Phase 4: 7; Phase 5: 8; Prompt 23: 9; Prompt 52, Phase 3: 10; Prompt 54: 11; Prompt 65: 12; Prompt 69: 13; Prompt 72: 14). The site says its own in PMSAppSettings.SchemaVersion,
  * which Setup writes when it makes the lists, and raises once it has added what a newer version needs; a page on lists of another version stops
  * (dataService, PMS-LST-010 to 012).
  */
-export const VERSION = 13;
+export const VERSION = 14;
 /** The picture library's title before any prefix. */
 export const LIBRARY = 'PMSClientImages';
 
@@ -98,6 +105,7 @@ export const LISTS = {
     id: ID, clientId: 'ClientId indexed', date: 'SessionDate date', sectionIds: 'SectionIds array', activeSectionId: 'ActiveSectionId', status: 'Status',
     endedAt: 'EndedAt date', participationMode: 'ParticipationMode', activityFlow: 'ActivityFlow', confidenceCheck: 'ConfidenceCheck yesno',
     title: 'Title', startTime: 'StartTime', sequence: 'Sequence number', period: 'Period', plannedDate: 'PlannedDate date', endTime: 'EndTime',
+    isLive: 'IsLive yesno indexed', liveSince: 'LiveSince date', liveUntil: 'LiveUntil date',
   }),
   sections: list('PMSActivities', {
     id: ID, title: 'Title', order: 'SortOrder number', enabled: 'Enabled yesno', industryTags: 'IndustryTags array', questionIds: 'QuestionIds array',
@@ -117,7 +125,7 @@ export const LISTS = {
     expiredAt: 'ExpiredAt date', clientTrackId: 'ClientTrackId',
   }),
   appsettings: list('PMSAppSettings', { id: ID, activeSessionId: 'ActiveSessionId', activeClientId: 'ActiveClientId', activatedAt: 'ActivatedAt date', schemaVersion: 'SchemaVersion number',
-    fiscalYearStartMonth: 'FiscalYearStartMonth number', minSample: 'MinSample number', ...(STAFF && { accessOverrides: 'AccessOverrides long' }),
+    fiscalYearStartMonth: 'FiscalYearStartMonth number', minSample: 'MinSample number', ...(STAFF && { accessOverrides: 'AccessOverrides long', maxLiveSessions: 'MaxLiveSessions number' }),
   }),
   visitorroster: list('PMSGuestList', { id: ID, sessionId: 'SessionId indexed', displayName: 'GuestName', enabled: 'Enabled yesno', guestGroup: 'GuestGroup', pictureUrl: 'PictureUrl', industry: 'Industry', region: 'Region' }),
   uservisitlogs: list('PMSVisitLog', {

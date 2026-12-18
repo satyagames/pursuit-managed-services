@@ -57,13 +57,13 @@ const guarded = (ds, access) => ds.setAccessGuard(writeGuard(access, ds.sharePoi
 
 describe('schema version 6: a session\'s time, title, order in its day, period and when it was planned', () => {
   it('this build is for version 6, and PMSClientSessions gains StartTime, Sequence, Period and PlannedDate (since 6), with its title in the built-in Title', () => {
-    assert.equal(VERSION, 13); // (12 until Prompt 69; 11 until Prompt 65; 10 until Prompt 54; 6 until Prompt 21, Phase 4, which added the roster's GuestGroup, 7 until its Phase 5, 8 until Prompt 23, 9 until Prompt 52's Phase 3, which added EndTime; these five columns are still since 6)
+    assert.equal(VERSION, 14); // (13 until Prompt 72; 12 until Prompt 69; 11 until Prompt 65; 10 until Prompt 54; 6 until Prompt 21, Phase 4, which added the roster's GuestGroup, 7 until its Phase 5, 8 until Prompt 23, 9 until Prompt 52's Phase 3, which added EndTime; these five columns are still since 6)
     const fields = LISTS.sessions.fields;
     assert.deepEqual(
       ['title', 'startTime', 'sequence', 'period', 'plannedDate'].map((field) => [field, fields[field]?.column, fields[field]?.kind]),
       [['title', 'Title', 'text'], ['startTime', 'StartTime', 'text'], ['sequence', 'Sequence', 'number'], ['period', 'Period', 'text'], ['plannedDate', 'PlannedDate', 'date']],
     );
-    assert.ok(selectOf('sessions').endsWith(',Title,StartTime,Sequence,Period,PlannedDate,EndTime'), 'the new columns are the last of every read of the list (and version 10\'s EndTime after them)');
+    assert.ok(selectOf('sessions').endsWith(',Title,StartTime,Sequence,Period,PlannedDate,EndTime,IsLive,LiveSince,LiveUntil'), 'the new columns are the last of every read of the list (and version 10\'s EndTime after them, then version 14\'s three: Prompt 72)');
     for (const column of ['StartTime', 'Sequence', 'Period', 'PlannedDate']) assert.equal(META.sessions.columns[column]?.since, 6, `${column} is version 6's`);
     assert.equal(META.sessions.columns.Title?.since, undefined, 'Title is SharePoint\'s own column, on every site');
     // (The repository's rule: exactly what a recorded request filters on is indexed. Nothing filters on Period until the Leadership dashboard.)

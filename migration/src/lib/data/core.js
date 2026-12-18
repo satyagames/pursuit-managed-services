@@ -8,7 +8,7 @@
 
 import { ID, LISTS, selectOf } from '../schema/pms-schema.js';
 import {
-  columnsOf, fieldsOf, indexById, kindOf, nextOf, pause, rowsIn, pick, retryAfterMs, spEncode, spError, spLiteral, spParseObject, spTitleIn,
+  columnsOf, fieldsOf, indexById, kindOf, nextOf, pause, rowsIn, pick, retryAfterMs, spEncode, spEq, spError, spLiteral, spParseObject, spTitleIn,
 } from './encoding.js';
 import { observed } from './read-scope.js';
 import { classifyRefusal, evidenceLine, ladderVerdict, newSessionState, noteAnswer, recoverSession, refusalEvidence, refusalWords, sessionLost } from './session.js';
@@ -91,7 +91,8 @@ function spSite() {
     throw new Error('SharePoint mode requires an HTTPS site on the same origin as this page.');
   }
   return site.href.replace(/\/+$/, '');
-}
+}// (Prompt 72) The server's clock: every answer's Date header says how far this device is from it, at no request (an iPad's clock can be wrong). serverNow(): now by it, to the header's second, else this device's.
+let clockSkew = 0; const noteClock = (response) => { const at = Date.parse(response.headers?.get?.('Date') ?? ''); if (Number.isFinite(at)) clockSkew = at - Date.now(); }; const serverNow = () => Date.now() + clockSkew;
 
 // `idempotent` marks a write that is safe to send twice (it replaces a whole value, or a repeat is
 // caught by the unique AppId), so a 503/504 is retried for it the way it always was for a GET. `ladder: false` is the ladder's own proofs.
@@ -150,7 +151,7 @@ async function spHttp(method, resource, { body, headers = {}, digest = true, ide
       sentAgain = true;
       continue;
     }
-    noteAnswer(session);
+    noteAnswer(session); noteClock(response);
     return { data: payload?.d ?? payload, etag: response.headers.get('ETag') };
   }
 }
@@ -324,7 +325,7 @@ async function spSend(method, path, { body, headers = {} }) {
     for (const key of new Set(route.searchParams.keys())) {
       const column = columns[key];
       if (!column) throw new Error(`Unsupported filter: ${key}`);
-      clauses.push(`(${route.searchParams.getAll(key).map((value) => `${column} eq ${spLiteral(value)}`).join(' or ')})`);
+      clauses.push(`(${route.searchParams.getAll(key).map((value) => spEq(list, key, value)).join(' or ')})`);
     }
     const rows = await spPages(spItems(list, `$top=200${clauses.length ? `&$filter=${clauses.join(' and ')}` : ''}`));
     return { data: rows.map((row) => spDecode(list, row).item) };
@@ -516,7 +517,7 @@ async function spBatch(resources) {
     if (classifyRefusal({ status: response.status, code, message }) !== 'session') throw refused;
     outcome = await spRefused(refused, { method: 'POST', resource: '/$batch', response, code, message, outcome, sentAgain: Boolean(outcome), safe: true });
   }
-  noteAnswer(session);
+  noteAnswer(session); noteClock(response);
   const mark = /boundary="?([^";]+)"?/i.exec(response.headers.get('Content-Type') ?? '')?.[1];
   const parts = mark ? text.split(`--${mark}`).slice(1, -1) : [];
   if (parts.length !== resources.length) {
@@ -592,7 +593,7 @@ const holdScan = (scan) => { unfinishedScan = scan; };
 // Shared with the other parts of lib/data (dataService.js does not pass these on).
 export {
   JSON_VERSIONED, SCHEMA_CHECK, baseUrl, createItem, deleteItem, fetchBytes, fits, getItem, getItemWithVersion, getItems, holdScan, itemPath, listColumns, listItems, listMetadata,
-  logoFolders, onStop, queryItems, readLanUrls, request, requestTotal, send, session, sharePoint, spBatch, spByAppId, spCreate, spDecode, spDigest,
+  logoFolders, onStop, queryItems, readLanUrls, request, requestTotal, send, serverNow, session, sharePoint, spBatch, spByAppId, spCreate, spDecode, spDigest,
   spFind, spHttp, spItems, spListPath, spMade, spMerge, spMetadata, spPages, spReadOrBatch, spReadTogether, spRefs,
   spSite, spTitle, unfinishedScan, updateItem, updateItemIfUnchanged,
 };

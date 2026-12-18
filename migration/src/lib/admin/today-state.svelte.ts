@@ -14,7 +14,7 @@ import {
 import { oneLiveWords, otherDayDialog } from './session-plan.js';
 import { saveSessionEdit } from './session-edit.js';
 import { sessionTitle } from '../access/people.js';
-import { clientGroups, clientSessionDefault, linkPick, recallPick, rememberPick, sessionOptions, sessionStatus, todayParams } from './today-sessions.js';
+import { clientGroups, clientSessionDefault, linkPick, recallPick, rememberPick, sessionOptions, pointerStatus, todayParams } from './today-sessions.js';
 import { pageStorage, prefsKeyOf } from './admin-defaults.js';
 import { clientKey } from './workspace.js';
 import { can, canView } from '../access/can.js';
@@ -117,7 +117,7 @@ export function createToday(props: TodayProps) {
   const pickInput = $derived({ clients: clients, sessions: sessions, liveId: liveId, today: today, mayRun: maySee });
   const groups = $derived(clientGroups({ ...pickInput, keepClientId: clientId }));
   const options = $derived(client ? sessionOptions({ ...pickInput, clientId: clientId, participants: participants, selectedId: sessionId }) : []);
-  const pillKind = $derived(sessionStatus(target, liveId, today));
+  const pillKind = $derived(pointerStatus(target, liveId, today));
   const mayRun = $derived(!target || mayRunTarget({ clientId: target.clientId, sessionId: target.id, date: target.date }));
   const mayPlan = $derived(!access() || can(access(), 'clients.manage', { clientId: client?.id }));
   const controlSession = $derived(sessions.find((session) => session.id === settings?.activeSessionId) ?? null);

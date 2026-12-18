@@ -3,7 +3,7 @@ import { MAX_WRONG_TRIES, isRecordSettled } from '../participant/pager-logic.js'
 import { nameParticipants, withNamesHidden } from '../results/participant-names.js';
 import { checkSummary } from '../results/confidence-shift.js';
 import { answerCounts } from '../results/chart-answers.js';
-import { statusWord } from './today-sessions.js';
+import { pointerWord } from './today-sessions.js';
 
 // What Admin → Results works out for each iPad of a session: the name it shows, and where it has got to. Plain JS with JSDoc and no
 // DOM, so scripts/test-participant-names.js can hold the screen's names equal to the leader report's, on both adapters.
@@ -272,7 +272,7 @@ export const visitHistory = (track) => (track.resumeCount ? `Resumed ${track.res
  * Results already reads it (none locally); `today` the local day.
  * @param {any} session @param {string | null | undefined} liveId @param {string} today
  */
-export const sessionWord = (session, liveId, today) => (session ? statusWord(session, liveId, today) : 'Status unknown');
+export const sessionWord = (session, liveId, today) => (session ? pointerWord(session, liveId, today) : 'Status unknown');
 
 /** A row's status in a word (its pill). @param {string} status */
 export const rowStatusText = (status) => (status === 'in-progress' ? 'In progress' : status === 'completed' ? 'Completed' : status === 'used' ? 'Scanned'

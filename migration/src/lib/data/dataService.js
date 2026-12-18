@@ -59,7 +59,7 @@
  */
 
 export {
-  configure, requireConfiguration, skipColumnChecks, writesSent, isUnreachable, isSharePointMode, setAccessGuard,
+  configure, requireConfiguration, skipColumnChecks, writesSent, isUnreachable, isSharePointMode, setAccessGuard, serverNow,
 } from './core.js';
 export {
   runPaced,

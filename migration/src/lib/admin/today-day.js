@@ -4,7 +4,7 @@
 // Session settings' rule (Prompt 66: changed while upcoming or live, read only once ended or without events.run). Prompt 47's rules stay
 // (lib/admin/today-sessions.js): Today chooses among sessions that exist, and `mayRun` is the page's can(access, 'events.run', target).
 // Plain JS, no DOM (scripts/test-today-day.js). Reads nothing and writes nothing.
-import { sessionStatus, statusWords, timeWords } from './today-sessions.js';
+import { pointerStatus, statusWords, timeWords } from './today-sessions.js';
 import { monthOf, validDay } from './field-dates.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -110,7 +110,7 @@ export function daySchedule({ sessions, nameOf, day, today, liveId, clientId, ma
   const items = sessions
     .filter((session) => session.date === day && shown(session))
     .sort(byTime)
-    .map((session) => ({ session, clientName: nameOf(session.clientId), stage: sessionStatus(session, liveId, today) }));
+    .map((session) => ({ session, clientName: nameOf(session.clientId), stage: pointerStatus(session, liveId, today) }));
   // (Prompt 68: a Not held session, planned on an earlier day and never run, is in the Ended group with its own pill; it is never upcoming. Prompt
   // 71: the stage is the rule's word and nothing else; Left open sits in the Ended group too, and In progress, today's, with Upcoming.)
   const of = (group) => items.filter((item) => GROUP[item.stage] === group);
@@ -208,7 +208,7 @@ export function landing({ sessions, nameOf, today, liveId, mayRun, shown, keep, 
  * @param {{ session: any, liveId: string | null, today: string }} input
  */
 export function selectedPhase({ session, liveId, today }) {
-  const status = sessionStatus(session, liveId, today);
+  const status = pointerStatus(session, liveId, today);
   if (!status || status === 'live' || status === 'ended' || status === 'left-open') return status;
   if (status === 'not-held') return 'missed';
   return session.date && session.date > today ? 'future' : 'prepare';

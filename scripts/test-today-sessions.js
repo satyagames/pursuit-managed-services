@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NO_SESSIONS, clientGroups, clientSessionDefault, defaultPick, linkPick, listboxMove, recallPick, rememberPick, sessionName, sessionOptionLabel, sessionOptions,
-  sessionStatus, statusWords, timeWords, todayHash, todayParams, typeAheadIndex, whenWords,
+  pointerStatus, sessionStatus, statusWords, timeWords, todayHash, todayParams, typeAheadIndex, whenWords,
 } from '../migration/src/lib/admin/today-sessions.js';
 
 const NB = ' ';
@@ -60,13 +60,19 @@ describe('Today: the words of a session (Prompt 47)', () => {
   });
 
   it('the status: Live (the live session, whatever its stored status), Upcoming, In progress, Ended (ended wins over live)', () => {
-    assert.equal(sessionStatus(sessions[0], 'k-live'), 'live');
-    assert.equal(sessionStatus({ ...sessions[1] }, 'k-next'), 'live');
-    assert.equal(sessionStatus(sessions[1], 'k-live'), 'upcoming');
-    assert.equal(sessionStatus(sessions[6], 'k-live'), 'in-progress');
-    assert.equal(sessionStatus(sessions[2], 'k-ended'), 'ended');
-    assert.equal(sessionStatus(sessions[0], null), 'in-progress');
-    assert.equal(sessionStatus(null, 'k-live'), '');
+    // (Prompt 72: the rule takes the clock; live is the session's own row. A screen that still holds the pointer asks through pointerStatus.)
+    const clock = { now: Date.parse('2026-12-07T12:00:00'), today: undefined };
+    const live = { isLive: true, liveUntil: new Date('2026-12-07T23:59:59.999').toISOString() };
+    assert.equal(sessionStatus({ ...sessions[0], ...live }, clock), 'live');
+    assert.equal(sessionStatus({ ...sessions[1], ...live }, clock), 'live');
+    assert.equal(sessionStatus(sessions[1], clock), 'upcoming');
+    assert.equal(sessionStatus(sessions[6], clock), 'in-progress');
+    assert.equal(sessionStatus({ ...sessions[2], ...live }, clock), 'ended');
+    assert.equal(sessionStatus(sessions[0], clock), 'in-progress');
+    assert.equal(sessionStatus(null, clock), '');
+    assert.equal(pointerStatus(sessions[0], 'k-live'), 'live');
+    assert.equal(pointerStatus(sessions[1], 'k-live'), 'upcoming');
+    assert.equal(pointerStatus(sessions[2], 'k-ended'), 'ended');
   });
 
   it('the status words, as the pills say them', () => {

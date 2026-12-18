@@ -5,7 +5,7 @@
 
 import { STAFF_MODE_WARNING, isStaffMode, localDate } from './admin-today.js';
 import { errorText } from './session-notice.js';
-import { NO_SESSIONS, sessionStatus, statusWord } from './today-sessions.js';
+import { NO_SESSIONS, pointerStatus, pointerWord } from './today-sessions.js';
 
 /**
  * "Live since": the time on today's date, the date and time on another, "not recorded" when there is none or it cannot be read.
@@ -65,8 +65,8 @@ export function readinessHead({ inputsBusy, blockers, warnings, passed }) {
  * @param {{ id?: string, status?: string, date?: string }} session @param {string | null | undefined} liveId @param {string} today
  */
 export function sessionRowWords(session, liveId, today) {
-  const kind = sessionStatus(session, liveId, today);
-  return { state: statusWord(session, liveId, today), action: { ended: 'Reopen', 'left-open': 'End session', 'in-progress': 'Continue', live: '' }[kind] ?? 'Make live' };
+  const kind = pointerStatus(session, liveId, today);
+  return { state: pointerWord(session, liveId, today), action: { ended: 'Reopen', 'left-open': 'End session', 'in-progress': 'Continue', live: '' }[kind] ?? 'Make live' };
 }
 
 /**

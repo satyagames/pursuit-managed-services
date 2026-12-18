@@ -262,3 +262,40 @@ What changes, by kind:
 ## The record
 
 (Each phase adds its part here when it is built.)
+
+### Phase 1: schema version 14 and the one rule
+
+- **Columns** (`migration/src/lib/schema/pms-schema.js`, described in `pms-schema-meta.js` in the same order, `since: 14`): `PMSClientSessions.IsLive`
+  (Yes/No, indexed), `LiveSince`, `LiveUntil` (dates); `PMSAppSettings.MaxLiveSessions` (a number, staff pages only). `VERSION` is 14. The pointer
+  columns stay in the schema and are not in `RETIRED`.
+- **The rule**: `isLiveNow(session, now)` and `dayEnd(now)` in `migration/src/lib/common/live-rule.js`. `sessionStatus(session, { now, today })`
+  (`migration/src/lib/admin/today-sessions.js`) asks it; a session with `IsLive` past its `LiveUntil` is "Left open".
+- **A bridge, for this phase and the next two only**: the screens that still hold the settings item's pointer ask the rule through
+  `pointerStatus` and `pointerWord` (same file), which give the pointed session a live row in memory. They go with the last reader of the
+  pointer (Phases 4 and 5). No screen's words changed in this phase.
+- **The server's clock**: `serverNow()` (`migration/src/lib/data/core.js`, passed on by `dataService.js`; the surface is 137 names). It is the
+  device's clock plus the difference the last answer's `Date` header showed, so it costs no request. The header's grain is one second.
+- **A Yes/No filter** is written `IsLive eq 1`, unquoted (`spEq` in `migration/src/lib/data/encoding.js`); the mock answers it and refuses it
+  without the index, as it does every other filter.
+- **Setup** (`markReady` in `migration/src/lib/setup/provision.js`): on a site below version 14, before the version is raised, the session the old
+  pointer names is marked live on its own row (`LiveSince` the pointer's `ActivatedAt`, `LiveUntil` the end of today) when it exists, has not
+  ended and is of today or later. One read and at most one write, with the item's ETag. A site that already says 14 is not touched again, so a
+  session a person stopped is never made live a second time. The pointer is left as it is.
+- **Tests, failing first**: `scripts/test-multi-live.js` (15 tests; at first run 0 passed: the rule's module and the mock's column list did not
+  exist). It is a recorded suite (`scripts/request-baseline/test-multi-live.txt`), which is what lets the index on `IsLive` pass the rule
+  "every indexed column is filtered on by a recorded request".
+- **Tests adapted for the new signature only** (Prompt 71's, each still asserts the same words): `scripts/test-session-status.js` (the rule's own
+  calls take the clock and the live case carries `IsLive` on its row; the source scan holds `sessionStatus` to two arguments and `pointerStatus`
+  to three; `lib/common/live-rule.js` joins the list of data rules), `scripts/test-today-sessions.js` and `scripts/test-plan-limits.js` (the
+  direct calls).
+- **Pins moved by the version and the four columns** (numbers only): the version in `scripts/test-schema-version.js`, `test-schema-10.js`,
+  `test-schema-11.js`, `test-schema-13.js`, `test-access.js`, `test-guest-group.js`, `test-column-names.js`, `test-sessions-plan.js`,
+  `test-confidence-check.js`, `test-schema-upgrade.js`, `test-site-ready.js`; Setup's counts in `scripts/test-provision.js` (173 columns, 72
+  settings, 264 writes); the longest `$select` in `scripts/test-named-reads.js` (206 characters, 27 more); the schema's shape in
+  `scripts/test-schema.js`; the surface count in `scripts/test-data-surface.js` and `scripts/participant-storage/site-checks.js`.
+- **Request baselines**: translated, not recorded again, by `scripts/schema-baseline/live-baselines.js`. Its proof, on all 19 recorded suites: the
+  same requests in the same order as the last commit, each read of a session naming three columns more and each read of the settings item one
+  more, plus only the requests with which Setup makes the new columns (56 in `test-provision`, 54 in `test-site-ready`); then a fresh recording
+  equal to the translation, entry for entry. Twelve files changed. An increase, not a reduction: it is the cost of the columns, as in every
+  earlier schema version, and it is listed in the pull request for the owner.
+

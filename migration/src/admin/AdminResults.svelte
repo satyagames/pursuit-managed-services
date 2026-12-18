@@ -4,7 +4,7 @@
   // People as panels on the warm ground; Restart, Remove and the files are dialogs). Its state and actions are
   // lib/admin/results-state.svelte.ts (Prompt 51, Phase D), its rules lib/admin/admin-results.js; this file is its markup and its sheet.
   import Select from './ui/Select.svelte';
-  import { isRunning, sessionStatus } from '../lib/admin/today-sessions.js';
+  import { isRunning, pointerStatus } from '../lib/admin/today-sessions.js';
   import { localDay } from '../lib/results/fiscal-period.js';
   import * as dataService from '../lib/data/dataService.js';
   import Icon from './Icon.svelte';
@@ -79,7 +79,7 @@
         <ul class="session-list__items">
           {#each t.visible as row (row.id)}
             {@const held = t.cards.find((card) => card.results.session.id === row.id)}
-            {@const running = isRunning(sessionStatus(row, t.liveId, today))}
+            {@const running = isRunning(pointerStatus(row, t.liveId, today))}
             <li>
               <button class="session-list__item" type="button" data-open-session={row.id} aria-current={row.id === t.shownId ? 'true' : undefined} onclick={() => void t.choose(row.id)}>
                 <!-- (The client and the status's chip; the session's title; then its day and, once read, its answers.) -->
@@ -128,7 +128,7 @@
 {#snippet sessionCard(card: SessionCard)}
       {@const session = card.results.session}
       {@const answered = answerCounts(card.results.sections.flatMap((section) => section.questions))}
-      {@const running = isRunning(sessionStatus(session, t.liveId, today))}
+      {@const running = isRunning(pointerStatus(session, t.liveId, today))}
       <article class="card" data-session={session.id} aria-busy={t.deleting?.working && t.deleting.card.results.session.id === session.id}>
         <section class="adm-card chosen">
           <header class="card__head chosen__head">

@@ -10,7 +10,7 @@ import { effectiveSlug } from './admin-clients.js';
 import { dayWords, sessionLabel, sessionTitle } from '../access/people.js';
 import { TEAM_ROLES } from '../access/team.js';
 import { timeRange } from './today-day.js';
-import { sessionStatus, statusWord } from './today-sessions.js';
+import { pointerStatus, pointerWord } from './today-sessions.js';
 import { DEFAULT_FISCAL_START, localDay, periodLabel, periodOf, safeDay, text } from '../results/fiscal-period.js';
 import { limitProblems } from './plan-limits.js';
 
@@ -59,7 +59,7 @@ export function sequenceWords(session, sessions) {
  * @param {{ id: string, status?: string, date?: string }} session @param {{ activeSessionId?: string | null } | null} settings @param {string} [today] the local day
  * @returns {string}
  */
-export const stageOf = (session, settings, today = localDay()) => statusWord(session, settings?.activeSessionId, today);
+export const stageOf = (session, settings, today = localDay()) => pointerWord(session, settings?.activeSessionId, today);
 
 /** The known limit of this release, as the screens say it. */
 export const ONE_LIVE_LIMIT = 'One session can be live at a time: starting a session takes the place of the live one for participants, and ends nothing.';
@@ -234,7 +234,7 @@ export function liveLine({ settings, sessions, client, clients }) {
   const rule = 'Only one session can be live at a time. A Producer starts sessions from Today.';
   const id = settings?.activeSessionId;
   const live = sessions.find((session) => session.id === id);
-  if (!id || sessionStatus(live, id, '') !== 'live') return rule;
+  if (!id || pointerStatus(live, id, '') !== 'live') return rule;
   if (live.clientId === client.id) return `Live: ${client.name}${live.date ? ` · ${dayWords(live.date)}` : ''}. ${rule}`;
   const other = clients.find((each) => each.id === live.clientId);
   return other ? `Live: ${other.name}. ${rule}` : rule;

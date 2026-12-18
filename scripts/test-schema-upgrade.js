@@ -20,7 +20,7 @@ import { samplePack } from '../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../migration/src/lib/setup/seed.js';
 import { readSessionResults } from '../migration/src/lib/results/session-results.js';
 import { schemaSpecs } from '../migration/src/lib/setup/setup-checks.js';
-import { PHASE_20_COLUMNS, PHASE_21_COLUMNS, PHASE_21C_COLUMNS, PHASE_21D_COLUMNS, PHASE_21E_COLUMNS, PHASE_21E_LISTS, PHASE_21_LISTS, PHASE_23_COLUMNS, PHASE_52_COLUMNS, PHASE_54_LISTS, PHASE_65_COLUMNS, PHASE_69_LISTS, REFUSED_BY_NAME, STRAYS, UNINDEXED, UNNAMED, createSharePointFake } from './sharepoint-fake.js';
+import { PHASE_20_COLUMNS, PHASE_21_COLUMNS, PHASE_21C_COLUMNS, PHASE_21D_COLUMNS, PHASE_21E_COLUMNS, PHASE_21E_LISTS, PHASE_21_LISTS, PHASE_23_COLUMNS, PHASE_52_COLUMNS, PHASE_54_LISTS, PHASE_65_COLUMNS, PHASE_69_LISTS, PHASE_72_COLUMNS, REFUSED_BY_NAME, STRAYS, UNINDEXED, UNNAMED, createSharePointFake } from './sharepoint-fake.js';
 
 const DAY = '2026-10-15';
 const SESSION = `dominos-${DAY}`;
@@ -43,7 +43,7 @@ async function pcoe() {
   // reads, so the site has them while they are written and loses them before anything is looked at, as a site of version 2 never had them.
   // Prompt 21: the same for the settings item's two columns of version 5, and its Phase 3 for a session's four of version 6. The three lists of
   // version 5 are not there at all.)
-  const fake = createSharePointFake({ listsVersion: 2, keepColumns: [...PHASE_20_COLUMNS, ...PHASE_21_COLUMNS, ...PHASE_21C_COLUMNS, ...PHASE_21D_COLUMNS, ...PHASE_21E_COLUMNS, ...PHASE_23_COLUMNS, ...PHASE_52_COLUMNS, ...PHASE_65_COLUMNS] });
+  const fake = createSharePointFake({ listsVersion: 2, keepColumns: [...PHASE_20_COLUMNS, ...PHASE_21_COLUMNS, ...PHASE_21C_COLUMNS, ...PHASE_21D_COLUMNS, ...PHASE_21E_COLUMNS, ...PHASE_23_COLUMNS, ...PHASE_52_COLUMNS, ...PHASE_65_COLUMNS, ...PHASE_72_COLUMNS] });
   fake.install();
   const { ds } = await pageOn(fake);
   fake.item('appsettings', 'default').SchemaVersion = VERSION;
@@ -56,7 +56,7 @@ async function pcoe() {
     DisplayName: 'Casey Example', VisitorId: null, VisitorName: '', TrackId: track.id, VisitedAt: `${DAY}T09:00:00.000Z`,
   });
   fake.add('visitorroster', { AppId: 'guest-before', Title: 'guest-before', SessionId: 'dominos-2026-10-14', DisplayName: 'Avery Stone', Enabled: true });
-  fake.dropColumns([...PHASE_20_COLUMNS, ...PHASE_21_COLUMNS, ...PHASE_21C_COLUMNS, ...PHASE_21D_COLUMNS, ...PHASE_21E_COLUMNS, ...PHASE_23_COLUMNS, ...PHASE_52_COLUMNS, ...PHASE_65_COLUMNS]);
+  fake.dropColumns([...PHASE_20_COLUMNS, ...PHASE_21_COLUMNS, ...PHASE_21C_COLUMNS, ...PHASE_21D_COLUMNS, ...PHASE_21E_COLUMNS, ...PHASE_23_COLUMNS, ...PHASE_52_COLUMNS, ...PHASE_65_COLUMNS, ...PHASE_72_COLUMNS]);
   // (Go live rewrote the item: it is read again.)
   fake.item('appsettings', 'default').SchemaVersion = 2;
   fake.reset();
@@ -91,13 +91,13 @@ describe('a site of version 2 (the PCOE site), before Setup has run', () => {
     const found = await ds.getAppSettings().then(() => null, (error) => error);
     const said = problem({ id: found.code, version: found.version, wanted: found.wanted, list: ds.sharePointListTitles().appsettings });
     assert.equal(`${said.title}. ${said.what} ${said.next} (${said.technical})`,
-      "This site's lists need an update before this version of the app can use them. The lists on this site are version 2; this version of the app needs version 13. "
+      "This site's lists need an update before this version of the app can use them. The lists on this site are version 2; this version of the app needs version 14. "
       + 'Open Setup (setup.html, in the same folder as this page), press Show the plan, then Create, then Mark the site as ready: a clean Create does the last step by itself. '
-      + '(PMS-LST-011, SchemaVersion 2, this build needs 13)');
+      + '(PMS-LST-011, SchemaVersion 2, this build needs 14)');
   });
 });
 
-describe('Setup brings it to version 13 (12 until Prompt 69; 11 until Prompt 65; 10 until Prompt 54; 3 until Phase 20, 4 until Prompt 21, 5 until its Phase 3, 6 until its Phase 4, 7 until its Phase 5, 8 until Prompt 23, 9 until Prompt 52 Phase 3)', () => {
+describe('Setup brings it to version 14 (13 until Prompt 72; 12 until Prompt 69; 11 until Prompt 65; 10 until Prompt 54; 3 until Phase 20, 4 until Prompt 21, 5 until its Phase 3, 6 until its Phase 4, 7 until its Phase 5, 8 until Prompt 23, 9 until Prompt 52 Phase 3)', () => {
   // (Prompt 21: version 5's three lists, every column of theirs and their settings come with the plan, and the settings item's two columns.)
   // (Prompt 21, Phase 5: and version 8's PMSSessionSummary, with the clients' Industry and Region.)
   // (Prompt 54: and version 11's PMSBrandTemplates. Prompt 69: and version 13's PMSMailOutbox.)
@@ -112,18 +112,18 @@ describe('Setup brings it to version 13 (12 until Prompt 69; 11 until Prompt 65;
       ...PHASE_21D_COLUMNS.map((name) => `${site.titles.visitorroster}.${name.split('.')[1]}`),
       ...PHASE_21E_COLUMNS.map((name) => `${site.titles.clients}.${name.split('.')[1]}`),
       // (Prompt 23: version 9's two. Prompt 52, Phase 3: version 10's four. Prompt 65: version 12's one.)
-      ...[...PHASE_23_COLUMNS, ...PHASE_52_COLUMNS, ...PHASE_65_COLUMNS].map((name) => `${site.titles[name.split('.')[0]]}.${name.split('.')[1]}`)].sort());
+      ...[...PHASE_23_COLUMNS, ...PHASE_52_COLUMNS, ...PHASE_65_COLUMNS, ...PHASE_72_COLUMNS].map((name) => `${site.titles[name.split('.')[0]]}.${name.split('.')[1]}`)].sort());
     // (Prompt 52, Phase 3: the index on an activity's SessionId is the one setting an older list gains.)
-    assert.deepEqual(plan.settings.filter((item) => !NEW_LISTS.includes(item.key)).map((item) => `${item.key}.${item.column}`), ['sections.SessionId']);
+    assert.deepEqual(plan.settings.filter((item) => !NEW_LISTS.includes(item.key)).map((item) => `${item.key}.${item.column}`), ['sessions.IsLive', 'sections.SessionId']); // (Prompt 72: and the index on a session's IsLive)
     assert.equal(plan.lists.length, 6); // (5 until Prompt 69; 4 until Prompt 54)
-    assert.equal(plan.summary, '6 lists, 82 columns, 24 settings to create'); // (Prompt 69's outbox: 1 list, its 13 columns, AppId's, RequestId's and ToEmail's indexes, AppId's uniqueness and its list settings; 5, 69 and 19 until then; 68 columns until Prompt 65; 4, 60 and 16 until Prompt 54; 3, 39 and 10 until Prompt 21, Phase 5; 54 columns until Prompt 23; 56 until Prompt 52, Phase 3)
+    assert.equal(plan.summary, '6 lists, 86 columns, 25 settings to create'); // (82 and 24 until Prompt 72: a session's IsLive, LiveSince and LiveUntil, the settings' MaxLiveSessions, and the index on IsLive) (Prompt 69's outbox: 1 list, its 13 columns, AppId's, RequestId's and ToEmail's indexes, AppId's uniqueness and its list settings; 5, 69 and 19 until then; 68 columns until Prompt 65; 4, 60 and 16 until Prompt 54; 3, 39 and 10 until Prompt 21, Phase 5; 54 columns until Prompt 23; 56 until Prompt 52, Phase 3)
     assert.deepEqual(plan.untouched.map((item) => [item.list, item.column, item.harmless]), [[site.titles.visitorroster, 'DisplayName', true], [site.titles.uservisitlogs, 'DisplayName', true]]);
     assert.equal(plan.toFix, 0, 'nothing to fix by hand');
     // (The two lists that gain a column of version 4 say so in lines of their own: test-confidence-check.js holds them.)
-    const own = (line) => newLists(site).some((title) => line.startsWith(title)) || ['  Create 3 columns: FiscalYearStartMonth, MinSample, AccessOverrides.', `${site.titles.appsettings} (exists)`].includes(line);
+    const own = (line) => newLists(site).some((title) => line.startsWith(title)) || ['  Create 4 columns: FiscalYearStartMonth, MinSample, AccessOverrides, MaxLiveSessions.', `${site.titles.appsettings} (exists)`].includes(line);
     let inNew = false;
     const lines = planLines(plan).filter((line) => { if (!line.startsWith('  ')) inNew = newLists(site).some((title) => line.startsWith(title)); return !inNew && !own(line); });
-    assert.deepEqual(lines.filter((line) => ![`${site.titles.sessions} (exists)`, `${site.titles.sections} (exists)`, `${site.titles.questions} (exists)`, '  Create 6 columns: ConfidenceCheck, StartTime, Sequence, Period, PlannedDate, EndTime.', '  Create 2 columns: Kind, SessionId.', '  Index SessionId.', '  Create 1 column: Criteria.'].includes(line)), [
+    assert.deepEqual(lines.filter((line) => ![`${site.titles.sessions} (exists)`, `${site.titles.sections} (exists)`, `${site.titles.questions} (exists)`, '  Create 9 columns: ConfidenceCheck, StartTime, Sequence, Period, PlannedDate, EndTime, IsLive, LiveSince, LiveUntil.', '  Index IsLive.', '  Create 2 columns: Kind, SessionId.', '  Index SessionId.', '  Create 1 column: Criteria.'].includes(line)), [
       `${site.titles.clients} (exists)`,
       '  Create 2 columns: Industry, Region.',
       `${site.titles.visitorroster} (exists)`,
@@ -132,12 +132,12 @@ describe('Setup brings it to version 13 (12 until Prompt 69; 11 until Prompt 65;
       `${site.titles.uservisitlogs} (exists)`,
       '  Create 1 column: SignedInName.',
       `  Will not touch (harmless): ${retired('the signed-in name', 'SignedInName')}`,
-      '6 lists, 82 columns, 24 settings to create', // (5, 69 and 19 until Prompt 69)
+      '6 lists, 86 columns, 25 settings to create', // (5, 69 and 19 until Prompt 69; 82 and 24 until Prompt 72)
     ]);
     assert.equal(fake.writes().length, 0, 'the plan reads and never writes');
   });
 
-  it('Create adds the four columns (and version 5\'s and 6\'s) and only adds; Mark the site as ready raises the version: "Raised the lists from version 2 to version 13."', async () => {
+  it('Create adds the four columns (and version 5\'s and 6\'s) and only adds; Mark the site as ready raises the version: "Raised the lists from version 2 to version 14."', async () => {
     const { fake } = await pcoe();
     const site = await setup(fake);
     const { plan } = await showPlan(site.api, site.titles);
@@ -149,18 +149,20 @@ describe('Setup brings it to version 13 (12 until Prompt 69; 11 until Prompt 65;
         // (Prompt 52, Phase 3: version 10's four, and the index on an activity's SessionId.)
         'MERGE sections SessionId', 'POST sections SessionId', 'POST sessions EndTime', 'POST visitorroster Industry', 'POST visitorroster Region',
         // (Prompt 65: version 12's access grid.)
-        'POST appsettings AccessOverrides'].sort());
+        'POST appsettings AccessOverrides',
+        // (Prompt 72: version 14's four, and the index on a session's IsLive.)
+        'POST appsettings MaxLiveSessions', 'POST sessions IsLive', 'MERGE sessions IsLive', 'POST sessions LiveSince', 'POST sessions LiveUntil'].sort());
     assert.ok(fake.field('visitorroster', 'DisplayName') && fake.field('uservisitlogs', 'DisplayName'), 'the old columns are where they were');
     assert.equal(fake.field('uservisitlogs', 'SignedInName').TypeAsString, 'Text');
     fake.reset();
     const ready = await markReady(site.api, site.titles, { check: site.check });
-    assert.deepEqual([ready.ready, ready.wrote, ready.words], [true, 'raised', 'Raised the lists from version 2 to version 13.']);
-    assert.deepEqual(ready.problems, [], 'the check of version 13 found nothing: the old DisplayName columns are not a problem');
+    assert.deepEqual([ready.ready, ready.wrote, ready.words], [true, 'raised', 'Raised the lists from version 2 to version 14.']);
+    assert.deepEqual(ready.problems, [], 'the check of version 14 found nothing: the old DisplayName columns are not a problem');
     assert.deepEqual(fake.writes().map((entry) => `${entry.method} ${entry.list}`), ['MERGE appsettings'], 'one write: the version');
-    assert.equal(fake.item('appsettings', 'default').SchemaVersion, 13);
+    assert.equal(fake.item('appsettings', 'default').SchemaVersion, 14);
     assert.equal(fake.item('appsettings', 'default').ActiveClientId, 'c-dominos', 'and nothing else of the item changed');
     const again = await markReady(site.api, site.titles, { check: site.check });
-    assert.deepEqual([again.wrote, again.words], [null, 'The site was already marked ready (version 13). Nothing was written.']);
+    assert.deepEqual([again.wrote, again.words], [null, 'The site was already marked ready (version 14). Nothing was written.']);
     const plan2 = (await showPlan(site.api, site.titles)).plan;
     assert.equal(plan2.summary, 'Nothing to create', 'and the plan has nothing left to create');
     assert.equal(plan2.untouched.length, 2, 'the old columns are still listed, as harmless');
@@ -175,7 +177,7 @@ describe('Setup brings it to version 13 (12 until Prompt 69; 11 until Prompt 65;
     const ds = admin;
     const stops = [];
     ds.configure({ sharePoint: fake.settings, onStop: (code) => stops.push(code) });
-    assert.equal((await ds.getAppSettings()).schemaVersion, 13);
+    assert.equal((await ds.getAppSettings()).schemaVersion, 14);
     // A member of staff visits, as the participant page logs it (App.svelte, logEntry).
     const now = await ds.beginVisit(crypto.randomUUID(), SESSION, 'c-dominos', { sharePointUserId: '17' });
     await ds.recordParticipantVisit({
@@ -210,14 +212,14 @@ describe('Setup brings it to version 13 (12 until Prompt 69; 11 until Prompt 65;
     assert.deepEqual(roster.map((guest) => [guest.id, guest.displayName ?? null]), [['guest-before', null]]);
   });
 
-  it('a site whose lists say version 14 (a newer one; 7 until Prompt 21, Phase 4, 8 until its Phase 5, 9 until Prompt 23, 10 until Prompt 52 Phase 3, 11 until Prompt 54, 12 until Prompt 65, 13 until Prompt 69) is never lowered, and one with a problem left is not raised', async () => {
-    const newer = createSharePointFake({ schemaVersion: 14 });
+  it('a site whose lists say version 15 (a newer one; 14 until Prompt 72, 7 until Prompt 21, Phase 4, 8 until its Phase 5, 9 until Prompt 23, 10 until Prompt 52 Phase 3, 11 until Prompt 54, 12 until Prompt 65, 13 until Prompt 69) is never lowered, and one with a problem left is not raised', async () => {
+    const newer = createSharePointFake({ schemaVersion: 15 });
     newer.install();
     const site = await setup(newer);
     const result = await markReady(site.api, site.titles, { check: site.check });
     assert.deepEqual([result.ready, result.wrote], [false, null]);
-    assert.equal(result.words, 'Not marked ready: the settings item says version 14; this version of the app is for version 13. Setup never lowers the version of the lists: upload the newer files.');
-    assert.equal(newer.item('appsettings', 'default').SchemaVersion, 14);
+    assert.equal(result.words, 'Not marked ready: the settings item says version 15; this version of the app is for version 14. Setup never lowers the version of the lists: upload the newer files.');
+    assert.equal(newer.item('appsettings', 'default').SchemaVersion, 15);
     assert.equal(newer.writes().length, 0);
 
     const { fake } = await pcoe();
@@ -237,6 +239,7 @@ describe('Setup brings it to version 13 (12 until Prompt 69; 11 until Prompt 65;
       ...PHASE_23_COLUMNS.map((name) => `${half.titles[name.split('.')[0]]}.${name.split('.')[1]}: Missing.`),
       ...PHASE_52_COLUMNS.map((name) => `${half.titles[name.split('.')[0]]}.${name.split('.')[1]}: Missing.`),
       ...PHASE_65_COLUMNS.map((name) => `${half.titles[name.split('.')[0]]}.${name.split('.')[1]}: Missing.`),
+      ...PHASE_72_COLUMNS.map((name) => `${half.titles[name.split('.')[0]]}.${name.split('.')[1]}: Missing.`),
       ...NEW_LISTS.map((key) => `${half.titles[key]}.null: The list "${half.titles[key]}" does not exist.`)].sort());
     assert.equal(fake.item('appsettings', 'default').SchemaVersion, 2);
     assert.equal(fake.writes().length, 0);

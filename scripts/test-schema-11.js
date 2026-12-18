@@ -25,7 +25,7 @@ const COLUMNS = [
 
 describe('schema version 11 (Prompt 54, Phase 1)', () => {
   it('the lists are version 11 or later (12 since Prompt 65: a column, no list), and there were seventeen until Prompt 69 (13: the mail outbox, the eighteenth, scripts/test-schema-13.js)', () => {
-    assert.equal(VERSION, 13);
+    assert.equal(VERSION, 14); // (14 since Prompt 72: scripts/test-multi-live.js)
     assert.equal(Object.keys(LISTS).length, 18);
     assert.equal(LISTS.brandtemplates.title, 'PMSBrandTemplates');
   });

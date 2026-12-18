@@ -94,7 +94,9 @@ const FILTERED = ['sessions.ClientId', 'sections.ClientId', 'options.QuestionId'
   // (Prompt 52, Phase 3: a session's own activities, by the session's id.)
   'sections.SessionId',
   // (Prompt 69, Prompt 70: Send's check for a press already sent, by its request id, and for the same message to the same person, by the address.)
-  'mailoutbox.RequestId', 'mailoutbox.ToEmail'];
+  'mailoutbox.RequestId', 'mailoutbox.ToEmail',
+  // (Prompt 72: the sessions that are live, by the session's own Yes/No column: Go live's count against the limit, and every screen's list of them.)
+  'sessions.IsLive'];
 
 export const CHANGES = [
   ['the lists are named PMS and a meaningful name, and the picture library PMSClientImages', (shape) => {
@@ -272,6 +274,18 @@ export const CHANGES = [
     if (status) status.values = ['Sent', 'Failed', 'Unconfirmed'];
     return shape;
   }],
+  // (Prompt 72, schema version 14: many sessions live at the same time. Live is the session's own row, not the settings item's pointer, whose
+  // three columns stay, written by nothing; the limit is one number on the settings item.)
+  ['(Prompt 72, v14) PMSClientSessions.IsLive (Yes/No, indexed), LiveSince and LiveUntil (dates); PMSAppSettings.MaxLiveSessions (a number)', (shape) => {
+    const plain = { indexed: false, unique: false, mustExist: true, required: false, format: null, values: null };
+    shape.lists.sessions.columns.push(
+      { column: 'IsLive', field: 'isLive', kind: 'yesno', type: 'Boolean', ...plain, indexed: true },
+      { column: 'LiveSince', field: 'liveSince', kind: 'date', type: 'DateTime', ...plain, format: 'Date & Time' },
+      { column: 'LiveUntil', field: 'liveUntil', kind: 'date', type: 'DateTime', ...plain, format: 'Date & Time' },
+    );
+    shape.lists.appsettings.columns.push({ column: 'MaxLiveSessions', field: 'maxLiveSessions', kind: 'plain', type: 'Number', ...plain });
+    return shape;
+  }],
 ];
 
 describe('the snapshot of the old schema, with this phase\'s changes, is the schema file', () => {
@@ -299,7 +313,7 @@ describe('the snapshot of the old schema, with this phase\'s changes, is the sch
 
   it('a Yes/No column defaults to No, and a single line of text holds 255 characters at most (VJR\'s checklist)', () => {
     const yesNo = Object.keys(LISTS).flatMap((key) => columnsOf(key).filter((column) => column.type === 'Boolean').map((column) => [`${key}.${column.name}`, column.default]));
-    assert.deepEqual(yesNo, [['sessions.ConfidenceCheck', 'No'], ['sections.Enabled', 'No'], ['options.Correct', 'No'], ['qrtokens.Used', 'No'], ['visitorroster.Enabled', 'No']]);
+    assert.deepEqual(yesNo, [['sessions.ConfidenceCheck', 'No'], ['sessions.IsLive', 'No'], ['sections.Enabled', 'No'], ['options.Correct', 'No'], ['qrtokens.Used', 'No'], ['visitorroster.Enabled', 'No']]);
     for (const key of Object.keys(LISTS)) for (const column of columnsOf(key).filter((each) => each.type === 'Text')) assert.ok(column.max > 0 && column.max <= 255, `${key}.${column.name}: at most 255`);
   });
 

@@ -552,6 +552,11 @@
     "arity": 4
   },
   {
+    "name": "serverNow",
+    "kind": "function",
+    "arity": 0
+  },
+  {
     "name": "sessionEvidence",
     "kind": "function",
     "arity": 0

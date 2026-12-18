@@ -20,6 +20,7 @@
 import { ID, LISTS, VERSION, selectOf } from '../schema/pms-schema.js';
 import { LIBRARY_KEY, TEMPLATE, FIELD_OPTIONS, literal, listAddress, results, readSite } from './provision-site.js';
 import { descriptionOf, count, makePlan } from './provision-plan.js';
+import { dayEnd } from '../common/live-rule.js';
 // (Prompt 44: reading the site is lib/setup/provision-site.js, the plan lib/setup/provision-plan.js; their names are passed on here, as before. Create stays here.)
 export { LIBRARY_KEY, BUSY_LISTS, MADE_BY, SETTINGS_PENDING, TEMPLATE, listAddress, siteApi, readSite } from './provision-site.js';
 export { definition, listSettings, makePlan } from './provision-plan.js';
@@ -203,7 +204,7 @@ const VERSION_COLUMN = LISTS.appsettings.fields.schemaVersion.column;
  * @param {{ check: () => Promise<{ list: string, ready: boolean, problems: { column: string | null, type: string | null, problem: string }[] }[]> }} options
  * @returns {Promise<{ ready: boolean, wrote: 'created' | 'version' | 'raised' | null, from?: number, words: string, problems: { list: string, column: string | null, type: string | null, problem: string }[], report: any[] }>}
  */
-export async function markReady(api, titles, { check }) {
+export async function markReady(api, titles, { check, now = () => new Date() }) {
   const report = [...await check()];
   // (Check Lists reads the twelve lists; the picture library must be there too.)
   const library = titles[LIBRARY_KEY];
@@ -235,6 +236,14 @@ export async function markReady(api, titles, { check }) {
     }
     return no(`Not marked ready: the settings item says version ${version}, which is no version of these lists. Setup does not change it.`);
   }
+  // (Prompt 72) Before the version is raised past 13: the session the old pointer names goes on being live, on its own row. Once: a site
+  // that already says 14 returned above, so a session a person has stopped since is never made live again.
+  let stamped = null;
+  try {
+    if (raising && version < LIVE_VERSION) stamped = await stampLiveSession(api, titles, item, now());
+  } catch (cause) {
+    return no(`Not marked ready: the session that is live now (${item.ActiveSessionId}) could not be marked live on its own row: ${String(cause.message).replace(/^SharePoint \(\d+\):\s*/, '')} Nothing else was written. Press Mark the site as ready again.`);
+  }
   try {
     if (item) {
       await api.write('MERGE', `${address}/items(${item.Id})`, { [VERSION_COLUMN]: VERSION }, { 'IF-MATCH': item['odata.etag'] ?? '*' });
@@ -248,8 +257,28 @@ export async function markReady(api, titles, { check }) {
   // (Read back, as every page will read it.)
   const [landed] = results(await api.read(`${address}/items?$filter=${ID} eq ${literal(SETTINGS_ITEM)}&$top=2&${selectOf('appsettings')}`));
   if (landed?.[VERSION_COLUMN] !== VERSION) return no(`Not marked ready: SharePoint answered the write, but the settings item does not say version ${VERSION}. Press Mark the site as ready again.`);
-  if (raising) return { ready: true, wrote: 'raised', from: version, words: `Raised the lists from version ${version} to version ${VERSION}.`, problems, report };
+  if (raising) return { ready: true, wrote: 'raised', from: version, words: `Raised the lists from version ${version} to version ${VERSION}.${stamped ? ` The session that was live (${stamped}) is still live, until the end of today.` : ''}`, problems, report };
   return { ready: true, wrote: item ? 'version' : 'created', words: `The site is marked ready: every list passed the check, and the settings item of ${settings} now says version ${VERSION}.`, problems, report };
+}
+
+/** The version that put live on the session's own row (Prompt 72). */
+const LIVE_VERSION = 14;
+
+/**
+ * The one-time move of "which session is live" from the settings item's pointer to the session's own row (Prompt 72). The pointer's session
+ * is marked live, until the end of today, when it exists, has not ended and is of today or a later day; a session of an earlier day stays
+ * "left open" (Prompt 71's rule) and nothing is written for it. The pointer is left as it is: nothing reads it afterwards but this.
+ * @returns {Promise<string | null>} the id of the session it marked live, or null
+ */
+async function stampLiveSession(api, titles, settingsItem, at) {
+  const id = settingsItem?.ActiveSessionId;
+  if (!id) return null;
+  const address = listAddress(titles.sessions);
+  const [row] = results(await api.read(`${address}/items?$filter=${ID} eq ${literal(id)}&$top=1&${selectOf('sessions')}`));
+  const today = new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+  if (!row || row.Status === 'completed' || row.IsLive === true || String(row.SessionDate ?? '').slice(0, 10) < today) return null;
+  await api.write('MERGE', `${address}/items(${row.Id})`, { IsLive: true, LiveSince: settingsItem.ActivatedAt ?? at.toISOString(), LiveUntil: dayEnd(at.getTime()) }, { 'IF-MATCH': row['odata.etag'] ?? '*' });
+  return id;
 }
 
 /**

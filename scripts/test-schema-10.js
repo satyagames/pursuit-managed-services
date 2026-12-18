@@ -18,7 +18,7 @@ const NEW = [
 
 describe('schema version 10 (Prompt 52, Phase 3)', () => {
   it('the lists are version 10 or later (11 since Prompt 54: scripts/test-schema-11.js; 12 since Prompt 65: scripts/test-access-overrides.js)', () => {
-    assert.equal(VERSION, 13); // (Prompt 69: the mail outbox, scripts/test-schema-13.js)
+    assert.equal(VERSION, 14); // (Prompt 69: the mail outbox, scripts/test-schema-13.js; Prompt 72: a session's own live columns, scripts/test-multi-live.js)
   });
 
   for (const [list, field, column, indexed] of NEW) {

@@ -104,7 +104,7 @@ describe('the mock answers a column the site will not return by name as the real
     const today = createSharePointFake();
     assert.deepEqual(today.fields.get('visitorroster').map((field) => field.InternalName), ['AppId', 'SessionId', 'GuestName', 'Enabled', 'GuestGroup', 'PictureUrl', 'Industry', 'Region']);
     assert.equal(today.fields.get('visitorroster')[2].TypeAsString, fake.fields.get('visitorroster')[2].TypeAsString);
-    assert.equal(today.item('appsettings', 'default').SchemaVersion, 13); // (12 until Prompt 69; 11 until Prompt 65; 10 until Prompt 54; 3 until Phase 20; 4 until Prompt 21; 5 until its Phase 3; 6 until its Phase 4; 7 until its Phase 5; 8 until Prompt 23; 9 until Prompt 52, Phase 3)
+    assert.equal(today.item('appsettings', 'default').SchemaVersion, 14); // (13 until Prompt 72; 12 until Prompt 69; 11 until Prompt 65; 10 until Prompt 54; 3 until Phase 20; 4 until Prompt 21; 5 until its Phase 3; 6 until its Phase 4; 7 until its Phase 5; 8 until Prompt 23; 9 until Prompt 52, Phase 3)
   });
 });
 

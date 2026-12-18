@@ -148,6 +148,8 @@ const ADDED_69 = ['scripts/test-schema-13.js'];
 const ADDED_70 = ['scripts/test-mail-send.js', 'scripts/test-send-email.js'];
 /** Prompt 71: the one rule for a session's status, every screen's word, and the scans that keep it one rule. */
 const ADDED_71 = ['scripts/test-session-status.js'];
+/** Prompt 72: many sessions live at the same time (the session's own live columns, the one rule, Go live, the participant's routing). */
+const ADDED_72 = ['scripts/test-multi-live.js'];
 
 describe('the test manifest (scripts/tests.manifest.json)', async () => {
   const { allFiles, filesFor, readManifest } = await import('./run-tests.js');
@@ -174,8 +176,8 @@ describe('the test manifest (scripts/tests.manifest.json)', async () => {
     assert.deepEqual(named.filter((file) => !existsSync(path.join(ROOT, file))), []);
   });
 
-  it('runs, as npm test, exactly what the hand-written list ran, and the tests Prompt 44 (and 46, 47, 48, 49, 50, 51, 52, 54, 56, 58, 59, 62, 63, 65, 66, 67, 68, 69, 71) added', () => {
-    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44, ...ADDED_46, ...ADDED_47, ...ADDED_48, ...ADDED_49, ...ADDED_50, ...ADDED_51, ...ADDED_52, ...ADDED_52_3, ...ADDED_54, ...ADDED_56, ...ADDED_58, ...ADDED_59, ...ADDED_62, ...ADDED_63, ...ADDED_65, ...ADDED_66, ...ADDED_67, ...ADDED_68, ...ADDED_69, ...ADDED_70, ...ADDED_71].sort());
+  it('runs, as npm test, exactly what the hand-written list ran, and the tests Prompt 44 (and 46, 47, 48, 49, 50, 51, 52, 54, 56, 58, 59, 62, 63, 65, 66, 67, 68, 69, 71, 72) added', () => {
+    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44, ...ADDED_46, ...ADDED_47, ...ADDED_48, ...ADDED_49, ...ADDED_50, ...ADDED_51, ...ADDED_52, ...ADDED_52_3, ...ADDED_54, ...ADDED_56, ...ADDED_58, ...ADDED_59, ...ADDED_62, ...ADDED_63, ...ADDED_65, ...ADDED_66, ...ADDED_67, ...ADDED_68, ...ADDED_69, ...ADDED_70, ...ADDED_71, ...ADDED_72].sort());
   });
 
   it('gives every per-area npm script its suite, made of files the manifest knows, and package.json runs them all through scripts/run-tests.js', () => {

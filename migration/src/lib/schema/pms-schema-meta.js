@@ -71,6 +71,9 @@ export const META = {
       Period: text('The fiscal period of the session\'s date, like FY27-Q2, from PMSAppSettings.FiscalYearStartMonth when it was planned. Not indexed until a screen filters on it (the Leadership dashboard).', { max: 20, default: 'empty for a session made before version 6: the screens show the period of its date', writes: [ADMIN], since: 6 }),
       PlannedDate: when('When an Admin planned the session (ASSUMED: the brief names the column, not what it holds).', { writes: [ADMIN], since: 6 }),
       EndTime: text('When the session ends, as HH:mm (24-hour clock, the site\'s local time), optional: a session with none shows its start alone. Never before StartTime: the data layer refuses that (Prompt 52, Phase 3).', { max: 5, default: 'empty: no end time', reads: [ADMIN], writes: [ADMIN], since: 10 }),
+      IsLive: column('Boolean', 'Whether the session is live (Prompt 72): Go live says Yes on the session\'s own row, End session and Setup\'s Stop live say No. A session is live when this is Yes, it has not ended and now is before LiveUntil; Yes past LiveUntil reads "Left open" on every screen until a person ends it. Several sessions can be live together. Indexed: the live sessions are read by it.', { default: 'No', reads: [PARTICIPANT, ADMIN, SETUP], writes: [ADMIN, SETUP], since: 14 }),
+      LiveSince: when('When Go live was pressed on the session (Prompt 72); kept when a session left open is continued.', { default: 'empty: never live', reads: [ADMIN, SETUP], writes: [ADMIN, SETUP], since: 14 }),
+      LiveUntil: when('The end of the facilitator\'s local day when Go live was pressed (Prompt 72): after it guests see "This session has ended" and the session takes no new guest, though nothing is written.', { default: 'empty: never live', reads: [PARTICIPANT, ADMIN, SETUP], writes: [ADMIN, SETUP], since: 14 }),
     },
   },
   sections: {
@@ -155,18 +158,19 @@ export const META = {
     },
   },
   appsettings: {
-    purpose: 'One item, `default`: which session and client are live, and the version of the lists. Every page reads it first. Setup writes it when it makes the lists; nobody makes it by hand. A second item, `site-groups`, holds the ids of the PMS groups as JSON in its Title, written by Setup\'s Apply (Prompt 27); the participant page never reads it.',
+    purpose: 'One item, `default`: the version of the lists and the site\'s settings (until version 13 also which session was live; since Prompt 72 that is on each session\'s own row). Every page reads it as it opens. Setup writes it when it makes the lists; nobody makes it by hand. A second item, `site-groups`, holds the ids of the PMS groups as JSON in its Title, written by Setup\'s Apply (Prompt 27); the participant page never reads it.',
     reads: [PARTICIPANT, ADMIN, SETUP], writes: [ADMIN, SETUP],
     growth: { perEvent: '0', perYear: '2 in total' },
     columns: {
       AppId: id('default, or site-groups'),
-      ActiveSessionId: text('The live session (a Sessions.AppId).'),
-      ActiveClientId: text('The live client (a Clients.AppId). With none named, nothing is live.'),
-      ActivatedAt: when('When Go live was last pressed: open pages notice a change by it.'),
+      ActiveSessionId: text('Until version 13, the one live session (a Sessions.AppId). Since Prompt 72 live is on the session\'s own row (PMSClientSessions.IsLive): nothing writes this, and only Setup reads it, once, to stamp that session when it raises a site of version 13, and in its health check.'),
+      ActiveClientId: text('Until version 13, the live session\'s client (a Clients.AppId). Not written or read since Prompt 72, but by Setup\'s health check.'),
+      ActivatedAt: when('Until version 13, when Go live was last pressed. Not written since Prompt 72; Setup\'s one-time stamp copies it to the session\'s LiveSince.'),
       SchemaVersion: column('Number', `The version of these lists (${VERSION}). Setup writes it when it makes the lists, and raises an earlier version once the check of this one is clean; every page reads it with the item and stops on another version. Never written by hand.`, { writes: [SETUP] }),
       FiscalYearStartMonth: column('Number', 'The month the firm\'s fiscal year starts in, 1 to 12 (Prompt 21): quarters and periods are counted from it. Empty reads as June (6): Deloitte\'s fiscal year runs 1 June to 31 May and is named by the year it ends in (FY27 = June 2026 to May 2027); confirmed from Deloitte\'s published FY2026 results (year ended 31 May 2026), 16 Dec 2026. A Super admin sets it on Reporting settings (Prompt 22).', { default: 'empty reads as 6 (June)', reads: [ADMIN], writes: [ADMIN], since: 5 }),
       MinSample: column('Number', 'The fewest answers a leader\'s figure is shown for without a "low sample" mark (Prompt 21, used from Phase 5). ASSUMED 10 until the manager confirms it; a Super admin sets it on Reporting settings, a whole number of 1 or more (Prompt 22).', { default: 'empty reads as 10', reads: [ADMIN], writes: [ADMIN], since: 5 }),
       AccessOverrides: note('The site owner\'s changes to the role matrix (Prompt 65), as JSON: { v: 1, rev, cells: { action: { role: yes, view, option or no } }, by, at }. Only the cells that differ from the code\'s defaults (lib/access/access-matrix.js MATRIX); empty is the defaults. Written on Setup\'s Access management only, by the site owner; the admin page applies it at sign-in and every five minutes, and its write guard refuses the column for every role. A value that cannot be read, or a cell outside the limits, is ignored (lib/access/access-overrides.js). The participant page never reads it.', { max: 60_000, default: 'empty: the defaults', reads: [ADMIN, SETUP], writes: [SETUP], since: 12 }),
+      MaxLiveSessions: column('Number', 'The most sessions that can be live at once (Prompt 72), a whole number from 1 to 30, set by the site owner on Setup. Go live refuses when that many are live. A soft limit: two people pressing Go live in the same moment may pass it by one.', { default: 'empty reads as 10', reads: [ADMIN, SETUP], writes: [SETUP], since: 14 }),
     },
   },
   visitorroster: {

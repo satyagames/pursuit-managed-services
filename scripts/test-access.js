@@ -48,7 +48,7 @@ const accessOf = (grants, more = {}) => ({ person: person('x@deloitte.com'), own
 
 describe('schema version 5: three lists and two settings', () => {
   it('the version is 12 (11 until Prompt 65, 10 until Prompt 54, 9 until Prompt 52 Phase 3, 8 until Prompt 23, 7 until Prompt 21 Phase 5, 6 until its Phase 4, 5 until its Phase 3) and the three lists hold the columns of the brief, the access lists keyed by AppId', () => {
-    assert.equal(VERSION, 13); // (12 until Prompt 69, which added the mail outbox: scripts/test-schema-13.js)
+    assert.equal(VERSION, 14); // (12 until Prompt 69, which added the mail outbox: scripts/test-schema-13.js; 13 until Prompt 72: scripts/test-multi-live.js)
     const columns = (key) => Object.values(LISTS[key].fields).map((field) => field.column);
     assert.equal(LISTS.users.title, 'PMSUsers');
     assert.deepEqual(columns('users'), ['AppId', 'FullName', 'Email', 'LoginName', 'JobTitle', 'Status', 'Source', 'AddedBy']);

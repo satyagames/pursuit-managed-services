@@ -8,6 +8,7 @@
 
 import { dayWords, sessionTitle } from '../access/people.js';
 import { nb } from './text-wrap.js';
+import { dayEnd, isLiveNow } from '../common/live-rule.js';
 import { recall, remember } from './admin-defaults.js';
 
 /** The empty state: the Session field's placeholder, the open list's one row, and why Go live is off. */
@@ -33,17 +34,20 @@ export const sessionName = (session, clientName) => sessionTitle(session) || `${
 export const sessionOptionLabel = (session, clientName) => [sessionName(session, clientName), whenWords(session)].filter(Boolean).join(' | ');
 
 /**
- * A session's status: the one rule every screen says (Prompt 71, the owner, 17 Dec 2026). In this order: 'ended' (stored Status completed; an
- * ended session is never live and never left open); 'live' (the session AppSettings names); a started one (stored in-progress) is 'left-open' once
- * its day has passed, else 'in-progress' (it can still be continued); otherwise 'not-held' on a day before `today` (Prompt 68: planned, never run),
- * else 'upcoming'. '' for none. `today` is the local day and has no default: a screen that leaves it out must not fall back on a wrong word
- * (scripts/test-session-status.js holds every call to three arguments; '' only where the day cannot matter). A word only: nothing is written.
- * @param {any} session @param {string | null | undefined} liveId @param {string} today
+ * A session's status: the one rule every screen says (Prompt 71, the owner, 17 Dec 2026; Prompt 72: by the clock and the session's own row, not
+ * a pointer). In this order: 'ended' (stored Status completed; an ended session is never live and never left open); 'live' (isLiveNow: IsLive
+ * and `now` before LiveUntil); 'left-open' for one left live past its LiveUntil (overnight: a person presses End session, nothing is written
+ * by itself); a started one (stored in-progress) is 'left-open' once its day has passed, else 'in-progress' (it can still be continued);
+ * otherwise 'not-held' on a day before `today` (Prompt 68: planned, never run), else 'upcoming'. '' for none. `now` (milliseconds, the server's
+ * clock where the page has it) and `today` (the local day) have no default: a screen that leaves one out must not fall back on a wrong word
+ * (scripts/test-session-status.js holds every call to its two arguments). A word only: nothing is written.
+ * @param {any} session @param {{ now: number, today: string }} clock
  */
-export function sessionStatus(session, liveId, today) {
+export function sessionStatus(session, { now, today }) {
   if (!session) return '';
   if (session.status === 'completed') return 'ended';
-  if (liveId && session.id === liveId) return 'live';
+  if (isLiveNow(session, now)) return 'live';
+  if (session.isLive === true) return 'left-open';
   const past = Boolean(today && session.date && session.date < today);
   if (session.status === 'in-progress') return past ? 'left-open' : 'in-progress';
   return past ? 'not-held' : 'upcoming';
@@ -54,9 +58,18 @@ export const statusWords = (kind, participants = 0) => (kind === 'live' ? `Live 
 
 /**
  * The word every screen but Today's pill shows (Live without its count): Today's rows, Clients, Results, Previous sessions.
- * @param {any} session @param {string | null | undefined} liveId @param {string} today
+ * @param {any} session @param {{ now: number, today: string }} clock
  */
-export const statusWord = (session, liveId, today) => { const kind = sessionStatus(session, liveId, today); return kind === 'live' ? 'Live' : statusWords(kind); };
+export const statusWord = (session, clock) => { const kind = sessionStatus(session, clock); return kind === 'live' ? 'Live' : statusWords(kind); };
+
+// Prompt 72, Phase 1: until each screen reads live from the session's row (Phases 4 and 5), a screen that still holds the settings item's
+// pointer asks the one rule through these: the session the pointer names is given the row a live session has (IsLive, LiveUntil the end of
+// the day), and nothing else is changed. Removed with the last reader of the pointer.
+const pointed = (session, liveId, now) => (session && liveId && session.id === liveId ? { ...session, isLive: true, liveUntil: dayEnd(now) } : session);
+/** sessionStatus() for a screen that still holds the pointer. @param {any} session @param {string | null | undefined} liveId @param {string} today */
+export const pointerStatus = (session, liveId, today, now = Date.now()) => sessionStatus(pointed(session, liveId, now), { now, today });
+/** statusWord() for a screen that still holds the pointer. @param {any} session @param {string | null | undefined} liveId @param {string} today */
+export const pointerWord = (session, liveId, today, now = Date.now()) => statusWord(pointed(session, liveId, now), { now, today });
 
 /** Live or In progress: the Results refresh note and the wall's Live mark (never Left open, never Ended). @param {string} kind sessionStatus() */
 export const isRunning = (kind) => kind === 'live' || kind === 'in-progress';
@@ -65,7 +78,7 @@ const targetOf = (session) => ({ clientId: session.clientId, sessionId: session.
 const whenKey = (session) => `${session.date ?? ''}T${session.startTime || '00:00'}`;
 const soonest = (a, b) => whenKey(a).localeCompare(whenKey(b)) || String(a.id).localeCompare(String(b.id));
 /** Not started, not live, and not dated before today. */
-const isUpcoming = (session, liveId, today) => sessionStatus(session, liveId, today) === 'upcoming';
+const isUpcoming = (session, liveId, today) => pointerStatus(session, liveId, today) === 'upcoming';
 
 /**
  * The sessions the person may run (of a client not archived, but the picked one), with what the lists need: live, upcoming.
@@ -115,7 +128,7 @@ export function sessionOptions({ clients, sessions, liveId = null, today, mayRun
   const chosen = own.find((session) => session.id === selectedId && session.clientId === clientId);
   if (chosen && !listed.includes(chosen)) listed.push(chosen);
   return listed.map((session) => {
-    const kind = sessionStatus(session, liveId, today);
+    const kind = pointerStatus(session, liveId, today);
     return { id: session.id, label: sessionOptionLabel(session, name), kind, chip: statusWords(kind, participants) };
   });
 }

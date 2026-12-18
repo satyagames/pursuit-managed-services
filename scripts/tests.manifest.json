@@ -48,6 +48,7 @@
       "scripts/test-today-view.js",
       "scripts/test-today-day.js",
       "scripts/test-session-status.js",
+      "scripts/test-multi-live.js",
       "scripts/test-field-rules.js",
       "scripts/test-dec15-admin.js",
       "scripts/test-info-popover.js",

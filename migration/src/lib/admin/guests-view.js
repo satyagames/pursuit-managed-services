@@ -7,7 +7,7 @@
 
 import { MAX_GUEST_GROUP, MAX_GUEST_NAME, collapse, guestKey, tidyGroup } from './admin-guests.js';
 import { dayWords } from '../access/people.js';
-import { sessionStatus, statusWord, timeWords } from './today-sessions.js';
+import { pointerStatus, pointerWord, timeWords } from './today-sessions.js';
 import { recall, remember } from './admin-defaults.js';
 
 const WORDS = Object.freeze({ none: 'No code yet', waiting: 'Unused', joined: 'Scanned', completed: 'Completed', disabled: 'Disabled' });
@@ -59,13 +59,13 @@ const whenKey = (session) => `${session.date ?? ''}T${session.startTime || '00:0
  */
 export function guestSessionChoices(sessions, { clientId, liveId = null, today }) {
   const own = sessions.filter((session) => session.clientId === clientId);
-  const stageOf = (session) => { const status = sessionStatus(session, liveId, today); return status === 'live' || status === 'ended' ? status : 'upcoming'; };
+  const stageOf = (session) => { const status = pointerStatus(session, liveId, today); return status === 'live' || status === 'ended' ? status : 'upcoming'; };
   const soonest = (a, b) => whenKey(a).localeCompare(whenKey(b));
   const live = own.filter((session) => stageOf(session) === 'live');
   const upcoming = own.filter((session) => stageOf(session) === 'upcoming' && !(session.date && session.date < today)).sort(soonest);
   const ended = own.filter((session) => stageOf(session) === 'ended').sort(soonest).slice(-1);
   return [...live, ...upcoming, ...ended].map((session) => ({
-    value: session.id, label: [dayWords(session.date), timeWords(session.startTime), statusWord(session, liveId, today)].filter(Boolean).join(' · '), stage: stageOf(session),
+    value: session.id, label: [dayWords(session.date), timeWords(session.startTime), pointerWord(session, liveId, today)].filter(Boolean).join(' · '), stage: stageOf(session),
   }));
 }
 

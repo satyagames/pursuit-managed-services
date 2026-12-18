@@ -371,6 +371,8 @@ describe('the boundaries this phase relies on', () => {
     'updateQrToken', 'updateQuestion', 'updateSection', 'updateSession', 'updateVisitor', 'uploadClientAsset', 'writesSent',
     // (Prompt 21: roles and access.)
     'addAccessRecord', 'listAccessRecords', 'readAccessRows', 'readSignedInPerson', 'setAccessGuard',
+    // (Prompt 72: the server's clock, from the Date header of the answers a page already gets.)
+    'serverNow',
     // (Prompt 21, Phase 2: the people screens' three, lib/data/access-people.js.)
     'removeAccessRecord', 'searchDirectory', 'updateAccessRecord',
     // (Prompt 21, Phase 3: sessions planned ahead, lib/data/planning.js.)
@@ -403,7 +405,7 @@ describe('the boundaries this phase relies on', () => {
     // import, Setup's alone, went to migration/src/lib/setup/setup-import.js. Still 103. Phase 10j: prepareWrites, 104. Phase 15: updateClientWith, 105. Phase 16: listItemKeys and deleteByKey, for
     // lib/admin/session-delete.js, 107. Prompt 19: the page's SharePoint sign-in (lib/data/session-calls.js), setSessionRenewer, onSessionChange,
     // sessionEvidence, lastAnswerAt and checkSession, 112. Prompt 21: setAccessGuard and lib/data/access-reads.js's four, 117; Phase 2: three of lib/data/access-people.js, 120; Phase 3: planSession and startSession, lib/data/planning.js, 122; Phase 5: readSessionSummaries and saveSessionSummary, lib/data/summaries.js, 124. Prompt 49: updateSessionPlan, lib/data/planning.js, 131.)
-    assert.equal(EXPORTS.length, 136); // (Prompt 70's sendEmail is the staff door's, lib/data/staffService.js, not this page's; 130 until Prompt 54, its six of lib/data/templates.js; 124 until Prompt 23; 127 until Prompt 26; 131 until Prompt 52, Phase 3, when addSectionsToLiveSession left: nothing joins a session's activities by itself)
+    assert.equal(EXPORTS.length, 137); // (Prompt 70's sendEmail is the staff door's, lib/data/staffService.js, not this page's; 130 until Prompt 54, its six of lib/data/templates.js; 124 until Prompt 23; 127 until Prompt 26; 131 until Prompt 52, Phase 3, when addSectionsToLiveSession left: nothing joins a session's activities by itself)
     assert.equal(GONE.length, 30);
     for (const name of GONE) assert.ok(!(name in ds), `${name} is back`);
   });
