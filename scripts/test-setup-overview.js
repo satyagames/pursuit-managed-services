@@ -68,7 +68,7 @@ describe('the rail: each area in a word', () => {
 
   it('every area the rail names has an id, a title and a group, and the Set up group is in today\'s order', () => {
     assert.deepEqual(AREAS.filter((area) => area.group === 'setup').map((area) => area.title),
-      ['This copy', 'Lists', 'Admins', 'Email sending', 'Sample clients', 'Starter templates', 'Self-test', 'Move content']); // (Starter templates: Prompt 54, Phase 5; Email sending: Prompt 69)
+      ['This copy', 'Lists', 'Admins', 'Email sending', 'Sample clients', 'Starter templates', 'Self-test', 'Restore a backup']); // (Starter templates: Prompt 54, Phase 5; Email sending: Prompt 69; Restore a backup, until then Move content: Prompt 73)
     assert.equal(AREAS[0].id, 'overview');
     for (const area of AREAS) assert.match(area.target, /^[a-z-]+-heading$/, `${area.id} points at its card's heading`);
   });

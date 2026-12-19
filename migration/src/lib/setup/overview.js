@@ -23,7 +23,7 @@ export const AREAS = Object.freeze([
   { id: 'samples', title: 'Sample clients', group: 'setup', target: 'clients-heading' },
   { id: 'templates', title: 'Starter templates', group: 'setup', target: 'templates-heading' },
   { id: 'selftest', title: 'Self-test', group: 'setup', target: 'selftest-heading' },
-  { id: 'move', title: 'Move content', group: 'setup', target: 'import-heading' },
+  { id: 'move', title: 'Restore a backup', group: 'setup', target: 'import-heading' },
   { id: 'access', title: 'Access management', group: 'manage', target: 'access-heading' },
   { id: 'sessions', title: 'Sessions', group: 'manage', target: 'sessions-heading' },
   { id: 'clients', title: 'Clients', group: 'manage', target: 'manage-clients-heading' },

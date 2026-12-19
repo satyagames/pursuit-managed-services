@@ -147,7 +147,7 @@
             <ListAddresses rows={where} probe={whereProbe} status={whereStatus} busy={reading} blocked={blocked || page.busy} onread={() => void readWhere()} />
           </SetupCard>
         {/if}
-        <MoveContentCard {blocked} />
+        <MoveContentCard {blocked} {local} siteUrl={found.settings?.siteUrl ? String(found.settings.siteUrl) : null} />
       </div>
 
       {#if setupFirst}{@render overview()}{/if}

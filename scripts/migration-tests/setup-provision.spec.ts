@@ -217,7 +217,7 @@ test('the seed-file import leaves the file\'s admins out, and says so', async ({
   await page.getByRole('button', { name: 'Check Lists' }).click();
   await expect(page.getByTestId('lists-status')).toContainText('All list schemas ready');
   const seed = { version: 1, data: { clients: [{ id: 'seed-first', name: 'Synthetic First' }], sections: [], questions: [], options: [], sessions: [], adminusers: [{ id: 'admin-1', name: 'Demo Admin', pin: sha256Hex('1234') }] } };
-  await page.getByLabel('Private seed file').setInputFiles({ name: 'seed.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(seed)) });
+  await page.getByLabel('Backup file, or all the parts of one backup').setInputFiles({ name: 'seed.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(seed)) });
   await page.getByRole('button', { name: 'Import Missing Records' }).click();
   await answerSetup(page, true);
   await expect(page.getByTestId('import-status')).toHaveText("Complete: 1 imported, 0 already present. The file's admin was left out: admins are added with Add an admin.");
@@ -232,7 +232,7 @@ test('the Setup page reads as the steps of a new site: settings, lists, admins, 
   // Phase B's Manage group follows them, with Phase C's Clients and Cleanup and Phase D's Backup and PIN list. Prompt 54: Starter templates, after Sample clients.
   // Prompt 65: Access management, first in Manage, as the owner's brief placed it.)
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
-    'Overview', 'This copy of the app', 'Lists', 'Admins', 'Sample clients (optional)', 'Starter templates (optional)', 'SharePoint self-test (optional)', 'Where the lists are', 'Moving content made on another copy',
+    'Overview', 'This copy of the app', 'Lists', 'Admins', 'Sample clients (optional)', 'Starter templates (optional)', 'SharePoint self-test (optional)', 'Where the lists are', 'Restore a backup',
     'Access management', 'Sessions', 'Sessions\' own activities', 'Clients', 'Cleanup', 'Backup', 'PIN list', 'Activity',
   ]);
   await expect(lists(page).getByRole('heading', { level: 3 })).toHaveText(['Show the plan', 'Create', 'Check Lists', 'Mark the site as ready']);

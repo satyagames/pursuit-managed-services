@@ -47,6 +47,8 @@ export const page = $state({
   /** Email sending's state once read (Prompt 69, lib/access/mail-send.js emailSendingState's area): the rail's word, or null. */
   mail: null as 'ready' | 'attention' | 'optional' | null,
   /** What this page did in this visit, newest first (lib/setup/activity.js). */
+  /** (Prompt 73) When a restore finished in this visit: the Overview then lists what to do by hand. Null until then. */
+  restoredAt: null as string | null,
   activity: [] as Entry[],
 });
 

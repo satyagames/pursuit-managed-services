@@ -315,7 +315,7 @@ test.describe('admin', () => {
     await page.getByRole('button', { name: 'Check Lists', exact: true }).click();
     await expect(page.getByTestId('lists-status')).toContainText('All list schemas ready.');
     await page.getByLabel('Name', { exact: true }).fill('Casey Example');
-    await page.getByLabel('Private seed file').setInputFiles({ name: 'seed.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 1, data: { clients: [] } })) });
+    await page.getByLabel('Backup file, or all the parts of one backup').setInputFiles({ name: 'seed.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 1, data: { clients: [] } })) });
     for (const name of ['Add an admin', 'Seed sample clients', 'Import Missing Records']) await expect(page.getByRole('button', { name, exact: true })).toBeEnabled();
     expect(describeFindings(await check(page, 'setup page, a ready site, its primary buttons on'))).toBe('');
     expect(sameColour('setup page, a ready site, its primary buttons on'), 'words the colour of their background (Phase 10h)').toEqual([]);
