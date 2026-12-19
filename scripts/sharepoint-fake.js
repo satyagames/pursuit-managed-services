@@ -47,6 +47,11 @@
 // (500). `fake.writes()` is every write of the log (no read, no write token, no $batch of reads). None of it is SharePoint: what each
 // answer really is on the tenant is QA-TESTING.md's to see.
 //
+// A batch of writes (Prompt 73, Setup's Restore). A `$batch` part may be a change set (`multipart/mixed` inside the batch) holding writes: each is
+// carried out and answered by itself, is a write of the log (`batched` and `changeset` are true on it, so `fake.writes()` counts it) and can be
+// faulted like any write. `fake.delayNext({ ms, times, when })` answers a request late: it is carried out, and a caller whose wait ends first
+// is told so (its signal's reason, as fetch does); what it wrote stays written. ASSUMED like the rest until the real site's check.
+//
 // Which columns an item read returns (Phase 10h). The real site (PCOE, 14 Oct 2026) left ClientId out of every PMSActivities item read
 // that did not name its columns, and returned it to a read that did (`$select`); why, and which other columns or lists it does it to, is
 // not known. So the fake answers as that tenant did: a read with `$select` gets exactly the columns it names (a column the row holds no
@@ -500,6 +505,7 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
   const titleOf = (key) => [...titles].find(([, entry]) => entry.key === knownKey(key) && entry.own)?.[0];
   const requests = [];
   const faults = [];
+  const slows = [];
   const rewrites = [];
   /** The picture library: server-relative path -> { bytes, type }. Files recycled land in `recycled`. */
   const libraryTitle = logoLibrary ?? `${prefix}${LIBRARY}`;
@@ -667,7 +673,7 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
     if (headers['x-requestdigest'] !== 'digest-token') return error(403, 'The security validation for this page is invalid.');
     const boundary = /^multipart\/mixed;\s*boundary="?([^";]+)"?$/i.exec(headers['content-type'] ?? '')?.[1];
     if (!boundary) return error(400, 'The batch request must have a "Content-Type" header of multipart/mixed with a boundary.');
-    const pieces = String(request.body ?? '').split(`--${boundary}`);
+    const pieces = String(request.body ?? request.bodyBuffer?.toString('utf8') ?? '').split(`--${boundary}`);
     if (pieces.length < 3 || pieces[0].trim() !== '' || !pieces.at(-1).startsWith('--')) return error(400, 'The message is not a valid batch: a boundary is missing.');
     entry.parts = [];
     const mark = `batchresponse_${crypto.randomUUID()}`;
@@ -678,6 +684,37 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
       const [first, ...innerLines] = requestLine.split(/\r?\n/);
       const words = first.split(' ');
       let part;
+      // (Prompt 73) A change set: `multipart/mixed` inside the batch, one write in each part of it. Each write is answered by itself (SharePoint does
+      // not undo the others when one is refused: ASSUMED, QA-TESTING.md), is in `requests` as a write (`batched` and `changeset`), and is in `parts`.
+      const changeSet = /^multipart\/mixed;\s*boundary="?([^";]+)"?$/i.exec(partHeaders['content-type'] ?? '')?.[1];
+      if (changeSet) {
+        const inside = piece.slice(piece.indexOf(`--${changeSet}`)).split(`--${changeSet}`).slice(1, -1);
+        const mine = `changesetresponse_${crypto.randomUUID()}`;
+        const lines = [];
+        for (const write of inside) {
+          const [writeEnvelope, writeRequest = '', ...writeBody] = write.replace(/^\r?\n/, '').split(/\r?\n\r?\n/);
+          const writeHeaders = lower(Object.fromEntries(writeEnvelope.split(/\r?\n/).filter(Boolean).map((line) => line.split(/:\s*/, 2))));
+          const [line, ...headerLines] = writeRequest.split(/\r?\n/);
+          const said = line.split(' ');
+          let made;
+          if (writeHeaders['content-type'] !== 'application/http' || writeHeaders['content-transfer-encoding'] !== 'binary' || said.length !== 3 || said[2] !== 'HTTP/1.1' || !/^https:\/\//.test(said[1]) || said[0] === 'GET') {
+            made = error(400, 'A change set holds writes, each as application/http with "METHOD absolute-url HTTP/1.1".');
+          } else {
+            const innerHeaders = { ...lower(Object.fromEntries(headerLines.filter(Boolean).map((header) => header.split(/:\s*/, 2)))), 'x-requestdigest': headers['x-requestdigest'] };
+            const body = writeBody.join('\r\n\r\n').trim() || null;
+            const inner = describe({ method: said[0], url: said[1], body }, innerHeaders, { batched: true, changeset: true });
+            entry.parts.push(inner);
+            requests.push(inner);
+            made = formatted(await answer({ method: said[0], url: said[1], body }, innerHeaders, inner), innerHeaders.accept);
+          }
+          const why = { 200: 'OK', 201: 'Created', 204: 'No Content', 400: 'Bad Request', 403: 'Forbidden', 404: 'Not Found', 409: 'Conflict', 429: 'Too Many Requests', 500: 'Internal Server Error', 503: 'Service Unavailable' }[made.status] ?? 'Error';
+          lines.push(`--${mine}`, 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', '',
+            `HTTP/1.1 ${made.status} ${why}`, ...Object.entries(made.headers).map(([name, value]) => `${name.toUpperCase()}: ${value}`), '', made.body);
+        }
+        lines.push(`--${mine}--`);
+        out.push(`--${mark}`, `Content-Type: multipart/mixed; boundary=${mine}`, '', ...lines);
+        continue;
+      }
       if (partHeaders['content-type'] !== 'application/http' || partHeaders['content-transfer-encoding'] !== 'binary') {
         part = error(400, 'Each part of a batch needs Content-Type: application/http and Content-Transfer-Encoding: binary.');
       } else if (words.length !== 3 || words[2] !== 'HTTP/1.1' || !/^https:\/\//.test(words[1])) {
@@ -707,7 +744,7 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
     const { method, list, title, path } = entry;
     const url = new URL(request.url);
 
-    if (!entry.batched && isWrite(entry)) {
+    if ((!entry.batched || entry.changeset) && isWrite(entry)) {
       writesSeen += 1;
       const failing = writeFaults.findIndex((candidate) => candidate.at === writesSeen);
       if (failing !== -1) {
@@ -1010,11 +1047,23 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
       return file ? new Response(file.bytes, { status: 200, headers: { 'Content-Type': file.type } }) : new Response('File Not Found.', { status: 404 });
     }
     const binary = typeof Blob !== 'undefined' && options.body instanceof Blob;
+    const asked = { method: options.headers?.['X-HTTP-Method'] ?? options.method ?? 'GET', url: String(url), path: decodeURIComponent(new URL(String(url)).pathname) };
     const result = await handle({
       method: options.method ?? 'GET', url: String(url), headers: options.headers ?? {},
       body: binary ? null : options.body ?? null, bodyBuffer: binary ? Buffer.from(await options.body.arrayBuffer()) : undefined,
     });
     if (result.drop) throw new TypeError('fetch failed'); // (Prompt 70: a connection that closed with no answer)
+    // (Prompt 73) A slow answer: the request was carried out, and its answer comes `ms` later; a caller that gives up first (its signal) is told
+    // so, as fetch tells it, and what was written stays written.
+    const slow = slows.find((candidate) => candidate.times > 0 && candidate.when(asked));
+    if (slow) {
+      slow.times -= 1;
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(resolve, slow.ms);
+        options.signal?.addEventListener('abort', () => { clearTimeout(timer); reject(options.signal.reason); }, { once: true });
+        if (options.signal?.aborted) { clearTimeout(timer); reject(options.signal.reason); }
+      });
+    }
     return new Response(result.status === 204 ? null : result.body, { status: result.status, headers: result.headers });
   }
 
@@ -1072,7 +1121,9 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
     failNext({ status, retryAfter, times = 1, when = () => true, message }) { faults.push({ status, retryAfter, times, when, message }); },
     /** Queues a write that is answered as done and stored differently (see the top of the file). `list` is a key. */
     rewriteMerges({ list, times = Infinity, when = () => true, rewrite = () => ({}) }) { rewrites.push({ list: knownKey(list), times, when, rewrite }); },
-    clearFaults() { faults.length = 0; rewrites.length = 0; writeFaults.length = 0; },
+    /** (Prompt 73) The next `times` requests `when({ method, url, path })` accepts are carried out, and answered `ms` later (see fetchLike). */
+    delayNext({ ms, times = 1, when = () => true }) { slows.push({ ms, times, when }); },
+    clearFaults() { faults.length = 0; rewrites.length = 0; writeFaults.length = 0; slows.length = 0; },
     /** Refuses every write `when(entry)` accepts as SharePoint refuses an account without the permission: 403, "Access denied" (Phase 10c-3). */
     forbid(when = () => true) { faults.push({ status: 403, times: Infinity, when: (entry) => isWrite(entry) && when(entry), message: ACCESS_DENIED }); },
     /** Fails the at-th write from now (1 is the next one) with `status` (500): a run that stops part-way (Phase 10c-3). */
