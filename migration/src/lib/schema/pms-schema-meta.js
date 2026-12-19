@@ -270,7 +270,7 @@ export const META = {
     columns: {
       AppId: id('audit-<UUID>'),
       Actor: text('Who did it (a Users.AppId).', { personal: true }),
-      Action: words('What was done; settings (a reporting setting) and client (a client\'s Industry or Region) since Prompt 22, in this text column, so no new version; template (a brand template made, changed, removed or applied) since Prompt 54; content (activities copied from another client) since Prompt 58; access-grid (the access grid changed or reset on Setup) since Prompt 65.',['grant', 'revoke', 'add-user', 'disable', 'enable', 'migrate', 'settings', 'client', 'picture', 'site-add', 'site-remove', 'access-email', 'template', 'content', 'access-grid']),
+      Action: words('What was done; settings (a reporting setting) and client (a client\'s Industry or Region) since Prompt 22, in this text column, so no new version; template (a brand template made, changed, removed or applied) since Prompt 54; content (activities copied from another client) since Prompt 58; access-grid (the access grid changed or reset on Setup) since Prompt 65; backup (a backup taken on Setup) and restore (a backup restored on Setup) since Prompt 73.',['grant', 'revoke', 'add-user', 'disable', 'enable', 'migrate', 'settings', 'client', 'picture', 'site-add', 'site-remove', 'access-email', 'template', 'content', 'access-grid', 'backup', 'restore']),
       TargetUser: text('To whom (a Users.AppId).', { personal: true }),
       Role: text('The role, for a grant or a removal.'),
       ClientId: text('The client, when the role was for one.'),

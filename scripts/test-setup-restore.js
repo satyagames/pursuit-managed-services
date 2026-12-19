@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import * as ds from '../migration/src/lib/data/dataService.js';
-import * as staff from '../migration/src/lib/data/staffService.js';
+import * as staff from '../migration/src/lib/data/setupService.js';
 import { LISTS, VERSION } from '../migration/src/lib/schema/pms-schema.js';
 import { BACKUP_PLAN, SECRET_COLUMNS, backupFileName, describeBackup, listsHeld, readBack } from '../migration/src/lib/setup/backup.js';
 import { takeBackup } from '../migration/src/lib/setup/backup-tools.js';
@@ -147,7 +147,7 @@ describe('the round trip (Prompt 73, test 1)', () => {
     for (const key of listsHeld({ answers: true, mail: false }).filter((list) => list !== 'appsettings')) {
       const was = rowsOf(old, key);
       const now = rowsOf(fresh, key);
-      assert.equal(now.size, was.size, `${key}: as many rows`);
+      assert.equal(now.size, was.size + (key === 'auditlog' ? 1 : 0), `${key}: as many rows${key === 'auditlog' ? ', and Restore\'s own line' : ''}`);
       for (const [id, row] of was) {
         const expected = Object.fromEntries(Object.entries(row).filter(([column]) => !(key === 'sessions' && LIVE.includes(column))));
         const landed = now.get(id);
@@ -183,9 +183,12 @@ describe('the round trip (Prompt 73, test 1)', () => {
     assert.equal(taken.counts.sessions, SEEDS);
     const fresh = use(createSharePointFake());
     assert.equal((await runRestore(source, site, quick)).state, 'done');
-    const raw = (fake) => Object.fromEntries([...fake.lists].map(([key, rows]) => [key, rows]));
+    // (What the oracle counts from: each row as the app's columns hold it, without SharePoint's own number and stamps, which a new site gives anew.)
+    const raw = (fake) => Object.fromEntries([...fake.lists].map(([key, rows]) => [key, rows.map((row) => Object.fromEntries(Object.entries(row).filter(([column, value]) => !['Id', '__metadata'].includes(column) && value !== null).sort(([one], [two]) => one.localeCompare(two))))]));
     for (const fixture of fixtures) {
-      assert.deepEqual(oracle(raw(fresh), fixture.session.id), oracle(raw(old), fixture.session.id), `seed ${fixture.seed}: every figure of ${fixture.session.id}`);
+      // (The oracle's answer carries one function, `label`, which is never equal to another: every figure beside it is compared.)
+      const figures = (fake) => { const { label, ...counted } = oracle(raw(fake), fixture.session.id); assert.equal(typeof label, 'function'); return counted; };
+      assert.deepEqual(figures(fresh), figures(old), `seed ${fixture.seed}: every figure of ${fixture.session.id}`);
     }
     assert.ok(fixtures.some((fixture) => fixture.damaged.size), 'and some of those sessions hold an answer item that cannot be read: it is restored as it was');
     assert.equal((await compareRestore(source, site)).same, true);
@@ -219,7 +222,7 @@ describe('a restore stopped part way, or cut off (Prompt 73, test 2)', () => {
     const fresh = use(createSharePointFake());
     let tracksBatches = 0;
     // The first batch of iPads is carried out, and answered after the wait has ended.
-    fresh.delayNext({ ms: 400, when: (asked) => asked.path.endsWith('/$batch') && asked.method === 'POST' && fresh.lists.get('sessions').length === 2 && fresh.lists.get('visitorroster').length === 2 && (tracksBatches += 1) === 1 });
+    fresh.delayNext({ ms: 400, when: (asked) => asked.path.endsWith('/$batch') && asked.method === 'POST' && fresh.lists.get('tracks').length > 0 && (tracksBatches += 1) === 1 });
     const done = await runRestore(source, site, { ...quick, waitMs: 60, batchSize: 20 });
     assert.equal(done.state, 'done', done.words);
     assert.equal(done.checked > 0, true, 'the cut-off batch was checked');

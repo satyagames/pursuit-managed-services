@@ -285,6 +285,11 @@ export const CHANGES = [
     );
     shape.lists.appsettings.columns.push({ column: 'MaxLiveSessions', field: 'maxLiveSessions', kind: 'plain', type: 'Number', ...plain });
     return shape;
+  }],  // (Prompt 73, no new version and no column: two words of the audit list's text column, as Prompts 22, 54, 58 and 65 added theirs.)
+  ['(Prompt 73) PMSAuditLog.Action\'s words gain backup and restore', (shape) => {
+    const action = shape.lists.auditlog?.columns.find((column) => column.column === 'Action');
+    if (action) action.values = [...action.values, 'backup', 'restore'];
+    return shape;
   }],
 ];
 
