@@ -42,7 +42,7 @@ describe('the rail: each area in a word', () => {
   it('a ready site: Overview, This copy and Lists ready, Admins ready, the optional ones optional', () => {
     const states = areaStatuses(READY);
     assert.deepEqual(Object.fromEntries(Object.entries(states).map(([id, state]) => [id, state.word])), {
-      overview: 'Ready', copy: 'Ready', lists: 'Ready', admins: 'Ready', mail: 'Optional', samples: 'Optional', templates: 'Optional', selftest: 'Optional', move: 'Optional', access: 'Not checked', sessions: 'Not checked', clients: 'Not checked', cleanup: 'Not checked', backup: 'Optional', capacity: 'Not checked', pins: 'Ready', activity: 'Optional',
+      overview: 'Ready', copy: 'Ready', lists: 'Ready', participants: 'Not checked', admins: 'Ready', mail: 'Optional', samples: 'Optional', templates: 'Optional', selftest: 'Optional', move: 'Optional', access: 'Not checked', sessions: 'Not checked', clients: 'Not checked', cleanup: 'Not checked', backup: 'Optional', capacity: 'Not checked', pins: 'Ready', activity: 'Optional',
     });
     assert.deepEqual(Object.values(STATUS_WORDS), ['Ready', 'Needs attention', 'Optional', 'Not checked']);
   });
@@ -68,7 +68,12 @@ describe('the rail: each area in a word', () => {
 
   it('every area the rail names has an id, a title and a group, and the Set up group is in today\'s order', () => {
     assert.deepEqual(AREAS.filter((area) => area.group === 'setup').map((area) => area.title),
-      ['This copy', 'Lists', 'Admins', 'Email sending', 'Sample clients', 'Starter templates', 'Self-test', 'Restore a backup']); // (Starter templates: Prompt 54, Phase 5; Email sending: Prompt 69; Restore a backup, until then Move content: Prompt 73)
+      ['This copy', 'Lists', 'Who can open the participant page', 'Admins', 'Email sending', 'Sample clients', 'Starter templates', 'Self-test', 'Restore a backup']); // (Starter templates: Prompt 54, Phase 5; Email sending: Prompt 69; Restore a backup, until then Move content: Prompt 73; Who can open the participant page, after Lists: Prompt 74)
+    // (Prompt 74) The card's word: Not checked until it is read on SharePoint, then Ready or Needs attention by its findings; the local server has no groups.
+    assert.deepEqual(AREAS.find((area) => area.id === 'participants'), { id: 'participants', title: 'Who can open the participant page', group: 'setup', target: 'participant-access-heading' });
+    assert.equal(areaStatuses({ ...READY, participantAccess: 'ready' }).participants.word, 'Ready');
+    assert.equal(areaStatuses({ ...READY, participantAccess: 'attention' }).participants.word, 'Needs attention');
+    assert.equal(areaStatuses({ ...READY, local: true }).participants.word, 'Optional');
     assert.equal(AREAS[0].id, 'overview');
     for (const area of AREAS) assert.match(area.target, /^[a-z-]+-heading$/, `${area.id} points at its card's heading`);
   });
