@@ -1,7 +1,7 @@
 <script lang="ts">
   // Setup's Capacity card, "How big is this site" (Prompt 73, Phase 6; Manage). Read-only: one small read of each list's item count (the same
   // read as the Overview's Read sizes, and shared with it), then each list against SharePoint's list view threshold (5,000 by default): Room,
-  // Watch or Act, in a word beside the dot; which lists grow with every session; and, from Watch on, what to do. The rules are
+  // Watch or Act, in a word beside the dot; which lists gain items with every session; and, from Watch on, what to do. The rules are
   // lib/setup/backup-note.js (capacityRows, capacityLine).
   import SetupCard from './SetupCard.svelte';
   import SetupStatus from './SetupStatus.svelte';
@@ -32,7 +32,7 @@
   }
 </script>
 
-<SetupCard id="capacity-heading" title="Capacity" lead="How big is this site: each list against SharePoint's list view threshold of {THRESHOLD.toLocaleString('en-US')} items, which lists grow with every session, and what to do before one is full.">
+<SetupCard id="capacity-heading" title="Capacity" lead="How big is this site: each list against SharePoint's list view threshold of {THRESHOLD.toLocaleString('en-US')} items, which lists gain items with every session, and what to do before one is full.">
   <p data-testid="capacity-note">{THRESHOLD_NOTE}</p>
   {#if local}
     <p data-testid="capacity-line">Not available on the local server.</p>

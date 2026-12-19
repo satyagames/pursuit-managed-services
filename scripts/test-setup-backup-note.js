@@ -34,8 +34,8 @@ describe('the note of the last backup (Prompt 73, Phase 6)', () => {
     assert.equal(untold, '');
     assert.deepEqual(fake.writes().map((entry) => entry.list), ['auditlog', 'appsettings'], 'two writes: the line and the note');
     const [line] = fake.lists.get('auditlog');
-    assert.ok(AUDIT_ACTIONS.includes('backup') && AUDIT_ACTIONS.includes('restore'));
-    assert.deepEqual([line.Action, line.Actor, line.Detail], ['backup', 'owner@example.com', 'Backup taken: 1,717 records (10 sessions, 500 iPads, 1,204 answer items), in 1 file']);
+    assert.ok(AUDIT_ACTIONS.includes(line.Action), 'a word the audit list already has: no page carries a new one');
+    assert.deepEqual([line.Action, line.Actor, line.Detail], ['content', 'owner@example.com', 'Backup taken: 1,717 records (10 sessions, 500 iPads, 1,204 answer items), in 1 file']);
     const item = fake.item('appsettings', LAST_BACKUP_ITEM);
     assert.deepEqual(JSON.parse(item.Title), { at: new Date(NOW - 3 * DAY).toISOString(), by: 'owner@example.com', records: 1717, sessions: 10, answers: 1204, parts: 1 });
     assert.ok(item.Title.length <= 255);

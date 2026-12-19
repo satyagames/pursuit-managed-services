@@ -1,9 +1,10 @@
 // What Setup remembers of a backup and of a restore (Prompt 73, Phase 6), and how big the site is. A backup is a file on the owner's computer
 // (decision D1: no server, no schedule), so the app can only remind: when a backup has been downloaded, one line goes to the audit list and its
+// (its Action is the list's existing word `content`, its Detail begins "Backup taken:": no new word, which every page would carry) and its
 // time and counts to an item of the settings list with a key of its own (`last-backup`; as `site-groups` is, in the Title column, so no new
 // column); a finished restore leaves `last-restore` the same way, until its to-dos are put away. The Overview reads both in one request and says
 // "Last backup: 3 days ago, 1,204 answers", in amber when it is old or the site has grown since. Capacity says how full each list is against
-// SharePoint's 5,000-item list view threshold, which lists grow with every session, and what to do. Plain JS, no DOM; `data` is the data
+// SharePoint's 5,000-item list view threshold, which lists gain items with every session, and what to do. Plain JS, no DOM; `data` is the data
 // layer's door (dataService.js). Only the Setup page imports it.
 import { ID, LISTS } from '../schema/pms-schema.js';
 import { counted } from './backup.js';
@@ -61,7 +62,7 @@ export async function noteBackup(data, { counts, parts, includes, actor = null, 
   const detail = `Backup taken: ${n(total)} ${total === 1 ? 'record' : 'records'}${held ? ` (${held})` : ''}${includes.includes('responses') ? '' : ', without the answers'}, in ${parts === 1 ? '1 file' : `${parts} files`}`;
   const failed = [];
   try {
-    await data.addAccessRecord('auditlog', { id: `audit-${crypto.randomUUID()}`, actor: actor ?? 'unknown', action: 'backup', targetUser: '', role: '', clientId: '', sessionId: '', detail: detail.slice(0, 255), occurredAt: now.toISOString() });
+    await data.addAccessRecord('auditlog', { id: `audit-${crypto.randomUUID()}`, actor: actor ?? 'unknown', action: 'content', targetUser: '', role: '', clientId: '', sessionId: '', detail: detail.slice(0, 255), occurredAt: now.toISOString() });
   } catch (cause) { failed.push(`the audit line (${/** @type {Error} */ (cause).message})`); }
   try {
     await writeNote(data, LAST_BACKUP_ITEM, { at: now.toISOString(), by: actor ?? '', records: total, sessions: counts.sessions ?? 0, answers: includes.includes('responses') ? counts.responses ?? 0 : null, parts });
@@ -112,7 +113,7 @@ export function backupFirstWords(note, takenNow, now = Date.now()) {
 
 /** SharePoint's list view threshold, as it is set by default: above it a view shows nothing, and a read that filters on a column without an index is refused. */
 export const THRESHOLD = 5000;
-/** The lists that gain items with every session held (the rest grow only when a person adds a client, an activity or a role). */
+/** The lists that gain items with every session held (the rest get bigger only when a person adds a client, an activity or a role). */
 const GROWING = Object.freeze(['tracks', 'responses', 'visitorroster', 'qrtokens', 'uservisitlogs', 'sessionsummary', 'auditlog', 'mailoutbox']);
 const CAPACITY_WORDS = Object.freeze({ room: 'Room', watch: 'Watch', act: 'Act', unread: 'Not read' });
 const POINTERS = Object.freeze({

@@ -43,6 +43,9 @@ import { comparable, planRestore, plural, restoredRecord } from './restore-plan.
 
 export { AFTER_RESTORE, MAX_FILE_WORDS, RESTORE_ORDER, openBackup, planRestore, restoredRecord } from './restore-plan.js';
 
+/** The audit list's word for Restore's line: `content` (content copied from elsewhere, Prompt 58). The line's Detail begins "Restored from backup of".
+ * No new word: the audit list's words are carried by every page, and this prompt leaves the participant page as it was. */
+const AUDIT_ACTION = 'content';
 const BUSY = [429, 503, 504];
 const pause = (/** @type {number} */ ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -176,7 +179,7 @@ export async function runRestore(source, site, { signal = null, onProgress = () 
     const detail = `Restored from backup of ${source.meta.takenAt.slice(0, 16).replace('T', ' ')} UTC taken at ${source.meta.site ?? 'the local server'}: ${plural(created, 'record')} (${counts})`;
     try {
       requests += 1;
-      await data.addAccessRecord('auditlog', { id: `audit-${crypto.randomUUID()}`, actor: actor ?? 'unknown', action: 'restore', targetUser: '', role: '', clientId: '', sessionId: '', detail: detail.slice(0, 255), occurredAt: now.toISOString() });
+      await data.addAccessRecord('auditlog', { id: `audit-${crypto.randomUUID()}`, actor: actor ?? 'unknown', action: AUDIT_ACTION, targetUser: '', role: '', clientId: '', sessionId: '', detail: detail.slice(0, 255), occurredAt: now.toISOString() });
     } catch (cause) {
       auditWords = ` The audit line could not be written: ${/** @type {Error} */ (cause).message}`;
     }
