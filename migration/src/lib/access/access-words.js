@@ -6,7 +6,7 @@ export const OWNER_BANNER = 'You can see everything because you own this site. A
 
 /**
  * The No access screen's heading and line, by why there is no access: 'disabled' (a leaver), else no role (or none current).
- * @param {string} appName @param {'disabled' | 'no-roles' | string | null} reason
+ * @param {string} appName @param {'disabled' | 'no-roles' | 'ipad-account' | string | null} reason
  */
 export function noAccessWords(appName, reason) {
   // (Prompt 21, Phase 6: the two ways a page that was open loses its access, lib/access/resolve.js lostAccess.)
@@ -15,6 +15,10 @@ export function noAccessWords(appName, reason) {
   }
   if (reason === 'role-removed') {
     return { title: `Your access to ${appName} has changed`, line: `You no longer have a role that opens this page, so nothing more can be changed here. What was saved before is kept. Ask a Super admin of ${appName} if you need it.` };
+  }
+  // (Prompt 74: an account Setup names as an iPad account, lib/access/ipad-accounts.js.)
+  if (reason === 'ipad-account') {
+    return { title: 'This account is for the iPads', line: `It opens the participant page only, so the admin page of ${appName} stays closed to it, whatever role it has. Sign in with your own account to use the admin page.` };
   }
   if (reason === 'disabled') {
     return { title: `Your access to ${appName} is turned off`, line: `Ask a Super admin of ${appName} if you need it again.` };

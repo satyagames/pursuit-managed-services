@@ -28,6 +28,7 @@
   import { legacyAccess } from './lib/access/can.js';
   import { tabAllowed } from './lib/access/scope.js';
   import { writeGuard } from './lib/access/guard.js';
+  import { readIpadAccounts } from './lib/access/ipad-accounts.js';
   import { OWNER_BANNER } from './lib/access/access-words.js';
   import { identityOf } from './lib/access/identity-words.js';
   import IdentityChip from './admin/IdentityChip.svelte';
@@ -102,9 +103,10 @@
 
   async function checkAccess() {
     try {
-      const found = await resolveAccess(dataService, { withGrid: true });
+      // (Prompt 74: the accounts Setup names as the guests' iPads, one read beside the access. One of them is shown No access, whatever its role.)
+      const [found, ipadAccounts] = await Promise.all([resolveAccess(dataService, { withGrid: true }), readIpadAccounts(dataService)]);
       accessReadAt = Date.now();
-      const step = signInStep(found);
+      const step = signInStep(found, { ipadAccounts });
       access = found;
       if (step.step === 'enter') {
         guardWith(found);

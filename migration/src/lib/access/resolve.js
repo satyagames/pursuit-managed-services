@@ -9,6 +9,7 @@
 // (dataService.readLists), and the site owner's access grid (PMSAppSettings.AccessOverrides) is applied to the page's matrix before anything is
 // drawn: no request more, and no flash of the wrong tabs. Every re-read does it again.
 import { grantsOf, setMatrixOverrides, userKeyOf } from './can.js';
+import { isIpadAccount } from './ipad-accounts.js';
 
 /** The access of each data service (a page has one; a test may have several), once read. */
 let kept = new WeakMap();
@@ -47,11 +48,14 @@ export async function resolveAccess(dataService, { refresh = false, withGrid = f
 
 /**
  * What the admin page does with an access: { step: 'enter' | 'pin' | 'no-access', banner: 'owner' | null, reason }. `reason` says why there is no
- * entry yet: 'local' (nobody signed in, the local server), 'not-listed' (no row: the PIN, as before), 'disabled', 'no-roles'.
- * @param {any} access @param {{ now?: Date }} [options]
+ * entry yet: 'local' (nobody signed in, the local server), 'not-listed' (no row: the PIN, as before), 'disabled', 'no-roles', and (Prompt 74)
+ * 'ipad-account': the person is one of the accounts Setup names as the guests' iPads (`ipadAccounts`, lib/access/ipad-accounts.js), which the admin
+ * page never opens for, whatever role or ownership it has, and before a PIN is offered. A guard: the boundary is the lists' own permissions.
+ * @param {any} access @param {{ now?: Date, ipadAccounts?: string[] }} [options]
  */
-export function signInStep(access, { now = new Date() } = {}) {
+export function signInStep(access, { now = new Date(), ipadAccounts = [] } = {}) {
   if (!access?.person) return { step: 'pin', banner: null, reason: 'local' };
+  if (isIpadAccount(access.person, ipadAccounts)) return { step: 'no-access', banner: null, reason: 'ipad-account' };
   const own = grantsOf({ ...access, owner: false, legacy: false }, { now });
   if (access.owner) return { step: 'enter', banner: own.some((grant) => grant.role === 'Super admin') ? null : 'owner', reason: null };
   if (!access.user) return { step: 'pin', banner: null, reason: 'not-listed' };
