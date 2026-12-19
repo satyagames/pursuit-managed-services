@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import * as ds from '../migration/src/lib/data/dataService.js';
-import * as staff from '../migration/src/lib/data/staffService.js';
+import * as staff from '../migration/src/lib/data/setupService.js';
 import { wrongSetting } from '../migration/src/lib/settings/deploy-settings.js';
 import { BACKUP_LISTS, backupFileName, createBackupWriter, describeBackup, readBack } from '../migration/src/lib/setup/backup.js';
 import { takeBackup } from '../migration/src/lib/setup/backup-tools.js';
@@ -47,7 +47,7 @@ describe('the backup file, as plain rules (Prompt 50, Phase D)', () => {
     const parts = writer.finish({ counts, missingColumns: {}, pictures: ['a.png'], name: (part) => `x-${part.n}.json` });
     assert.equal(parts.length, 1);
     const file = JSON.parse(await parts[0].blob.text());
-    assert.deepEqual(Object.keys(file), ['version', 'app', 'schema', 'takenAt', 'site', 'part', 'includes', 'missingColumns', 'pictures', 'counts', 'data']);
+    assert.deepEqual(Object.keys(file), ['version', 'app', 'schema', 'takenAt', 'site', 'part', 'includes', 'missingColumns', 'pictures', 'pictureFolder', 'counts', 'data']);
     assert.deepEqual([file.version, file.schema, file.site, file.part, file.pictures, file.counts], [2, 14, 'https://tenant.example/sites/cec', { n: 1, of: 1 }, ['a.png'], counts]);
     assert.deepEqual(file.data, { clients: [{ id: 'c-a', name: 'A' }], sessions: [{ id: 's1', clientId: 'c-a' }, { id: 's2', clientId: 'c-gone' }] });
     const good = await readBack(parts, counts);

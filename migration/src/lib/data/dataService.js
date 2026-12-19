@@ -40,6 +40,9 @@
  *                     means. NOT passed on here: the staff pages' second door, staffService.js, passes it on, so the participant page, which
  *                     carries every name of this door, does not carry it (the owner's choice, 17 Dec 2026)
  *
+ *    bulk.js          section 18 (Prompt 73), Setup's whole-list reads, creates in bulk ($batch change sets) and patient request, for Backup and
+ *                     Restore. NOT passed on here either: Setup's own door, setupService.js, passes it on, so neither other page carries it
+ *
  * Since Phase 10c-1 it belongs to the pages in migration/ alone. Until then the legacy pages were built from this same file, so it
  * was only ever allowed to grow; they left the branch (the tag legacy-final holds them), that rule went with them, and so did the
  * exports that only they, or nothing, called. Every page carries every name passed on here (the participant page imports the data

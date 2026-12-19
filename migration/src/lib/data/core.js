@@ -113,7 +113,7 @@ async function spHttp(method, resource, { body, headers = {}, digest = true, ide
       headers: { Accept: acceptOf(resource), ...writeHeaders,
         ...(body === undefined ? {} : { 'Content-Type': body instanceof Blob ? body.type : contentTypeOf(JSON.stringify(body)) }), ...headers },
       body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000), // (a caller's own abort: the people picker's stale search)
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(typeof __PMS_PARTICIPANT__ === 'undefined' ? arguments[2]?.wait ?? 20_000 : 20_000), // (a caller's own abort: the people picker's stale search. Prompt 73, `wait`: Setup's long steps through lib/data/bulk.js wait longer; the participant page's build drops it, and every page's wait is 20 s as it was)
     });
     const asked = [429, 503, 504].includes(response.status) ? retryAfterMs(response) : undefined;
     const retryAfter = Number.isFinite(asked) ? asked : undefined; // handed to the caller if every try fails
@@ -131,7 +131,7 @@ async function spHttp(method, resource, { body, headers = {}, digest = true, ide
     const text = await response.text();
     let payload;
     let signInPage = false;
-    try { payload = text ? JSON.parse(text) : null; } catch { signInPage = true; }
+    try { payload = text ? JSON.parse(text) : null; } catch { if (typeof __PMS_PARTICIPANT__ === 'undefined' && arguments[2]?.raw) payload = { d: text }; else signInPage = true; } // (Prompt 73, `raw`: a $batch of writes answers in parts, not JSON: lib/data/bulk.js reads them)
     if (signInPage || !response.ok) {
       const { code, message } = refusalWords(payload);
       const kind = classifyRefusal({ status: response.status, code, message, sawSignInPage: signInPage });

@@ -6,7 +6,6 @@
 // `npm run export:sharepoint` makes and what Backup made until Prompt 73, which Moving content's old path imports (lib/setup/setup-import.js);
 // version 2 is what lib/setup/setup-restore.js restores. It reads nothing of the site. No DOM. Only the Setup page imports it.
 import { slugify } from '../data/dataService.js';
-import { APP_NAME } from '../common/app-name.js';
 import { LISTS } from '../schema/pms-schema.js';
 import { META } from '../schema/pms-schema-meta.js';
 
@@ -128,9 +127,10 @@ export const backupText = (backup) => `${JSON.stringify(backup, null, 2)}\n`;
  * line into pieces of about a megabyte, and each piece is put away as a Blob. When a part reaches `maxPartBytes` the next one begins, so a long list
  * runs over several parts (each part is a whole version 2 file: its `data` holds that part's records). `finish` writes each part's opening, which
  * says the part's place and the counts of the whole backup, and gives the parts. `largest` is the longest string it held.
- * @param {{ site: string | null, takenAt: string, schema: number | null, includes: string[], maxPartBytes?: number }} meta
+ * @param {{ app?: string | null, site: string | null, takenAt: string, schema: number | null, includes: string[], maxPartBytes?: number }} meta
+ *   (`app`: the product's name, APP_NAME, handed in by the card: Node cannot load it)
  */
-export function createBackupWriter({ site, takenAt, schema, includes, maxPartBytes = MAX_PART_BYTES }) {
+export function createBackupWriter({ app = null, site, takenAt, schema, includes, maxPartBytes = MAX_PART_BYTES }) {
   /** @type {{ bytes: number, lists: { list: string, pieces: Blob[], count: number }[] }[]} */
   const parts = [{ bytes: 0, lists: [] }];
   let largest = 0;
@@ -165,12 +165,13 @@ export function createBackupWriter({ site, takenAt, schema, includes, maxPartByt
     get largest() { return largest; },
     /**
      * The parts, each { n, of, name, blob, counts } (`counts`: what this part holds of each list).
-     * @param {{ counts: Record<string, number>, missingColumns: Record<string, string[]>, pictures: string[], name?: (part: { n: number, of: number }) => string }} end
+     * @param {{ counts: Record<string, number>, missingColumns: Record<string, string[]>, pictures: string[], pictureFolder?: string | null, name?: (part: { n: number, of: number }) => string, schema?: number | null }} end
+     * (`schema`: the version of the site's lists, when it was only learned while the lists were read)
      */
-    finish({ counts, missingColumns, pictures, name = (part) => `pms-backup-part${part.n}of${part.of}.json` }) {
+    finish({ counts, missingColumns, pictures, pictureFolder = null, name = (part) => `pms-backup-part${part.n}of${part.of}.json`, schema: known = schema }) {
       return parts.map((part, at) => {
         const place = { n: at + 1, of: parts.length };
-        const head = JSON.stringify({ version: BACKUP_VERSION, app: APP_NAME, schema, takenAt, site, part: place, includes, missingColumns, pictures: at === 0 ? pictures : [], counts });
+        const head = JSON.stringify({ version: BACKUP_VERSION, app, schema: known, takenAt, site, part: place, includes, missingColumns, pictures: at === 0 ? pictures : [], pictureFolder, counts });
         largest = Math.max(largest, head.length);
         /** @type {(string | Blob)[]} */
         const pieces = [`${head.slice(0, -1)},"data":{`];
