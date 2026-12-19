@@ -99,6 +99,10 @@
    live session, `IsLive eq 1` on the farm, three sessions live with their own links, answers in the right session, End one, left open past
    midnight, the limit, who may end, Setup's Live sessions, the plain link, a rehearsal with the farm administrator). At the end of this file.
    Items 232, 269 and 609 describe one live session at a time and are superseded by these.
+50. Items **627 to 640** (Prompt 73: a full backup and its restore. A version 2 backup on the old site without Apply, its size and time, a
+   new site made by Create on a slow farm, Check the file, Restore with a Stop and a reload, Compare, Results and People as on the old site,
+   the pictures, the to-dos on the Overview, a version 1 file, the Overview's Backup line, Capacity, a keyboard). At the end of this file.
+   Item 627 first; item 462's "Backup into Moving content" is superseded by 627 to 633.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2742,3 +2746,51 @@ suites and the load rehearsal run on the mocked SharePoint. Do items 612 and 613
 626. **A keyboard and a screen reader.** *(Still to see.)* Reach every card of Live now and its Open, Live display and End with Tab; **expect**
      each button to say which session it is for, and Live and Left open said in words, never by colour alone. The same on Setup's rows.
 
+### Prompt 73: a full backup, and a restore that puts it all on another site
+
+The runbook: [docs/BACKUP.md](docs/BACKUP.md); what each step cost on the mocked SharePoint: [docs/perf/BACKUP.md](docs/perf/BACKUP.md). None
+of it has met the real site. Use a new, empty site for items 629 to 636, never the site in use.
+
+627. **A backup of the old site, without Apply.** *(Still to do.)* Upload the new `setup.html` only to a copy of the old site's folder (its
+     lists may be at version 13), open it as the owner, Manage, Backup, Download a backup with Include answers ticked. **Expect** it to read
+     list by list, to say the backup is ready with the count of each list, and one file `pms-backup-<site>-<date>.json` (or parts of about
+     40 MB). If the lists are older, **expect** the words to name the columns the site lacks, and no error. **Record** how long it took and
+     the file's size.
+628. **What the file holds.** *(Still to see.)* Open the file in a text editor. **Expect** `"version": 2`, every list of
+     docs/BACKUP.md's first table but PMSAdminUsers, no `PinHash` or `pinHash` anywhere, no `isLive`, the picture library's file names under
+     `pictures`, and nothing of `pms-config.txt`.
+629. **A new site on a slow farm.** *(Still to do.)* On the new site: Lists, Show the plan, Create. **Expect** every list made. If the
+     farm is slow, **expect** "SharePoint is slow: it is still working. Press Create again, it carries on" with "n of the plan's m lists
+     are made", and Create pressed again to finish with no list made twice (look at Site contents). This is the step that timed out on
+     PMSClientSessions before.
+630. **Check the file.** *(Still to see.)* Restore a backup: choose the file (all its parts), Check the file. **Expect** a row for each
+     list (in the file, already here, will be created, skipped and why), the pictures that are not in this site's library by name, and
+     "Nothing was written." **Expect** Site contents to show every list still empty.
+631. **Restore, stopped and resumed.** *(Still to do.)* Press Restore, read the question, confirm. While it runs press Stop: **expect**
+     "Stopped. ... Press Restore again to carry on". Reload the page, choose the file again: **expect** the card usable (it checks the lists
+     itself, no greyed buttons). Restore again: **expect** it to finish with "Restore complete", and no record twice (item 632). **Record**
+     how long the whole restore took and how many answer items it held.
+632. **Compare.** *(Still to do.)* Press Compare. **Expect** "No difference: ..." and no row in red. Then change one client's name on
+     the new site by hand and Compare again: **expect** PMSClients in red, named. Change it back.
+633. **Results and People as on the old site.** *(Still to do.)* On the new site's admin page: Results of two ended sessions against the
+     old site's, figure by figure, and the leader report of one; Leadership for one period; People: the same people, roles and expiry
+     dates, an expired role still expired. **Expect** no session live: Today shows nothing live, and Setup's Live sessions none.
+634. **The pictures.** *(Still to do.)* Before copying: **expect** the clients' logos and backgrounds missing on the new site. Copy the
+     old library's files into the new library with the same names: **expect** every picture shown, with no record edited by hand.
+     Check the file again: **expect** "All ... pictures the file names are in this site's picture library."
+635. **What is left to do, in one place.** *(Still to see.)* Setup's Overview after the restore. **Expect** the list: add the admins and
+     their PINs, copy the pictures, Check site access and sync the groups, the iPads' accounts in their group, Check Lists and the
+     Self-test, a test email. Do each. **Expect** the PIN of the old site not to work until the admin is added again. Press "Done: put
+     this list away": **expect** it gone after a reload.
+636. **A test email from the new site.** *(Still to do.)* Email sending, Send a test email. **Expect** it to arrive ([docs/MAIL.md](docs/MAIL.md)).
+637. **A version 1 file still imports.** *(Still to see.)* Choose a file the owner already holds from before this release. **Expect**
+     "This is a version 1 file..." and Import Missing Records to do what it did: the content lists only.
+638. **The Overview's Backup line.** *(Still to see.)* On the site of item 627 after the backup: **expect** "Last backup: ... ago, n
+     answers" on the Overview, and one "Backup taken" line in the admin page's History of changes. On a site where none was taken:
+     **expect** "No backup was taken from this page." in amber. Lists, on a site with clients, before Create or Apply: **expect** the
+     question to ask for a backup first and to name the last one.
+639. **Capacity.** *(Still to see.)* Manage, Capacity, Read how big this site is. **Expect** every list with its number of items, the fullest first,
+     a word for each (room, watch, act) and never colour alone, and the note that 5,000 is SharePoint's default. Ask the farm administrator
+     for the web application's real list view threshold and **record** it here.
+640. **A keyboard and a screen reader.** *(Still to see.)* Reach the file field, Check the file, Restore, Stop and Compare with Tab;
+     **expect** the plan and the comparison read as tables with their headings, progress announced, and the result said when it ends.

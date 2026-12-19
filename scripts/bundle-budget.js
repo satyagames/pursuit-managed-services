@@ -892,3 +892,16 @@ export const PHASE_72 = Object.freeze({
   participantBefore: 197_397, participantAllowance: 806, participantAfter: 198_203,
   adminBefore: 899_651, adminAfter: 899_993, setupBefore: 964_306, setupAfter: 968_298,
 });
+
+/**
+ * Prompt 73 (a full backup, and a restore that puts it all on another site). The prompt forbids touching the participant page, and
+ * its file is byte for byte what it was (504,839 B; 198,203 B gzip): the reads and writes by the hundred live in lib/data/bulk.js behind a
+ * door only Setup opens (lib/data/setupService.js), the two lines that let a request wait longer in lib/data/core.js are compiled out of
+ * this page, and the audit lines of Backup and Restore use a word the log already had. The admin page 899,993 B -> 900,051 B (+58 B:
+ * those two lines of core.js; it carries none of the bulk code); Setup 968,286 B -> 986,581 B (+18,295 B: the backup of every list, the
+ * restore, its card, the Capacity card and the notes), measured in the container this prompt ran in.
+ */
+export const PHASE_73 = Object.freeze({
+  participantBefore: 198_203, participantAllowance: 0, participantAfter: 198_203,
+  adminBefore: 899_993, adminAfter: 900_051, setupBefore: 968_286, setupAfter: 986_581,
+});

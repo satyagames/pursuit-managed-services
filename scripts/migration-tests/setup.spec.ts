@@ -22,7 +22,7 @@ const seed = {
 };
 
 async function chooseSeed(page: Page, text = JSON.stringify(seed)) {
-  await page.getByLabel('Private seed file').setInputFiles({ name: 'synthetic-seed.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await page.getByLabel('Backup file, or all the parts of one backup').setInputFiles({ name: 'synthetic-seed.json', mimeType: 'application/json', buffer: Buffer.from(text) });
 }
 
 // (Phase 10c-3: the check and the import each say what happened beside their own button.)

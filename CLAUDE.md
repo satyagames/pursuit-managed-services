@@ -67,7 +67,7 @@ On the Windows checkout the system Node is 20: run Node 22 from `.local/node22/n
    the settings item's old pointer but Setup's one-time move and its check ([docs/MULTI-LIVE.md](docs/MULTI-LIVE.md)).
    **Access** (Prompt 21): one check, `can()` in `lib/access/can.js`, over the reviewed role matrix (`lib/access/access-matrix.js`); the data layer
    asks the page's write guard before every write and throws `AccessDenied`; screens never decide access alone.
-6. **Only the data layer fetches** (`lib/data/core.js`; everything else imports `lib/data/dataService.js`, or for a call only the staff pages make, `lib/data/staffService.js`, which nothing the participant page reaches may import), and `lib/settings/settings-file.js`, the settings file. Sounds and confetti only through
+6. **Only the data layer fetches** (`lib/data/core.js`; everything else imports `lib/data/dataService.js`, or for a call only the staff pages make, `lib/data/staffService.js`, which nothing the participant page reaches may import, or for Setup's backup and restore, `lib/data/setupService.js`, which only Setup imports), and `lib/settings/settings-file.js`, the settings file. Sounds and confetti only through
    `lib/effects/effects.ts`. Saving answers only through `lib/participant/participantData.ts`. Motion only through `lib/motion/motion.ts`, its durations
    and curves only in `lib/motion/motion-tokens.css`.
 7. **Names are on the facilitator's view only**: never on the wall display, in the Live display's PDF, PowerPoint or summary CSV. Results' one **Hide names**

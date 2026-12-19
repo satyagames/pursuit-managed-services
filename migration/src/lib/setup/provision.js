@@ -35,6 +35,12 @@ export const LIST_CHANGES = Object.freeze(['EnableAttachments', 'EnableModeratio
 /** What a person reads when SharePoint refuses a write for lack of permission (a 403), wherever it was. */
 const NOT_ALLOWED = 'Your account cannot create lists on this site. A site owner must press Create, or create the lists by hand from SHAREPOINT-LISTS.md.';
 const AGAIN = 'Press Show the plan, then Create, to carry on from there.';
+/** (Prompt 73, Phase 5) What a person reads when SharePoint did not answer a write in time, three times over: nothing is wrong, and Create carries on. */
+export const SLOW = 'SharePoint is slow: it is still working. Press Create again, it carries on.';
+/** How often one write of Create is sent at most; before each further send, a read finds out whether the one before worked. */
+export const CREATE_TRIES = 3;
+/** True for a request that got no answer in time (the wait ran out, or the connection dropped): what it did on the site is not known. */
+const unanswered = (cause) => cause?.status === undefined && (['TimeoutError', 'AbortError'].includes(cause?.name) || cause instanceof TypeError);
 
 const only = (changes, allowed) => Object.fromEntries(Object.entries(changes).filter(([name]) => allowed.includes(name)));
 const joined = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
@@ -70,12 +76,17 @@ function madeOtherwise(item, field) {
  * made; if SharePoint made something else, Create stops at once and says which column and what SharePoint made, and guesses nothing. A 403
  * stops it at once too, in words a person can act on. Whatever stops it, it says what was made before it stopped, and running Show the plan and
  * Create again carries on from there. It never deletes, renames or changes the type of anything.
+ *
+ * (Prompt 73, Phase 5) A write SharePoint does not answer in time (Setup waits 60 s for one: lib/data/bulk.js sendPatiently) is not assumed to
+ * have failed, nor to have worked: the list or the column is READ, and when it is there the write counts as made; only when it is not is the
+ * write sent again, three times at most (a setting is the same sent twice, so it is sent again without a read). After the third it stops with
+ * SLOW and how many lists are made, and Create pressed again carries on.
  * @param {ReturnType<typeof siteApi>} api
  * @param {ReturnType<typeof makePlan>} plan
- * @param {{ onProgress?: (line: string) => void, concurrency?: number, gapMs?: number | null, now?: () => number }} [options] `gapMs`: the pause
+ * @param {{ onProgress?: (line: string) => void, onLists?: (done: number, total: number) => void, concurrency?: number, gapMs?: number | null, now?: () => number }} [options] `onLists`: how many of the plan's lists are made, as each is; `gapMs`: the pause
  *   between one lane's writes (null: the data layer's own, 120 ms on SharePoint; a test may make it 0)
  */
-export async function create(api, plan, { onProgress = () => {}, concurrency = 3, gapMs = null, now = () => Date.now() } = {}) {
+export async function create(api, plan, { onProgress = () => {}, onLists = () => {}, concurrency = 3, gapMs = null, now = () => Date.now() } = {}) {
   const started = now();
   const done = { lists: [], columns: [], settings: [] };
   const made = [];
@@ -90,21 +101,40 @@ export async function create(api, plan, { onProgress = () => {}, concurrency = 3
   // The first write goes alone and the others wait for its answer: an account that may not create lists is refused once, not three times.
   let first = null;
   /** One write, named for the person reading why Create stopped. Nothing is sent once something has stopped Create. */
-  const send = async (method, resource, body, what) => {
+  const send = async (...asked) => {
     if (first) await first.catch(() => {});
-    if (stop) throw stop;
-    writes += 1;
-    const sent = api.write(method, resource, body);
-    first ??= sent;
-    try {
-      return await sent;
-    } catch (cause) {
+    const whole = sendOne(...asked);
+    first ??= whole; // (with its further tries, when it was not answered: the others wait for all of them)
+    return whole;
+  };
+  const sendOne = async (method, resource, body, what, landed = null) => {
+    for (let attempt = 1, cut = false; ; attempt += 1) {
+      if (stop) throw stop;
+      writes += 1;
+      const sent = api.write(method, resource, body);
+      let cause;
+      try {
+        return await sent;
+      } catch (error) {
+        cause = error;
+      }
+      // Not answered in time, or refused after a try that was not answered (the first may have landed since): look before anything else.
+      if (landed && (unanswered(cause) || cut)) {
+        const there = await landed().catch(() => null);
+        if (there) return there;
+      }
+      if (unanswered(cause)) {
+        cut = true;
+        if (attempt < CREATE_TRIES) continue;
+        return halt(new Stop(`${SLOW} ${done.lists.length} of the plan's ${count(plan.lists.length, 'list')} ${done.lists.length === 1 ? 'is' : 'are'} made.`, `no answer in time, ${CREATE_TRIES} times, at: ${what}. ${cause.message}`));
+      }
       // (SharePoint's own words, without the data layer's "SharePoint (403):" in front of them.)
       const said = String(cause.message).replace(/^SharePoint \(\d+\):\s*/, '');
       const technical = `${cause.status ?? 'no answer'} at: ${what}. ${said}`;
       return halt(cause.status === 403 ? new Stop(NOT_ALLOWED, technical) : new Stop(`Create stopped at: ${what}. SharePoint said: ${said}`, technical));
     }
   };
+  const tell = () => onLists(done.lists.length, plan.lists.length);
   const inTurn = async (items, worker, lanes) => {
     const { results } = await api.paced(items, worker, { concurrency: lanes, gapMs, stopAfterFailures: 1, signal: controller.signal });
     const failed = results.find((result) => result && !result.ok);
@@ -117,9 +147,10 @@ export async function create(api, plan, { onProgress = () => {}, concurrency = 3
     await inTurn(plan.lists, async (item) => {
       onProgress(`Creating the ${item.template === TEMPLATE.library ? 'picture library' : 'list'} ${item.title}...`);
       const list = await send('POST', '/web/lists', { __metadata: { type: 'SP.List' }, BaseTemplate: item.template, Title: item.title, Description: item.description },
-        `create the ${item.template === TEMPLATE.library ? 'picture library' : 'list'} ${item.title}`);
+        `create the ${item.template === TEMPLATE.library ? 'picture library' : 'list'} ${item.title}`, () => api.read(`${listAddress(item.title)}?$select=Id,Title`));
       if (list?.Title && list.Title !== item.title) halt(new Stop(`Create stopped: SharePoint made the list ${item.title} under the title ${list.Title}. Setup does not guess or rename. Give it the title ${item.title} in its settings, then press Show the plan again.`, `asked ${item.title}, made ${list.Title}`));
       done.lists.push(item);
+      tell();
       made.push({ list: item.title, what: 'list' });
     }, concurrency);
 
@@ -128,7 +159,8 @@ export async function create(api, plan, { onProgress = () => {}, concurrency = 3
       await inTurn(columns, async (item, index) => {
         onProgress(`Creating ${item.list}: ${index + 1} of ${columns.length} columns...`);
         const field = await send('POST', `${listAddress(item.list)}/fields/createfieldasxml`,
-          { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: item.xml, Options: FIELD_OPTIONS } }, `create the column ${item.name} of ${item.list}`);
+          { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: item.xml, Options: FIELD_OPTIONS } }, `create the column ${item.name} of ${item.list}`,
+          () => api.read(fieldAddress(item.list, item.name)));
         const back = await api.read(field?.Id ? `${listAddress(item.list)}/fields/getbyid('${encodeURIComponent(field.Id)}')` : fieldAddress(item.list, item.name)).catch((cause) => {
           throw new Stop(`Create stopped: the column ${item.name} of ${item.list} could not be read back: ${cause.message}`, `${cause.status ?? 'no answer'} reading back ${item.list}.${item.name}`);
         });

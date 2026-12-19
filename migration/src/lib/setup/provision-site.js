@@ -46,8 +46,10 @@ export const lower = (text) => String(text).toLowerCase();
  * bulk write of the app uses (dataService.runPaced: a few at a time, a pause between one lane's writes on SharePoint). Built on dataService's own
  * calls, so nothing here calls fetch() itself.
  * @param {{ probeSharePointRead: Function, sendToSharePoint: Function, runPaced: Function }} dataService
+ * @param {{ sendPatiently: Function } | null} [patient] (Prompt 73, Phase 5) Setup's own door (lib/data/setupService.js), for Create: its writes then wait 60 s
+ *   for an answer, where every other request of every page waits 20 s
  */
-export function siteApi(dataService) {
+export function siteApi(dataService, patient = null) {
   return {
     /** @param {string} resource */
     async read(resource) {
@@ -56,7 +58,7 @@ export function siteApi(dataService) {
       throw Object.assign(new Error(answer.message), { status: answer.status });
     },
     /** @param {'POST' | 'MERGE'} method @param {string} resource @param {object} body @param {Record<string, string>} [headers] */
-    write: (method, resource, body, headers) => dataService.sendToSharePoint(method === 'MERGE' ? 'POST' : method, resource, body,
+    write: (method, resource, body, headers) => (patient?.sendPatiently ?? dataService.sendToSharePoint)(method === 'MERGE' ? 'POST' : method, resource, body,
       method === 'MERGE' ? { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*', ...headers } : headers),
     paced: (items, worker, options) => dataService.runPaced(items, worker, options),
   };

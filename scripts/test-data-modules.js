@@ -31,7 +31,8 @@ const NOT_PARTS = ['read-groups.js', 'session.js'];
  * use, which the participant page, importing dataService.js whole, must not carry. Nothing the participant page reaches imports it.
  */
 const STAFF_DOOR = 'staffService.js';
-const DOORS = ['dataService.js', STAFF_DOOR];
+const SETUP_DOOR = 'setupService.js'; // (Prompt 73: Setup's own door, for the calls only Setup makes)
+const DOORS = ['dataService.js', STAFF_DOOR, SETUP_DOOR];
 
 const text = (file) => readFile(file, 'utf8').then((value) => value.replace(/\r\n/g, '\n'));
 const parts = async () => (await readdir(DATA)).filter((name) => name.endsWith('.js') && !DOORS.includes(name) && !NOT_PARTS.includes(name)).sort();
@@ -118,6 +119,7 @@ describe('the data layer is a facade over parts, with its state in core.js (Phas
     const surface = JSON.parse(await readFile(path.join(ROOT, 'scripts', 'data-surface.json'), 'utf8')).map((entry) => entry.name);
     assert.deepEqual([...passed.keys()].sort(), surface.sort(), 'exactly the public surface');
     for (const [name, from] of passedBy(await text(path.join(DATA, STAFF_DOOR)))) passed.set(name, from); // (the staff door's names are passed on too)
+    for (const [name, from] of passedBy(await text(path.join(DATA, SETUP_DOOR)))) passed.set(name, from); // (and Setup's door's, Prompt 73)
     const imported = new Set();
     const exported = {};
     for (const name of await parts()) {
@@ -159,6 +161,26 @@ describe('the data layer is a facade over parts, with its state in core.js (Phas
     const names = [...reached].map((file) => path.relative(ROOT, file).split(path.sep).join('/'));
     assert.ok(names.includes('migration/src/lib/data/core.js') && names.includes('migration/src/App.svelte'), 'the walk reaches the app and the data layer');
     assert.deepEqual(names.filter((name) => /lib\/data\/(staffService|mail)\.js$|lib\/access\/mail-send\.js$/.test(name)), [], 'the participant page reaches no part of sending');
+  });
+
+  it('(Prompt 73) Setup\'s door holds no code, passes on only the bulk calls, which neither other door does, and nothing the participant page or the admin page reaches imports it', async () => {
+    const door = await text(path.join(DATA, SETUP_DOOR));
+    assert.equal(withoutComments(door).replace(/export \{[^}]*\} from '\.\/[\w-]+\.js';/g, '').trim(), '', 'nothing in setupService.js but comments and `export { ... } from` its parts');
+    const BULK = ['readListPages', 'readItemIds', 'createItemsBatch', 'sendPatiently'];
+    assert.deepEqual([...passedBy(door)], BULK.map((name) => [name, 'bulk.js']));
+    const surface = JSON.parse(await readFile(path.join(ROOT, 'scripts', 'data-surface.json'), 'utf8')).map((entry) => entry.name);
+    const staffNames = [...passedBy(await text(path.join(DATA, STAFF_DOOR)))].map(([name]) => name);
+    for (const name of BULK) assert.ok(!surface.includes(name) && !staffNames.includes(name), `only Setup's door passes ${name} on`);
+    const graph = await importGraph({ lazy: true });
+    for (const entry of ['main.ts', 'admin-main.ts']) {
+      const reached = new Set();
+      // (The styleguide, src/dev/, shows every page's pieces, Setup's cards among them; a released page does not carry it: scripts/test-boundaries.js.)
+      const walk = (file) => { if (reached.has(file) || file.startsWith(path.join(SRC, 'dev') + path.sep)) return; reached.add(file); for (const next of graph.get(file) ?? []) walk(next); };
+      walk(path.join(SRC, entry));
+      const names = [...reached].map((file) => path.relative(ROOT, file).split(path.sep).join('/'));
+      assert.ok(names.includes('migration/src/lib/data/core.js'), `the walk from ${entry} reaches the data layer`);
+      assert.deepEqual(names.filter((name) => /lib\/data\/(setupService|bulk)\.js$|lib\/setup\/(setup-restore|restore-plan|backup-tools)\.js$/.test(name)), [], `${entry} reaches no part of Backup or Restore`);
+    }
   });
 
   it('nothing under migration/src imports in a cycle, and core.js imports nothing of the parts that use it', async () => {

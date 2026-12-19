@@ -42,7 +42,7 @@ describe('the rail: each area in a word', () => {
   it('a ready site: Overview, This copy and Lists ready, Admins ready, the optional ones optional', () => {
     const states = areaStatuses(READY);
     assert.deepEqual(Object.fromEntries(Object.entries(states).map(([id, state]) => [id, state.word])), {
-      overview: 'Ready', copy: 'Ready', lists: 'Ready', admins: 'Ready', mail: 'Optional', samples: 'Optional', templates: 'Optional', selftest: 'Optional', move: 'Optional', access: 'Not checked', sessions: 'Not checked', clients: 'Not checked', cleanup: 'Not checked', backup: 'Optional', pins: 'Ready', activity: 'Optional',
+      overview: 'Ready', copy: 'Ready', lists: 'Ready', admins: 'Ready', mail: 'Optional', samples: 'Optional', templates: 'Optional', selftest: 'Optional', move: 'Optional', access: 'Not checked', sessions: 'Not checked', clients: 'Not checked', cleanup: 'Not checked', backup: 'Optional', capacity: 'Not checked', pins: 'Ready', activity: 'Optional',
     });
     assert.deepEqual(Object.values(STATUS_WORDS), ['Ready', 'Needs attention', 'Optional', 'Not checked']);
   });
@@ -68,13 +68,13 @@ describe('the rail: each area in a word', () => {
 
   it('every area the rail names has an id, a title and a group, and the Set up group is in today\'s order', () => {
     assert.deepEqual(AREAS.filter((area) => area.group === 'setup').map((area) => area.title),
-      ['This copy', 'Lists', 'Admins', 'Email sending', 'Sample clients', 'Starter templates', 'Self-test', 'Move content']); // (Starter templates: Prompt 54, Phase 5; Email sending: Prompt 69)
+      ['This copy', 'Lists', 'Admins', 'Email sending', 'Sample clients', 'Starter templates', 'Self-test', 'Restore a backup']); // (Starter templates: Prompt 54, Phase 5; Email sending: Prompt 69; Restore a backup, until then Move content: Prompt 73)
     assert.equal(AREAS[0].id, 'overview');
     for (const area of AREAS) assert.match(area.target, /^[a-z-]+-heading$/, `${area.id} points at its card's heading`);
   });
 
   it('(Phase B) the Manage group: Sessions, not checked until read, ready once read, optional for anyone who does not own the site', () => {
-    assert.deepEqual(AREAS.filter((area) => area.group === 'manage').map((area) => [area.title, area.target]), [['Access management', 'access-heading'], ['Sessions', 'sessions-heading'], ['Clients', 'manage-clients-heading'], ['Cleanup', 'cleanup-heading'], ['Backup', 'backup-heading'], ['PIN list', 'manage-admins-heading'], ['Activity', 'activity-heading']]);
+    assert.deepEqual(AREAS.filter((area) => area.group === 'manage').map((area) => [area.title, area.target]), [['Access management', 'access-heading'], ['Sessions', 'sessions-heading'], ['Clients', 'manage-clients-heading'], ['Cleanup', 'cleanup-heading'], ['Backup', 'backup-heading'], ['Capacity', 'capacity-heading'], ['PIN list', 'manage-admins-heading'], ['Activity', 'activity-heading']]);
     assert.equal(areaStatuses({ ...READY, manage: { allowed: true, read: false, activity: 2 } }).activity.word, 'Ready', 'something was done in this visit');
     assert.equal(areaStatuses({ ...READY, manage: { allowed: true, read: false, backup: true } }).backup.word, 'Ready', 'a backup taken in this visit');
     assert.equal(areaStatuses({ ...READY, admins: 0 }).pins.word, 'Needs attention', 'no admin: nobody can open the admin page by PIN');

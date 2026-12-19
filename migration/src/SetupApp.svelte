@@ -30,6 +30,7 @@
   import OwnActivitiesCard from './setup/OwnActivitiesCard.svelte';
   import CleanupCard from './setup/CleanupCard.svelte';
   import BackupCard from './setup/BackupCard.svelte';
+  import CapacityCard from './setup/CapacityCard.svelte';
   import PinListCard from './setup/PinListCard.svelte';
   import ActivityCard from './setup/ActivityCard.svelte';
   import AccessManagementCard from './setup/AccessManagementCard.svelte';
@@ -147,7 +148,7 @@
             <ListAddresses rows={where} probe={whereProbe} status={whereStatus} busy={reading} blocked={blocked || page.busy} onread={() => void readWhere()} />
           </SetupCard>
         {/if}
-        <MoveContentCard {blocked} />
+        <MoveContentCard {blocked} {local} siteUrl={found.settings?.siteUrl ? String(found.settings.siteUrl) : null} />
       </div>
 
       {#if setupFirst}{@render overview()}{/if}
@@ -161,6 +162,7 @@
         <ClientsCard {local} {blocked} onRead={() => { clientsRead = true; }} />
         <CleanupCard {local} {blocked} prefix={typeof found.known?.listPrefix === 'string' ? found.known.listPrefix : ''} onScanned={(count) => { orphans = count; }} />
         <BackupCard {local} {blocked} siteUrl={found.settings?.siteUrl ? String(found.settings.siteUrl) : null} />
+        <CapacityCard {local} {blocked} />
         <PinListCard {local} {blocked} />
         <ActivityCard siteUrl={found.settings?.siteUrl ? String(found.settings.siteUrl) : null} />
       </div>

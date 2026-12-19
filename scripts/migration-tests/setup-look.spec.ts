@@ -81,7 +81,7 @@ test('every button on Setup can be seen, and every one that can be pressed reads
   await page.getByRole('button', { name: 'Check Lists', exact: true }).click();
   await expect(page.getByTestId('lists-status')).toContainText('All list schemas ready.');
   await page.getByLabel('Name', { exact: true }).fill('Casey Example');
-  await page.getByLabel('Private seed file').setInputFiles({ name: 'seed.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 1, data: { clients: [] } })) });
+  await page.getByLabel('Backup file, or all the parts of one backup').setInputFiles({ name: 'seed.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 1, data: { clients: [] } })) });
   for (const name of ['Add an admin', 'Seed sample clients', 'Import Missing Records', 'Check Lists', 'Run self-test']) {
     await expect(page.getByRole('button', { name, exact: true }), `${name} can be pressed here`).toBeEnabled();
   }

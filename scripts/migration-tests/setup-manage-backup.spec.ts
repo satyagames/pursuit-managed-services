@@ -6,7 +6,7 @@ import { axeCheck, describeFindings } from './a11y-support.js';
 import { isRead, newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, type Fake } from './sharepoint.js';
 
 // Prompt 50, Phase D: Setup's Manage → Backup and PIN list, and This copy's Copy as pms-config.txt. Download a backup reads, reads the file back, and
-// downloads pms-backup-<site>-<yyyy-mm-dd-hhmm>.json, the seed file Moving content imports, with no admin in it; a backup taken in this visit opens the
+// downloads pms-backup-<site>-<yyyy-mm-dd-hhmm>.json, the version 2 file Restore a backup takes (Prompt 73), with no admin in it; a backup taken in this visit opens the
 // deletes that need one (a client, deleted for good, here); the backup line in a delete leads to Backup. The PIN list changes a PIN (never shown) and
 // removes an admin after the exact name, and never the last one. No sideways scroll at 1440 or 1024 px; axe finds nothing. In Chromium and WebKit.
 
@@ -51,7 +51,7 @@ async function takeBackup(page: Page) {
 
 test.beforeAll(async () => { await mkdir(shots, { recursive: true }); });
 
-test('Download a backup: read back, then the seed file Moving content imports, named for the site and the minute; no admin in it; nothing written', async ({ page }) => {
+test('Download a backup: read back, then the version 2 file Restore a backup takes, named for the site and the minute; no admin in it; the site is told of it in one audit line and one note, and nothing else is written', async ({ page }) => {
   const fake = await managedSite();
   await openSetup(page, fake);
   fake.reset();
@@ -59,18 +59,24 @@ test('Download a backup: read back, then the seed file Moving content imports, n
   await expect(backup(page).getByRole('checkbox', { name: 'Include answers' })).toBeChecked();
   const { name, file } = await takeBackup(page);
   expect(name).toMatch(/^pms-backup-[a-z0-9-]+-\d{4}-\d{2}-\d{2}-\d{4}\.json$/);
-  expect(Object.keys(file)).toEqual(['version', 'data']);
-  // (Prompt 54, Phase 5: the brand templates are content too.)
-  expect(Object.keys(file.data)).toEqual(['clients', 'sections', 'questions', 'options', 'sessions', 'brandtemplates', 'tracks', 'responses']);
+  // (Prompt 73: the full backup, version 2: what it is, where and when it was taken, what it holds and lacks, then the records, parents first.)
+  expect(Object.keys(file)).toEqual(['version', 'app', 'schema', 'takenAt', 'site', 'part', 'includes', 'missingColumns', 'pictures', 'pictureFolder', 'counts', 'data']);
+  expect([file.version, file.part]).toEqual([2, { n: 1, of: 1 }]);
+  const always = ['clients', 'brandtemplates', 'sections', 'questions', 'options', 'sessions', 'users', 'roleassignments'];
+  expect(Object.keys(file.data)).toEqual([...always, 'visitorroster', 'qrtokens', 'tracks', 'responses', 'uservisitlogs', 'sessionsummary', 'auditlog', 'appsettings']);
+  expect(file.data.adminusers).toBeUndefined();
+  expect(file.data.sessions.every((session: Record<string, unknown>) => !('isLive' in session) && !('liveSince' in session)), 'a session\'s live state is not in a file').toBe(true);
   expect(file.data.clients.map((client: { id: string }) => client.id).sort()).toEqual(['c-dominos', 'c-kroger']);
   expect(JSON.stringify(file)).not.toContain(HASH);
-  await expect(backup(page).getByTestId('backup-status')).toHaveText(new RegExp(`^Backup ready: 2 clients, \\d+ activities, \\d+ questions, \\d+ answer options, 2 sessions, 0 templates, 1 iPad, \\d+ answer items?\\. Saved as ${name.replace(/\./g, '\\.')}\\.$`));
+  await expect(backup(page).getByTestId('backup-status')).toHaveText(new RegExp(`^Backup ready: 2 clients, 0 templates, \\d+ activities, \\d+ questions, \\d+ answer options, 2 sessions, .*1 iPad, \\d+ answer items?.* Saved as ${name.replace(/\./g, '\\.')}\\.$`));
   await expect(backup(page).getByTestId('backup-taken')).toBeVisible();
   await expect(rail(page).getByRole('link', { name: /^Backup/ })).toContainText('Ready');
-  expect(fake.requests.filter((entry) => !isRead(entry)), 'a backup writes nothing').toEqual([]);
+  // (Prompt 73, Phase 6: the backup itself is only the download; the site is told of it: one audit line, and the note the Overview reads.)
+  expect(fake.requests.filter((entry) => !isRead(entry) && !entry.path.endsWith('/$batch')).map((entry) => entry.list), 'a backup writes one audit line and its note, and nothing else').toEqual(['auditlog', 'appsettings']);
+  await expect(page.getByTestId('overview-backup')).toContainText('Last backup: less than an hour ago');
   await backup(page).getByRole('checkbox', { name: 'Include answers' }).uncheck();
   const without = await takeBackup(page);
-  expect(Object.keys(without.file.data)).toEqual(['clients', 'sections', 'questions', 'options', 'sessions', 'brandtemplates']);
+  expect(Object.keys(without.file.data)).toEqual([...always, 'auditlog', 'appsettings']);
 });
 
 test('the backup line in a delete leads to Backup; once a backup is taken, a client is deleted for good, children first', async ({ page }) => {

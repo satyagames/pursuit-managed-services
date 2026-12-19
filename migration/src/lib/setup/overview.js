@@ -23,12 +23,13 @@ export const AREAS = Object.freeze([
   { id: 'samples', title: 'Sample clients', group: 'setup', target: 'clients-heading' },
   { id: 'templates', title: 'Starter templates', group: 'setup', target: 'templates-heading' },
   { id: 'selftest', title: 'Self-test', group: 'setup', target: 'selftest-heading' },
-  { id: 'move', title: 'Move content', group: 'setup', target: 'import-heading' },
+  { id: 'move', title: 'Restore a backup', group: 'setup', target: 'import-heading' },
   { id: 'access', title: 'Access management', group: 'manage', target: 'access-heading' },
   { id: 'sessions', title: 'Sessions', group: 'manage', target: 'sessions-heading' },
   { id: 'clients', title: 'Clients', group: 'manage', target: 'manage-clients-heading' },
   { id: 'cleanup', title: 'Cleanup', group: 'manage', target: 'cleanup-heading' },
   { id: 'backup', title: 'Backup', group: 'manage', target: 'backup-heading' },
+  { id: 'capacity', title: 'Capacity', group: 'manage', target: 'capacity-heading' },
   { id: 'pins', title: 'PIN list', group: 'manage', target: 'manage-admins-heading' },
   { id: 'activity', title: 'Activity', group: 'manage', target: 'activity-heading' },
 ]);
@@ -107,6 +108,8 @@ export function areaStatuses(facts) {
     clients: word(facts.manage?.allowed === false ? 'optional' : facts.manage?.clients ? 'ready' : 'unchecked'),
     cleanup: word(facts.manage?.allowed === false ? 'optional' : facts.manage?.orphans == null ? 'unchecked' : facts.manage.orphans > 0 ? 'attention' : 'ready'),
     backup: word(facts.manage?.backup ? 'ready' : 'optional'),
+    // (Prompt 73, Phase 6) Not checked until the sizes are read; Needs attention while a list is at nine tenths of the threshold.
+    capacity: word(!facts.sizes ? (facts.local ? 'optional' : 'unchecked') : facts.sizes.some((size) => typeof size.count === 'number' && size.count >= 4500) ? 'attention' : 'ready'),
     pins: word(facts.admins === null ? 'unchecked' : facts.admins === 0 ? 'attention' : 'ready'),
     activity: word(facts.manage?.activity ? 'ready' : 'optional'),
   };

@@ -27,7 +27,9 @@ async function siteWith(options = {}) {
   fake.install();
   const ds = await import(`../migration/src/lib/data/dataService.js?setup-starters=${pages += 1}`);
   ds.configure({ sharePoint: fake.settings });
-  return { fake, ds, titles: ds.sharePointListTitles() };
+  // (Prompt 73: Setup's own door over the same data layer, for Backup's whole-list reads.)
+  const staff = await import(`../migration/src/lib/data/setupService.js?setup-starters=${pages}`);
+  return { fake, ds, staff, titles: ds.sharePointListTitles() };
 }
 const rows = (fake) => fake.exportState().lists.brandtemplates;
 
@@ -285,12 +287,19 @@ describe('a site of version 10 brought to version 11 (Prompt 54, Phase 5)', () =
 });
 
 describe('Backup and Moving content hold the templates (Prompt 54, Phase 5)', () => {
+  // (Prompt 73: Backup writes a version 2 file, in parts of Blobs, read by Setup's own door. `backup` is the same content as the version 1 file
+  // Moving content imports, which is what this suite holds: the templates are in a backup, and the old import puts them back.)
+  const backup = async ({ ds: data, staff }) => {
+    const taken = await takeBackup({ data, staff, includeAnswers: false, gapMs: 0 });
+    const held = JSON.parse(await taken.parts[0].blob.text()).data;
+    return { ...taken, backup: { version: 1, data: Object.fromEntries(BACKUP_LISTS.content.map((list) => [list, held[list]])) } };
+  };
   it('a backup holds the templates with the content; into another site Moving content puts back what is missing and changes nothing that is there', async () => {
     assert.ok(BACKUP_LISTS.content.includes('brandtemplates'));
     const from = await siteWith();
     await installStarters(from.ds);
     await from.ds.updateBrandTemplate('tpl-consumer-fresh-green', { name: 'Our Green' });
-    const taken = await takeBackup({ data: from.ds, includeAnswers: false });
+    const taken = await backup(from);
     assert.equal(taken.state, 'done');
     assert.equal(taken.counts.brandtemplates, 43);
 
@@ -306,7 +315,7 @@ describe('Backup and Moving content hold the templates (Prompt 54, Phase 5)', ()
 
   it('a seed file from before version 11 holds no templates and is still accepted', async () => {
     const from = await siteWith();
-    const taken = await takeBackup({ data: from.ds, includeAnswers: false });
+    const taken = await backup(from);
     const file = JSON.parse(JSON.stringify(taken.backup));
     delete file.data.brandtemplates;
     const to = await siteWith();

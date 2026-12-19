@@ -5,6 +5,7 @@
 // participant or the admin page. The names themselves are pms-schema.js's, and a test holds the two files to the same lists and
 // columns (scripts/test-schema.js). SHAREPOINT-LISTS.md is generated from both.
 //
+// `secret: true` (Prompt 73) marks a column that is never put in a backup file (lib/setup/backup.js SECRET_COLUMNS): the PIN hash.
 // `type` is the column's type as SharePoint reports it (TypeAsString): Text (single line), Note (several lines, plain text),
 // Number, DateTime, Boolean (Yes/No). A column of chosen words is Text, and `values` are the words the app writes (schema v2: a
 // Choice column would turn every new word into a change to the list). Every column must exist on the list; none but AppId is
@@ -213,7 +214,7 @@ export const META = {
     growth: { perEvent: '0', perYear: 'a handful in total' },
     columns: {
       AppId: id('free-form, such as admin-1'),
-      PinHash: text('The SHA-256 of the facilitator\'s PIN, 64 hex characters: never the PIN itself. The whole list reaches the admin page, so the list\'s permission is the real lock.', { max: 64 }),
+      PinHash: text('The SHA-256 of the facilitator\'s PIN, 64 hex characters: never the PIN itself. The whole list reaches the admin page, so the list\'s permission is the real lock.', { max: 64, secret: true }),
       Name: text('The facilitator\'s name, shown in the admin bar.', { personal: true }),
     },
   },
