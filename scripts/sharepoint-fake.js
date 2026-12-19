@@ -50,7 +50,8 @@
 // A batch of writes (Prompt 73, Setup's Restore). A `$batch` part may be a change set (`multipart/mixed` inside the batch) holding writes: each is
 // carried out and answered by itself, is a write of the log (`batched` and `changeset` are true on it, so `fake.writes()` counts it) and can be
 // faulted like any write. `fake.delayNext({ ms, times, when })` answers a request late: it is carried out, and a caller whose wait ends first
-// is told so (its signal's reason, as fetch does); what it wrote stays written. ASSUMED like the rest until the real site's check.
+// is told so (its signal's reason, as fetch does); what it wrote stays written. `fake.loseNext({ times, when })` loses a request on the way: nothing
+// is carried out, no answer comes, and the caller's own wait ends (`fake.lost` holds them). ASSUMED like the rest until the real site's check.
 //
 // Which columns an item read returns (Phase 10h). The real site (PCOE, 14 Oct 2026) left ClientId out of every PMSActivities item read
 // that did not name its columns, and returned it to a read that did (`$select`); why, and which other columns or lists it does it to, is
@@ -506,6 +507,8 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
   const requests = [];
   const faults = [];
   const slows = [];
+  const losses = []; // (Prompt 73, Phase 5: requests that never arrive, loseNext)
+  const lost = [];
   const rewrites = [];
   /** The picture library: server-relative path -> { bytes, type }. Files recycled land in `recycled`. */
   const libraryTitle = logoLibrary ?? `${prefix}${LIBRARY}`;
@@ -1048,6 +1051,20 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
     }
     const binary = typeof Blob !== 'undefined' && options.body instanceof Blob;
     const asked = { method: options.headers?.['X-HTTP-Method'] ?? options.method ?? 'GET', url: String(url), path: decodeURIComponent(new URL(String(url)).pathname) };
+    // (Prompt 73, Phase 5) A request that never reaches the site: nothing is carried out and no answer comes; the caller is told when its own
+    // wait ends (its signal's reason, as fetch does). `fake.lost` counts them: they are not in `requests`, which holds what the site received.
+    const gone = losses.find((candidate) => candidate.times > 0 && candidate.when(asked));
+    if (gone) {
+      gone.times -= 1;
+      lost.push(asked);
+      await new Promise((_, reject) => {
+        // (Node's AbortSignal.timeout does not keep the process alive, as a browser's open request does: this timer stands for it.)
+        const open = setInterval(() => {}, 1000);
+        const end = () => { clearInterval(open); reject(options.signal.reason); };
+        options.signal?.addEventListener('abort', end, { once: true });
+        if (options.signal?.aborted) end();
+      });
+    }
     const result = await handle({
       method: options.method ?? 'GET', url: String(url), headers: options.headers ?? {},
       body: binary ? null : options.body ?? null, bodyBuffer: binary ? Buffer.from(await options.body.arrayBuffer()) : undefined,
@@ -1123,7 +1140,11 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
     rewriteMerges({ list, times = Infinity, when = () => true, rewrite = () => ({}) }) { rewrites.push({ list: knownKey(list), times, when, rewrite }); },
     /** (Prompt 73) The next `times` requests `when({ method, url, path })` accepts are carried out, and answered `ms` later (see fetchLike). */
     delayNext({ ms, times = 1, when = () => true }) { slows.push({ ms, times, when }); },
-    clearFaults() { faults.length = 0; rewrites.length = 0; writeFaults.length = 0; slows.length = 0; },
+    /** The next `times` requests `when({ method, url, path })` accepts never reach the site: nothing is carried out, and the caller's own wait ends. */
+    loseNext({ times = 1, when = () => true } = {}) { losses.push({ times, when }); },
+    /** The requests that were lost on the way (loseNext), in order. */
+    lost,
+    clearFaults() { faults.length = 0; rewrites.length = 0; writeFaults.length = 0; slows.length = 0; losses.length = 0; },
     /** Refuses every write `when(entry)` accepts as SharePoint refuses an account without the permission: 403, "Access denied" (Phase 10c-3). */
     forbid(when = () => true) { faults.push({ status: 403, times: Infinity, when: (entry) => isWrite(entry) && when(entry), message: ACCESS_DENIED }); },
     /** Fails the at-th write from now (1 is the next one) with `status` (500): a run that stops part-way (Phase 10c-3). */

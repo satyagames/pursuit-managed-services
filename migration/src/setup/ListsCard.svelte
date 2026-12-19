@@ -25,6 +25,8 @@
   // Create: what it is doing, and what it did.
   let progress = $state('');
   let created = $state<CreateResult | null>(null);
+  // (Prompt 73, Phase 5) How many of the plan's lists are made so far, said while Create runs: a slow site is seen to move.
+  let listsMade = $state<{ done: number; total: number } | null>(null);
 
   const statusKind = $derived(page.status.startsWith('List configuration') || page.status.startsWith('Could not') ? 'error' : page.status.startsWith('All list schemas') ? 'success' : 'info');
   const kindOf = (text: string) => (/stopped|failed|could not/i.test(text) ? 'error' : /^(complete|passed|done)/i.test(text) ? 'success' : 'info');
@@ -70,7 +72,8 @@
       const planned = plan.summary;
       const starters = installsWithCreate(plan, withStarters);
       startersStatus = '';
-      created = await createFromPlan(plan, (line) => { progress = line; });
+      listsMade = plan.lists.length ? { done: 0, total: plan.lists.length } : null;
+      created = await createFromPlan(plan, (line) => { progress = line; }, (done, total) => { listsMade = { done, total }; });
       record('Create', created.ok ? `Created ${planned}. ${progress}` : progress, created.ok ? 'ok' : 'stopped');
       await readPlan(created.ok ? 'The site was read again after Create.' : 'The site was read again after Create stopped.');
       // A clean Create marks the site as ready by itself; the check decides, as it does for the button.
@@ -135,6 +138,7 @@
     {page.busy && progress && !created ? 'Creating...' : 'Create'}
   </button>
   {#if progress}<SetupStatus text={progress} kind={created ? (created.ok ? 'success' : 'error') : 'info'} testid="create-progress" />{/if}
+  {#if listsMade && page.busy && !created}<p class="muted" data-testid="create-lists">{listsMade.done} of {listsMade.total} lists made. A list can take a minute on a slow site: Setup waits, and checks before it sends anything twice.</p>{/if}
   {#if startersStatus}<SetupStatus text={startersStatus} kind={kindOf(startersStatus)} testid="create-starters-status" />{/if}
   {#if created?.failure}
     <p data-testid="create-made">{created.failure.created}</p>

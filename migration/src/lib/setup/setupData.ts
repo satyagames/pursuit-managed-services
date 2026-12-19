@@ -2,6 +2,7 @@
 // the seed-file import, the sample clients and the self-test). SetupApp.svelte (and the dev-only styleguide) call these and nothing else. Setup is the only page
 // that creates lists or columns on SharePoint, and only ever adds (lib/setup/provision.js).
 import * as dataService from '../data/dataService.js';
+import * as setupService from '../data/setupService.js';
 import { SAMPLE_PICTURE_DATA } from '../../setup/sample-picture-data.js';
 import { seedSampleClients as seedWithPictures } from './sample-seed.js';
 import { readListSizes, schemaSpecs, selfTestProbes } from './setup-checks.js';
@@ -108,7 +109,8 @@ export const planSite = (options: { versioning?: boolean } = {}) => showPlan(sit
 export const replan = (site: SiteRead, options: { versioning?: boolean } = {}) => makePlan(site, listTitles(), options);
 /** Create (Phase 10c-3): carries out exactly `plan` on the site, and only adds. Never throws: the result says what was made and why it stopped. */
 export type CreateResult = Awaited<ReturnType<typeof create>>;
-export const createFromPlan = (plan: SitePlan, onProgress: (line: string) => void) => create(siteApi(dataService as never), plan, { onProgress });
+export const createFromPlan = (plan: SitePlan, onProgress: (line: string) => void, onLists: (done: number, total: number) => void = () => {}) =>
+  create(siteApi(dataService as never, setupService as never), plan, { onProgress, onLists });
 /** Mark the site as ready (Phase 10c-3): Setup's strict check and the picture library first; the version of the lists is written only when both are clean. */
 export type ReadyResult = Awaited<ReturnType<typeof markReady>>;
 export const markSiteReady = () => markReady(siteApi(dataService as never), listTitles(), { check: async () => (await checkSharePointSchema()).checks });
