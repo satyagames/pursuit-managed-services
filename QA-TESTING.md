@@ -103,6 +103,10 @@
    new site made by Create on a slow farm, Check the file, Restore with a Stop and a reload, Compare, Results and People as on the old site,
    the pictures, the to-dos on the Overview, a version 1 file, the Overview's Backup line, Capacity, a keyboard). At the end of this file.
    Item 627 first; item 462's "Backup into Moving content" is superseded by 627 to 633.
+51. Items **641 to 652** (Prompt 74: who may open the participant page. The card's reads on the real site, DTTL Users as a group, the people
+   search finding a group, the one add and its undo, the effective-permissions check, a plain DTTL user on their own device, the iPad account on
+   an iPad and on admin.html and setup.html, the refused account's screen). At the end of this file. Items 641 to 645 are the calls no site
+   has answered: do them first, as a site owner, before DTTL Users is added.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2794,3 +2798,48 @@ of it has met the real site. Use a new, empty site for items 629 to 636, never t
      for the web application's real list view threshold and **record** it here.
 640. **A keyboard and a screen reader.** *(Still to see.)* Reach the file field, Check the file, Restore, Stop and Compare with Tab;
      **expect** the plan and the comparison read as tables with their headings, progress announced, and the result said when it ends.
+
+### Prompt 74: who may open the participant page (the firm's staff and the iPads)
+
+On the real site (SharePoint Server, `/sites/PCOE`), as a site owner unless an item says otherwise. The mocked SharePoint answers the calls of
+items 641 to 645 as the documentation describes; no site has. Until an item is done its call stays marked ASSUMED in
+[docs/SHAREPOINT.md](docs/SHAREPOINT.md#who-may-open-the-participant-page-prompt-74).
+
+641. **The card reads.** *(Still to do.)* Setup, Who can open the participant page, Read who can open it. **Expect** "Read with 58 requests.
+     Nothing on the site was changed." (a different number on a site where Apply has not run), the members of PMS participants by name, and a
+     finding for the site's Visitors and Members groups. It asks `/web/AssociatedVisitorGroup` and `/web/AssociatedMemberGroup` (ASSUMED).
+     **Record** the number of requests, how long it took, whether either address was refused, and whether the farm throttled (429 or 503).
+642. **DTTL Users is shown as a group.** *(Still to do.)* With DTTL Users in PMS participants (after item 644, or added by hand on the group's
+     page), Read again. **Expect** "Is DTTL Users in it? Yes ... as a group". The card asks for `PrincipalType` in the group's members (ASSUMED:
+     4 for a directory group) and looks for the title "DTTL Users" (ASSUMED). **Record** the member's Title, LoginName and PrincipalType as the
+     browser's network panel shows them; if the title differs, say what it is.
+643. **The field finds a group.** *(Still to do.)* Type "DTTL" in the card's field. **Expect** DTTL Users among the suggestions, marked "A
+     group" (ASSUMED: the people search with principal type 15 returns security groups on this farm). If nothing is found, press **Choose DTTL
+     Users**, or type the whole name and press Enter; **record** which of the three worked.
+644. **The one add, and its undo.** *(Still to do.)* Read the box "What everyone in this group can do" with the security contact first (item
+     652). Choose DTTL Users, type the group's name, press Add. **Expect** "Added DTTL Users to ..." and the line "To take it back:" with a
+     `removebyid` address; on the group's own page DTTL Users is a member; PMSAuditLog has one line (`site-add`, the group's name). ASSUMED:
+     `/web/ensureuser` resolves a directory group by its name. Then take it back once (send that address from the browser's console, or remove
+     it on the group's page), Read again and **expect** "No"; add it again. **Record** each answer's status.
+645. **Check what this account can do.** *(Still to do.)* For a normal member of DTTL Users and for the iPad account. **Expect** a row for each
+     list and the pages' folder (None, Read or Contribute), "can open the site", and the same levels as the card's list-by-list part. Every
+     `getusereffectivepermissions` call is ASSUMED, with its answer's `Low` and `High`. Then the same as an account that is **not** a site
+     owner: **expect** either the same answer or the card's sentence that the farm refused and that it worked the answer out from the role
+     assignments. **Record** the status of the first call for both.
+646. **A plain DTTL user.** *(Still to do.)* A member of staff with no role in People, on their own device, opens a live session's `?s=` link.
+     **Expect** Welcome, the activities, and an answer saved (Results shows it). **Record** the device and browser.
+647. **The same person before DTTL Users is added (or an account outside it).** *(Still to do.)* **Expect** the screen "You do not have
+     access", the Support setting's name (or "the person who sent you this link"), "Signing in again may fix it." and Try again; not "We can’t
+     reach the server". **Record** the status SharePoint answered (403, or a sign-in page) and what the screen said.
+648. **The iPad account is named.** *(Still to do.)* Add an iPad account for the dedicated account, then add it to PMS participants. **Expect**
+     it listed under The iPad accounts with OK; PMSAppSettings holds an item whose `AppId` is `ipad-accounts`; PMSAuditLog has a `settings`
+     line. Name a Super admin's account instead: **expect** Stop and "This account can change access. Use a dedicated account."; remove it.
+649. **The iPad account on an iPad.** *(Still to do.)* Signed in as the iPad account, scan a guest's QR code. **Expect** the guest's Welcome and
+     an answer saved. Lock the tab with Guided Access; **expect** no address can be typed.
+650. **The iPad account on admin.html.** *(Still to do.)* Signed in as the iPad account, open `admin.html`. **Expect** "This account is for
+     the iPads" and no tab. Then give the account a role in People for a minute: **expect** the same screen; take the role away.
+651. **The iPad account on setup.html.** *(Still to do.)* **Expect** that nothing can be created or changed: the account is not a site owner,
+     so SharePoint refuses Setup's writes and the card's buttons say "A site owner does this." **Record** what the page showed.
+652. **The owner's sign-off.** *(Still to do.)* The owner and the security contact read "What everyone in this group can do" on the card (the
+     same sentences as docs/SHAREPOINT.md). The owner writes the sign-off line in docs/DECISIONS.md, under "Who may open the participant page
+     (Prompt 74)", or chooses one of the three options under "If that is not acceptable".

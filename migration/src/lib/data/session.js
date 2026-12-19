@@ -34,7 +34,7 @@ export const REFUSALS = Object.freeze([
   Object.freeze({ kind: 'digest', status: 403, code: '-2130575252' }),
   // The same by its words: what core.js has matched since Phase 6, and what the fake answers a write with a stale token.
   Object.freeze({ kind: 'digest', status: 403, words: /security validation|request digest/i }),
-  // SharePoint Online throttling (429, 503, with Retry-After: docs/SHAREPOINT.md) and a gateway timeout on the way to it.
+  // SharePoint's throttling (the site is SharePoint Server, where the farm sets it: 429, 503, with Retry-After: docs/SHAREPOINT.md) and a gateway timeout on the way to it.
   Object.freeze({ kind: 'busy', status: 429 }),
   Object.freeze({ kind: 'busy', status: 503 }),
   Object.freeze({ kind: 'busy', status: 504 }),
