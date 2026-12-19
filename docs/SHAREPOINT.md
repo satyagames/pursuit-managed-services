@@ -143,6 +143,94 @@ The table, list by list, is in [SHAREPOINT-LISTS.md](../SHAREPOINT-LISTS.md#perm
 - Permissions are per list, not per session or person: an account that may edit PMSParticipantAnswers can edit anyone's answers by calling REST
   directly. Lock the iPads (Guided Access, or a managed kiosk profile) so that no address can be typed.
 
+## Who may open the participant page (Prompt 74)
+
+The site is **SharePoint Server, on premises**, at `/sites/PCOE`. Guests answer on iPads; the firm's staff answer on their own devices, signed in
+as themselves. Everyone who opens the participant page does so as a member of the site group **PMS participants** (with a list prefix, the copy's
+own: "Test PMS participants"), which Setup's Apply makes and grants (the table above). The owner's decisions are E1 to E5 in
+[DECISIONS.md](DECISIONS.md#who-may-open-the-participant-page-prompt-74).
+
+| Who | How they get in | What they are not |
+|---|---|---|
+| The firm's staff | The farm's group **DTTL Users** is a member of PMS participants (E1) | Not through the site's Visitors or Members, and not by Read on the whole site |
+| The guests' iPads | One dedicated account (for example "PMS iPad"), a member of PMS participants only (E2). More than one is allowed | No role in People, no other PMS group, not a site owner or site collection administrator, **never a Super admin** |
+| Facilitators, Super admins, leaders | As before, by their roles and the other PMS groups (E3) | Unchanged by Prompt 74 |
+
+**Why not Visitors or Members:** those groups hold a level on the site itself that includes List Permission, so their members read every list that
+still inherits the site's permissions, and (until a site owner presses Remove the site's groups) the lists Apply left them on. PMS participants
+holds **PMS site entry** on the site, which has no List Permission, and a level on each list of its own.
+
+**Why never a Super admin on an iPad:** the iPad stays signed in on a table all day. Whoever picks it up can type the admin page's address, and a
+Super admin's account can change who has access. The admin page shows "This account is for the iPads" to an account named as an iPad account,
+whatever role it holds (`signInStep` in `migration/src/lib/access/resolve.js`); that is the page's guard, not a boundary: the boundary is that the
+account holds no role and is in no other group.
+
+### What everyone in this group can do
+
+Setup's card shows this box before its one write button works (`groupCanWords` in `migration/src/lib/setup/participant-access.js`; a test holds
+the two alike). Read it with your security contact before adding DTTL Users.
+
+- They can open the participant page and answer.
+- Through SharePoint's own addresses, without this app, they can also read and change every item of the five lists the participant page writes (PMSClientSessions, PMSParticipants, PMSGuestQRCodes, PMSVisitLog and PMSParticipantAnswers): other clients' sessions, guest names and answers included.
+- That is because a list's permission is the same for every item in it, and this app has no server: the separation between clients is the page's, not SharePoint's.
+- They can read the content lists (clients, activities, questions, options, the guest list, the settings) and the pictures, every client's.
+- They hold nothing on PMSAdminUsers, PMSUsers, PMSRoleAssignments, PMSAuditLog, PMSSessionSummary, PMSMailOutbox and PMSBrandTemplates.
+
+If that is not acceptable:
+
+- A smaller group: put a security group of the facilitators and the iPad accounts in the group instead of all of DTTL Users. Fewer people, the same rights.
+- Item-level permissions on PMSParticipantAnswers, by session: each session's answers for that session's accounts only. SharePoint slows down with many items that have permissions of their own, and this app does not set them.
+- A server component between the pages and the lists, which checks each request. This app has none, by design.
+
+### The iPad account
+
+1. Ask the directory's administrators for a dedicated account (for example "PMS iPad"). It is nobody's own account and holds no mailbox the
+   app needs.
+2. On Setup, **Who can open the participant page**: Read who can open it, find the account in the field, **Add an iPad account** (this names it in
+   the settings list; it changes no group), then type the group's name and press **Add ... to PMS participants**.
+3. The card then checks it on every read: it is in PMS participants; it is in no other PMS group and not in the site's Owners; it has no row in
+   PMSUsers or PMSRoleAssignments; it is not a Super admin (a Super admin named as an iPad account is a red finding: "This account can change
+   access. Use a dedicated account.").
+4. Sign each iPad in with it once, open the session's QR link, and lock the browser tab: Guided Access (Settings, Accessibility, Guided Access)
+   or a managed kiosk profile from the firm's device management, so that no address can be typed.
+5. Change its password on the directory's schedule, and at once if an iPad is lost; sign the iPads in again afterwards.
+
+The names are kept in an item of PMSAppSettings with an id of its own (`AppId` `ipad-accounts`, JSON in its `Title`, as `site-groups` is): no new
+column or version. A `Title` holds 255 characters, about nine accounts; one more is refused in words. Naming and removing one are a site
+owner's, each one line of PMSAuditLog (`settings`).
+
+### The card: what it reads and writes
+
+**Who can open the participant page** is in Setup's Set up group, after Lists. It reads only when its button is pressed, one request after
+another: on a site after Apply 58 requests (the 5 of the permissions' own state, the site's bindings, 2 for each of the 20 lists and folders, the
+groups' item, the Visitors and Members groups, the members of 8 groups, the iPad accounts' item). It says, with a mark and a word each (OK, Look,
+Stop): the members of PMS participants; whether DTTL Users is in it; whether Visitors or Members hold a level with List Permission on the site
+(it does not suggest deleting anything); for each list what PMS participants holds against what the page needs; and each iPad account's checks.
+
+It has three tools, all for a name found in its field (or typed whole):
+
+- **Add an iPad account** and **Remove ... from the iPad accounts**: the settings item only.
+- **Add ... to PMS participants**: the one write to a group. Site owner only; the group's name typed; any other group's id is refused before
+  anything is sent; "Everyone", "All Users", "Authenticated Users" and a claim that means all users (`c:0(.s|true`, `c:0!.s|windows`) are refused
+  by name, before and after the site resolves the name. It asks `CanCurrentUserEditMembership`, then `/web/ensureuser`, then the group's
+  `users` add; one line of PMSAuditLog (`site-add`, with the group's name) and the address that takes it back is shown
+  (`/web/sitegroups/getbyid(<id>)/users/removebyid(<user id>)`). It removes no one.
+- **Check what this account can do**: for a person, one request for the site and one for each list and the pages' folder (21), by
+  `getusereffectivepermissions`; None, Read or Contribute each, and whether the account can open the site. For a group, or when the farm refuses
+  the call (it may, for an account that is not a site owner), the card says so and works the answer out from the role assignments instead.
+
+**ASSUMED until a real site has answered (QA-TESTING.md items 641 to 645):** `/web/AssociatedVisitorGroup` and `/web/AssociatedMemberGroup`;
+`PrincipalType` in a group's members (4 for a directory group) and that DTTL Users is titled "DTTL Users" there; the people search finding a
+security group (principal type 15); `/web/ensureuser` resolving a directory group; and every `getusereffectivepermissions(@u)?@u='<login>'`
+call, on the site, a list and the folder's item, with a `Low` and `High` in its answer. The mocked SharePoint answers them as the documentation
+describes; no site has.
+
+### A refused account on the participant page
+
+When the page's first reads are refused (403: the account is not in PMS participants; or a sign-in that ran out and could not be renewed) it
+shows **You do not have access**, that the app did not open for the account signed in, who to ask (the Support setting of `pms-config.txt`, else
+"the person who sent you this link"), that signing in again may fix it, and Try again. Every other failure keeps "We can’t reach the server".
+
 ## The settings file: `pms-config.txt`
 
 Each page reads `pms-config.txt` from its own folder before anything else (once per load, never cached, 8 seconds at most). Its content is JSON:
@@ -312,7 +400,7 @@ Prompt 19. Two different things let a page talk to SharePoint, and either can be
 - **The write token** (the request digest) comes from `/contextinfo` and goes with every write. It runs out (about 30 minutes). SharePoint refuses a
   write with an old one with 403 and "The security validation for this page is invalid". The data layer asks for a new token and sends the write once
   more, as it always has.
-- **The sign-in** is the browser's cookies for the site (FedAuth and rtFA on SharePoint Online), which every request carries, reads too. The admin page is a
+- **The sign-in** is the browser's cookies for the site (FedAuth on a claims site; the PCOE site is SharePoint Server, on premises, where the farm decides how people sign in), which every request carries, reads too. The admin page is a
   static file in a document library: once it is open it only calls `/_api` with `fetch`. ASSUMED: SharePoint renews its sign-in cookies when a person
   **navigates** to a page of the site, not reliably on a background `fetch`, so a tab left open, a laptop that slept or a change of network (VPN, proxy)
   ends with a sign-in SharePoint no longer accepts, and a `fetch` cannot follow the interactive sign-in. SharePoint then answers a plain read with 403

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { PAGES, ROOT, analyzePage } from './analyze-bundle.js';
-import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, PHASE_57, PHASE_58, PHASE_61, PHASE_62, PHASE_63, PHASE_65, PHASE_66, PHASE_67, PHASE_68, PHASE_69, PHASE_72, PHASE_73, checkBudgets, utilityClasses } from './bundle-budget.js';
+import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, PHASE_57, PHASE_58, PHASE_61, PHASE_62, PHASE_63, PHASE_65, PHASE_66, PHASE_67, PHASE_68, PHASE_69, PHASE_72, PHASE_73, PHASE_74, checkBudgets, utilityClasses } from './bundle-budget.js';
 import { SAMPLE_PICTURE_NAMES } from '../migration/src/lib/setup/sample-pictures.js';
 import { pageProblems } from './release-proofs.js';
 
@@ -838,6 +838,19 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
       assert.doesNotMatch(page.html, /Restore a backup|How big is this site|No backup has been taken/, 'the words of Backup, Restore and Capacity are Setup\'s alone');
     }
     assert.match(built.setup.html, /Restore a backup/, 'Setup carries them');
+  });
+
+  it('Prompt 74 (who may open the participant page) grew the participant page by its "You do not have access" screen alone, by what it measured, and kept the card and the iPad guard off it', () => {
+    console.log(`  Prompt 74: the participant page ${bytes(PHASE_74.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip (+${bytes(built.participant.htmlGzip - PHASE_74.participantBefore)}; measured +${bytes(PHASE_74.participantGrowth)}; the owner's approval: ${PHASE_74.participantApproved ? 'given' : 'NOT YET GIVEN'}); the admin page ${bytes(PHASE_74.adminBefore)} -> ${bytes(built.admin.htmlGzip)}; Setup ${bytes(PHASE_74.setupBefore)} -> ${bytes(built.setup.htmlGzip)}`);
+    assert.equal(PHASE_74.participantBefore, PHASE_73.participantAfter, 'it starts where Prompt 73 left the participant page');
+    assert.equal(PHASE_74.participantAfter, PHASE_74.participantBefore + PHASE_74.participantGrowth, 'the growth is the measured one, exactly');
+    assert.ok(built.participant.htmlGzip <= PHASE_74.participantAfter, `the participant page grew past what Prompt 74 measured, by ${built.participant.htmlGzip - PHASE_74.participantAfter} B`);
+    assert.ok(built.participant.htmlGzip < BUDGET.participantCeiling, 'and it is under its ceiling, which is not raised');
+    assert.match(built.participant.html, /You do not have access/, 'the participant page carries the screen');
+    assert.doesNotMatch(built.participant.html, /Who can open the participant page|What everyone in this group can do|ipad-accounts|This account is for the iPads|getusereffectivepermissions/, 'nothing of the card, the iPad accounts or the check is on the participant page');
+    assert.match(built.admin.html, /This account is for the iPads/, 'the admin page carries its guard\'s words');
+    assert.doesNotMatch(built.admin.html, /What everyone in this group can do|getusereffectivepermissions/, 'the card and its tools are Setup\'s alone');
+    assert.match(built.setup.html, /Who can open the participant page/, 'Setup carries the card');
   });
 
   it('the Tailwind rules check can fail: a rule added to the participant page, or one taken away, is found', () => {

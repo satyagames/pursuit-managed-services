@@ -148,6 +148,7 @@
       "scripts/test-setup-overview.js",
       "scripts/test-participant-access.js",
       "scripts/test-ipad-guard.js",
+      "scripts/test-participant-no-access.js",
       "scripts/test-setup-destructive.js",
       "scripts/test-setup-sessions.js",
       "scripts/test-setup-live.js",

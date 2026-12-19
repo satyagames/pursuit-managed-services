@@ -504,3 +504,17 @@ describe('a reload keeps nothing the card needs', () => {
     }
   });
 });
+
+describe('the box and the document say the same', () => {
+  it('docs/SHAREPOINT.md holds every sentence of "What everyone in this group can do" and of its options', async () => {
+    const { groupCanWords } = await import('../migration/src/lib/setup/participant-access.js');
+    const ds = await import('../migration/src/lib/data/dataService.js?boxwords=1');
+    ds.configure({ baseUrl: '/api' }); // (no prefix: the lists' own titles, as the document names them)
+    const box = groupCanWords(ds.sharePointListTitles());
+    const doc = readFileSync(new URL('../docs/SHAREPOINT.md', import.meta.url), 'utf8');
+    assert.match(doc, new RegExp(`^### ${box.title}$`, 'm'));
+    assert.equal(box.lines.length, 5);
+    assert.equal(box.options.length, 3);
+    for (const sentence of [...box.lines, ...box.options]) assert.ok(doc.includes(`- ${sentence}\n`), `docs/SHAREPOINT.md lacks: ${sentence}`);
+  });
+});
