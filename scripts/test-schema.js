@@ -285,7 +285,8 @@ export const CHANGES = [
     );
     shape.lists.appsettings.columns.push({ column: 'MaxLiveSessions', field: 'maxLiveSessions', kind: 'plain', type: 'Number', ...plain });
     return shape;
-  }],];
+  }],
+];
 
 describe('the snapshot of the old schema, with this phase\'s changes, is the schema file', () => {
   it('each change, applied in turn to the snapshot, and nothing else, gives exactly what the two files say', () => {
