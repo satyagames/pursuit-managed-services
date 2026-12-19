@@ -17,7 +17,7 @@ import { LIBRARY_KEY, listAddress } from './provision-site.js';
 /** The order lists are restored in, which is the order a file holds them (lib/setup/backup.js BACKUP_PLAN): parents before children. */
 export const RESTORE_ORDER = Object.freeze(BACKUP_PLAN.filter((row) => row.hold !== 'never').map((row) => row.key));
 /** The largest file (one part) Restore takes: 250 MB. Backup closes a part at 40 MB. */
-export const MAX_FILE_BYTES = 250 * 1024 * 1024;
+const MAX_FILE_BYTES = 250 * 1024 * 1024;
 export const MAX_FILE_WORDS = 'A file (one part of a backup) can be 250 MB at most.';
 /** The order in which it is worked out what will exist: what a record points at is settled before the record is. */
 const SETTLE_ORDER = ['clients', 'brandtemplates', 'users', 'sessions', 'sections', 'questions', 'options', 'roleassignments', 'visitorroster', 'qrtokens', 'tracks', 'responses', 'uservisitlogs', 'sessionsummary', 'auditlog', 'mailoutbox', 'appsettings'];

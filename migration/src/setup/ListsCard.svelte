@@ -6,6 +6,7 @@
   import { createFromPlan, installStarterTemplates, planSite, replan, type CreateResult, type SiteRead, type SitePlan } from '../lib/setup/setupData.js';
   import { STARTER_TEMPLATES, installsWithCreate } from '../lib/setup/starter-templates.js';
   import { BUSY_LISTS } from '../lib/setup/provision.js';
+  import { backupFirstWords } from '../lib/setup/backup-note.js';
   import { checkLists, markReadyNow, message, page, record } from '../lib/setup/setup-state.svelte.js';
   import PlanView from './PlanView.svelte';
   import SetupStatus from './SetupStatus.svelte';
@@ -64,7 +65,10 @@
   /** Carries out the plan as it is shown, then reads the site again and shows what is left (nothing, after a clean run). */
   async function createLists() {
     if (page.busy || blocked || local || !plan || plan.empty) return;
-    if (!await ask({ title: 'Create what the plan shows?', lead: `It creates on this site what the plan shows (${plan.summary}). It only adds: nothing that exists is deleted, renamed or changed in type.`, confirm: 'Create' })) return;
+    // (Prompt 73, Phase 6) Lists that are in use are about to change: the question says to take a backup first, and when the last one was.
+    const inUse = Boolean(site?.lists.has(String(titles?.clients ?? '').toLowerCase()));
+    const backupFirst = inUse ? ` ${backupFirstWords(page.notes?.backup ?? null, page.backupAt !== null)}` : '';
+    if (!await ask({ title: 'Create what the plan shows?', lead: `It creates on this site what the plan shows (${plan.summary}). It only adds: nothing that exists is deleted, renamed or changed in type.${backupFirst}`, confirm: 'Create' })) return;
     page.busy = true;
     created = null;
     page.readied = null;

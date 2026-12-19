@@ -41,7 +41,7 @@ import { LIVE_FIELDS, counted } from './backup.js';
 import { LISTS } from '../schema/pms-schema.js';
 import { comparable, planRestore, plural, restoredRecord } from './restore-plan.js';
 
-export { AFTER_RESTORE, MAX_FILE_BYTES, MAX_FILE_WORDS, RESTORE_ORDER, openBackup, planRestore, restoredRecord } from './restore-plan.js';
+export { AFTER_RESTORE, MAX_FILE_WORDS, RESTORE_ORDER, openBackup, planRestore, restoredRecord } from './restore-plan.js';
 
 const BUSY = [429, 503, 504];
 const pause = (/** @type {number} */ ms) => new Promise((resolve) => { setTimeout(resolve, ms); });

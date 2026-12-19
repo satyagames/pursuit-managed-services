@@ -233,7 +233,7 @@ test('the Setup page reads as the steps of a new site: settings, lists, admins, 
   // Prompt 65: Access management, first in Manage, as the owner's brief placed it.)
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'Overview', 'This copy of the app', 'Lists', 'Admins', 'Sample clients (optional)', 'Starter templates (optional)', 'SharePoint self-test (optional)', 'Where the lists are', 'Restore a backup',
-    'Access management', 'Sessions', 'Sessions\' own activities', 'Clients', 'Cleanup', 'Backup', 'PIN list', 'Activity',
+    'Access management', 'Sessions', 'Sessions\' own activities', 'Clients', 'Cleanup', 'Backup', 'Capacity', 'PIN list', 'Activity',
   ]);
   await expect(lists(page).getByRole('heading', { level: 3 })).toHaveText(['Show the plan', 'Create', 'Check Lists', 'Mark the site as ready']);
 });

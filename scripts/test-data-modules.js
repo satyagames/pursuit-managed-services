@@ -174,7 +174,8 @@ describe('the data layer is a facade over parts, with its state in core.js (Phas
     const graph = await importGraph({ lazy: true });
     for (const entry of ['main.ts', 'admin-main.ts']) {
       const reached = new Set();
-      const walk = (file) => { if (reached.has(file)) return; reached.add(file); for (const next of graph.get(file) ?? []) walk(next); };
+      // (The styleguide, src/dev/, shows every page's pieces, Setup's cards among them; a released page does not carry it: scripts/test-boundaries.js.)
+      const walk = (file) => { if (reached.has(file) || file.startsWith(path.join(SRC, 'dev') + path.sep)) return; reached.add(file); for (const next of graph.get(file) ?? []) walk(next); };
       walk(path.join(SRC, entry));
       const names = [...reached].map((file) => path.relative(ROOT, file).split(path.sep).join('/'));
       assert.ok(names.includes('migration/src/lib/data/core.js'), `the walk from ${entry} reaches the data layer`);

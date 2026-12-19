@@ -10,9 +10,9 @@ import { LISTS } from '../schema/pms-schema.js';
 import { META } from '../schema/pms-schema-meta.js';
 
 /** The version of the file this build writes. */
-export const BACKUP_VERSION = 2;
+const BACKUP_VERSION = 2;
 /** A part of a file is closed at about this size, and the next one begun: 40 MB. */
-export const MAX_PART_BYTES = 40 * 1024 * 1024;
+const MAX_PART_BYTES = 40 * 1024 * 1024;
 /** The most text held as one string while a file is written: a piece of about a megabyte, then it is put away as a Blob. */
 const PIECE_CHARS = 1_000_000;
 
@@ -118,9 +118,6 @@ export function fileStamp(siteUrl, at = new Date()) {
  * @param {string | null | undefined} siteUrl @param {Date} [at] @param {{ n: number, of: number }} [part]
  */
 export const backupFileName = (siteUrl, at = new Date(), part = { n: 1, of: 1 }) => `pms-backup-${fileStamp(siteUrl, at)}${part.of > 1 ? `-part${part.n}of${part.of}` : ''}.json`;
-
-/** The text of a version 1 file (what Backup wrote until Prompt 73; kept for the tests of the old import). @param {{ version: 1, data: Record<string, unknown[]> }} backup */
-export const backupText = (backup) => `${JSON.stringify(backup, null, 2)}\n`;
 
 /**
  * Builds a version 2 file without ever holding it as one string: each list's records are added a page at a time (`add`), written a record to a

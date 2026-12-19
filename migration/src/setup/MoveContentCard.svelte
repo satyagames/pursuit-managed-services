@@ -17,7 +17,8 @@
   import { FILE_LABEL, NEXT_STEPS, NO_FILE, RESTORE_LEAD, RESTORE_TITLE, V1_NOTE, missingColumnWords, notReadyWords, pictureWords, restoreQuestion, skippedWords } from '../lib/setup/restore-card.js';
   import { MAX_FILE_WORDS, compareRestore, openBackup, planRestore, runRestore } from '../lib/setup/setup-restore.js';
   import { adminsInSeed, importSharePointSeed, type SetupImportResult } from '../lib/setup/setupData.js';
-  import { checkLists, message, page, record } from '../lib/setup/setup-state.svelte.js';
+  import { noteRestore } from '../lib/setup/backup-note.js';
+  import { checkLists, message, page, readBackupNotes, record } from '../lib/setup/setup-state.svelte.js';
   import SetupStatus from './SetupStatus.svelte';
 
   let { blocked, local = false, siteUrl = null }: { blocked: boolean; local?: boolean; siteUrl?: string | null } = $props();
@@ -147,7 +148,11 @@
       importStatus = done.words;
       compared = null;
       restored = done.state === 'done';
-      if (done.state === 'done') page.restoredAt = new Date().toISOString();
+      if (done.state === 'done') {
+        page.restoredAt = new Date().toISOString();
+        // (Phase 6) The to-dos stay on the Overview after a reload, until they are put away.
+        if (done.created) await noteRestore(dataService, { takenAt: source.meta.takenAt, site: source.meta.site, created: done.created }).then(readBackupNotes, () => {});
+      }
       record('Restore a backup', done.words, done.state === 'done' ? 'ok' : done.state);
     } catch (cause) {
       importStatus = `${step === 'restore' ? 'Restore stopped' : step === 'compare' ? 'Could not compare' : 'The file could not be checked'}: ${message(cause)}${step === 'restore' ? ' What was created stays; press Restore again to carry on.' : ''}`;

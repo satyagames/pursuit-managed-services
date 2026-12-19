@@ -10,7 +10,10 @@
   import { APP_NAME } from '../lib/common/app-name.js';
   import { namedMany } from '../lib/setup/backup.js';
   import { takeBackup } from '../lib/setup/backup-tools.js';
-  import { ensureOwner, message, page, record } from '../lib/setup/setup-state.svelte.js';
+  import * as dataService from '../lib/data/dataService.js';
+  import { resolveAccess } from '../lib/access/resolve.js';
+  import { lastBackupLine, noteBackup } from '../lib/setup/backup-note.js';
+  import { ensureOwner, message, page, readBackupNotes, record } from '../lib/setup/setup-state.svelte.js';
   import SetupCard from './SetupCard.svelte';
   import SetupProgress from './SetupProgress.svelte';
   import SetupStatus from './SetupStatus.svelte';
@@ -69,8 +72,12 @@
       // (The file was read back, every part of it, before anything is downloaded.)
       for (const part of taken.parts) download(part.blob, part.name);
       page.backupAt = new Date().toISOString();
+      // (Phase 6) The site is told that a backup was downloaded: one audit line, and the note the Overview reads. The backup itself is only the download.
+      const actor = await resolveAccess(dataService).then((access: any) => access?.person?.key ?? null, () => null);
+      const untold = await noteBackup(dataService, { counts: taken.counts, parts: taken.parts.length, includes: Object.keys(taken.counts), actor });
+      await readBackupNotes();
       kind = 'success';
-      status = `Backup ready: ${taken.words} Saved as ${taken.parts.length === 1 ? taken.parts[0].name : `${taken.parts.length} files, ${taken.parts[0].name} to ${taken.parts.at(-1)?.name}: keep them together`}.`;
+      status = `Backup ready: ${taken.words} Saved as ${taken.parts.length === 1 ? taken.parts[0].name : `${taken.parts.length} files, ${taken.parts[0].name} to ${taken.parts.at(-1)?.name}: keep them together`}.${untold ? ` ${untold}` : ''}`;
       record('Backup', status, 'ok');
     } catch (cause) {
       kind = 'error';
@@ -105,6 +112,7 @@
   <div class="setup-actions">
     <button class="btn btn--primary" type="button" onclick={() => void backUp()} disabled={!allowed || page.busy} data-testid="backup-run">Download a backup</button>
   </div>
+  <p data-testid="backup-last">{lastBackupLine(page.notes?.backup ?? null).words} The app cannot take a backup by itself: it is a file you download, so take one before a session day and before the lists are changed.</p>
   {#if page.backupAt}<p class="setup-backup-taken" data-testid="backup-taken">A backup was taken in this visit, so the deletes that need one can run.</p>{/if}
   <SetupStatus {kind} text={status} testid="backup-status" />
   {#if running}

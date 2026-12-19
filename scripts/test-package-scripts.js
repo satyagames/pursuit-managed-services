@@ -151,7 +151,7 @@ const ADDED_71 = ['scripts/test-session-status.js'];
 /** Prompt 72: many sessions live at the same time (the session's own live columns, the one rule, Go live, the participant's routing). */
 const ADDED_72 = ['scripts/test-multi-live.js', 'scripts/test-go-live.js', 'scripts/test-participant-live.js', 'scripts/test-live-now.js', 'scripts/test-setup-live.js'];
 /** Prompt 73: a full backup and its restore (the round trip, the resume, the old file, the older site, the secrets, the large site, the orphans). */
-const ADDED_73 = ['scripts/test-setup-restore.js', 'scripts/test-setup-restore-card.js', 'scripts/test-setup-patient.js'];
+const ADDED_73 = ['scripts/test-setup-restore.js', 'scripts/test-setup-restore-card.js', 'scripts/test-setup-patient.js', 'scripts/test-setup-backup-note.js'];
 
 describe('the test manifest (scripts/tests.manifest.json)', async () => {
   const { allFiles, filesFor, readManifest } = await import('./run-tests.js');

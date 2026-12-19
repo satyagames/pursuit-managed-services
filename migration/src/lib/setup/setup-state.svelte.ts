@@ -13,6 +13,8 @@ import {
 import { manageGate } from './destructive.js';
 import { checkCounts } from './overview.js';
 import { readLive, type LiveRow } from './live-sessions.js';
+import * as dataService from '../data/dataService.js';
+import { readNotes } from './backup-note.js';
 
 type Version = { state: 'reading' | 'ok' | 'problem' | 'error'; words: string };
 type Sizes = Awaited<ReturnType<typeof readSizes>>;
@@ -47,6 +49,8 @@ export const page = $state({
   /** Email sending's state once read (Prompt 69, lib/access/mail-send.js emailSendingState's area): the rail's word, or null. */
   mail: null as 'ready' | 'attention' | 'optional' | null,
   /** What this page did in this visit, newest first (lib/setup/activity.js). */
+  /** (Prompt 73, Phase 6) The notes of the last backup and the last restore, as the settings list holds them: null until read. */
+  notes: null as Awaited<ReturnType<typeof readNotes>> | null,
   /** (Prompt 73) When a restore finished in this visit: the Overview then lists what to do by hand. Null until then. */
   restoredAt: null as string | null,
   activity: [] as Entry[],
@@ -84,6 +88,15 @@ export async function loadAdmins() {
   } catch (cause) { page.admins = null; page.adminRows = null; page.adminStatus = message(cause); }
 }
 
+/** (Prompt 73, Phase 6) The notes of the last backup and restore: one read, on SharePoint; on the local server there are none. Never throws. */
+export async function readBackupNotes() {
+  try {
+    page.notes = await readNotes(dataService);
+  } catch (cause) {
+    page.notes = { backup: null, restore: null, words: `The note of the last backup could not be read: ${message(cause)}` };
+  }
+}
+
 /** Reads the version again (and the live session with it): as the page opens, once Mark the site as ready has run, and on Refresh. */
 export async function readVersion() {
   try {
@@ -94,6 +107,8 @@ export async function readVersion() {
       : { state: 'ok', words: 'The lists are the version this app needs.' };
     // On lists of this version the admins can be listed (one read).
     if (!found.problem) await loadAdmins();
+    // ... and the notes of the last backup and restore (one read: Prompt 73).
+    if (!found.problem) await readBackupNotes();
   } catch (cause) {
     page.version = { state: 'error', words: `The version of the lists could not be read: ${message(cause)}` };
   }
@@ -158,6 +173,7 @@ export async function refreshOverview(local: boolean) {
       await readVersion();
     }
     page.live = (await readLive()).rows;
+    if (local) await readBackupNotes();
     if (page.sizes && !local) await readTheSizes();
     page.overviewStatus = 'Read again just now. Nothing on the site was changed.';
   } catch (cause) {
