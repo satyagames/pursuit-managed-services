@@ -501,7 +501,7 @@ The Setup page's own modules: the plan and Create, Mark the site as ready, the a
 | `setup-import.js` | Setup's import of a seed file (`npm run export:sharepoint`): content made on another copy of the app, put on this site where it is missing. | `adminsInSeed`, `importSeed` |
 | `setup-restore.js` | Setup's Restore of a version 2 backup (Prompt 73): what a backup of one site holds, put on another site, so that the new site equals the old. | `runRestore`, `compareRestore`, `AFTER_RESTORE`, `MAX_FILE_WORDS`, `RESTORE_ORDER`, `openBackup`, `planRestore`, `restoredRecord` |
 | `setup-state.svelte.ts` | What Setup's cards share (Prompt 50, Phase A: | `page`, `record`, `ensureOwner`, `GO_EVENT`, `goTo`, `message`, `checkFacts`, `loadAdmins`, `readBackupNotes`, `readVersion`, `checkLists`, `markReadyNow`, `readTheSizes`, `refreshOverview` |
-| `setupData.ts` | The Setup page's door to the data layer and to the Setup-only modules (the plan and Create, Mark the site as ready, the admins, the seed-file import, the sample clients and the self-test). | 29 exports |
+| `setupData.ts` | The Setup page's door to the data layer and to the Setup-only modules (the plan and Create, Mark the site as ready, the admins, the seed-file import, the sample clients and the self-test). | 34 exports |
 | `starter-templates.js` | Setup's Starter templates (Prompt 54, Phase 5), as plain rules over the data layer's own calls: | `STARTER_TEMPLATES`, `PREVIOUS_STARTERS`, `readStarters`, `installStarters`, `refreshStarters`, `templatesLine`, `installsWithCreate` |
 
 ## Pages and their entries
