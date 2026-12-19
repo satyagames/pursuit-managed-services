@@ -852,7 +852,7 @@ to 132 are what only the real site can show. The full account is `PROVISION-10C3
 deployer are SHAREPOINT-DEPLOYMENT.md, "Preparing a new site".
 
 - **Setup's page is in steps:** 1. This copy of the app; 2. Lists (Show the plan, Create, Check Lists, Mark the site as ready); 3. Admins; 4. Sample clients
-  (optional); 5. SharePoint self-test (optional); then "Where the lists are" and, last, "Moving content made on another copy" (the seed-file import). The check and
+  (optional); 5. SharePoint self-test (optional); then "Where the lists are" and, last, "Moving content made on another copy" (the seed-file import; named "Restore a backup" since Prompt 73). The check and
   the import each have their own status line (`lists-status`, `import-status`).
 - **The plan reads and never writes** (`migration/src/lib/setup/provision.js`, Setup's alone; `npm run test:bundle` holds it, `setup-admins.js`, `setup-import.js` and
   `src/setup/PlanView.svelte` out of the participant and admin pages): ONE read of the site's lists and ONE of each existing list's columns, the schema's lists
@@ -2690,6 +2690,27 @@ the record in [MULTI-LIVE.md](MULTI-LIVE.md). Where a rule of Prompt 71 above sp
 - **Nothing ends or stops a session by itself.** After its day a live session takes no guests and says "Left open"; a person presses End
   or Stop live.
 - **The scale is rehearsed**, not assumed: `npm run load:multilive` after a change to the participant's timer, the saves, Go live or End.
+
+## Rules from Prompt 73 (a full backup and its restore; keep them holding)
+
+The runbook is [BACKUP.md](BACKUP.md), the decisions [DECISIONS.md](DECISIONS.md#a-full-backup-and-its-restore-prompt-73).
+
+- **Every list of the schema is decided** in `BACKUP_PLAN` (`migration/src/lib/setup/backup.js`): always, with the answers, only when asked,
+  or never. A new list needs a row there, or `scripts/test-setup-restore.js` fails. PMSAdminUsers is never; a column marked `secret` in
+  `pms-schema-meta.js` is in no file.
+- **Restore only creates.** `lib/setup/setup-restore.js` has no update and no delete; it keeps ids; a session is written with `IsLive` false.
+  After a request that was not answered it reads which records are there before it sends again.
+- **Setup's card is still `MoveContentCard.svelte`** with the heading id `import-heading`; its name is "Restore a backup". The version 1
+  import (`lib/setup/setup-import.js`) is not to be changed: the owner's old files go through it.
+- **The bulk calls are Setup's alone**: `lib/data/bulk.js` through `lib/data/setupService.js`. Nothing the participant page or the admin
+  page reaches may import that door (`scripts/test-data-modules.js`, `scripts/test-boundaries.js`), and the participant page was allowed
+  no byte (`PHASE_73` in `scripts/bundle-budget.js`). A new word in a file under `migration/` can still add a Tailwind rule to it.
+- **Only Setup waits 60 seconds.** The longer wait is an argument of Setup's calls; the pages' 20 seconds is not to move.
+- **The notes** `last-backup` and `last-restore` are items of PMSAppSettings with their own ids, never columns; a backup does not hold them,
+  the `site-groups` item or the version item.
+- If you touched Backup, Restore, the notes or Create's patience: run `node --test scripts/test-setup-backup.js scripts/test-setup-restore.js
+  scripts/test-setup-restore-card.js scripts/test-setup-patient.js scripts/test-setup-backup-note.js`, `npm run test:bundle`, and the
+  `setup-manage-backup`, `setup-provision` and `setup-overview` specs.
 
 ## Architecture (Prompt 44; keep it holding)
 

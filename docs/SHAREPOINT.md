@@ -218,11 +218,20 @@ session's items never are). **Delete orphans...** scans again, refuses a scan th
 site's list prefix is typed (`DELETE ORPHANS` where the lists have none); a guest's picture goes before the guest's row. The rules are
 `migration/src/lib/setup/orphans.js`; the access lists, the audit list and the settings item are never scanned.
 
-**Backup** (Phase D) reads the clients, activities, questions, answer options and sessions (and, with **Include answers**, on by default, the
-iPads) in one `$batch`, then each session's answer items by its indexed `SessionId`, one read a session. It reads the file back (it must parse and
-hold as many records of each list as were read) before it says "Backup ready" and downloads `pms-backup-<site>-<yyyy-mm-dd-hhmm>.json`. The file
-is the seed file `npm run export:sharepoint` makes, `{ "version": 1, "data": ... }`, so **Moving content made on another copy** imports it: the
-content lists where they are missing, nothing else. It holds no admin and no PIN hash, and no picture file. A backup taken in this visit (the page
+**Backup** (Phase D; Prompt 73: the whole site) reads every list the app has but the admins', each whole and page by page: the clients, brand
+templates, activities, questions, answer options and sessions, the people and their roles, the audit log and the site's four settings; with
+**Include answers**, on by default, the guests, their codes, the iPads, the answer items, the visit log and the session summaries; with
+**Include the email log**, off by default, the emails sent. It first reads which columns each list has and names only those, so it works on
+lists one version older than the page without Apply, and the file says which columns were missing. It reads the file back (every part must
+parse, hold as many records of each list as were read, and no id twice) before it says the backup is ready and downloads
+`pms-backup-<site>-<yyyy-mm-dd-hhmm>.json`, in parts of about 40 MB (`-part1of3.json`) when it is large. The file is version 2: `version`, `app`,
+`schema`, `takenAt`, `site`, `part`, `includes`, `missingColumns`, `pictures` (the library's file names), `pictureFolder`, `counts`, `data`. It
+holds no admin and no PIN hash, no session's live state, no picture file, nothing of `pms-config.txt` and nothing of SharePoint's groups or
+permissions. When it has downloaded, the page writes one line to the audit log and the `last-backup` item of the settings list (the time and
+the counts, as JSON in its Title, as `site-groups` is kept), which the Overview's **Backup** line reads: "No backup was taken from this page.",
+or how long ago and how many answers, amber after 7 days or when the site has grown well past it. The runbook is [BACKUP.md](BACKUP.md), the
+request counts [perf/BACKUP.md](perf/BACKUP.md). **Capacity** ("How big is this site", after Backup) reads the number of items in every list and
+holds each against SharePoint's list view threshold of 5,000, which it says is a default. A backup taken in this visit (the page
 remembers it until it is closed) is what a client delete, and a delete of more than one session, need. The **PIN list** shows the admins by name;
 **Change PIN** writes a new item with the new hash and then deletes the old one, so the admin is never without a PIN that works; **Remove** asks for
 the admin's exact name and refuses the last admin. Neither touches the access lists. **This copy of the app** has **Copy as pms-config.txt**: the
@@ -230,9 +239,10 @@ settings the file or the build gave, in the file's own format, shown and copied;
 
 **Activity** (Phase E) lists what this page did in this visit, newest first: each action's time, what it was, how it ended in a word (Done,
 Stopped, Refused, Not run: the numbers changed, Failed) and its counts in words. Every action that writes adds an entry: Create, Mark the site as
-ready, Add an admin, Seed sample clients, the import, the permissions' Apply, Remove the site's groups and the switch, the self-test, every delete,
+ready, Add an admin, Seed sample clients, a version 1 import, Check the file, Restore and Compare of a backup, the permissions' Apply, Remove the site's groups and the switch, the self-test, every delete,
 Stop live, Expire unused guest codes, Backup and Change PIN. It is kept in the page only, the newest 200: nothing of it is written to
-SharePoint, no list holds it, and closing or reloading the page clears it. **Download as text** saves it as
+SharePoint, no list holds it, and closing or reloading the page clears it (a backup taken and a restore each leave one line of their own in
+the audit log, which is the site's record, not this one). **Download as text** saves it as
 `pms-setup-activity-<site>-<yyyy-mm-dd-hhmm>.txt`. The rail is a `nav` with a labelled group for Set up and Manage; choosing an item moves focus
 to its card's heading, and at the foot of the page the last card on screen is the one marked. Each card is a `section` named by its heading, a
 running delete's progress is announced at most every four seconds, and each delete button is described by its preview.
@@ -259,7 +269,19 @@ The Set up steps, in order:
    delete everything it made; and four read-only probes that only report: which Yes/No filter spelling the site accepts, the longest `$filter` it
    answers, which columns a read that names none leaves out, and which columns it will not return by name. PCOE passed 11 of 11 (16 Oct 2026).
 
-Then **Moving content made on another copy** (the seed-file import from `npm run export:sharepoint`; it never brings admins). After setup, delete
+Then **Restore a backup** (the card was Moving content made on another copy until Prompt 73). It takes a backup file, or all the parts of one
+(250 MB a part at most). **Check the file** reads only and shows the plan, list by list: in the file, already here, will be created, skipped and
+why, with the pictures the file names that the library here lacks and the columns the old site lacked. **Restore** asks once, then creates
+what is missing, parents before children, fifty records to a `$batch` change set, one request at a time: it never changes or removes a
+record that is here, keeps every id, makes no session live, adds no admin and changes no SharePoint group, and pressed again it carries on.
+A request not answered in 60 seconds is followed by a read of which of its records are there before anything is sent again. It ends with one
+audit line, "Restored from backup of <date> taken at <site>", and the `last-restore` item of the settings list, from which the Overview lists
+what is left to do by hand until it is put away. **Compare** reads the site again and shows file against site for each list. The card checks
+the lists itself after a reload, and when it cannot run says why and which card to open. A version 1 file (the seed file of
+`npm run export:sharepoint`, or a backup made before Prompt 73) is imported as before with **Import Missing Records**: the content lists
+where they are missing, 5 MB at most, never admins. Create (Lists) waits up to 60 seconds for each list and column and tries each up to three
+times, after reading whether the last try landed; if it still stops it says "SharePoint is slow: it is still working. Press Create again, it
+carries on" with how many of the plan's lists are made. After setup, delete
 `setup.html` from the folder or restrict it to site owners: it can make lists and add admins.
 
 ## What SharePoint does, as this project found it
