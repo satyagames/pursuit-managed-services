@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { PAGES, ROOT, analyzePage } from './analyze-bundle.js';
-import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, PHASE_57, PHASE_58, PHASE_61, PHASE_62, PHASE_63, PHASE_65, PHASE_66, PHASE_67, PHASE_68, PHASE_69, PHASE_72, checkBudgets, utilityClasses } from './bundle-budget.js';
+import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, PHASE_57, PHASE_58, PHASE_61, PHASE_62, PHASE_63, PHASE_65, PHASE_66, PHASE_67, PHASE_68, PHASE_69, PHASE_72, PHASE_73, checkBudgets, utilityClasses } from './bundle-budget.js';
 import { SAMPLE_PICTURE_NAMES } from '../migration/src/lib/setup/sample-pictures.js';
 import { pageProblems } from './release-proofs.js';
 
@@ -828,6 +828,16 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.match(built.participant.html, /Several sessions are live\./, 'and its words');
     // (Go live itself, with the limit and its words, is in the data layer's one door, which every page carries whole: as activateClient was.)
     assert.doesNotMatch(built.participant.html, /Left open|Live now|Show all \(/, 'the staff\'s status words and the Live now panel are not on the participant page');
+  });
+
+  it('Prompt 73 (a full backup and its restore) left the participant page as it was, and put nothing of the backup or the restore on it or on the admin page', () => {
+    console.log(`  Prompt 73: the participant page ${bytes(PHASE_73.participantBefore)} -> ${bytes(built.participant.htmlGzip)} gzip (allowed +${bytes(PHASE_73.participantAllowance)}); the admin page ${bytes(PHASE_73.adminBefore)} -> ${bytes(built.admin.htmlGzip)}; Setup ${bytes(PHASE_73.setupBefore)} -> ${bytes(built.setup.htmlGzip)}`);
+    assert.equal(PHASE_73.participantAllowance, 0, 'the prompt allowed the participant page nothing');
+    assert.ok(built.participant.htmlGzip <= PHASE_73.participantAfter, `the participant page grew, by ${built.participant.htmlGzip - PHASE_73.participantAfter} B`);
+    for (const page of [built.participant, built.admin]) {
+      assert.doesNotMatch(page.html, /Restore a backup|How big is this site|No backup has been taken/, 'the words of Backup, Restore and Capacity are Setup\'s alone');
+    }
+    assert.match(built.setup.html, /Restore a backup/, 'Setup carries them');
   });
 
   it('the Tailwind rules check can fail: a rule added to the participant page, or one taken away, is found', () => {
