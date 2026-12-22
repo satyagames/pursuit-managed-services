@@ -40,7 +40,7 @@ picture library. The titles below have no prefix (`"listPrefix": ""`); a copy of
 | `auditlog` | PMSAuditLog | One line for each grant, removal, added person and disable (Prompt 21, decision J), and for each change of a reporting setting or of a client's Industry or Region (Prompt 22). Lines are only ever added; none holds an answer. | admin, setup | admin, setup |
 | `sessionsummary` | PMSSessionSummary | One item for each session that has ended (Prompt 21, Phase 5): its totals, written when it ends and by the dashboard's Rebuild, so that the Leadership dashboard reads one item a session and never every answer. Its numbers are the leader report's (first answers only); it holds no answer but a few Survey feedback comments. | admin | admin |
 | `brandtemplates` | PMSBrandTemplates | One item for each brand template (Prompt 54): an industry look, colours and a background, that a Producer copies onto a client in Brand customization. A copy is a copy: changing or deleting a template never changes a client that used it. | admin, setup | admin, setup |
-| `mailoutbox` | PMSMailOutbox | The mail log: one row for each access email a Super admin or Admin sends with Send (Prompt 69), and each test Setup sends, written once the site's own SharePoint Server SendEmail has answered (Prompt 70): Sent (accepted for the farm's mail server, which is not delivered), Failed or Unconfirmed (docs/MAIL.md). The app never changes or deletes a row; Setup's tidy-up deletes rows older than 30 days. | admin, setup | admin, setup |
+| `mailoutbox` | PMSMailOutbox | The mail log: one row for each access email a Super admin or Admin sends with Send (Prompt 69), each test Setup sends, and (Prompt 75) each recipient of a results email, written once the site's own SharePoint Server SendEmail has answered (Prompt 70): Sent (accepted for the farm's mail server, which is not delivered), Failed or Unconfirmed (docs/MAIL.md). The app never changes or deletes a row; Setup's tidy-up deletes rows older than 30 days. | admin, setup | admin, setup |
 | (library) | PMSClientImages | The clients' pictures (hero badge, logo, background, answer tiles), each stored once under a name made from its content. | participant, admin, setup | admin, setup |
 <!-- lists:end -->
 
@@ -71,6 +71,12 @@ The table, list by list, is in [SHAREPOINT-LISTS.md](../SHAREPOINT-LISTS.md#perm
   PMSGuestQRCodes, PMSVisitLog and PMSParticipantAnswers, Read on the rest and on PMSClientImages, and **no access at all to PMSAdminUsers**.
 - **Facilitators** (the admin page) need Contribute on the content lists and the library, and on PMSVisitLog (Phase 16: Delete session removes a
   session's visit log), and Read on PMSAdminUsers.
+- **The report library** (Prompt 75): `PMSReportFiles`, a document library Setup's Lists → Create makes, holds the files Results' Send by email
+  links to. PMS staff Contribute, PMS leadership Read, PMS participants nothing; Setup's tidy-up moves files older than 30 days to the recycle bin.
+  The admin page's guard lets only `results.export` add a file there, named `r-<10 hex>-<10 hex>.<pdf|pptx|csv>`, at most 25 MB, and never change or
+  remove one. **ASSUMED** until tried on PCOE (QA items 653 to 656): the library made with BaseTemplate 101, its folder read by its title, a link
+  opening for PMS staff. A Leadership member holds only Read on it, so SharePoint refuses their upload: they use Open as Outlook draft (QA item 660).
+  [MAIL.md](MAIL.md#results-email-prompt-75).
 - **A planned session's id** (Prompt 21, Phase 3): `PMSClientSessions.AppId` is unique, so a second session of the same client at the same time of
   the same day is refused; SharePoint answers 500 (the data layer reads it as 409, as for any duplicate) and the next try is `-2`. **ASSUMED** that the
   real site answers a duplicate on this list as it does on the others (QA item 231).

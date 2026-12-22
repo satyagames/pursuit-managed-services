@@ -135,12 +135,16 @@ const countOf = (probe, title) => probe(null, `/web/lists/getbytitle('${title.re
 export async function readListSizes(probe, titles) {
   const entries = Object.entries(titles);
   const read = await Promise.all(entries.map(async ([key, title]) => ({ key, title, answer: await countOf(probe, title) })));
-  const lists = read.filter(({ key }) => key !== 'logoLibrary').map(({ key, title, answer }) => (answer.ok
+  const lists = read.filter(({ key }) => key !== 'logoLibrary' && key !== 'reportLibrary').map(({ key, title, answer }) => (answer.ok
     ? { key, title, count: Number(answer.data?.ItemCount ?? 0) }
     : { key, title, count: null, message: `${answer.status ?? 'no answer'}: ${answer.message}` }));
   const shelf = read.find(({ key }) => key === 'logoLibrary');
   const library = shelf ? { title: shelf.title, present: shelf.answer.ok, words: shelf.answer.ok ? 'Present' : `Missing (${shelf.answer.status ?? 'no answer'}: ${shelf.answer.message})` } : null;
-  return { lists, library };
+  // (Prompt 75: the report library, when the titles name it: whether it is there and how many files it holds.)
+  const reportShelf = read.find(({ key }) => key === 'reportLibrary');
+  const count = reportShelf?.answer.ok ? Number(reportShelf.answer.data?.ItemCount ?? 0) : null;
+  const reports = reportShelf ? { title: reportShelf.title, present: reportShelf.answer.ok, count, words: reportShelf.answer.ok ? `${count.toLocaleString('en-US')} file${count === 1 ? '' : 's'}` : `Missing (${reportShelf.answer.status ?? 'no answer'}: ${reportShelf.answer.message})` } : null;
+  return { lists, library, reports };
 }
 
 /** Each list's ItemCount (one small read each; Setup's alone), with the sentence for any that has grown. @param {Probe} probe @param {Record<string, string>} titles */

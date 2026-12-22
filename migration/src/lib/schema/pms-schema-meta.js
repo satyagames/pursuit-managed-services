@@ -14,7 +14,7 @@
 // added the whole list (Prompt 21: version 5). A Yes/No column defaults to No, and every date column shows Date & Time (`format`). Text of one
 // line holds 255 characters at most (`max`: the app's own limit where it is lower). Growth figures are ARCHITECTURE-10.md 4.1's (in git history at 7347c72): an ASSUMPTION of 100 events a year with 60 people
 // each, to be replaced with real figures.
-import { ID, LIBRARY, LISTS, VERSION } from './pms-schema.js';
+import { ID, LIBRARY, LISTS, REPORT_LIBRARY, VERSION } from './pms-schema.js';
 
 const PARTICIPANT = 'participant';
 const ADMIN = 'admin';
@@ -270,7 +270,7 @@ export const META = {
     columns: {
       AppId: id('audit-<UUID>'),
       Actor: text('Who did it (a Users.AppId).', { personal: true }),
-      Action: words('What was done; settings (a reporting setting) and client (a client\'s Industry or Region) since Prompt 22, in this text column, so no new version; template (a brand template made, changed, removed or applied) since Prompt 54; content (activities copied from another client) since Prompt 58; access-grid (the access grid changed or reset on Setup) since Prompt 65.',['grant', 'revoke', 'add-user', 'disable', 'enable', 'migrate', 'settings', 'client', 'picture', 'site-add', 'site-remove', 'access-email', 'template', 'content', 'access-grid']),
+      Action: words('What was done; settings (a reporting setting) and client (a client\'s Industry or Region) since Prompt 22, in this text column, so no new version; template (a brand template made, changed, removed or applied) since Prompt 54; content (activities copied from another client) since Prompt 58; access-grid (the access grid changed or reset on Setup) since Prompt 65; results-email (a press of Send on a results email: its counts only) and results-email-draft (an Outlook draft of one made) since Prompt 75.',['grant', 'revoke', 'add-user', 'disable', 'enable', 'migrate', 'settings', 'client', 'picture', 'site-add', 'site-remove', 'access-email', 'template', 'content', 'access-grid', 'results-email', 'results-email-draft']),
       TargetUser: text('To whom (a Users.AppId).', { personal: true }),
       Role: text('The role, for a grant or a removal.'),
       ClientId: text('The client, when the role was for one.'),
@@ -316,7 +316,7 @@ export const META = {
     },
   },
   mailoutbox: {
-    purpose: 'The mail log: one row for each access email a Super admin or Admin sends with Send (Prompt 69), and each test Setup sends, written once the site\'s own SharePoint Server SendEmail has answered (Prompt 70): Sent (accepted for the farm\'s mail server, which is not delivered), Failed or Unconfirmed (docs/MAIL.md). The app never changes or deletes a row; Setup\'s tidy-up deletes rows older than 30 days.',
+    purpose: 'The mail log: one row for each access email a Super admin or Admin sends with Send (Prompt 69), each test Setup sends, and (Prompt 75) each recipient of a results email, written once the site\'s own SharePoint Server SendEmail has answered (Prompt 70): Sent (accepted for the farm\'s mail server, which is not delivered), Failed or Unconfirmed (docs/MAIL.md). The app never changes or deletes a row; Setup\'s tidy-up deletes rows older than 30 days.',
     reads: [ADMIN, SETUP], writes: [ADMIN, SETUP], since: 13,
     growth: { perEvent: '0 to 5', perYear: 'hundreds (Setup deletes log rows older than 30 days)' },
     columns: {
@@ -326,8 +326,8 @@ export const META = {
       CcEmail: text('The copy: empty, or the sender\'s own email. The message\'s Reply-To is the same (when the farm keeps it).', { default: 'empty: no copy', max: 254, personal: true }),
       Subject: text('The subject as the message was made.', { max: 200 }),
       BodyHtml: note('The message as the sender left it, as HTML: every character escaped, new lines as <br>, the admin page\'s link as an <a>. Never a PIN, a QR code, a participant link or anyone else\'s data.', { max: 8_000, personal: true }),
-      Kind: words('What the message is about: an access message\'s kind (lib/access/access-message.js), or test (Setup\'s Send a test email).', ['given', 'changed', 'removed', 'off', 'on', 'team-added', 'test']),
-      TargetUser: text('The PMSUsers AppId of the person it is about (the sender\'s own for a test).', { personal: true }),
+      Kind: words('What the message is about: an access message\'s kind (lib/access/access-message.js), or test (Setup\'s Send a test email), or results (a results email, Prompt 75: one row for each recipient, its TargetUser the session\'s id or dashboard).', ['given', 'changed', 'removed', 'off', 'on', 'team-added', 'test', 'results']),
+      TargetUser: text('The PMSUsers AppId of the person it is about (the sender\'s own for a test; for a results email, Prompt 75, the session\'s id or dashboard).', { personal: true }),
       RequestedBy: text('The sender\'s person key. A record only: the row\'s Created By says who wrote it.', { personal: true }),
       RequestedAt: when('When Send was pressed, by the browser\'s clock. A record only.'),
       Status: words('What SharePoint\'s SendEmail answered: Sent (accepted for the farm\'s mail server, which is not delivered), Failed (refused, or outgoing e-mail is not set up) or Unconfirmed (no answer that could be read: it may have gone).', ['Sent', 'Failed', 'Unconfirmed']),
@@ -370,6 +370,14 @@ export const LIBRARY_META = {
   // Setup reads the library's files and adds the sample clients' pictures (Phase 10f, "Seed sample clients").
   reads: [PARTICIPANT, ADMIN, SETUP], writes: [ADMIN, SETUP],
   naming: '<client slug>-<hero|logo|background|tile>-<10 hex of the SHA-256 of the file>.<png|webp|jpg>, flat in the library\'s root folder; a brand template\'s own background is t-<template id>-bg-<10 hex>.<ext> (Prompt 54)',
+};
+
+/** (Prompt 75) The report library: its title before any prefix, and what it holds. Not a list of the schema: no VERSION is tied to it. */
+export const REPORT_LIBRARY_META = {
+  title: REPORT_LIBRARY,
+  purpose: 'The results email\'s files (Results: Send by email), linked from each message; read by PMS staff and PMS leadership only. Setup deletes files older than 30 days.',
+  reads: [ADMIN, SETUP], writes: [ADMIN, SETUP],
+  naming: 'r-<10 hex>-<10 hex>.<pdf|pptx|csv>, both from the SHA-256 of the file, flat in the library\'s root folder; at most 25 MB',
 };
 
 /**

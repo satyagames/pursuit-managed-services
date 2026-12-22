@@ -22,7 +22,7 @@
   import ResultsHead from './ResultsHead.svelte';
   import { barShare, columnShares, latestIndex } from '../lib/results/chart-geometry.js';
   import { reachKey } from '../lib/admin/results-state.svelte.js';
-  import { SPANS, dashboardFileName, dashboardOf, defaultFilters, emptyStateOf, filterOptions, rebuildQuestion, reportCsv, shiftWords } from '../lib/results/dashboard-model.js';
+  import { SPANS, dashboardOf, dashboardReportFile, defaultFilters, emptyStateOf, filterOptions, rebuildQuestion, shiftWords } from '../lib/results/dashboard-model.js';
   import { METRICS } from '../lib/results/metric-words.js';
   import { readQueries, reachOf, sessionsFor } from '../lib/access/scope.js';
   import ClientTagChips from './ClientTagChips.svelte';
@@ -30,6 +30,8 @@
   import ReportExports from './ReportExports.svelte';
   import ReportingSettings from './ReportingSettings.svelte';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
+  import Modal from './ui/Modal.svelte';
+  import ResultsEmail from './ResultsEmail.svelte';
 
   // The Leadership dashboard (Prompt 21, Phase 5; wireframe board 9): Results as a leader's view, from the sessions' summaries (PMSSessionSummary), never
   // every answer. The person sees only their scope: the clients they hold, or every client for their period (lib/admin/session-summaries.js); a Producer sees
@@ -69,6 +71,10 @@
   let missing = $state<string[]>([]);
   let heading = $state<HTMLElement>();
   let settingsOpen = $state(false);
+  /** (Prompt 75) The email step for the dashboard's report, offered to who may export results (results.export, anywhere: R3), and whether it is busy. */
+  let emailing = $state(false);
+  let emailBusy = $state(false);
+  const mayEmail = $derived(Boolean(access) && can(access, 'results.export', {}));
   /** When the figures were last read (Prompt 60: the Results head's time, as on Sessions). */
   let updated = $state('');
   const stamp = () => { if (!loader.error) updated = `Updated ${new Date().toLocaleTimeString()}`; };
@@ -148,10 +154,11 @@
   }
 
   function exportReport() {
-    const blob = new Blob([`﻿${reportCsv(board)}`], { type: 'text/csv;charset=utf-8' });
+    // (Prompt 75, Phase 1: the file is lib/results/dashboard-model.js dashboardReportFile's, which the email step sends too.)
+    const file = dashboardReportFile(board);
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = dashboardFileName(board.window.words);
+    link.href = URL.createObjectURL(file.blob);
+    link.download = file.name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
@@ -231,6 +238,13 @@
   });
 </script>
 
+{#if emailing}
+  <Modal title="Email the dashboard report" width={560} testid="dash-email" busy={emailBusy} onClose={() => { emailing = false; }}>
+    <ResultsEmail {access} kind="dashboard" what={board.window.words} date={new Date().toISOString().slice(0, 10)} target={{}} scope="dashboard" {onToast} onBusy={(next) => { emailBusy = next; }}
+      choices={[{ key: 'report', label: 'Dashboard report (CSV)', line: 'Clients and sessions in this view. No guest names.', names: false, on: true }]} make={async () => [dashboardReportFile(board)]} />
+    {#snippet actions()}<button class="btn" type="button" onclick={() => { emailing = false; }} disabled={emailBusy}>Close</button>{/snippet}
+  </Modal>
+{/if}
 {#if settingsOpen}<ReportingSettings {access} onBack={closeSettings} onSaved={() => void loader.load().then(checkMissing)} {onToast} />{/if}
 {#if asking}
   <ConfirmDialog title="Rebuild summaries?" lead={rebuildQuestion(missing.length)} confirmLabel="Rebuild summaries" onConfirm={() => void rebuild()} onCancel={() => { asking = false; }} />
@@ -247,6 +261,7 @@
       <button class="btn btn--small" type="button" onclick={saveView}>Save this view</button>
       <button class="btn btn--small" type="button" onclick={reset}>Reset</button>
       {#if maySettings}<button class="btn btn--small" id="dash-settings" type="button" aria-haspopup="dialog" onclick={() => { settingsOpen = true; }}>Reporting settings</button>{/if}
+      {#if mayEmail}<button class="btn btn--small" type="button" aria-haspopup="dialog" onclick={() => { emailing = true; }} disabled={board.empty} data-testid="dash-send-by-email">Send by email</button>{/if}
       <button class="btn btn--small btn--primary" type="button" onclick={exportReport} disabled={board.empty}>Export report (CSV)</button>
     </div>
     {/snippet}
@@ -415,7 +430,7 @@
                         {#if told.moved}<span>{told.moved}{#if each.movedLow} <span class="chip chip--warn">Low sample (n = {each.moved.started})</span>{/if}</span>{/if}
                         <span>{told.answered}</span>
                       </span>
-                      {#if !access || can(access, 'results.export', { clientId: row.clientId, sessionId: each.id, date: each.date })}<ReportExports trigger sessionId={each.id} clientName={row.name} {hideNames} {onToast} />{/if}
+                      {#if !access || can(access, 'results.export', { clientId: row.clientId, sessionId: each.id, date: each.date })}<ReportExports trigger sessionId={each.id} clientName={row.name} {hideNames} {access} session={{ clientId: row.clientId, label: each.label, date: each.date }} {onToast} />{/if}
                     </li>
                   {/each}
                 </ul>

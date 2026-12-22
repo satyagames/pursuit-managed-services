@@ -195,7 +195,11 @@ describe('Results: the session page (Prompt 34)', () => {
     const [exportsBox, live] = await Promise.all(['admin/ReportExports.svelte', 'lib/admin/live-state.svelte.ts'].map((file) => readFile(path.join(ROOT, 'migration/src', file), 'utf8')));
     for (const words of ['For leaders', 'For the room', 'Data', 'Leader report (PDF)', 'PDF pack', 'PowerPoint pack', 'Summary by activity (CSV)', 'All answers (CSV)', 'Download all']) assert.ok(exportsBox.includes(words), words);
     assert.match(exportsBox, /<LookChoice /, 'the packs\' Light or Dark');
-    for (const source of [exportsBox, live]) assert.match(source, /from '\.\.\/(?:lib\/)?exports\/pack-download\.js'/, 'one maker of the packs');
+    // (Prompt 75, Phase 1: the dialog's files are made by lib/exports/session-files.ts, which the email step uses too; it makes the packs through the
+    // same one maker.)
+    const files = await readFile(path.join(ROOT, 'migration/src/lib/exports/session-files.ts'), 'utf8');
+    assert.match(exportsBox, /from '\.\.\/lib\/exports\/session-files\.js'/, 'the dialog makes its files through session-files.ts');
+    for (const source of [files, live]) assert.match(source, /from '\.\.\/(?:lib\/|\.\.\/)?(?:exports\/)?pack-download\.js'|from '\.\/pack-download\.js'/, 'one maker of the packs');
   });
 });
 

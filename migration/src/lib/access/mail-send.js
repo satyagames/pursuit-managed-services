@@ -7,14 +7,23 @@
 // Email sending card. The page's checks stop honest mistakes; the write guard (lib/access/guard.js) holds the same at the request, and SharePoint
 // itself sends only for an account that may.
 //
+// (Prompt 75) A second kind, `results`: Results → Sessions → Download and Results → Dashboard email links to the files they stored in the report
+// library (lib/access/results-mail.js has the words and the body). sendToEach sends one message to each recipient, one after another, each through
+// the same sendMail (a RequestId each, the same two-minute rule, the same log, one row each), with the sender copied on the first message only; who
+// may send is who may download that session's results (results.export, for its place; anywhere for the Dashboard's report), and To must be on the
+// allowed domains (lib/access/mail-domains.js); the data layer's sendResultsEmail opens the guard's results window for it. One audit line a press,
+// counts only.
+//
 // The data service is handed in (`api`), as lib/admin/admin-today.js is, so the participant page carries none of this. Plain JS with no DOM
 // (scripts/test-mail-send.js); only the admin page and Setup import it. The product's name is handed in (APP_NAME, which Node cannot load).
 import { AccessDenied } from './access-denied.js';
 import { KINDS } from './access-message.js';
 import { can } from './can.js';
+import { knownDomains, matchesDomain } from './mail-domains.js';
+import { writeAudit } from './audit.js';
 
-/** What a row's Kind may say: an access message's kind, or Setup's test. */
-export const MAIL_KINDS = Object.freeze([...KINDS, 'test']);
+/** What a row's Kind may say: an access message's kind, Setup's test, or (Prompt 75) a results email. */
+export const MAIL_KINDS = Object.freeze([...KINDS, 'test', 'results']);
 /** What a log row's Status may say: Sent (SharePoint accepted it for its mail server), Failed (refused) or Unconfirmed (delivery uncertain). */
 export const MAIL_STATUS = Object.freeze(['Sent', 'Failed', 'Unconfirmed']);
 /** Who may send: those who may give access, as the role matrix has them (no cell of it changed). */
@@ -57,6 +66,9 @@ export const MAIL_WORDS = Object.freeze({
   /** SharePoint's 403 "Access denied" to SendEmail: on PCOE only site owners and site collection admins may send (QA-TESTING.md 329, 4 Nov 2026). */
   ownersOnly: 'SharePoint on this site lets only its owners send mail. Ask a site owner to send it, or use Open email draft',
   unconfirmedLog: 'SharePoint gave no answer that could be read',
+  /** (Prompt 75) The results email's own refusals (R2, and links only to the report library). */
+  domain: 'This address is not on an allowed domain, so the app does not send to it. A site owner lists the domains in Setup → Email sending.',
+  links: 'The app sends links only to the report library. Take any other web address out of the message.',
 });
 
 const lower = (text) => String(text ?? '').trim().toLowerCase();
@@ -69,7 +81,7 @@ const reasonOf = (text) => String(text ?? '').trim().replace(/[.\s]+$/, '');
 export const newRequestId = () => globalThis.crypto.randomUUID();
 
 /** This page's memory of its presses: each RequestId's result (a promise while it is sending), and the results, for the two-minute rule. */
-export const newMailMemory = () => ({ requests: new Map(), results: [] });
+export const newMailMemory = () => ({ requests: new Map(), results: [], presses: new Map() });
 const MEMORY = newMailMemory();
 
 /**
@@ -108,7 +120,9 @@ const sameRecently = (results, { toEmail, kind, subject }, now) => results.some(
  */
 export async function sendMail(api, access, message, { now = new Date(), memory = MEMORY, farm = false } = {}) {
   const { requestId } = message;
-  if (!SEND_ACTIONS.some((action) => can(access, action, {}, { now }))) throw new AccessDenied('team.assign');
+  if (message.kind === 'results') {
+    if (!can(access, 'results.export', message.target ?? {}, { now })) throw new AccessDenied('results.export');
+  } else if (!SEND_ACTIONS.some((action) => can(access, action, {}, { now }))) throw new AccessDenied('team.assign');
   if (requestId && memory.requests.has(requestId)) return memory.requests.get(requestId);
   const pending = sendOnce(api, access, message, { now, memory, farm });
   if (requestId) memory.requests.set(requestId, pending);
@@ -120,7 +134,7 @@ export async function sendMail(api, access, message, { now = new Date(), memory 
   }
 }
 
-async function sendOnce(api, access, { requestId, kind, person, cc = '', subject, bodyHtml, requestedBy = access?.person?.key ?? '' }, { now, memory, farm }) {
+async function sendOnce(api, access, { requestId, kind, person, cc = '', subject, bodyHtml, requestedBy = access?.person?.key ?? '', target = {}, scope = '' }, { now, memory, farm }) {
   if (!MAIL_KINDS.includes(kind)) throw refuse(`"${kind}" is not a kind of message.`, 'kind');
   if (!requestId) throw refuse('A message needs its RequestId.', 'kind');
   const sender = lower(access?.person?.email);
@@ -132,6 +146,9 @@ async function sendOnce(api, access, { requestId, kind, person, cc = '', subject
   if (!text.trim() || text.length > SUBJECT_MAX || /[\r\n]/.test(text) || String(bodyHtml ?? '').length > BODY_MAX) throw refuse(MAIL_WORDS.tooLong, 'too-long');
   if (kind === 'test') {
     if (toEmail !== sender) throw refuse(MAIL_WORDS.unknown, 'unknown-person');
+  } else if (kind === 'results') {
+    // (Prompt 75, R2: the recipient need not be in People, but must be on an allowed domain.)
+    if (!matchesDomain(toEmail, knownDomains())) throw refuse(MAIL_WORDS.domain, 'domain');
   } else {
     const { user } = await api.readAccessRows(person.key);
     if (!user || ![lower(user.email), lower(user.id)].includes(toEmail)) throw refuse(MAIL_WORDS.unknown, 'unknown-person');
@@ -152,7 +169,8 @@ async function sendOnce(api, access, { requestId, kind, person, cc = '', subject
   let moved = false;
   let farmVersion;
   try {
-    ({ farmVersion } = await api.sendEmail({ to: toEmail, cc: ccEmail, replyTo: ccEmail, subject: text, bodyHtml }, { farm }));
+    const message = { to: toEmail, cc: ccEmail, replyTo: ccEmail || (kind === 'results' ? sender : ''), subject: text, bodyHtml };
+    ({ farmVersion } = kind === 'results' ? await api.sendResultsEmail(message, { target }) : await api.sendEmail(message, { farm }));
   } catch (error) {
     if (!error?.outcome) throw error; // (AccessDenied, or the guard's refusal: nothing was sent, and nothing is logged)
     ({ outcome, farmVersion } = error);
@@ -164,7 +182,7 @@ async function sendOnce(api, access, { requestId, kind, person, cc = '', subject
   const at = now.toISOString();
   const logError = status === 'Sent' ? '' : (logReason || (status === 'Unconfirmed' ? MAIL_WORDS.unconfirmedLog : MAIL_WORDS.noReason)).slice(0, ERROR_MAX);
   const row = {
-    id: `mail-${requestId}`, requestId, toEmail, ccEmail, subject: text, bodyHtml, kind, targetUser: person.key, requestedBy, requestedAt: at, status,
+    id: `mail-${requestId}`, requestId, toEmail, ccEmail, subject: text, bodyHtml, kind, targetUser: kind === 'results' ? scope : person.key, requestedBy, requestedAt: at, status,
     ...(status === 'Sent' ? { sentAt: at } : {}), ...(logError ? { error: logError } : {}),
   };
   let logged = true;
@@ -210,7 +228,7 @@ export function mailView(result, { now = new Date(), timeZone = undefined } = {}
 /** The words for what stopped a press of Send before anything was sent: access, the page's own checks, or what went wrong. @param {any} error */
 export function refusalWords(error) {
   if (error?.code === 'access-denied') return MAIL_WORDS.denied;
-  if (['unknown-person', 'duplicate', 'cc', 'too-long', 'kind', 'address'].includes(error?.code)) return error.message;
+  if (['unknown-person', 'duplicate', 'cc', 'too-long', 'kind', 'address', 'domain', 'links'].includes(error?.code)) return error.message;
   return `Not sent: ${reasonOf(String(error?.message ?? error).replace(/^SharePoint \(\d+\):\s*/, ''))}. Open email draft is the fallback.`;
 }
 
@@ -241,4 +259,71 @@ export function emailSendingState(rows, now = new Date()) {
 export function logToDelete(rows, now = new Date()) {
   const [newestSent] = rows.filter((row) => row.status === 'Sent').sort((a, b) => sentTime(b) - sentTime(a));
   return rows.filter((row) => row !== newestSent && now.getTime() - sentTime(row) > PROOF_DAYS * 86_400_000).map((row) => row.id);
+}
+
+// ---- Prompt 75: a results email, one message to each recipient ---------------------------------------------------------------------------------
+
+/** The wait between two recipients' messages, so that a press of ten is not ten requests at once. */
+export const SEND_GAP_MS = 1_000;
+/** A refusal before anything was sent that a second press cannot change (the address, access, the press already on its way). */
+const FINAL_REFUSALS = new Set(['access-denied', 'domain', 'address', 'cc', 'too-long', 'kind', 'links', 'duplicate', 'unknown-person']);
+const wait = (ms) => (ms > 0 ? new Promise((resolve) => { setTimeout(resolve, ms); }) : Promise.resolve());
+
+/**
+ * Sends a results email to each recipient in turn, through sendMail (kind `results`): To one address each, the sender copied on the first message
+ * that goes (with Copy me; on none without), Reply-To the sender, never a From or a Bcc. Resolves to one entry for each recipient, in order:
+ * { address, result } (sendMail's result: Sent, Failed or Unconfirmed, with its log row) or { address, refusal, retry } (stopped before anything was
+ * sent: the words, and whether a second press could send it). The same press again (its `requestIds`) resolves to the first press's entries and
+ * sends nothing. One audit line (`results-email`) for the press, counts only, when anything was sent. `signal` stops before the next recipient.
+ * @param {any} api the data service's two doors (readLists, addAccessRecord, sendResultsEmail)
+ * @param {any} access
+ * @param {{ recipients: string[], requestIds: string[], copyMe?: boolean, subject: string, bodyHtml: string, target?: { clientId?: string, sessionId?: string, date?: string }, scope: string }} press
+ *   `scope`: the session's id, or `dashboard` (the log rows' TargetUser)
+ * @param {{ gapMs?: number, memory?: ReturnType<typeof newMailMemory>, now?: Date, signal?: AbortSignal, onEach?: (address: string, at: number) => void }} [options]
+ * @returns {Promise<{ address: string, result?: any, refusal?: string, retry?: boolean }[]>}
+ */
+export function sendToEach(api, access, press, { gapMs = SEND_GAP_MS, memory = MEMORY, now, signal, onEach } = {}) {
+  const key = press.requestIds.join('|');
+  if (memory.presses.has(key)) return memory.presses.get(key);
+  const pending = sendEach(api, access, press, { gapMs, memory, now, signal, onEach });
+  memory.presses.set(key, pending);
+  return pending;
+}
+
+async function sendEach(api, access, { recipients, requestIds, copyMe = true, subject, bodyHtml, target = {}, scope }, { gapMs, memory, now, signal, onEach }) {
+  const sender = lower(access?.person?.email);
+  const each = [];
+  let copied = !copyMe;
+  for (const [at, address] of recipients.entries()) {
+    if (signal?.aborted) { each.push({ address, refusal: 'Stopped before this message was sent.', retry: true }); continue; }
+    if (at > 0) await wait(gapMs);
+    onEach?.(address, at);
+    const message = { requestId: requestIds[at], kind: 'results', person: { key: lower(address), email: address }, cc: copied ? '' : sender, subject, bodyHtml, target, scope };
+    try {
+      const result = await sendMail(api, access, message, { now: now ?? new Date(), memory });
+      if (result.status !== 'Failed') copied = true; // (the copy went, or may have: it is not sent again)
+      each.push({ address, result });
+    } catch (error) {
+      each.push({ address, refusal: refusalWords(error), retry: !FINAL_REFUSALS.has(/** @type {any} */ (error)?.code) });
+    }
+  }
+  if (each.some((one) => one.result)) {
+    await writeAudit(api, access, { action: 'results-email', clientId: target.clientId ?? '', sessionId: target.sessionId ?? '', detail: resultsAuditDetail(each) }, { now: now ?? new Date() }).catch(() => null);
+  }
+  return each;
+}
+
+/** The audit line's words: counts only, never an address or a name. @param {{ result?: { status: string }, refusal?: string }[]} each */
+export function resultsAuditDetail(each) {
+  const count = (status) => each.filter((one) => one.result?.status === status).length;
+  const refused = each.filter((one) => !one.result).length;
+  return `${count('Sent')} sent to the mail server, ${count('Failed')} failed, ${count('Unconfirmed')} unconfirmed${refused ? `, ${refused} not sent` : ''}`;
+}
+
+/** Send again's two lists: those that failed (or were stopped before sending, and may be sent), and those unconfirmed (asked about first). */
+export function againList(each) {
+  return {
+    failed: each.filter((one) => one.result?.status === 'Failed' || (!one.result && one.retry)).map((one) => one.address),
+    unconfirmed: each.filter((one) => one.result?.status === 'Unconfirmed').map((one) => one.address),
+  };
 }

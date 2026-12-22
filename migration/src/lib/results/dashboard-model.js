@@ -342,3 +342,12 @@ export function dashboardFileName(windowWords, now = new Date()) {
   const slug = String(windowWords).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   return `dashboard-${slug}-${localDay(new Date(now))}.csv`;
 }
+
+/**
+ * (Prompt 75, Phase 1) Export report as a file, { name, mime, blob, names }: the CSV with its byte-order mark, as Export saved it. It names clients and
+ * sessions, never a guest. Nothing is stored. @param {ReturnType<typeof dashboardOf>} board @param {Date} [now]
+ */
+export function dashboardReportFile(board, now = new Date()) {
+  const type = 'text/csv;charset=utf-8';
+  return { name: dashboardFileName(board.window.words, now), mime: type, blob: new Blob([`${String.fromCharCode(0xFEFF)}${reportCsv(board)}`], { type }), names: false };
+}

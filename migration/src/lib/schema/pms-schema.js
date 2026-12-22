@@ -80,6 +80,8 @@ export const ID = 'AppId';
 export const VERSION = 14;
 /** The picture library's title before any prefix. */
 export const LIBRARY = 'PMSClientImages';
+/** (Prompt 75) The report library's title before any prefix: the results email's files, read by PMS staff and PMS leadership only. */
+export const REPORT_LIBRARY = 'PMSReportFiles';
 
 const KINDS = ['number', 'yesno', 'date', 'array', 'object'];
 /** (Prompt 65) Whether this is the admin page, Setup or Node, and not the participant page, whose build defines `__PMS_PARTICIPANT__` (its staff-only columns are left out). */

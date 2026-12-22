@@ -249,7 +249,7 @@
       {
         "key": "mailoutbox",
         "title": "PMSMailOutbox",
-        "purpose": "The mail log: one row for each access email a Super admin or Admin sends with Send (Prompt 69), and each test Setup sends, written once the site's own SharePoint Server SendEmail has answered (Prompt 70): Sent (accepted for the farm's mail server, which is not delivered), Failed or Unconfirmed (docs/MAIL.md). The app never changes or deletes a row; Setup's tidy-up deletes rows older than 30 days."
+        "purpose": "The mail log: one row for each access email a Super admin or Admin sends with Send (Prompt 69), each test Setup sends, and (Prompt 75) each recipient of a results email, written once the site's own SharePoint Server SendEmail has answered (Prompt 70): Sent (accepted for the farm's mail server, which is not delivered), Failed or Unconfirmed (docs/MAIL.md). The app never changes or deletes a row; Setup's tidy-up deletes rows older than 30 days."
       }
     ],
     "library": "PMSClientImages",

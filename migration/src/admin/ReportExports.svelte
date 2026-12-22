@@ -1,20 +1,12 @@
 <script lang="ts">
-  import { mount, unmount } from 'svelte';
-  import { embeddedAssetUrl } from '../lib/brand/assets.js';
-  import { DeloitteWordmark } from '../preview/index.js';
-  import { APP_NAME } from '../lib/common/app-name.js';
-  import { buildLeaderReport, hasMatrix, matrixLongCsv, participantAnswersCsv, reportFileName } from '../lib/exports/leader-report.js';
-  import { readLeaderReportRecords } from '../lib/exports/leader-report-data.js';
-  import { layoutLeaderReport } from '../lib/exports/leader-report-layout.js';
-  import { writeLeaderReportPdf, type Wordmark } from '../lib/exports/leader-report-pdf.js';
-  import { createMeasure, loadReportFonts } from '../lib/exports/report-fonts.js';
-  import { RESULTS_PALETTE } from '../lib/results/results-palette-source.js';
-  import { getSessionResults } from '../lib/admin/adminData.js';
-  import { summaryCsvFile } from '../lib/exports/resultsExport.js';
-  import { downloadPack } from '../lib/exports/pack-download.js';
+  import { makeSessionFiles, type SessionKind } from '../lib/exports/session-files.js';
+  import { wordmark } from './wordmark.js';
   import Icon from './Icon.svelte';
   import LookChoice, { type Look } from './LookChoice.svelte';
   import Modal from './ui/Modal.svelte';
+  import ResultsEmail from './ResultsEmail.svelte';
+  import { RESULTS_WORDS } from '../lib/access/results-mail.js';
+  import { sessionTitle } from '../lib/access/people.js';
 
   // The exports for leaders, for one session of the Results screen (Phase 7b): the leader report, a PDF made here in the page
   // from the session's saved answers (nothing is stored anywhere: it is made again each time); the summary by activity (Phase 13), the
@@ -26,9 +18,15 @@
   // (`open`, bindable) or, with `trigger`, by a Download button of its own (the Delete warning's "Save results first"). Each file is a row
   // that makes it; "Download all" makes the five in turn. While a file is being made a green banner says which, with a bar and Cancel
   // (`banner`: drawn in the page, where this component is placed, so it stays when the dialog is closed).
+  // Prompt 75, Phase 6: "Send by email" turns the dialog to the email step (admin/ResultsEmail.svelte), with "Back to the files"; it is offered to a
+  // signed-in person (`access`), whom the dialog is shown to only when they may download these results (results.export, R3).
 
-  let { sessionId, clientName = '', hideNames = false, open = $bindable(false), trigger = false, banner = false, onToast }: {
+  let { sessionId, clientName = '', hideNames = false, open = $bindable(false), trigger = false, banner = false, access = null, session = null, onToast }: {
     sessionId: string;
+    /** (Prompt 75) The signed-in person's access: with it, "Send by email" is offered. */
+    access?: any;
+    /** (Prompt 75) The session's client, title and day, for the email's subject and its place. */
+    session?: { clientId?: string; title?: string; label?: string; date?: string } | null;
     /** The dialog is open. */
     open?: boolean;
     /** Draw a Download button that opens the dialog. */
@@ -41,14 +39,14 @@
     onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
   } = $props();
 
-  type Kind = 'pdf' | 'summary' | 'csv' | 'pack-pdf' | 'pack-pptx';
-  /** The five files, in the dialog's order: a group, the row's name and its line. */
-  const FILES: { kind: Kind; group: string; name: string; line: string; icon: 'file' | 'slides' | 'sheet' }[] = [
-    { kind: 'pdf', group: 'For leaders', name: 'Leader report (PDF)', line: 'At a glance, question charts, and counting rules.', icon: 'file' },
-    { kind: 'pack-pdf', group: 'For the room', name: 'PDF pack', line: 'Live display summary. No names.', icon: 'file' },
-    { kind: 'pack-pptx', group: 'For the room', name: 'PowerPoint pack', line: 'Live display slides. No names.', icon: 'slides' },
-    { kind: 'summary', group: 'Data', name: 'Summary by activity (CSV)', line: 'Totals by activity.', icon: 'sheet' },
-    { kind: 'csv', group: 'Data', name: 'All answers (CSV)', line: 'Individual answers.', icon: 'sheet' },
+  type Kind = SessionKind;
+  /** The five files, in the dialog's order: a group, the row's name and its line, and (Prompt 75, R4) whether it names guests. */
+  const FILES: { kind: Kind; group: string; name: string; line: string; icon: 'file' | 'slides' | 'sheet'; names: boolean }[] = [
+    { kind: 'pdf', group: 'For leaders', name: 'Leader report (PDF)', line: 'At a glance, question charts, and counting rules.', icon: 'file', names: true },
+    { kind: 'pack-pdf', group: 'For the room', name: 'PDF pack', line: 'Live display summary. No names.', icon: 'file', names: false },
+    { kind: 'pack-pptx', group: 'For the room', name: 'PowerPoint pack', line: 'Live display slides. No names.', icon: 'slides', names: false },
+    { kind: 'summary', group: 'Data', name: 'Summary by activity (CSV)', line: 'Totals by activity.', icon: 'sheet', names: false },
+    { kind: 'csv', group: 'Data', name: 'All answers (CSV)', line: 'Individual answers.', icon: 'sheet', names: true },
   ];
   const GROUPS = ['For leaders', 'For the room', 'Data'];
   const nameOf = (kind: Kind | '') => FILES.find((file) => file.kind === kind)?.name ?? '';
@@ -64,6 +62,20 @@
   let failed = $state(false);
   let took = $state(0);
   let controller: AbortController | null = null;
+  /** (Prompt 75) The dialog shows the email step, and whether that step is busy. */
+  let emailing = $state(false);
+  let emailBusy = $state(false);
+  const day = $derived(String(session?.date ?? '').slice(0, 10));
+  /** The email step makes the chosen files the way the rows do, one kind after another. */
+  async function makeFor(keys: string[], { signal, onStatus }: { signal: AbortSignal; onStatus: (words: string) => void }) {
+    const made = [];
+    for (const [at, kind] of keys.entries()) {
+      onStatus(RESULTS_WORDS.making(at + 1, keys.length, nameOf(kind as Kind)));
+      const { files } = await makeSessionFiles(kind as Kind, { sessionId, clientName, hideNames, look, signal, wordmark });
+      made.push(...files);
+    }
+    return made;
+  }
 
   /** Saves a Blob through the browser's download (Safari on an iPad shows its own download prompt). */
   function save(blob: Blob, fileName: string) {
@@ -74,49 +86,6 @@
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000); // after the browser has started the download
   }
-
-  /**
-   * The client's logo as a PNG a PDF can hold (a logo may be a WebP or an SVG). One that cannot be loaded, or that another site
-   * will not let the page read, is left out: the cover has the client's name in type either way, and nothing is drawn in its place.
-   */
-  async function loadLogo(url: string | null) {
-    if (!url) return null;
-    try {
-      const image = new Image();
-      image.src = embeddedAssetUrl(url) as string;
-      await image.decode();
-      const [width, height] = [image.naturalWidth, image.naturalHeight];
-      if (!width || !height) return null;
-      const scale = Math.min(1, 900 / Math.max(width, height)); // sharp in print, and not a megabyte
-      const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(width * scale), height: Math.round(height * scale) });
-      canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
-      return { data: canvas.toDataURL('image/png'), width, height };
-    } catch (cause) {
-      console.warn('Leader report: the client logo could not be used and is left out', cause);
-      return null;
-    }
-  }
-
-  /** The Deloitte wordmark the app already carries, as the shapes of its component (drawn black on the white page; the dot stays green). */
-  function wordmark(): Wordmark | null {
-    const host = document.createElement('div');
-    const component = mount(DeloitteWordmark, { target: host });
-    try {
-      const svg = host.querySelector('svg');
-      if (!svg) return null;
-      return {
-        viewBox: (svg.getAttribute('viewBox') ?? '').split(/\s+/).map(Number),
-        shapes: [...svg.querySelectorAll('path, rect')].map((shape) => (shape.tagName.toLowerCase() === 'path'
-          /* data colour: an SVG shape with no fill is black by the SVG rule, and the PDF is given that literal */
-          ? { fill: shape.getAttribute('fill') ?? '#000000', d: shape.getAttribute('d') ?? '' }
-          : { fill: shape.getAttribute('fill') ?? '#000000', rect: ['x', 'y', 'width', 'height'].map((name) => Number(shape.getAttribute(name))) })),
-      };
-    } finally {
-      void unmount(component);
-    }
-  }
-
-  const cancelled = () => new DOMException('The report was cancelled.', 'AbortError');
 
   /** Makes one file; true when it was saved. */
   async function run(kind: Kind): Promise<boolean> {
@@ -130,58 +99,15 @@
     const { signal } = controller;
     const started = performance.now();
     try {
-      if (kind === 'pack-pdf' || kind === 'pack-pptx') {
-        // The session pack, as the Live display makes it: the room's charts, no names, in the look chosen.
-        const results = await getSessionResults(sessionId);
-        if (signal.aborted) throw cancelled();
-        if (!results) throw new Error('That session no longer exists.');
-        status = 'Getting the pack ready...';
-        const fileName = await downloadPack(kind === 'pack-pdf' ? 'pdf' : 'pptx', results, look);
-        took = Math.round(performance.now() - started);
-        status = `Saved ${fileName}`;
-        onToast(`Saved ${fileName}`, 'success');
-        return true;
-      }
-      if (kind === 'summary') {
-        // The summary by activity: the same file as the Live display's Export CSV, read through the one reader of answers.
-        const results = await getSessionResults(sessionId);
-        if (signal.aborted) throw cancelled();
-        if (!results) throw new Error('That session no longer exists.');
-        const fileName = reportFileName('summary-by-activity', sessionId, 'csv');
-        save(new Blob([summaryCsvFile(results, { name: clientName })], { type: 'text/csv;charset=utf-8' }), fileName);
-        took = Math.round(performance.now() - started);
-        status = `Saved ${fileName}`;
-        onToast(`Saved ${fileName}`, 'success');
-        return true;
-      }
-      const records = await readLeaderReportRecords(sessionId);
-      if (signal.aborted) throw cancelled();
-      if (!records) throw new Error('That session no longer exists.');
-      const report = buildLeaderReport(records, { hideNames });
-      let fileName: string;
-      let detail: string;
-      if (kind === 'csv') {
-        fileName = reportFileName('participant-answers', sessionId, 'csv');
-        save(new Blob([participantAnswersCsv(report)], { type: 'text/csv;charset=utf-8' }), fileName);
-        // (Prompt 23: a session with Art of the Possible gets its long file as well: one line for each guest, sub-process and criterion.)
-        if (hasMatrix(report)) save(new Blob([matrixLongCsv(report)], { type: 'text/csv;charset=utf-8' }), reportFileName('art-of-the-possible', sessionId, 'csv'));
-        detail = `${report.participants.length} participants`;
-      } else {
-        status = 'Getting the report ready...';
-        const [fonts, pdf, logo] = await Promise.all([loadReportFonts(), import('jspdf'), loadLogo(report.brand.logoUrl)]);
-        if (signal.aborted) throw cancelled();
-        const { pages } = layoutLeaderReport(report, createMeasure(fonts), { logo, palette: RESULTS_PALETTE });
-        const bytes = await writeLeaderReportPdf({
-          jsPDF: pdf.jsPDF, pages, fonts, wordmark: wordmark(), signal,
-          properties: { title: `${report.meta.clientName} leader report`, subject: `${report.meta.eventTitle || 'Session'}, ${report.meta.dateText}`, creator: APP_NAME },
-          onProgress: ({ page, pages: total }) => { status = `Preparing page ${page} of ${total}`; part = total ? page / total : null; },
-        });
-        fileName = reportFileName('leader-report', sessionId, 'pdf');
-        save(new Blob([bytes], { type: 'application/pdf' }), fileName);
-        detail = `${pages.length} pages`;
-      }
+      // (Prompt 75, Phase 1: the files are made by lib/exports/session-files.ts, which the email step uses too; this saves what it returns.)
+      const { files, detail } = await makeSessionFiles(kind, {
+        sessionId, clientName, hideNames, look, signal, wordmark,
+        onStatus: (words) => { status = words; }, onPart: (next) => { part = next; },
+      });
+      for (const file of files) save(file.blob, file.name);
+      const [{ name: fileName }] = files;
       took = Math.round(performance.now() - started);
-      status = `Saved ${fileName} (${detail})`;
+      status = `Saved ${fileName}${detail ? ` (${detail})` : ''}`;
       onToast(`Saved ${fileName}`, 'success');
       return true;
     } catch (cause) {
@@ -233,7 +159,12 @@
 {/if}
 {#if trigger}<button class="btn btn--primary btn--small report-exports__open" type="button" onclick={() => { open = true; }}>Download<Icon name="chevron-down" size={16} /></button>{/if}
 {#if open}
-  <Modal title="Download session results" lead="Files are prepared in your browser. Nothing is stored." width={560} testid="downloads" busy={!!busy} onClose={() => { open = false; }}>
+  <Modal title={emailing ? 'Email session results' : 'Download session results'} lead={emailing ? '' : 'Files are prepared in your browser. Nothing is stored.'} width={560} testid="downloads" busy={!!busy || emailBusy} onClose={() => { open = false; emailing = false; }}>
+    {#if emailing}
+      <ResultsEmail {access} kind="session" client={clientName} what={session?.label || [session ? sessionTitle(session) : '', day].filter(Boolean).join(', ') || sessionId} date={day || new Date().toISOString().slice(0, 10)}
+        target={{ clientId: session?.clientId, sessionId, date: day || undefined }} scope={sessionId} make={makeFor} {onToast} onBusy={(next) => { emailBusy = next; }} onBack={() => { emailing = false; }}
+        choices={FILES.map((file) => ({ key: file.kind, label: file.name, line: file.line, names: file.names && !hideNames, on: file.kind === 'pack-pdf' || file.kind === 'summary' }))} />
+    {:else}
     <section class="report-exports" data-report-session={sessionId} aria-label="Files">
       {#each GROUPS as group, at (group)}
         <div class="report-exports__group" role="group" aria-labelledby="files-{at}-{sessionId}">
@@ -253,10 +184,16 @@
       {#if busy === 'pdf' || all}<div><button class="btn btn--small" type="button" onclick={cancel}>Cancel</button></div>{/if}
       {#if status}<p class="report-exports__status" class:report-exports__status--failed={failed} role={failed ? 'alert' : 'status'} data-ms={took || undefined}>{status}</p>{/if}
     </section>
+    {/if}
     {#snippet actions()}
+      {#if emailing}
+      <button class="btn" type="button" onclick={() => { open = false; emailing = false; }} disabled={emailBusy}>Close</button>
+      {:else}
       <span class="report-exports__count">{FILES.length} files available</span>
       <button class="btn" type="button" onclick={() => { open = false; }}>Close</button>
+      {#if access}<button class="btn" type="button" onclick={() => { emailing = true; }} disabled={!!busy} data-testid="results-send-by-email">Send by email</button>{/if}
       <button class="btn btn--primary" type="button" onclick={() => void runAll()} disabled={!!busy}>Download all</button>
+      {/if}
     {/snippet}
   </Modal>
 {/if}

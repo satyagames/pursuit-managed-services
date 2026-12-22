@@ -145,9 +145,9 @@ export async function create(api, plan, { onProgress = () => {}, onLists = () =>
   try {
     // 1. The lists, and the picture library.
     await inTurn(plan.lists, async (item) => {
-      onProgress(`Creating the ${item.template === TEMPLATE.library ? 'picture library' : 'list'} ${item.title}...`);
+      onProgress(`Creating the ${item.key === 'reportLibrary' ? 'report library' : item.template === TEMPLATE.library ? 'picture library' : 'list'} ${item.title}...`);
       const list = await send('POST', '/web/lists', { __metadata: { type: 'SP.List' }, BaseTemplate: item.template, Title: item.title, Description: item.description },
-        `create the ${item.template === TEMPLATE.library ? 'picture library' : 'list'} ${item.title}`, () => api.read(`${listAddress(item.title)}?$select=Id,Title`));
+        `create the ${item.key === 'reportLibrary' ? 'report library' : item.template === TEMPLATE.library ? 'picture library' : 'list'} ${item.title}`, () => api.read(`${listAddress(item.title)}?$select=Id,Title`));
       if (list?.Title && list.Title !== item.title) halt(new Stop(`Create stopped: SharePoint made the list ${item.title} under the title ${list.Title}. Setup does not guess or rename. Give it the title ${item.title} in its settings, then press Show the plan again.`, `asked ${item.title}, made ${list.Title}`));
       done.lists.push(item);
       tell();

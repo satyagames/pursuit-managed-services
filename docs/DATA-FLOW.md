@@ -301,6 +301,17 @@ The dashboard reads totals, never answers ([RULES.md](RULES.md) has the rules):
 3. **Nothing else is written:** not the source, not another session of the target, not the client template when a session is the target.
    The participant page reads the session's activities as it always did.
 
+## Results by email (Prompt 75)
+
+Results → Download → **Send by email**, and the Dashboard's **Send by email**: the step reads the allowed domains (one read of PMSAppSettings,
+AppId `mail-domains`, on SharePoint) when it opens. A press of **Send** reads People once (`listAccessRecords` of PMSUsers and PMSRoleAssignments)
+to say who cannot open the links, makes the chosen files in the browser, then `storeReportFiles` (staff door): the report library's folder and the
+write token together, then one `Files/add` each into `PMSReportFiles`. Then, for each recipient, `sendMail`: one `$batch` of the log's two
+indexed reads, one `SendEmail`, one PMSMailOutbox row; then one PMSAuditLog line for the press. For one recipient and one file that is about 1 + 2
++ 2 + 1 + 3 + 1 requests (with each list's columns once a page); for ten, 30 for the messages instead of 3 (`scripts/test-results-send.js` pins
+the messages' part). **Open as Outlook draft** makes the files and the `.eml` in the browser and writes one audit line; nothing is stored or sent.
+[MAIL.md](MAIL.md#results-email-prompt-75).
+
 ## How often each open page looks
 
 | Page | Every | Notes |

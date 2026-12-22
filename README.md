@@ -16,6 +16,8 @@ nothing is loaded from outside the site.
 The site is **SharePoint Server, on premises** (`/sites/PCOE`), not SharePoint Online. That decides three things:
 
 - **Email** is sent by the admin page through the site's own SendEmail, which needs the farm's outgoing e-mail: [docs/MAIL.md](docs/MAIL.md).
+  SendEmail carries no attachment, so Results' **Send by email** sends links to files stored in the report library, or makes an Outlook draft with
+  the files attached ([docs/MAIL.md](docs/MAIL.md#results-email-prompt-75)).
   There is no Power Automate and no Microsoft Graph: a cloud flow does not reach an on-premises site.
 - **Throttling** is the farm's own and is not known: ask the farm administrator ([docs/MULTI-LIVE.md](docs/MULTI-LIVE.md#the-limits)).
 - **Sign-in and groups** are the farm's: the firm's staff are the directory group DTTL Users.

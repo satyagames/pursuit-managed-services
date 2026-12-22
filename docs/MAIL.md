@@ -96,12 +96,78 @@ destructive pattern; no backup).
 
 `PMSMailOutbox` (schema version 13, unchanged by Prompt 70 but for the words Status may hold): AppId, RequestId, ToEmail, CcEmail, Subject, BodyHtml,
 Kind, TargetUser, RequestedBy, RequestedAt, Status, SentAt, Error. Status is Sent, Failed or Unconfirmed; Kind is given, changed, removed, off, on,
-team-added or test. The participant page's build leaves the list out.
+team-added, test or (Prompt 75) results. The participant page's build leaves the list out.
 
 Setup's **Lists** card makes the list. In the Admins card, **Site groups and permissions** gives "PMS access managers" the **PMS add only** level
 (add and read, never change or delete) on it. When Setup makes the list it also asks for item-level read security (`ReadSecurity` 2, "Read items
 that were created by the user"), so each sender reads only their own rows. **That setting is ASSUMED until it is tried on the PCOE site**: if the
 site refuses it, set Read access in the list's Advanced settings by hand.
+
+## Results email (Prompt 75)
+
+Results → Sessions → **Download** has **Send by email**, and Results → **Dashboard** has **Send by email** beside Export report. Both open the same
+step (`migration/src/admin/ResultsEmail.svelte`), which says: "Send emails a link. Open as Outlook draft attaches the files themselves."
+
+**Why two ways.** SharePoint Server's SendEmail carries a subject, an HTML body, To and CC, and **no attachment**. So **Send** stores the chosen files
+in the report library and emails each recipient links to them; **Open as Outlook draft** makes an `.eml` file with the files themselves attached,
+which the person opens in Outlook and sends from their own mailbox. The owner's decisions R1 to R5 are in
+[DECISIONS.md](DECISIONS.md#results-by-email-prompt-75).
+
+**Who may send** (R3): whoever may download that session's results, `results.export` for its client, session and day; for the Dashboard's report,
+`results.export` anywhere. No cell of the role matrix changed. The write guard opens a "results window" for that place
+(`guard.results(target)`, asked by the data layer's `sendResultsEmail`), and only while it is open does it hold SendEmail to the results email's
+rules instead of the access email's.
+
+**To whom** (R2): one plain address each, on a domain Setup lists (Setup → Email sending → **Allowed email domains**; `deloitte.com` when none is
+listed). A subdomain is allowed only when it is listed itself: `us.deloitte.com` is refused until it is listed. Look-alikes (`deloitte.com.evil.test`,
+`evil-deloitte.com`), a trailing dot, a display name and two addresses are refused. A recipient need not be in People. The list is one item of the
+settings list (`PMSAppSettings`, AppId `mail-domains`, JSON in its Title), read when the step opens (`migration/src/lib/access/mail-domains.js`);
+a list that cannot be read is the default. Up to 10 recipients, up to 6 files, each at most 25 MB and 40 MB together.
+
+**Names** (R4): the files are the Download's files, made the same way. The PDF pack, the PowerPoint pack and the summary CSV never hold a guest's
+name. The leader report and All answers do: they are off at first, say "Includes names", and ticking one asks once. With **Hide names** on, those
+files number everyone Guest 1, Guest 2, as the Download does.
+
+**A press of Send:**
+
+1. Checks the press: a recipient, a subject of one line, a body within 8,000 characters, one to six files, and no web address typed into the text
+   (a mail program would make it a link). Then reads People once, to say who cannot open the links ("X can't open the links: they don't have access
+   to the results site."), with **Send anyway** and **Send an Outlook draft instead**; a read that is refused only says the app could not check.
+2. Makes the files in the browser, then stores them in the report library (`storeReportFiles`, the staff door): the library's folder and the write
+   token are asked for together, then one upload each, under a name made from the file's bytes (`r-<10 hex>-<10 hex>.<pdf|pptx|csv>`), so the
+   same file is stored once and an upload sent twice writes the same bytes.
+3. Sends one message to each recipient, one after another, a second apart (`sendToEach` in `migration/src/lib/access/mail-send.js`), each through
+   the access email's own `sendMail`: a RequestId each (a double press is the first press), the two-minute rule, a stale digest renewed once and no
+   other try. To one address; CC the sender on the first message that goes, with **Copy me** (on at first); Reply-To the sender; never a From or a
+   Bcc. The body is the person's text, every character escaped and its line breaks kept, then a list of the links with each file's name and size
+   (`bodyHtml` in `migration/src/lib/access/results-mail.js`).
+4. Writes one log row for each recipient (Kind `results`, TargetUser the session's id or `dashboard`) and one audit line for the press
+   (`results-email`), counts only: "2 sent to the mail server, 0 failed, 0 unconfirmed".
+5. Says each recipient's line in the access email's words: "Sent to the mail server for *address* at *time*", "Not sent: *why*", or "Could not
+   confirm that it was sent. Check with *address* before you send it again." Never "delivered". **Send again** goes only to those that failed or
+   were unconfirmed, and asks first when any was unconfirmed.
+
+**The guard's backstop**, while the results window is open: every rule of the access email (one address in To, the copy and Reply-To the sender's
+own, no From or Bcc, no other header, the lengths), and To on an allowed domain, a body whose only markup is line breaks, one list and links, every
+link a report file in the report library (on this page's own site, when the page has one), and no other web address in the text.
+
+**The report library** (`PMSReportFiles`, under the copy's prefix): a document library Setup's **Lists → Create** makes. Its permissions (Setup's
+**Site groups and permissions**): PMS staff Contribute, PMS leadership Read, the participants none; so a link opens only for staff and leadership,
+with their own sign-in. Setup's Email sending card says whether it is there and how many files it holds, and moves the files made more than 30 days
+ago to the site's recycle bin. **ASSUMED** until tried on the PCOE site: the library is made by `/web/lists` with BaseTemplate 101, its folder is
+read by its title, and a link of the form `{site}/<library>/<name>` opens the file for a member of PMS staff (QA-TESTING.md, Prompt 75).
+
+**Open as Outlook draft** (`migration/src/lib/exports/eml-draft.js`): an `.eml` named `results-draft-<client>-<date>.eml`, `X-Unsent: 1`, To
+and Cc when there are any, the subject (RFC 2047 when it is not plain ASCII), no From, Date or Message-ID, the text ("The files are attached."),
+and each file base64 with its name (RFC 2231 when it is not plain ASCII), CRLF throughout. Outlook for Windows opens it as a new message
+(**ASSUMED** for the new Outlook, Outlook on the web and Mac Mail, which may open it as a file instead: the step says so). It is logged as one
+audit line, `results-email-draft`, and nothing is sent. With no recipients, To is left for Outlook and the address check does not run.
+
+**On the local server** the files go to the server's report folder (`report-files` beside its data, not committed) and the links to
+`/api/uploads/report/<name>`; the allowed domains are the default. The tests: `scripts/test-results-mail.js` (the words, the domains, the body),
+`scripts/test-results-guard.js` (the guard), `scripts/test-results-send.js` (each recipient on the mocked SharePoint), `scripts/test-report-files.js`
+(the library), `scripts/test-eml-draft.js` (the draft, read back), `scripts/test-results-email-step.js` (the step's rules),
+`scripts/test-mail-domains-setting.js` (Setup's half) and `scripts/migration-tests/results-email.spec.ts` (the step in a browser).
 
 ## The fallback, and SharePoint Online
 

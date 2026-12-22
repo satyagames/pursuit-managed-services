@@ -3,6 +3,7 @@
 // that creates lists or columns on SharePoint, and only ever adds (lib/setup/provision.js).
 import * as dataService from '../data/dataService.js';
 import * as setupService from '../data/setupService.js';
+import { reportTitleOf } from '../schema/report-file-rules.js';
 import { SAMPLE_PICTURE_DATA } from '../../setup/sample-picture-data.js';
 import { seedSampleClients as seedWithPictures } from './sample-seed.js';
 import { readListSizes, schemaSpecs, selfTestProbes } from './setup-checks.js';
@@ -85,10 +86,12 @@ export async function readSiteSettings(): Promise<{ problem: ReturnType<typeof p
   }
 }
 
-/** (Prompt 50) Each list's item count and whether the picture library is there: one small read of each, side by side, only when asked. SharePoint only. */
-export const readSizes = () => readListSizes(dataService.probeSharePointRead as never, listTitles()) as Promise<{
+/** (Prompt 50) Each list's item count and whether the picture library is there (Prompt 75: and the report library, with its file count): one small read of each, side by side, only when asked. SharePoint only. */
+export const readSizes = () => readListSizes(dataService.probeSharePointRead as never, titlesWithReports()) as Promise<{
   lists: { key: string; title: string; count: number | null; message?: string }[];
   library: { title: string; present: boolean; words: string } | null;
+  /** (Prompt 75) The report library: there or not, and how many files. */
+  reports: { title: string; present: boolean; count: number | null; words: string } | null;
 }>;
 
 /** (Prompt 50, Phase B) Whether the signed-in account owns the site (a site collection administrator or in the owners group); null on the local server. */
@@ -100,6 +103,9 @@ export async function readOwner(): Promise<boolean | null> {
 /** The title of every list, by key, and of the picture library (`logoLibrary`) under some settings. Nothing is asked of the site. */
 export const listTitles = dataService.sharePointListTitles as unknown as (settings?: Record<string, unknown>) => Record<string, string>;
 
+/** (Prompt 75) The titles and the report library's (`reportLibrary`): what the plan and the permissions are handed, so that both make and guard it. */
+export const titlesWithReports = () => { const titles = listTitles(); return { ...titles, reportLibrary: reportTitleOf(titles.users) }; };
+
 /** One GET of the site's REST API (the address after `/_api`), never throwing: what "Where the lists are" is read with. SharePoint only. */
 export const readResource = (resource: string) => (dataService.probeSharePointRead as unknown as (
   list: null, resource: string,
@@ -108,9 +114,9 @@ export const readResource = (resource: string) => (dataService.probeSharePointRe
 /** Setup's plan for this copy's lists (Phase 10c-3, lib/setup/provision.js): what is missing and what is wrong, from the site as it is. Reads only. */
 export type SitePlan = ReturnType<typeof makePlan>;
 export type SiteRead = Awaited<ReturnType<typeof showPlan>>['site'];
-export const planSite = (options: { versioning?: boolean } = {}) => showPlan(siteApi(dataService as never), listTitles(), options);
+export const planSite = (options: { versioning?: boolean } = {}) => showPlan(siteApi(dataService as never), titlesWithReports(), options);
 /** The plan again from the same reads, with other options (the version-history choice): no request. */
-export const replan = (site: SiteRead, options: { versioning?: boolean } = {}) => makePlan(site, listTitles(), options);
+export const replan = (site: SiteRead, options: { versioning?: boolean } = {}) => makePlan(site, titlesWithReports(), options);
 /** Create (Phase 10c-3): carries out exactly `plan` on the site, and only adds. Never throws: the result says what was made and why it stopped. */
 export type CreateResult = Awaited<ReturnType<typeof create>>;
 export const createFromPlan = (plan: SitePlan, onProgress: (line: string) => void, onLists: (done: number, total: number) => void = () => {}) =>
@@ -120,8 +126,8 @@ export type ReadyResult = Awaited<ReturnType<typeof markReady>>;
 export const markSiteReady = () => markReady(siteApi(dataService as never), listTitles(), { check: async () => (await checkSharePointSchema()).checks });
 /** The PMS groups and the lists' permissions (Prompt 27, lib/setup/list-permissions.js): a plan from reads alone, Apply, and later the removal. Neither ever throws for a refusal. */
 export type PermissionPlan = ReturnType<typeof permissionPlan>;
-export const readSitePermissions = async (folder: string) => permissionPlan(await readPermissionState(siteApi(dataService as never).read, listTitles(), folder) as never, listTitles());
-export const applySitePermissions = (plan: PermissionPlan, folder: string, onProgress: (line: string) => void) => applyPermissions(siteApi(dataService as never), plan as never, { titles: listTitles(), folder, onProgress });
+export const readSitePermissions = async (folder: string) => permissionPlan(await readPermissionState(siteApi(dataService as never).read, titlesWithReports(), folder) as never, titlesWithReports());
+export const applySitePermissions = (plan: PermissionPlan, folder: string, onProgress: (line: string) => void) => applyPermissions(siteApi(dataService as never), plan as never, { titles: titlesWithReports(), folder, onProgress });
 export const siteGroupsRemoval = (plan: PermissionPlan) => removalPlan(plan.state as never, listTitles());
 export const setSiteGroupsSyncNow = (on: boolean) => setSiteGroupsSync(siteApi(dataService as never), listTitles(), on);
 export const removeSiteGroupsNow = (plan: PermissionPlan, onProgress: (line: string) => void) => removeSiteGroups(siteApi(dataService as never), plan.state as never, listTitles(), { onProgress });
@@ -153,14 +159,14 @@ export async function readWhoCanOpen(folder: string): Promise<WhoCanOpen> {
     const [users, assignments] = await Promise.all([dataService.listAccessRecords('users') as Promise<any[]>, dataService.listAccessRecords('roleassignments') as Promise<any[]>]);
     return { users, assignments };
   };
-  const snapshot = await readParticipantAccess(siteApi(dataService as never).read, listTitles(), folder, { people });
-  return { snapshot, findings: accessFindings(snapshot as never, listTitles()) };
+  const snapshot = await readParticipantAccess(siteApi(dataService as never).read, titlesWithReports(), folder, { people });
+  return { snapshot, findings: accessFindings(snapshot as never, titlesWithReports()) };
 }
 const accessDoors = async () => ({ api: siteApi(dataService as never), dataService, access: await resolveAccess(dataService as never) });
 /** The site's people search, asked for groups too. Null when the site will not answer it: the card then takes the name as typed. */
 export const findPrincipals = (text: string) => searchPrincipals(dataService.sendToSharePoint as never, text).catch(() => null) as Promise<(Principal & { key: string })[] | null>;
 export const changeIpads = async (snapshot: AccessSnapshot, change: { add?: Principal; remove?: string }) =>
-  changeIpadAccounts(await accessDoors() as never, snapshot as never, listTitles(), { ...change, supers: superAdmins(snapshot.users, snapshot.assignments) } as never);
+  changeIpadAccounts(await accessDoors() as never, snapshot as never, titlesWithReports(), { ...change, supers: superAdmins(snapshot.users, snapshot.assignments) } as never);
 export const addPrincipalToParticipants = async (snapshot: AccessSnapshot, principal: Principal, typed: string) =>
   addToParticipants(await accessDoors() as never, snapshot as never, principal, { typed });
-export const checkPrincipal = (snapshot: AccessSnapshot, principal: Principal) => checkAccount(siteApi(dataService as never).read, snapshot as never, principal, listTitles());
+export const checkPrincipal = (snapshot: AccessSnapshot, principal: Principal) => checkAccount(siteApi(dataService as never).read, snapshot as never, principal, titlesWithReports());

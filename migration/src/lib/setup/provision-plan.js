@@ -2,7 +2,7 @@
 // as read, with its words for Show the plan. Moved out of provision.js unchanged (Prompt 44), which passes these names on. It sends nothing.
 
 import { LISTS } from '../schema/pms-schema.js';
-import { LIBRARY_META, META, columnsOf, retiredColumn } from '../schema/pms-schema-meta.js';
+import { LIBRARY_META, META, REPORT_LIBRARY_META, columnsOf, retiredColumn } from '../schema/pms-schema-meta.js';
 import { typeLabel } from './setup-checks.js';
 import { LIBRARY_KEY, BUSY_LISTS, MADE_BY, SETTINGS_PENDING, TEMPLATE, BUILT_IN, lower } from './provision-site.js';
 
@@ -40,7 +40,11 @@ export function listSettings(key, { versioning = false } = {}) {
 }
 
 /** A list's description: what it is for, then that Setup made it (and, until its settings are made, that they are still to come). */
-export const descriptionOf = (key, pending = true) => `${key === LIBRARY_KEY ? LIBRARY_META.purpose : META[key].purpose} ${pending && key !== LIBRARY_KEY ? SETTINGS_PENDING : MADE_BY}`;
+/** (Prompt 75) The report library's key in the titles Setup hands in: a document library, made and checked as the picture library is. */
+export const REPORT_KEY = 'reportLibrary';
+const purposeOf = (key) => (key === LIBRARY_KEY ? LIBRARY_META.purpose : key === REPORT_KEY ? REPORT_LIBRARY_META.purpose : META[key].purpose);
+const isLibraryKey = (key) => key === LIBRARY_KEY || key === REPORT_KEY;
+export const descriptionOf = (key, pending = true) => `${purposeOf(key)} ${pending && !isLibraryKey(key) ? SETTINGS_PENDING : MADE_BY}`;
 
 const SETTING_WORDS = { EnableAttachments: 'attachments off', EnableModeration: 'content approval off', EnableVersioning: 'version history off', ReadSecurity: 'each person reads only the items they made' };
 export const count = (number, one, many = `${one}s`) => `${number} ${number === 1 ? one : many}`;
@@ -67,7 +71,7 @@ export function makePlan(site, titles, { versioning = false } = {}) {
   /** @type {{ lists: any[], columns: any[], settings: any[], untouched: any[], groups: any[], versioning: boolean, summary: string, toFix: number, empty: boolean }} */
   const plan = { lists: [], columns: [], settings: [], untouched: [], groups: [], versioning, summary: '', toFix: 0, empty: true };
   const group = (key, title, state) => {
-    const entry = { key, title, state, purpose: key === LIBRARY_KEY ? LIBRARY_META.purpose : META[key].purpose, lists: [], columns: [], settings: [], untouched: [] };
+    const entry = { key, title, state, purpose: purposeOf(key), lists: [], columns: [], settings: [], untouched: [] };
     plan.groups.push(entry);
     return entry;
   };
@@ -177,6 +181,18 @@ export function makePlan(site, titles, { versioning = false } = {}) {
     keep(entry, null, `${shelf.Title} is a list, not a document library.`, `Give it another title or delete it (if it holds nothing you need), then press Show the plan again: Create will then make the picture library ${library}.`);
   } else {
     group(LIBRARY_KEY, shelf.Title, 'exists');
+  }
+  // (Prompt 75: the report library, when the titles name it: made like the picture library; a site without it works but for the results email's Send.)
+  const reports = titles[REPORT_KEY];
+  const reportShelf = reports ? site.lists.get(lower(reports)) : null;
+  if (reports && !reportShelf) {
+    const entry = group(REPORT_KEY, reports, 'new');
+    add(entry, 'lists', { key: REPORT_KEY, title: reports, template: TEMPLATE.library, description: descriptionOf(REPORT_KEY), words: `Create the report library ${reports}.` });
+  } else if (reports && reportShelf.BaseTemplate !== TEMPLATE.library) {
+    const entry = group(REPORT_KEY, reportShelf.Title, 'exists');
+    keep(entry, null, `${reportShelf.Title} is a list, not a document library.`, `Give it another title or delete it (if it holds nothing you need), then press Show the plan again: Create will then make the report library ${reports}.`);
+  } else if (reports) {
+    group(REPORT_KEY, reportShelf.Title, 'exists');
   }
 
   const toFix = plan.untouched.filter((item) => !item.harmless).length;

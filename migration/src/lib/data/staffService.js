@@ -8,7 +8,11 @@
  *
  *    mail.js          section 17, one email through the site's own SharePoint Server SendEmail (docs/MAIL.md); the rules are
  *                     lib/access/mail-send.js's, handed both doors
+ *    report-files.js  section 18 (Prompt 75), the report library PMSReportFiles: the results email's files stored, listed and recycled
  */
 export {
-  sendEmail,
+  sendEmail, sendResultsEmail,
 } from './mail.js';
+export {
+  listReportFiles, recycleReportFile, reportLibraryTitle, storeReportFiles,
+} from './report-files.js';

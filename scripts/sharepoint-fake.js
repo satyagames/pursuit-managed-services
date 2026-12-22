@@ -87,7 +87,7 @@
 // (the words were seen; the code is ASSUMED until QA-TESTING.md's capture). `GET /_api/web?$select=Id` is the site itself, the data layer's light
 // proof that a sign-in works. Every answer carries an SPRequestGuid header, as SharePoint's do, so a refusal can be traced.
 
-import { LIBRARY, LISTS, VERSION } from '../migration/src/lib/schema/pms-schema.js';
+import { LIBRARY, LISTS, REPORT_LIBRARY, VERSION } from '../migration/src/lib/schema/pms-schema.js';
 import { META, columnNamesAt, columnsOf } from '../migration/src/lib/schema/pms-schema-meta.js';
 import { SEND_EMAIL_PATH, createSendEmailStandIn } from '../server/send-email.js';
 
@@ -154,6 +154,8 @@ export function plainTitles(value, prefix = SUITE_PREFIX) {
 const KEY_OF = Object.fromEntries(Object.entries(LISTS).map(([key, { title }]) => [title, key]));
 /** The key a test names the picture library by: the setting that names it (`logoLibrary`). */
 export const LIBRARY_KEY = 'logoLibrary';
+/** (Prompt 75) The report library's key: `without: ['reportLibrary']` is a site where Setup has not made it. */
+export const REPORT_KEY = 'reportLibrary';
 /** Each list's title before any prefix, by key, and the picture library's: for a test that quotes what the app said about a list. */
 export const TITLE = Object.freeze({ ...Object.fromEntries(Object.entries(LISTS).map(([key, { title }]) => [key, title])), [LIBRARY_KEY]: LIBRARY });
 /**
@@ -525,7 +527,7 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
   /** The title a request names -> the key of the list it is, and whether that list is the test's own. */
   const titles = new Map();
   const strays = [];
-  for (const entry of without) knownKey(entry.split('.')[0]);
+  for (const entry of without) if (entry !== REPORT_KEY) knownKey(entry.split('.')[0]); // (Prompt 75: the report library is no list of TITLE)
   for (const key of Object.keys(addresses)) knownKey(key);
   for (const [key, { title }] of Object.entries(LISTS)) {
     const own = named[key] ?? prefix + title;
@@ -570,6 +572,10 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
   const hooks = { beforeCreate: null, beforeMerge: null };
   /** Whether the test's own picture library exists (`without: ['logoLibrary']` is a site where it has not been made). */
   let libraryPresent = !without.includes(LIBRARY_KEY);
+  /** (Prompt 75) The report library, PMSReportFiles under the prefix: there unless `without` names it or the picture library; its files are in `files` too. */
+  const reportTitle = `${prefix}${REPORT_LIBRARY}`;
+  const reportFolder = `${sitePath}/${reportTitle}`;
+  let reportPresent = !without.includes(REPORT_KEY) && !without.includes(LIBRARY_KEY); // (a site without the picture library is one Setup made nothing on)
   /** Each list's and library's settings, by title, once something has set them (else NEW_LIST, as SharePoint made it). */
   const listSettings = new Map();
   /** The write that `failWrite` fails, counted among the writes from when it was asked for. */
@@ -590,13 +596,13 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
   };
   const addressOf = (title) => `${sitePath}/Lists/${titles.get(title)?.own && addresses[titles.get(title).key] ? addresses[titles.get(title).key] : title}`;
   const properties = (title) => ({ Id: idOf(title), Title: title, ListItemEntityTypeFullName: typeOf(title), RootFolder: { ServerRelativeUrl: addressOf(title) } });
-  const isLibrary = (title) => title === libraryTitle || otherLibraries.includes(title);
+  const isLibrary = (title) => title === libraryTitle || otherLibraries.includes(title) || title === reportTitle;
   /** One list or library as `GET /web/lists` describes it: its template, settings and address. */
   const siteEntry = (title) => (isLibrary(title)
     ? { Id: idOf(title), Title: title, BaseTemplate: 101, Hidden: false, ...NEW_LIST, EnableAttachments: false, ...listSettings.get(title), ListItemEntityTypeFullName: `SP.Data.${title}Item`, RootFolder: { ServerRelativeUrl: `${sitePath}/${title}` } }
     : { ...properties(title), BaseTemplate: 100, Hidden: false, ...NEW_LIST, ...listSettings.get(title) });
   /** Every list and library on the site: the test's own that exist, and the other set's, which always do. */
-  const siteTitles = () => [...[...lists.keys()].map((key) => titleOf(key)), ...otherLists.keys(), ...(libraryPresent ? [libraryTitle] : []), ...otherLibraries];
+  const siteTitles = () => [...[...lists.keys()].map((key) => titleOf(key)), ...otherLists.keys(), ...(libraryPresent ? [libraryTitle] : []), ...otherLibraries, ...(reportPresent ? [reportTitle] : [])];
   /** SharePoint's built-in Title column, which every list made through REST has (required, as SharePoint makes it). */
   const builtInTitle = () => ({ Id: `00000000-0000-4000-8000-${String(nextFieldId++).padStart(12, '0')}`, InternalName: 'Title', StaticName: 'Title', Title: 'Title', TypeAsString: 'Text', Indexed: false, EnforceUniqueValues: false, Required: true, ReadOnlyField: false, Hidden: false, FromBaseType: true, RichText: false, AppendOnly: false, MaxLength: 255, DefaultValue: null });
   const isWrite = (entry) => entry.method !== 'GET' && !/\/(contextinfo|\$batch)$/.test(entry.path);
@@ -681,7 +687,7 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
     const field = path.match(/\/fields\/getbyinternalnameortitle\('((?:''|[^'])+)'\)/)?.[1].replace(/''/g, "'")
       ?? (typeof body?.parameters?.SchemaXml === 'string' ? /\bName="([^"]*)"/.exec(body.parameters.SchemaXml)?.[1] : undefined);
     // `list` is the key of the list a request is for, whichever set it reached; `title` is what the request named.
-    const known = title === null ? null : titles.get(title) ?? (title === libraryTitle ? { key: LIBRARY_KEY, own: true } : otherLibraries.includes(title) ? { key: LIBRARY_KEY, own: false } : null);
+    const known = title === null ? null : titles.get(title) ?? (title === libraryTitle ? { key: LIBRARY_KEY, own: true } : otherLibraries.includes(title) ? { key: LIBRARY_KEY, own: false } : title === reportTitle ? { key: REPORT_KEY, own: true } : null);
     const entry = { method, list: known?.key ?? title, title, url: request.url, path, query: decodeURIComponent(url.search), ifMatch: headers['if-match'] ?? null, contentType: headers['content-type'] ?? null, at: Date.now(), ...(field === undefined ? {} : { field }), ...extra };
     if (known && !known.own) {
       entry.stray = true;
@@ -840,6 +846,20 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
     // The site's lists (Phase 10c-3): what Setup's plan reads, and where Create makes a list or the library.
     if (/\/web\/lists$/.test(path)) return method === 'GET' ? ok({ results: siteTitles().map(siteEntry) }) : createList(request, headers, entry);
     if (list === LIBRARY_KEY && !entry.stray && !libraryPresent) return error(404, 'List does not exist. The page you selected contains a list that does not exist. It may have been deleted by another user.');
+    // (Prompt 75: the report library, as the picture library answers: its folder, its files, and itself with its ItemCount.)
+    if (list === REPORT_KEY) {
+      if (!reportPresent) return error(404, 'List does not exist. The page you selected contains a list that does not exist. It may have been deleted by another user.');
+      if (method === 'MERGE' && !path.includes('/RootFolder')) return changeList(title, request, headers);
+      const here = [...files.keys()].filter((key) => key.startsWith(`${reportFolder}/`));
+      if (path.includes('/RootFolder')) return ok({ ServerRelativeUrl: reportFolder });
+      return ok({ Id: idOf(title), Title: title, ...(/ItemCount/.test(url.searchParams.get('$select') ?? '') ? { ItemCount: here.length } : {}), RootFolder: { ServerRelativeUrl: reportFolder } });
+    }
+    const listing = /GetFolderByServerRelativeUrl\('((?:''|[^'])+)'\)\/Files$/.exec(path);
+    if (listing && method === 'GET') {
+      const folder = decodeURIComponent(listing[1]).replace(/''/g, "'");
+      const here = [...files.entries()].filter(([key]) => key.startsWith(`${folder}/`) && !key.slice(folder.length + 1).includes('/'));
+      return ok({ results: here.map(([key, file]) => ({ Name: key.slice(folder.length + 1), ServerRelativeUrl: key, TimeCreated: file.created ?? new Date(0).toISOString() })) });
+    }
     if (list === LIBRARY_KEY && method === 'MERGE' && !path.includes('/RootFolder')) return changeList(title, request, headers);
     // The library's files (Phase 10f: "Seed sample clients" sends a sample picture only when no file of that name is there). The other copy's library is empty.
     if (list === LIBRARY_KEY && /\/RootFolder\/Files$/.test(path)) {
@@ -861,10 +881,10 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
       if (headers['x-requestdigest'] !== 'digest-token') return error(403, 'The security validation for this page is invalid.');
       const [, folder, rawName, overwrite] = adding;
       const name = rawName.replace(/''/g, "'");
-      if (folder !== libraryFolder || !libraryPresent) return error(404, 'File Not Found.');
+      if (!((folder === libraryFolder && libraryPresent) || (folder === reportFolder && reportPresent))) return error(404, 'File Not Found.');
       if (files.has(`${folder}/${name}`) && overwrite !== 'true') return error(400, `The file ${name} already exists.`);
       const bytes = request.bodyBuffer ? new Uint8Array(request.bodyBuffer) : new TextEncoder().encode(String(request.body ?? ''));
-      files.set(`${folder}/${name}`, { bytes, type: headers['content-type'] ?? 'application/octet-stream' });
+      files.set(`${folder}/${name}`, { bytes, type: headers['content-type'] ?? 'application/octet-stream', created: new Date(Date.now() + clockSkewMs).toISOString() });
       return ok({ ServerRelativeUrl: `${folder}/${name}`, Name: name, Length: String(bytes.length) });
     }
     const recycling = /GetFileByServerRelativeUrl\('((?:''|[^'])+)'\)\/recycle\(\)/.exec(path);
@@ -1007,6 +1027,9 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
     if (title === libraryTitle) {
       if (template !== 101) return error(400, `The mock makes "${title}" a document library (template 101), not template ${template}.`);
       libraryPresent = true;
+    } else if (title === reportTitle) {
+      if (template !== 101) return error(400, `The mock makes "${title}" a document library (template 101), not template ${template}.`);
+      reportPresent = true;
     } else {
       const known = titles.get(title);
       if (!known?.own) return error(400, `The mock knows no list titled "${title}" on this site.`);
@@ -1173,6 +1196,10 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
     libraryTitle,
     /** The server-relative address of the test's own picture library. */
     libraryFolder,
+    /** (Prompt 75) The report library's title and server-relative address. */
+    reportTitle,
+    reportFolder,
+    get reportPresent() { return reportPresent; },
     /** A file in the library by its server-relative path (what a browser asks for when it shows a picture), or undefined. */
     file: (serverRelativePath) => files.get(serverRelativePath),
     add,

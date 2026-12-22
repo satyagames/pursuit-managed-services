@@ -58,6 +58,19 @@ export function matrixLongCsv(report) {
   return `${BOM}${[MATRIX_CSV_COLUMNS, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
 }
 
+/** A CSV's type, as Download and the email give it. */
+const CSV_TYPE = 'text/csv;charset=utf-8';
+
+/**
+ * (Prompt 75, Phase 1) All answers as files, { name, mime, blob, names }: the participant CSV, and with Art of the Possible its long file. Both name
+ * each guest (Hide names applies through the report), so `names` is true. Download saves each; the email step sends them. Nothing is stored.
+ * @param {LeaderReport} report @param {string} sessionId @param {Date} [now]
+ */
+export function participantFiles(report, sessionId, now = new Date()) {
+  const file = (prefix, text) => ({ name: reportFileName(prefix, sessionId, 'csv', now), mime: CSV_TYPE, blob: new Blob([text], { type: CSV_TYPE }), names: true });
+  return [file('participant-answers', participantAnswersCsv(report)), ...(hasMatrix(report) ? [file('art-of-the-possible', matrixLongCsv(report))] : [])];
+}
+
 /** "leader-report-kroger-2026-10-11-2026-10-12.pdf": like exportFileName() in resultsExport.js, safe on every OS. */
 export function reportFileName(prefix, sessionId, extension, now = new Date()) {
   return `${prefix}-${String(sessionId).replace(/[^\w-]+/g, '-')}-${new Date(now).toISOString().slice(0, 10)}.${extension}`;

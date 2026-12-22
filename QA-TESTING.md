@@ -107,6 +107,9 @@
    search finding a group, the one add and its undo, the effective-permissions check, a plain DTTL user on their own device, the iPad account on
    an iPad and on admin.html and setup.html, the refused account's screen). At the end of this file. Items 641 to 645 are the calls no site
    has answered: do them first, as a site owner, before DTTL Users is added.
+52. Items **653 to 664** (Prompt 75: Results by email. The report library made on PCOE, a link opening for PMS staff and not for a guest, a
+   Producer's and a Leadership member's Send, the allowed domains in Setup, the Outlook draft in Outlook for Windows and elsewhere, a name with
+   accents, ten recipients, Stop, the tidy-up). At the end of this file. Item 653 first: nothing else works without the library.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2843,3 +2846,42 @@ items 641 to 645 as the documentation describes; no site has. Until an item is d
 652. **The owner's sign-off.** *(Still to do.)* The owner and the security contact read "What everyone in this group can do" on the card (the
      same sentences as docs/SHAREPOINT.md). The owner writes the sign-off line in docs/DECISIONS.md, under "Who may open the participant page
      (Prompt 74)", or chooses one of the three options under "If that is not acceptable".
+
+### Prompt 75: Results by email (Send as links, or an Outlook draft)
+
+Every call here that no site has answered is ASSUMED until the item is done (docs/MAIL.md, "Results email").
+
+653. **The report library is made.** *(Still to do.)* As a site owner, Setup → Lists → read the plan. **Expect** "Create the report library
+     PMSReportFiles." (under the copy's prefix); press Create. **Expect** a document library of that name (ASSUMED: `/web/lists` with BaseTemplate
+     101). Then Admins → Site groups and permissions → Apply: **expect** PMS staff Contribute and PMS leadership Read on it, the participants nothing.
+     **Record** each request's status.
+654. **A link opens for PMS staff, and only with a sign-in.** *(Still to do.)* Send a results email to yourself (item 656), open the link in the
+     message. **Expect** the file opens (or downloads) for a member of PMS staff (ASSUMED: `{site}/<library>/<name>`). Open the same link in a
+     private window, and as the iPad account: **expect** a sign-in or "Access denied". **Record** what each showed.
+655. **Setup's card counts the library.** *(Still to do.)* Setup → Email sending → Read the state. **Expect** "The report library ... holds N files"
+     and, on the Overview after Read sizes, "Report library: N files". **Record** whether N matches the library's own view.
+656. **A Producer sends.** *(Still to do.)* As a Producer for one client, Results → a session of that client → Download → Send by email. Add your own
+     address and one colleague's, keep the PDF pack and the summary ticked, press Send. **Expect** a line for each "Sent to the mail server for ... at
+     ..."; each message has one To, you copied on the first only, Reply-To you, and two links with names and sizes; PMSMailOutbox has two rows of kind
+     `results`; PMSAuditLog one `results-email` line with counts only. On PCOE only site owners could send the access email (item 329): if
+     SharePoint refuses with "Access denied", **expect** "SharePoint on this site lets only its owners send mail..." and **record** it.
+657. **A recipient off the domains.** *(Still to do.)* Type a gmail address and a look-alike (`name@deloitte.com.example.org`). **Expect** both
+     refused in words, never a chip, and nothing sent to them.
+658. **The allowed domains.** *(Still to do.)* Setup → Email sending → Allowed email domains: add `us.deloitte.com`, Save. **Expect** "Saved" and a
+     `settings` audit line; PMSAppSettings has an item whose AppId is `mail-domains`. Back on Results, a `us.deloitte.com` address is accepted.
+     Try saving an empty list and `deloitte.com.`: **expect** each refused in words.
+659. **Names asked once.** *(Still to do.)* Tick All answers (CSV): **expect** "This file includes guests' names. Send it to these recipients?";
+     Include it, untick, tick again: no second question. With Hide names on, **expect** no "Includes names" tag and the file numbering Guest 1, Guest 2.
+660. **Leadership.** *(Still to do.)* As Leadership for one client, the Dashboard → Send by email. **Expect** SharePoint to refuse the upload (PMS
+     leadership holds Read on the library) and the step to say why; then Open as Outlook draft works. **Record** the words, and whether the owner
+     wants Leadership given Contribute on the library.
+661. **The Outlook draft.** *(Still to do.)* Open as Outlook draft with two recipients and the leader report ticked. Open the `.eml` in Outlook for
+     Windows (classic): **expect** a new message to send, the files attached, To, Cc and the subject filled, From your own account (ASSUMED:
+     X-Unsent: 1). Then in the new Outlook, Outlook on the web and Mac Mail: **record** what each does with it.
+662. **A client name with accents.** *(Still to do.)* A client named like "Café Société": **expect** the draft's subject and attachment names to
+     show the accents in Outlook (RFC 2047 and RFC 2231, ASSUMED), and the download named `results-draft-cafe-societe-<date>.eml`.
+663. **Ten recipients, and Stop.** *(Still to do.)* Send to ten addresses. **Expect** one message each, a second apart, and a line for each; press
+     Stop during a second run: **expect** the rest "Stopped before this message was sent." and Send again offered for them. **Record** the time it
+     took and whether the farm throttled (429 or 503).
+664. **The tidy-up.** *(Still to do.)* With report files older than 30 days (or after changing the server's date on a test copy), Setup → Email
+     sending → Move report files older than 30 days. **Expect** the count first, then the files in the site's recycle bin, restorable.
