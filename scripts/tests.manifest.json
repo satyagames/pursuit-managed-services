@@ -91,7 +91,8 @@
       "scripts/test-admin-workspace.js",
       "scripts/test-admin-clients-read.js",
       "scripts/test-loader-core.js",
-      "scripts/test-loader-use.js"
+      "scripts/test-loader-use.js",
+      "scripts/test-results-mail.js"
     ],
     "results": [
       "scripts/test-results-chart-model.js",
