@@ -36,7 +36,8 @@
       "scripts/test-page-watch.js",
       "scripts/test-fake-site.js",
       "scripts/test-templates-data.js",
-      "scripts/test-report-files.js"
+      "scripts/test-report-files.js",
+      "scripts/test-mail-domains-setting.js"
     ],
     "admin": [
       "scripts/test-admin-today.js",

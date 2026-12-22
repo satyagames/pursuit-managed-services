@@ -129,6 +129,7 @@
     <div><dt>Lists</dt><dd data-testid="overview-version">{versionWords}</dd></div>
     <div><dt>Check Lists</dt><dd data-testid="overview-check">{checkSummary(facts.check)}{#if facts.check?.problems}{' '}<a href="#lists-heading" onclick={(event) => { event.preventDefault(); onGo('lists-heading'); }}>See Lists</a>{/if}</dd></div>
     <div><dt>Picture library</dt><dd data-testid="overview-library">{local ? ONLY_SHAREPOINT : page.sizes?.library?.words ?? 'Not read yet: press Read sizes.'}</dd></div>
+    <div><dt>Report library</dt><dd data-testid="overview-reports">{local ? ONLY_SHAREPOINT : page.sizes?.reports?.words ?? 'Not read yet: press Read sizes.'}</dd></div>
     <div><dt>Backup</dt><dd data-testid="overview-backup" data-state={backupLine.attention ? 'attention' : 'fine'}>{#if local}{ONLY_SHAREPOINT}{:else if page.notes === null}Not read yet.{:else}{backupLine.words}{#if backupLine.attention}{' '}<span class="setup-size setup-size--warn"><span class="setup-dot setup-dot--warn" aria-hidden="true"></span>Needs attention</span>{' '}{backupLine.why}{/if}{#if page.notes.words}{' '}{page.notes.words}{/if}{' '}<a href="#backup-heading" onclick={(event) => { event.preventDefault(); onGo('backup-heading'); }}>Backup</a>{/if}</dd></div>
     <div><dt>Build</dt><dd data-testid="overview-build">{BUILD}</dd></div>
     <div><dt>Admins</dt><dd data-testid="overview-admins">{admins}</dd></div>

@@ -86,10 +86,12 @@ export async function readSiteSettings(): Promise<{ problem: ReturnType<typeof p
   }
 }
 
-/** (Prompt 50) Each list's item count and whether the picture library is there: one small read of each, side by side, only when asked. SharePoint only. */
-export const readSizes = () => readListSizes(dataService.probeSharePointRead as never, listTitles()) as Promise<{
+/** (Prompt 50) Each list's item count and whether the picture library is there (Prompt 75: and the report library, with its file count): one small read of each, side by side, only when asked. SharePoint only. */
+export const readSizes = () => readListSizes(dataService.probeSharePointRead as never, titlesWithReports()) as Promise<{
   lists: { key: string; title: string; count: number | null; message?: string }[];
   library: { title: string; present: boolean; words: string } | null;
+  /** (Prompt 75) The report library: there or not, and how many files. */
+  reports: { title: string; present: boolean; count: number | null; words: string } | null;
 }>;
 
 /** (Prompt 50, Phase B) Whether the signed-in account owns the site (a site collection administrator or in the owners group); null on the local server. */
