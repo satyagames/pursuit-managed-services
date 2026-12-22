@@ -15,6 +15,7 @@ import { disableProblem, revokeProblem } from './grants.js';
 import { UNKNOWN_OWNER, mayRead, newOwners } from './owners.js';
 import { knownGroupIds } from './site-access.js';
 import { BODY_MAX, MAIL_STATUS, MAIL_WORDS, ONE_ADDRESS, SEND_ACTIONS, SUBJECT_MAX } from './mail-send.js';
+import { REPORT_FILE_NAME, reportFileProblem } from '../schema/report-file-rules.js';
 
 /** (Prompt 70) SharePoint Server's own SendEmail, as the data layer (lib/data/mail.js) and the local server spell it. */
 const SEND_EMAIL = '/SP.Utilities.Utility.SendEmail';
@@ -23,6 +24,10 @@ const LOCAL_NAMES = Object.freeze({ participantresponses: 'responses', uploads: 
 const OPS = Object.freeze({ MERGE: 'update', PATCH: 'update', DELETE: 'delete', POST: 'create' });
 
 const header = (headers, name) => Object.entries(headers ?? {}).find(([key]) => key.toLowerCase() === name)?.[1];
+/** A quoted part of a REST address ('...', quotes doubled, maybe encoded), as text. */
+const unquote = (quoted) => { try { return decodeURIComponent(quoted).replace(/''/g, '\''); } catch { return quoted.replace(/''/g, '\''); } };
+/** (Prompt 75) The local server's folder of report files. */
+const LOCAL_REPORTS = '/uploads/report';
 /** A title as a REST address spells it: getbytitle('<title, quotes doubled, maybe encoded>'). */
 const titleIn = (resource) => {
   const quoted = /getbytitle\('((?:''|[^'])+)'\)/.exec(resource)?.[1];
@@ -39,8 +44,17 @@ function changeOf(method, resource, headers, keyOfTitle) {
   if (path === '/contextinfo') return 'none';
   if (/clientPeoplePickerSearchUser$/.test(path)) return 'none'; // (a search of the directory: it changes nothing)
   if (path === SEND_EMAIL) return { key: 'sendemail', op: 'create', id: null }; // (Prompt 70: an email, through the site's own SendEmail)
+  // (Prompt 75: a file named as a report file is the report library's, whichever folder it names; the guard then holds it to that library.)
+  const adding = /GetFolderByServerRelativeUrl\('((?:''|[^'])*)'\)\/Files\/add\(url='((?:''|[^'])+)'/.exec(path);
+  if (adding && /^r-/.test(unquote(adding[2]))) return { key: 'reportfiles', op: 'create', id: null, name: unquote(adding[2]), folder: unquote(adding[1]) };
   if (/\/Files\/add\(/.test(path)) return { key: 'library', op: 'create', id: null };
+  const recycling = /GetFileByServerRelativeUrl\('((?:''|[^'])*)'\)\/recycle\(\)$/.exec(path);
+  if (recycling && /^r-/.test(unquote(recycling[1]).split('/').pop() ?? '')) return { key: 'reportfiles', op: 'delete', id: null };
   if (/\/recycle\(\)$/.test(path)) return { key: 'library', op: 'delete', id: null };
+  if (path === LOCAL_REPORTS || path.startsWith(`${LOCAL_REPORTS}/`)) {
+    const name = new URLSearchParams(String(resource).split('?')[1] ?? '').get('name') ?? '';
+    return { key: 'reportfiles', op: String(method).toUpperCase() === 'POST' && path === LOCAL_REPORTS ? 'create' : 'delete', id: null, name, folder: null };
+  }
   // (Prompt 27, Part 4: a person put on the site before an add, and an add to or removal from a site group, named by its id. A group's other calls
   // are not named here, so they are refused.)
   if (path === '/web/ensureuser') return { key: 'sitegroup', op: 'create', id: null, group: null };
@@ -160,6 +174,25 @@ function checkSendEmail(access, body) {
   }
 }
 
+/**
+ * (Prompt 75) The backstop of a file stored in the report library (lib/data/report-files.js checks the same first): only by a person who may send
+ * results mail (results.export: who may download a session's results or export the dashboard's report), only a new file (the admin page never
+ * changes or removes one: Setup's tidy-up does, and Setup has no guard), only a name of the rule, of the type its name says and at most 25 MB, and on
+ * SharePoint only into the report library's own folder (its last part is the library's title, `reportTitle`). Throws; nothing is sent.
+ */
+function checkReportFile(access, change, body, reportTitle, now) {
+  if (change.op !== 'create') throw new AccessDenied('results.export', 'Report files are removed in Setup only.');
+  if (!can(access, 'results.export', {}, { now })) throw new AccessDenied('results.export');
+  const refuse = (words) => { throw Object.assign(new Error(words), { code: 'invalid-value' }); };
+  if (!REPORT_FILE_NAME.test(change.name ?? '')) refuse('That is not a report file name this page makes.');
+  const problem = reportFileProblem(typeof Blob !== 'undefined' && body instanceof Blob ? body : null, change.name);
+  if (problem) refuse(problem);
+  if (change.folder !== null) {
+    const last = String(change.folder).replace(/\/+$/, '').split('/').pop() ?? '';
+    if (!reportTitle || last.toLowerCase() !== String(reportTitle).toLowerCase()) throw new AccessDenied('results.export', 'Report files are stored only in the report library.');
+  }
+}
+
 /** (Prompt 68) plan-limits.js's PLAN_AHEAD_YEARS, which this layer may not import; scripts/test-plan-limits.js holds the words equal. */
 const AHEAD_YEARS = 2;
 const pad = (value) => String(value).padStart(2, '0');
@@ -196,7 +229,9 @@ function noteWrite(owners, { key, op }, body) {
  * @returns {(method: string, resource: string, headers?: Record<string, string>, body?: unknown) => void}
  */
 export function writeGuard(access, titles, { now = () => new Date() } = {}) {
-  const keyOfTitle = new Map(Object.entries(titles).map(([key, title]) => [title, key === 'logoLibrary' ? 'library' : key]));
+  // (Prompt 75: `reportLibrary`, the report library's title, is not a list: it is named here only to hold report files to its folder.)
+  const { reportLibrary: reportTitle = null, ...listTitles } = titles;
+  const keyOfTitle = new Map(Object.entries(listTitles).map(([key, title]) => [title, key === 'logoLibrary' ? 'library' : key]));
   for (const key of Object.keys(LIST_WRITES)) if (key !== 'library') keyOfTitle.set(key, key); // (the local server's paths name the key)
   const owners = newOwners();
   /** (Prompt 68) Each session's client, day and time as this page last knew it: read, planned (never over what it knew) or moved. */
@@ -210,6 +245,10 @@ export function writeGuard(access, titles, { now = () => new Date() } = {}) {
     if (change?.key === 'sendemail') { // (Prompt 70: only those who may give access; no cell of the matrix is changed)
       if (!SEND_ACTIONS.some((action) => can(access, action, {}, { now: now() }))) throw new AccessDenied(SEND_ACTIONS[0]);
       checkSendEmail(access, body);
+      return;
+    }
+    if (change?.key === 'reportfiles') { // (Prompt 75: the results email's files; no cell of the matrix is changed)
+      checkReportFile(access, change, body, reportTitle, now());
       return;
     }
     const allowed = change?.op ? LIST_WRITES[change.key]?.[change.op] : undefined;

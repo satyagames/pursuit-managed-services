@@ -24,3 +24,4 @@ ux-review/
 .local-data/
 # (Prompt 69, 70) the local SendEmail stand-in (server/send-email.js) appends what it "sends" here when the server runs on server/data itself
 server/data/mail-sent.jsonl
+server/data/report-files/

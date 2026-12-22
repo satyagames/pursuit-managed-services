@@ -12,7 +12,7 @@
 import { superAdmins } from '../access/grants.js';
 import { accountsOfRow, ipadAccountsAddress, isIpadAccount } from '../access/ipad-accounts.js';
 import { ADD_ONLY_LEVEL, results } from './list-permissions-check.js';
-import { GROUP_MATRIX, SECRET_LISTS, SITE_ENTRY_LEVEL, readPermissionState } from './list-permissions.js';
+import { GROUP_MATRIX, SECRET_LISTS, SITE_ENTRY_LEVEL, matrixKeys, readPermissionState } from './list-permissions.js';
 
 /** The firm's directory group whose members are the staff (decision E1). ASSUMED: the name the site's people picker shows for it. */
 export const STAFF_GROUP = 'DTTL Users';
@@ -182,7 +182,7 @@ function siteFindings(snapshot, titles) {
 function listFindings(snapshot, titles) {
   const { state } = snapshot;
   const id = snapshot.groups.participants?.Id;
-  return Object.keys(GROUP_MATRIX).map((key) => {
+  return matrixKeys(titles).map((key) => {
     const title = titleOf(titles, key);
     const needs = neededWord(key);
     const target = state.targets[key];

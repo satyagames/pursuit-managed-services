@@ -44,7 +44,7 @@ export const PARTICIPANT_UI = ['components', 'pager', 'routes'];
 /** What a file outside lib/data may import from it. */
 export const DATA_DOORS = ['lib/data/dataService.js', 'lib/data/staffService.js', 'lib/data/setupService.js', 'lib/data/read-groups.js', 'lib/data/session.js'];
 /** (Prompt 70) The staff pages' door and the part only it passes on: the participant page must never carry them (rule 2). */
-export const STAFF_DATA = ['lib/data/staffService.js', 'lib/data/mail.js', 'lib/data/setupService.js', 'lib/data/bulk.js']; // (Prompt 73: and Setup's own door and its bulk calls)
+export const STAFF_DATA = ['lib/data/staffService.js', 'lib/data/mail.js', 'lib/data/setupService.js', 'lib/data/bulk.js', 'lib/data/report-files.js']; // (Prompt 73: and Setup's own door and its bulk calls; Prompt 75: the report library)
 
 /**
  * The exceptions, each one an edge `from -> to` (paths under migration/src) and why it is allowed. Each is a module placed in a higher layer than

@@ -2,6 +2,7 @@
   import { tick } from 'svelte';
   import { focusHeading } from './lib/common/focus.js';
   import * as dataService from './lib/data/dataService.js';
+  import * as staffService from './lib/data/staffService.js';
   import { login } from './lib/admin/admin-pin.js';
   import { unlockFailureText } from './lib/admin/admin-unlock.js';
   import { APP_NAME, APP_SHORT_NAME } from './lib/common/app-name.js';
@@ -98,7 +99,8 @@
   /** Installs the data layer's write guard for an access (or takes it away). */
   function guardWith(next: any) {
     access = next;
-    dataService.setAccessGuard(next ? writeGuard(next, onSharePoint ? dataService.sharePointListTitles() : {}) : null);
+    // (Prompt 75: the report library's title too, so that report files are held to its folder.)
+    dataService.setAccessGuard(next ? writeGuard(next, onSharePoint ? { ...dataService.sharePointListTitles(), reportLibrary: staffService.reportLibraryTitle() } : {}) : null);
   }
 
   async function checkAccess() {

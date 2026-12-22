@@ -149,8 +149,11 @@ describe('the data layer is a facade over parts, with its state in core.js (Phas
 
   it('(Prompt 70) the staff door holds no code, passes on only sendEmail, which dataService.js does not, and nothing the participant page reaches imports it', async () => {
     const door = await text(path.join(DATA, STAFF_DOOR));
+    const surface0 = JSON.parse(await readFile(path.join(ROOT, 'scripts', 'data-surface.json'), 'utf8')).map((entry) => entry.name);
     assert.equal(withoutComments(door).replace(/export \{[^}]*\} from '\.\/[\w-]+\.js';/g, '').trim(), '', 'nothing in staffService.js but comments and `export { ... } from` its parts');
-    assert.deepEqual([...passedBy(door)], [['sendEmail', 'mail.js']]);
+    // (Prompt 75: and the report library's four calls, lib/data/report-files.js, which only the admin page and Setup make.)
+    assert.deepEqual([...passedBy(door)], [['sendEmail', 'mail.js'], ['listReportFiles', 'report-files.js'], ['recycleReportFile', 'report-files.js'], ['reportLibraryTitle', 'report-files.js'], ['storeReportFiles', 'report-files.js']]);
+    for (const name of ['storeReportFiles', 'listReportFiles', 'recycleReportFile', 'reportLibraryTitle']) assert.ok(!surface0.includes(name), `dataService.js does not pass on ${name}`);
     const surface = JSON.parse(await readFile(path.join(ROOT, 'scripts', 'data-surface.json'), 'utf8')).map((entry) => entry.name);
     assert.ok(!surface.includes('sendEmail'), 'dataService.js does not pass it on: every page carries every name it does');
     // Every file the participant page's entry reaches, lazy imports included (they are in its build too).
@@ -160,7 +163,7 @@ describe('the data layer is a facade over parts, with its state in core.js (Phas
     walk(path.join(SRC, 'main.ts'));
     const names = [...reached].map((file) => path.relative(ROOT, file).split(path.sep).join('/'));
     assert.ok(names.includes('migration/src/lib/data/core.js') && names.includes('migration/src/App.svelte'), 'the walk reaches the app and the data layer');
-    assert.deepEqual(names.filter((name) => /lib\/data\/(staffService|mail)\.js$|lib\/access\/mail-send\.js$/.test(name)), [], 'the participant page reaches no part of sending');
+    assert.deepEqual(names.filter((name) => /lib\/data\/(staffService|mail|report-files)\.js$|lib\/access\/(mail-send|results-mail)\.js$/.test(name)), [], 'the participant page reaches no part of sending');
   });
 
   it('(Prompt 73) Setup\'s door holds no code, passes on only the bulk calls, which neither other door does, and nothing the participant page or the admin page reaches imports it', async () => {

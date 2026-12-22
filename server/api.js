@@ -1,12 +1,13 @@
 // REST endpoints over the JSON files. The front-end reaches these only through
 // migration/src/lib/data/dataService.js, which is the part that gets swapped for SharePoint.
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import express, { Router } from 'express';
 import { LISTS } from '../migration/src/lib/schema/pms-schema.js';
 import { LOCAL_FILE } from '../migration/src/lib/schema/pms-schema-meta.js';
-import { read, update } from './store.js';
+import { REPORT_FILE_MAX, REPORT_FILE_NAME, REPORT_TYPES, reportFileProblem } from '../migration/src/lib/schema/report-file-rules.js';
+import { DATA_DIR, read, update } from './store.js';
 
 export const api = Router();
 
@@ -102,6 +103,49 @@ api.delete('/uploads/logo/:name', async (req, res) => {
     await unlink(path.join(LOGO_DIR, req.params.name));
   } catch (error) {
     if (error.code === 'ENOENT') throw httpError(404, 'No such picture');
+    throw error;
+  }
+  res.status(204).end();
+});
+
+// ---- Report files (Prompt 75) ------------------------------------------------
+// The local stand-in for the report library, PMSReportFiles: the results email's files, in report-files/ beside the data (REPORT_DIR moves them).
+// The same rule as the data layer and the write guard (lib/schema/report-file-rules.js): a name r-<10 hex>-<10 hex>.<pdf|pptx|csv>, of the type
+// its name says, at most 25 MB. GET lists them (name, url, created), GET of one serves it, DELETE removes one (Setup's tidy-up).
+export const REPORT_DIR = process.env.REPORT_DIR ? path.resolve(process.env.REPORT_DIR) : path.join(DATA_DIR, 'report-files');
+const REPORT_MIMES = [...new Set(Object.values(REPORT_TYPES))];
+
+api.post('/uploads/report', express.raw({ type: (req) => REPORT_MIMES.includes(String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase()), limit: REPORT_FILE_MAX }), async (req, res) => {
+  const name = String(req.query.name ?? '');
+  const problem = reportFileProblem({ type: req.get('Content-Type'), size: Buffer.isBuffer(req.body) ? req.body.length : 0 }, name);
+  if (problem) throw httpError(400, problem);
+  await mkdir(REPORT_DIR, { recursive: true });
+  await writeFile(path.join(REPORT_DIR, name), req.body);
+  res.status(201).json({ url: `/api/uploads/report/${name}` });
+});
+
+api.get('/uploads/report', async (req, res) => {
+  const names = (await readdir(REPORT_DIR).catch(() => [])).filter((name) => REPORT_FILE_NAME.test(name));
+  res.json(await Promise.all(names.map(async (name) => ({ name, url: `/api/uploads/report/${name}`, created: (await stat(path.join(REPORT_DIR, name))).mtime.toISOString() }))));
+});
+
+api.get('/uploads/report/:name', async (req, res) => {
+  const found = REPORT_FILE_NAME.exec(req.params.name);
+  if (!found) throw httpError(400, 'That is not a report file name this page makes.');
+  try {
+    res.type(REPORT_TYPES[found[1]]).send(await readFile(path.join(REPORT_DIR, req.params.name)));
+  } catch (error) {
+    if (error.code === 'ENOENT') throw httpError(404, 'No such file');
+    throw error;
+  }
+});
+
+api.delete('/uploads/report/:name', async (req, res) => {
+  if (!REPORT_FILE_NAME.test(req.params.name)) throw httpError(400, 'That is not a report file name this page makes.');
+  try {
+    await unlink(path.join(REPORT_DIR, req.params.name));
+  } catch (error) {
+    if (error.code === 'ENOENT') throw httpError(404, 'No such file');
     throw error;
   }
   res.status(204).end();

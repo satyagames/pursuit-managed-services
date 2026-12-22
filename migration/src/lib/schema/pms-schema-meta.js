@@ -14,7 +14,7 @@
 // added the whole list (Prompt 21: version 5). A Yes/No column defaults to No, and every date column shows Date & Time (`format`). Text of one
 // line holds 255 characters at most (`max`: the app's own limit where it is lower). Growth figures are ARCHITECTURE-10.md 4.1's (in git history at 7347c72): an ASSUMPTION of 100 events a year with 60 people
 // each, to be replaced with real figures.
-import { ID, LIBRARY, LISTS, VERSION } from './pms-schema.js';
+import { ID, LIBRARY, LISTS, REPORT_LIBRARY, VERSION } from './pms-schema.js';
 
 const PARTICIPANT = 'participant';
 const ADMIN = 'admin';
@@ -370,6 +370,14 @@ export const LIBRARY_META = {
   // Setup reads the library's files and adds the sample clients' pictures (Phase 10f, "Seed sample clients").
   reads: [PARTICIPANT, ADMIN, SETUP], writes: [ADMIN, SETUP],
   naming: '<client slug>-<hero|logo|background|tile>-<10 hex of the SHA-256 of the file>.<png|webp|jpg>, flat in the library\'s root folder; a brand template\'s own background is t-<template id>-bg-<10 hex>.<ext> (Prompt 54)',
+};
+
+/** (Prompt 75) The report library: its title before any prefix, and what it holds. Not a list of the schema: no VERSION is tied to it. */
+export const REPORT_LIBRARY_META = {
+  title: REPORT_LIBRARY,
+  purpose: 'The results email\'s files (Results: Send by email), linked from each message; read by PMS staff and PMS leadership only. Setup deletes files older than 30 days.',
+  reads: [ADMIN, SETUP], writes: [ADMIN, SETUP],
+  naming: 'r-<10 hex>-<10 hex>.<pdf|pptx|csv>, both from the SHA-256 of the file, flat in the library\'s root folder; at most 25 MB',
 };
 
 /**

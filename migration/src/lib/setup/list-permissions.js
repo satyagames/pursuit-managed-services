@@ -94,6 +94,20 @@ export const GROUP_MATRIX = Object.freeze({
   // (The folder the pages are in, never its library: the site holds other things. Staff read it too: new pages are a site owner's to upload.)
   pages: { participants: 'read', staff: 'read', leadership: 'read' },
 });
+/**
+ * (Prompt 75) The report library's row, kept apart from GROUP_MATRIX: the results email's files. Staff store them (Send); Leadership reads them (a
+ * link opens for them); the participants and the access managers hold nothing, as on the secret lists.
+ */
+export const REPORT_ROW = Object.freeze({ reportLibrary: Object.freeze({ staff: 'contribute', leadership: 'read' }) });
+/** Every row by key, the report library's too: what a row's cells are looked up in. */
+const ROWS = Object.freeze({ ...GROUP_MATRIX, ...REPORT_ROW });
+
+/**
+ * (Prompt 75) The matrix's rows that `titles` name: every row, but the report library's only when the titles name it (Setup hands in its title;
+ * a caller that does not reads and plans the rest exactly as before).
+ * @param {Record<string, string>} titles
+ */
+export const matrixKeys = (titles) => [...Object.keys(GROUP_MATRIX), ...(titles?.reportLibrary ? Object.keys(REPORT_ROW) : [])];
 const CELL_WORDS = Object.freeze({ read: 'Read', contribute: 'Contribute', 'add-only': ADD_ONLY_LEVEL });
 const PAGES_WORDS = "The pages' folder";
 const titleOfKey = (titles, key) => (key === 'pages' ? PAGES_WORDS : titles[key] ?? key);
@@ -101,7 +115,7 @@ const titleOfKey = (titles, key) => (key === 'pages' ? PAGES_WORDS : titles[key]
 /** The matrix as Setup prints it before Apply. */
 export const matrixTable = (titles, names = groupNames(prefixOf(titles))) => ({
   head: ['List', names.participants, names.staff, names.managers, names.leadership],
-  rows: Object.entries(GROUP_MATRIX).map(([key, cells]) => [titleOfKey(titles, key), ...['participants', 'staff', 'managers', 'leadership'].map((group) => CELL_WORDS[cells[group]] ?? 'None')]),
+  rows: matrixKeys(titles).map((key) => [key, ROWS[key]]).map(([key, cells]) => [titleOfKey(titles, key), ...['participants', 'staff', 'managers', 'leadership'].map((group) => CELL_WORDS[cells[group]] ?? 'None')]),
 });
 
 const quoted = (text) => encodeURIComponent(String(text).replace(/'/g, "''"));
@@ -144,7 +158,7 @@ export async function readPermissionState(read, titles, folder) {
   ]);
   const site = results(await read(`/web${BINDINGS}`)).map(bindingOf);
   const targets = {};
-  for (const key of Object.keys(GROUP_MATRIX)) targets[key] = await readTarget(read, key, titles, folder);
+  for (const key of matrixKeys(titles)) targets[key] = await readTarget(read, key, titles, folder);
   let row = null;
   try { row = results(await read(siteGroupsAddress(titles)))[0] ?? null; } catch (cause) { if (cause.status !== 404) throw cause; }
   return {
@@ -163,7 +177,7 @@ const holdsFull = (target, ownersId) => target.bindings.some((binding) => bindin
 const isCell = (level, cell) => (cell === 'add-only' ? level.Name === ADD_ONLY_LEVEL : level.RoleTypeKind === KIND[cell]);
 const heldBy = (target, group, names) => target.bindings.find((binding) => binding.title === names[group])?.levels ?? [];
 /** Whether the groups the matrix names hold exactly their level on this list. */
-const holdsMatrix = (target, key, names) => Object.entries(GROUP_MATRIX[key]).every(([group, cell]) => {
+const holdsMatrix = (target, key, names) => Object.entries(ROWS[key]).every(([group, cell]) => {
   const levels = heldBy(target, group, names);
   return levels.length === 1 && isCell(levels[0], cell);
 });
@@ -171,7 +185,7 @@ const holdsMatrix = (target, key, names) => Object.entries(GROUP_MATRIX[key]).ev
  * (The owner, 3 Nov 2026: option 1.) A list with permissions of its own that Apply may add to: every PMS group the matrix names holds either nothing on
  * it or exactly its level. A group holding another level makes it Differs.
  */
-const mayAddTo = (target, key, names) => Object.entries(GROUP_MATRIX[key]).every(([group, cell]) => {
+const mayAddTo = (target, key, names) => Object.entries(ROWS[key]).every(([group, cell]) => {
   const levels = heldBy(target, group, names);
   return levels.length === 0 || (levels.length === 1 && isCell(levels[0], cell));
 });
@@ -198,10 +212,10 @@ export function permissionPlan(state, titles) {
   }
   const entered = ENTRY_GROUPS.every((key) => (state.site ?? []).some((binding) => binding.title === state.names[key] && binding.levels.some((level) => level.Name === SITE_ENTRY_LEVEL)));
   steps.push({ id: 'site', words: `The site: ${ENTRY_GROUPS.map((key) => state.names[key]).join(', ')} hold "${SITE_ENTRY_LEVEL}", nothing else on the site, and nothing is removed there`, state: entryState === 'Differs' ? 'Differs' : entered ? 'Done' : 'To do' });
-  for (const key of Object.keys(GROUP_MATRIX)) {
+  for (const key of matrixKeys(titles)) {
     const target = state.targets[key];
     const title = titleOfKey(titles, key);
-    const grants = Object.entries(GROUP_MATRIX[key]).map(([group, cell]) => `${state.names[group]} ${CELL_WORDS[cell]}`).join(', ');
+    const grants = Object.entries(ROWS[key]).map(([group, cell]) => `${state.names[group]} ${CELL_WORDS[cell]}`).join(', ');
     if (target.missing) steps.push({ id: `list:${key}`, words: `${title} was not found: make the lists first.`, state: 'Differs' });
     else if (target.root) steps.push({ id: `list:${key}`, words: `${title} is the root of a library. Setup changes no whole library: put the pages in a folder of their own.`, state: 'Differs' });
     else if (!target.unique) steps.push({ id: `list:${key}`, words: `${title}: ${grants}`, state: 'To do' });
@@ -354,7 +368,7 @@ export async function applyPermissions(api, plan, { titles, folder, onProgress =
     }
 
     const levelId = (cell) => (cell === 'add-only' ? levelNamed(state, ADD_ONLY_LEVEL) : state.levels.find((level) => level.RoleTypeKind === KIND[cell]))?.Id;
-    for (const key of Object.keys(GROUP_MATRIX)) {
+    for (const key of matrixKeys(titles)) {
       if (!due(`list:${key}`)) continue;
       const where = targetAddress(key, titles, folder);
       const title = titleOfKey(titles, key);
@@ -363,7 +377,7 @@ export async function applyPermissions(api, plan, { titles, folder, onProgress =
         // (Its own permissions stay as they are: only the grants the PMS groups lack are added, and the undo takes back those alone.)
         say(`${title}: add to its own permissions`);
         const held = await readTarget(api.read, key, titles, folder);
-        for (const [group, cell] of Object.entries(GROUP_MATRIX[key])) {
+        for (const [group, cell] of Object.entries(ROWS[key])) {
           if (heldBy(held, group, state.names).length) continue;
           const grant = `principalid=${groupNamed(state, state.names[group]).Id},roledefid=${levelId(cell)}`;
           await api.write('POST', `${where}/roleassignments/addroleassignment(${grant})`);
@@ -373,13 +387,13 @@ export async function applyPermissions(api, plan, { titles, folder, onProgress =
         say(`${title}: stop inheriting (with a copy) and grant`);
         await api.write('POST', `${where}/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)`);
         undo.push(`${title}: POST ${where}/resetroleinheritance`);
-        for (const [group, cell] of Object.entries(GROUP_MATRIX[key])) {
+        for (const [group, cell] of Object.entries(ROWS[key])) {
           await api.write('POST', `${where}/roleassignments/addroleassignment(principalid=${groupNamed(state, state.names[group]).Id},roledefid=${levelId(cell)})`);
         }
       }
       // (A PMS group that the copy brought with another level gives that level up, after its own grant.)
       let target = await readTarget(api.read, key, titles, folder);
-      for (const [group, cell] of Object.entries(GROUP_MATRIX[key])) {
+      for (const [group, cell] of Object.entries(ROWS[key])) {
         const held = target.bindings.find((binding) => binding.title === state.names[group]);
         for (const level of held?.levels ?? []) {
           if (level.Id !== levelId(cell)) await api.write('POST', `${where}/roleassignments/removeroleassignment(principalid=${held.principalId},roledefid=${level.Id})`);
@@ -411,7 +425,7 @@ export async function applyPermissions(api, plan, { titles, folder, onProgress =
 export function removalPlan(state, titles) {
   const ours = new Set(Object.values(state.names));
   const plan = [];
-  for (const key of Object.keys(GROUP_MATRIX)) {
+  for (const key of matrixKeys(titles)) {
     const target = state.targets[key];
     if (!target?.unique || !holdsMatrix(target, key, state.names)) continue;
     const others = target.bindings.filter((binding) => binding.principalId !== state.owners.Id && !ours.has(binding.title) && binding.levels.length > 0);
