@@ -18,6 +18,7 @@
   import { WORKSPACE_TABS, clientKey, workspaceHash, workspaceTabsFor } from '../lib/admin/workspace.js';
   import ClientTagChips from './ClientTagChips.svelte';
   import ClientWorkspace from './ClientWorkspace.svelte';
+  import ClientResults from './ClientResults.svelte';
   import { MAX_CLIENT_NAME, defaultEventTitle } from '../lib/admin/admin-clients.js';
   import { INDUSTRIES } from '../lib/admin/client-tags.js';
 
@@ -33,8 +34,8 @@
   const t = createClients(props);
   /** (Prompt 52, Phase 5) Each client's sessions as its Sessions & team page last read them (every column), for Activities' picker; until then Clients' own read. */
   let ownSessions = $state<Record<string, any[]>>({});
-  /** (Prompt 52, Phase 4; design page 17) The sidebar's icon for each tab of a client's workspace. */
-  const TAB_ICONS: Record<string, 'calendar' | 'list' | 'palette' | 'qr'> = { team: 'calendar', activities: 'list', brand: 'palette', guests: 'qr' };
+  /** (Prompt 52, Phase 4; design page 17) The sidebar's icon for each tab of a client's workspace. (Prompt 76: Session results, Results' chart.) */
+  const TAB_ICONS: Record<string, 'calendar' | 'list' | 'palette' | 'qr' | 'bar-chart'> = { team: 'calendar', activities: 'list', brand: 'palette', guests: 'qr', results: 'bar-chart' };
 </script>
 
 {#snippet clientEditor()}
@@ -144,6 +145,14 @@
               sessions={ownSessions[client.id] ?? t.sessions.filter((session) => session.clientId === client.id)}
               sessionRequest={t.session} onSession={(id) => t.write(workspaceHash(clientKey(client), 'guests', null, id))} />
           </ViewOnly>
+        </div>
+      {/if}
+      <!-- (Prompt 76: the client's Session results, made only while it shows, so its live timer never reads behind another item; it comes back
+           from what Results keeps for this client. t.view is 'results' only for a person the item is drawn for: lib/admin/workspace.js.) -->
+      {#if t.view === 'results'}
+        <div id="ws-panel-results" role="tabpanel" aria-labelledby="ws-tab-results">
+          <ClientResults {client} access={t.access} onToast={t.onToast} onLiveDisplay={t.onLiveDisplay}
+            onPlan={t.tabsOf.some((tab) => tab.id === 'team') ? () => t.openTab('team') : undefined} />
         </div>
       {/if}
     {/key}

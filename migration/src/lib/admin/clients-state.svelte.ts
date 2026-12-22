@@ -48,6 +48,8 @@ export type ClientsProps = {
   onNavigate?: (tab: string) => void;
   /** Opens the guests' QR sheet. */
   onPrint?: (sessionId: string) => void;
+  /** (Prompt 76) Opens the Live display of a session, from the client's Session results; closing it comes back there. */
+  onLiveDisplay?: (sessionId: string) => void;
 };
 
 export function createClients(props: ClientsProps) {
@@ -58,6 +60,7 @@ export function createClients(props: ClientsProps) {
   const onAddress = $derived(props.onAddress ?? (() => {}));
   const onNavigate = $derived(props.onNavigate ?? (() => {}));
   const onPrint = $derived(props.onPrint ?? (() => {}));
+  const onLiveDisplay = $derived(props.onLiveDisplay ?? (() => {}));
 
   let clients = $state<Client[]>([]);
   let clientsHeading = $state<HTMLElement>();
@@ -170,7 +173,9 @@ export function createClients(props: ClientsProps) {
   function openTab(id: string) {
     write(workspaceHash(clientKey(workspace!), id));
     const heading = tabHeadingId(id);
-    if (heading) void tick().then(() => { const element = document.getElementById(heading); if (element && document.activeElement !== element) { element.tabIndex = -1; focusHeading(element); } });
+    // (Prompt 76: Session results is made when it opens, so its heading may come a frame or two after the address: looked for again, a few times.)
+    const focusOn = (tries: number) => { const element = document.getElementById(heading); if (element) { if (document.activeElement !== element) { element.tabIndex = -1; focusHeading(element); } } else if (tries < 5) requestAnimationFrame(() => focusOn(tries + 1)); };
+    if (heading) void tick().then(() => focusOn(0));
   }
   function onTabKey(event: KeyboardEvent, index: number) {
     const next = tabKeyTarget(event.key, index, tabsOf.length, true); // (Prompt 52, Phase 4: the tabs go down a sidebar)
@@ -438,6 +443,6 @@ export function createClients(props: ClientsProps) {
     get slugLocked() { return slugLocked; }, get slugText() { return slugText; }, get problems() { return problems; },
     get loader() { return loader; }, openEditor, nameChanged, saveClient, changeStatus, removeClient, generateQr, paintQr,
     createNewToken, copyQrLink, statusOf, get onToast() { return onToast; }, get adminName() { return adminName; }, get access() { return access; },
-    get onNavigate() { return onNavigate; }, get onPrint() { return onPrint; },
+    get onNavigate() { return onNavigate; }, get onPrint() { return onPrint; }, get onLiveDisplay() { return onLiveDisplay; },
   };
 }

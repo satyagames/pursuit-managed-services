@@ -247,8 +247,11 @@
   }
 
   /** Opens the Live display for a session ('' for whichever is live). It is a view of Results, so the address keeps it. */
+  /** (Prompt 76) The client's Session results the Live display was opened from: closing it goes back there, as the QR sheet does to Guests & QR. */
+  let liveReturn = '';
   async function openLiveDisplay(sessionId: string, wall = false) {
     if (activeTab !== 'results' && !(await mayLeave())) return;
+    liveReturn = activeTab === 'clients' && window.location.hash.startsWith('#clients/') ? window.location.hash : '';
     activeTab = 'results';
     liveDisplay = sessionId;
     wallPage = wall && sessionId !== '';
@@ -259,7 +262,12 @@
   function closeLiveDisplay() {
     liveDisplay = null;
     wallPage = false;
-    try { window.history.replaceState(window.history.state, '', '#results'); } catch { /* the list still shows */ }
+    if (liveReturn) {
+      activeTab = 'clients';
+      clientsHash = liveReturn;
+      liveReturn = '';
+    }
+    try { window.history.replaceState(window.history.state, '', activeTab === 'clients' ? clientsHash : '#results'); } catch { /* the list still shows */ }
   }
 
   /** (Prompt 66) The QR sheet of the session Guests & QR shows, named in the address; closing it goes back there. */
@@ -386,7 +394,7 @@
         <AdminToday {access} onToast={showToast} onNavigate={(tab) => void open(tab)} onLiveDisplay={(sessionId) => void openLiveDisplay(sessionId)} />
       {:else if activeTab === 'clients'}
         <AdminClients {access} onToast={showToast} adminName={admin.name ?? ''} address={clientsHash} onAddress={(hash: string) => { clientsHash = hash; }}
-          onNavigate={(tab: string) => void open(tab)} onPrint={openPrintSheet} />
+          onNavigate={(tab: string) => void open(tab)} onPrint={openPrintSheet} onLiveDisplay={(sessionId: string) => void openLiveDisplay(sessionId)} />
       {:else if activeTab === 'users'}
         <AdminPeople {access} onToast={showToast} />
       {:else if activeTab === 'templates'}

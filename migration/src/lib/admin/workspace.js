@@ -1,12 +1,13 @@
-// A client's workspace (Prompt 45, design pages 5 to 17): the four tab cards inside a client (Session and team, Activities, Brand, Guests & QR),
+// A client's workspace (Prompt 45, design pages 5 to 17): the tab cards inside a client (Session and team, Activities, Brand, Guests & QR; Prompt 76: Session results),
 // their addresses under #clients, the old addresses that land in them, and which of them a person's role draws. Plain JS, no DOM, no request:
 // AdminClients.svelte draws what it says and AdminApp.svelte follows the addresses (scripts/test-admin-workspace.js).
 //
 // Addresses: #clients (the list), #clients/<key> (Session and team), #clients/<key>/activities[/<activityId>], #clients/<key>/brand,
-// #clients/<key>/guests. <key> is the client's short name (its slug), or its id when it has none. Two keys stand for a client the page works
+// #clients/<key>/guests, and (Prompt 76) #clients/<key>/results, the client's Session results. <key> is the client's short name (its slug), or its id when it has none. Two keys stand for a client the page works
 // out once the clients are read: @last (the client last opened this visit, else the live one, else the first active client by name, as the old Content tab opened) and @live (the live session's client).
 
 import { contentModes, tabAllowed } from '../access/scope.js';
+import { can, grantsOf } from '../access/can.js';
 
 /** The tab cards, in their order. `segment` is the address after #clients/<key>/ ('' for Session and team). Prompt 52, Phase 4: the v2 design's
  * sidebar lists them (design page 17), and names two anew: Sessions & team, Brand customization. */
@@ -15,6 +16,8 @@ export const WORKSPACE_TABS = Object.freeze([
   Object.freeze({ id: 'activities', label: 'Activities', meaning: 'What people answer', segment: 'activities' }),
   Object.freeze({ id: 'brand', label: 'Brand customization', meaning: 'How it looks: logo, colours and fonts', segment: 'brand' }),
   Object.freeze({ id: 'guests', label: 'Guests & QR', meaning: 'Visitors and their QR codes', segment: 'guests' }),
+  // (Prompt 76, S1: the client's own Session results, Results → Sessions for this client only, the last item.)
+  Object.freeze({ id: 'results', label: 'Session results', meaning: 'How each session went', segment: 'results' }),
 ]);
 
 export const LAST = '@last';
@@ -73,15 +76,30 @@ export const tabAddress = (tab) => redirectHash(`#${tab}`) ?? `#${tab}`;
 
 /**
  * The tab cards a person's role draws for a client (no disabled tabs): Session and team with Clients' action, Activities and Brand when Content
- * shows that view (to change or to read), Guests & QR with its actions. No access (the PIN's legacy admin): all four.
+ * shows that view (to change or to read), Guests & QR with its actions, Session results when seesClientResults says. No access (the PIN's legacy admin): all five.
  * @param {any} access @param {string} clientId @returns {string[]}
  */
 export function workspaceTabsFor(access, clientId) {
   if (!access) return WORKSPACE_TABS.map((tab) => tab.id);
   const modes = contentModes(access, clientId);
-  const shown = { team: tabAllowed(access, 'clients'), activities: modes.activities !== 'none', brand: modes.brand !== 'none', guests: tabAllowed(access, 'guests') };
+  const shown = { team: tabAllowed(access, 'clients'), activities: modes.activities !== 'none', brand: modes.brand !== 'none', guests: tabAllowed(access, 'guests'), results: seesClientResults(access, clientId) };
   return WORKSPACE_TABS.filter((tab) => shown[/** @type {keyof typeof shown} */ (tab.id)]).map((tab) => tab.id);
 }
 
 /** The tab a client opens on: the one asked for when the role draws it, else the first it draws. @param {string[]} shown @param {string} asked */
 export const workspaceView = (shown, asked) => (shown.includes(asked) ? asked : shown[0] ?? 'team');
+
+/**
+ * (Prompt 76, S3) Whether a person sees a client's Session results: can() says they may view results for the client, or for one of its sessions
+ * they were given, and they already work in a client's workspace (one of the Clients tab's own screens: clients, content, guests). No new rule and
+ * no matrix change: a session's row does not cover its whole client (can.js covers()), so can() is asked for the client, then for each of the
+ * client's sessions the person holds. The owner, 22 Dec 2026: Producers only (and Super admins). Leadership sees the same on Results and keeps no
+ * Clients tab; an Admin or a Designer has no results.view. No access (the PIN's legacy admin): yes.
+ * @param {any} access @param {string} clientId @param {{ now?: Date }} [options]
+ */
+export function seesClientResults(access, clientId, options) {
+  if (!access) return true;
+  if (!['clients', 'content', 'guests'].some((screen) => tabAllowed(access, screen, options))) return false;
+  if (can(access, 'results.view', { clientId }, options)) return true;
+  return grantsOf(access, options).some((grant) => grant.scopeType === 'session' && grant.clientId === clientId && can(access, 'results.view', { clientId, sessionId: grant.sessionId }, options));
+}

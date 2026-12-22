@@ -313,3 +313,10 @@ export function guestGroups(result, sources) {
   const hasGroups = [...groupOf.values()].some(Boolean);
   return hasGroups ? new Map(result.tracks.map((track) => [String(track.id), groupOf.get(String(track.visitorId ?? '')) ?? ''])) : null;
 }
+
+/**
+ * (Prompt 76) The name what Results read is kept under for the life of the page (results-state.svelte.ts `kept`): the person's reach and, for a
+ * client's Session results, that client. Results → Sessions keeps the key it always had, so neither place ever reads back the other's list or chosen session.
+ * @param {string} reach the reach's key (results-state.svelte.ts `reachKey`) @param {string | null | undefined} clientId
+ */
+export const keptKey = (reach, clientId) => (clientId ? `${reach}|client:${clientId}` : reach);

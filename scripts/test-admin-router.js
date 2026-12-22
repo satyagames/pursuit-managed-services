@@ -88,7 +88,7 @@ describe('the admin page\'s addresses (lib/admin/router.ts, Prompt 45)', () => {
 
   it('reads a tab from its address; a client\'s workspace is Clients\'; every old address lands where its screen is now', () => {
     for (const tab of all) assert.equal(router.tabOfHash(`#${tab.id}`, all), tab.id);
-    for (const hash of ['#clients/kroger', '#clients/kroger/activities', '#clients/kroger/activities/s1', '#clients/kroger/brand', '#clients/kroger/guests']) {
+    for (const hash of ['#clients/kroger', '#clients/kroger/activities', '#clients/kroger/activities/s1', '#clients/kroger/brand', '#clients/kroger/guests', '#clients/kroger/results', '#clients/kroger/results?page=2']) {
       assert.equal(router.tabOfHash(hash, all), 'clients', hash);
     }
     for (const hash of ['#content', '#content/activities', '#content/brand', '#sections', '#content/nothing', '#guests']) assert.equal(router.tabOfHash(hash, all), 'clients', hash);

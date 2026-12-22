@@ -2,20 +2,25 @@
   // The head of Results (Prompt 60; design pages 49 and 61): the eyebrow, "Results" and its line of words on one line under it, and at the
   // right Refresh with the time of the last read under it, the time level with the line of words and Refresh level with the title. Both views
   // draw it, Sessions (AdminResults.svelte) and the Leadership dashboard (LeaderDashboard.svelte), each with its own Refresh and its own time.
+  // Prompt 76: a client's Session results draws it too, titled as its menu item, without the eyebrow (as the workspace's other items), its heading
+  // the one the item's press focuses.
   import Icon from './Icon.svelte';
   import PageHead from './ui/PageHead.svelte';
 
-  let { updated = '', busy = false, onRefresh, focusable = false, heading = $bindable() }: {
+  let { updated = '', busy = false, onRefresh, focusable = false, heading = $bindable(), title = 'Results', eyebrow = 'Session reporting', id }: {
     /** "Updated 6:30:00 AM", or '' before the first read. */
     updated?: string;
     busy?: boolean;
     onRefresh: () => void;
     focusable?: boolean;
     heading?: HTMLElement;
+    title?: string;
+    eyebrow?: string;
+    id?: string;
   } = $props();
 </script>
 
-<PageHead headClass="results-head" eyebrow="Session reporting" title="Results" {focusable} bind:heading
+<PageHead headClass="results-head" {eyebrow} {title} {id} {focusable} bind:heading
   description="How each session went: open one for its charts, the people who took part and the reports for leaders.">
   {#snippet actions()}
     <div class="panel__actions results-refresh"><button class="btn btn--small btn--with-icon" type="button" onclick={onRefresh} disabled={busy}><Icon name="refresh" size={16} />Refresh</button><span class="muted results-updated" data-testid="results-updated">{updated}</span></div>

@@ -109,6 +109,24 @@ export function readQueries(reach, list) {
   return groups(owned).map((group) => ({ list, where: { clientId: group } }));
 }
 
+/**
+ * (Prompt 76) The reads of one client's sessions, for its Session results: by the client for a global role, a whole-client row or nobody signed in
+ * (the PIN's legacy admin, `reach` null); by id, fifteen to an address, for a person who holds only some of its sessions (the read guard lets a session's
+ * row read its sessions by id, never its client whole); none for anyone else. One list, never the clients: the workspace knows the client's name.
+ * @param {ReturnType<typeof reachOf> | null} reach @param {string} clientId @returns {{ list: string, where: Record<string, string[]> }[]}
+ */
+export function clientSessionReads(reach, clientId) {
+  if (!reach || reach.all || reach.clientIds.has(clientId)) return [{ list: 'sessions', where: { clientId: [clientId] } }];
+  if (!reach.sessionClients.has(clientId)) return [];
+  return groups([...reach.sessionIds]).map((group) => ({ list: 'sessions', where: { id: group } }));
+}
+
+/**
+ * (Prompt 76) Of the sessions read, those a client's Session results lists: the sessions the person may see (sessionsFor, the rule Results → Sessions
+ * applies) of that client. @template {{ id: string, clientId?: string, date?: string }} T @param {any} access @param {string} clientId @param {T[]} sessions
+ */
+export const clientSessionsFrom = (access, clientId, sessions) => (access ? sessionsFor(access, sessions) : sessions).filter((session) => session.clientId === clientId);
+
 /** Lists whose items belong to a session. */
 const BY_SESSION = new Set(['tracks', 'uservisitlogs', 'qrtokens', 'visitorroster']);
 const idsIn = (query, key) => (query.where?.[key] === undefined ? null : [query.where[key]].flat().map(String));
