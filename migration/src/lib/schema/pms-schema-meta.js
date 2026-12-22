@@ -316,7 +316,7 @@ export const META = {
     },
   },
   mailoutbox: {
-    purpose: 'The mail log: one row for each access email a Super admin or Admin sends with Send (Prompt 69), and each test Setup sends, written once the site\'s own SharePoint Server SendEmail has answered (Prompt 70): Sent (accepted for the farm\'s mail server, which is not delivered), Failed or Unconfirmed (docs/MAIL.md). The app never changes or deletes a row; Setup\'s tidy-up deletes rows older than 30 days.',
+    purpose: 'The mail log: one row for each access email a Super admin or Admin sends with Send (Prompt 69), each test Setup sends, and (Prompt 75) each recipient of a results email, written once the site\'s own SharePoint Server SendEmail has answered (Prompt 70): Sent (accepted for the farm\'s mail server, which is not delivered), Failed or Unconfirmed (docs/MAIL.md). The app never changes or deletes a row; Setup\'s tidy-up deletes rows older than 30 days.',
     reads: [ADMIN, SETUP], writes: [ADMIN, SETUP], since: 13,
     growth: { perEvent: '0 to 5', perYear: 'hundreds (Setup deletes log rows older than 30 days)' },
     columns: {
@@ -327,7 +327,7 @@ export const META = {
       Subject: text('The subject as the message was made.', { max: 200 }),
       BodyHtml: note('The message as the sender left it, as HTML: every character escaped, new lines as <br>, the admin page\'s link as an <a>. Never a PIN, a QR code, a participant link or anyone else\'s data.', { max: 8_000, personal: true }),
       Kind: words('What the message is about: an access message\'s kind (lib/access/access-message.js), or test (Setup\'s Send a test email), or results (a results email, Prompt 75: one row for each recipient, its TargetUser the session\'s id or dashboard).', ['given', 'changed', 'removed', 'off', 'on', 'team-added', 'test', 'results']),
-      TargetUser: text('The PMSUsers AppId of the person it is about (the sender\'s own for a test).', { personal: true }),
+      TargetUser: text('The PMSUsers AppId of the person it is about (the sender\'s own for a test; for a results email, Prompt 75, the session\'s id or dashboard).', { personal: true }),
       RequestedBy: text('The sender\'s person key. A record only: the row\'s Created By says who wrote it.', { personal: true }),
       RequestedAt: when('When Send was pressed, by the browser\'s clock. A record only.'),
       Status: words('What SharePoint\'s SendEmail answered: Sent (accepted for the farm\'s mail server, which is not delivered), Failed (refused, or outgoing e-mail is not set up) or Unconfirmed (no answer that could be read: it may have gone).', ['Sent', 'Failed', 'Unconfirmed']),
