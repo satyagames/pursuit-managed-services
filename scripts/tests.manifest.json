@@ -95,7 +95,8 @@
       "scripts/test-loader-use.js",
       "scripts/test-results-mail.js",
       "scripts/test-results-guard.js",
-      "scripts/test-results-send.js"
+      "scripts/test-results-send.js",
+      "scripts/test-results-email-step.js"
     ],
     "results": [
       "scripts/test-results-chart-model.js",

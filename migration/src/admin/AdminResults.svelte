@@ -57,7 +57,7 @@
   <!-- (The view switch on the left; Hide names and Download, the chosen session's files, on the right.) -->
   <div class="results-actions">{@render t.viewSwitch?.()}<span class="results-actions__gap"></span><label class="choice" title={t.mayName ? undefined : 'Your role does not show guests\' names'}><input type="checkbox" checked={t.hideNames} disabled={!t.mayName} onchange={(event) => t.onHideNames((event.currentTarget as HTMLInputElement).checked)} /><span>Hide names</span></label>{#if t.shownCard ? t.may('results.export', t.shownCard.results.session) : t.mayExport}<button class="btn btn--primary btn--small btn--with-icon" type="button" data-testid="results-download" aria-haspopup="dialog" disabled={!t.shownCard} onclick={() => { downloading = true; }}>Download<Icon name="chevron-down" size={16} /></button>{/if}</div>
   {#if t.shownCard && t.may('results.export', t.shownCard.results.session)}
-    {#key t.shownCard.results.session.id}<ReportExports bind:open={downloading} banner sessionId={t.shownCard.results.session.id} clientName={t.shownCard.clientName} hideNames={t.hideNames} onToast={t.onToast} />{/key}
+    {#key t.shownCard.results.session.id}<ReportExports bind:open={downloading} banner sessionId={t.shownCard.results.session.id} clientName={t.shownCard.clientName} hideNames={t.hideNames} access={props.access ?? null} session={t.shownCard.results.session} onToast={t.onToast} />{/key}
   {/if}
   <AsyncPanel loader={t.face} label="Loading results..." none={t.sessionRows.length === 0}>
   {#snippet empty()}<div class="adm-empty"><Icon name="bar-chart" /><p>No sessions yet. Results appear here once a session has gone live on Today.</p></div>{/snippet}

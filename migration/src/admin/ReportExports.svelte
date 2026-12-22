@@ -4,6 +4,9 @@
   import Icon from './Icon.svelte';
   import LookChoice, { type Look } from './LookChoice.svelte';
   import Modal from './ui/Modal.svelte';
+  import ResultsEmail from './ResultsEmail.svelte';
+  import { RESULTS_WORDS } from '../lib/access/results-mail.js';
+  import { sessionTitle } from '../lib/access/people.js';
 
   // The exports for leaders, for one session of the Results screen (Phase 7b): the leader report, a PDF made here in the page
   // from the session's saved answers (nothing is stored anywhere: it is made again each time); the summary by activity (Phase 13), the
@@ -15,9 +18,15 @@
   // (`open`, bindable) or, with `trigger`, by a Download button of its own (the Delete warning's "Save results first"). Each file is a row
   // that makes it; "Download all" makes the five in turn. While a file is being made a green banner says which, with a bar and Cancel
   // (`banner`: drawn in the page, where this component is placed, so it stays when the dialog is closed).
+  // Prompt 75, Phase 6: "Send by email" turns the dialog to the email step (admin/ResultsEmail.svelte), with "Back to the files"; it is offered to a
+  // signed-in person (`access`), whom the dialog is shown to only when they may download these results (results.export, R3).
 
-  let { sessionId, clientName = '', hideNames = false, open = $bindable(false), trigger = false, banner = false, onToast }: {
+  let { sessionId, clientName = '', hideNames = false, open = $bindable(false), trigger = false, banner = false, access = null, session = null, onToast }: {
     sessionId: string;
+    /** (Prompt 75) The signed-in person's access: with it, "Send by email" is offered. */
+    access?: any;
+    /** (Prompt 75) The session's client, title and day, for the email's subject and its place. */
+    session?: { clientId?: string; title?: string; label?: string; date?: string } | null;
     /** The dialog is open. */
     open?: boolean;
     /** Draw a Download button that opens the dialog. */
@@ -53,6 +62,20 @@
   let failed = $state(false);
   let took = $state(0);
   let controller: AbortController | null = null;
+  /** (Prompt 75) The dialog shows the email step, and whether that step is busy. */
+  let emailing = $state(false);
+  let emailBusy = $state(false);
+  const day = $derived(String(session?.date ?? '').slice(0, 10));
+  /** The email step makes the chosen files the way the rows do, one kind after another. */
+  async function makeFor(keys: string[], { signal, onStatus }: { signal: AbortSignal; onStatus: (words: string) => void }) {
+    const made = [];
+    for (const [at, kind] of keys.entries()) {
+      onStatus(RESULTS_WORDS.making(at + 1, keys.length, nameOf(kind as Kind)));
+      const { files } = await makeSessionFiles(kind as Kind, { sessionId, clientName, hideNames, look, signal, wordmark });
+      made.push(...files);
+    }
+    return made;
+  }
 
   /** Saves a Blob through the browser's download (Safari on an iPad shows its own download prompt). */
   function save(blob: Blob, fileName: string) {
@@ -136,7 +159,12 @@
 {/if}
 {#if trigger}<button class="btn btn--primary btn--small report-exports__open" type="button" onclick={() => { open = true; }}>Download<Icon name="chevron-down" size={16} /></button>{/if}
 {#if open}
-  <Modal title="Download session results" lead="Files are prepared in your browser. Nothing is stored." width={560} testid="downloads" busy={!!busy} onClose={() => { open = false; }}>
+  <Modal title={emailing ? 'Email session results' : 'Download session results'} lead={emailing ? '' : 'Files are prepared in your browser. Nothing is stored.'} width={560} testid="downloads" busy={!!busy || emailBusy} onClose={() => { open = false; emailing = false; }}>
+    {#if emailing}
+      <ResultsEmail {access} kind="session" client={clientName} what={session?.label || [session ? sessionTitle(session) : '', day].filter(Boolean).join(', ') || sessionId} date={day || new Date().toISOString().slice(0, 10)}
+        target={{ clientId: session?.clientId, sessionId, date: day || undefined }} scope={sessionId} make={makeFor} {onToast} onBusy={(next) => { emailBusy = next; }} onBack={() => { emailing = false; }}
+        choices={FILES.map((file) => ({ key: file.kind, label: file.name, line: file.line, names: file.names && !hideNames, on: file.kind === 'pack-pdf' || file.kind === 'summary' }))} />
+    {:else}
     <section class="report-exports" data-report-session={sessionId} aria-label="Files">
       {#each GROUPS as group, at (group)}
         <div class="report-exports__group" role="group" aria-labelledby="files-{at}-{sessionId}">
@@ -156,10 +184,16 @@
       {#if busy === 'pdf' || all}<div><button class="btn btn--small" type="button" onclick={cancel}>Cancel</button></div>{/if}
       {#if status}<p class="report-exports__status" class:report-exports__status--failed={failed} role={failed ? 'alert' : 'status'} data-ms={took || undefined}>{status}</p>{/if}
     </section>
+    {/if}
     {#snippet actions()}
+      {#if emailing}
+      <button class="btn" type="button" onclick={() => { open = false; emailing = false; }} disabled={emailBusy}>Close</button>
+      {:else}
       <span class="report-exports__count">{FILES.length} files available</span>
       <button class="btn" type="button" onclick={() => { open = false; }}>Close</button>
+      {#if access}<button class="btn" type="button" onclick={() => { emailing = true; }} disabled={!!busy} data-testid="results-send-by-email">Send by email</button>{/if}
       <button class="btn btn--primary" type="button" onclick={() => void runAll()} disabled={!!busy}>Download all</button>
+      {/if}
     {/snippet}
   </Modal>
 {/if}
