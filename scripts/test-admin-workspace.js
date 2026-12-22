@@ -82,13 +82,14 @@ describe('a client\'s workspace tabs (Prompt 45, design pages 5 and 6)', () => {
       ['Admin', 'global', {}, null],
       ['Producer', 'client', { clientId: acme }, null],
       ['Designer', 'client', { clientId: acme }, null],
-      // (Prompt 76, S3: Leadership on the client sees its Session results, and nothing else of the workspace.)
-      ['Leadership', 'client', { clientId: acme }, ['results']],
+      // (Prompt 76, the owner, 22 Dec 2026: Leadership sees results on Results; nothing of a client's workspace.)
+      ['Leadership', 'client', { clientId: acme }, []],
     ];
     for (const [role, scope, more, expected] of cases) {
       const access = accessOf(role, scope, more);
       const modes = contentModes(access, acme);
-      const before = { team: tabAllowed(access, 'clients'), activities: modes.activities !== 'none', brand: modes.brand !== 'none', guests: tabAllowed(access, 'guests'), results: can(access, 'results.view', { clientId: acme }) };
+      const before = { team: tabAllowed(access, 'clients'), activities: modes.activities !== 'none', brand: modes.brand !== 'none', guests: tabAllowed(access, 'guests'),
+        results: can(access, 'results.view', { clientId: acme }) && ['clients', 'content', 'guests'].some((screen) => tabAllowed(access, screen)) };
       const shown = workspaceTabsFor(access, acme);
       assert.deepEqual(shown, WORKSPACE_TABS.map((tab) => tab.id).filter((id) => before[id]), role);
       if (expected) assert.deepEqual(shown, expected, role);
@@ -103,7 +104,9 @@ describe('a client\'s workspace tabs (Prompt 45, design pages 5 and 6)', () => {
 });
 
 // Prompt 76, S3: who sees a client's Session results. No new switch, no matrix change: the item is drawn when can() says the person may view
-// results for the client, or for one of its sessions they were given (a session's row does not cover its whole client, can.js covers()). A
+// results for the client, or for one of its sessions they were given (a session's row does not cover its whole client, can.js covers()), and the
+// person already works in a client's workspace (one of the Clients tab's own screens). The owner, 22 Dec 2026: Producers only (and Super admins):
+// Leadership sees the same on Results, and keeps no Clients tab. A
 // person who types its address without that access opens the first item they do have (workspaceView), as every other item; one who cannot read the
 // client at all is not given it (clientOfKey finds nothing among the clients they may read), and the read guard refuses its sessions.
 describe('who sees a client\'s Session results (Prompt 76, S3)', () => {
@@ -125,8 +128,8 @@ describe('who sees a client\'s Session results (Prompt 76, S3)', () => {
     'Leadership for a period': person([row('Leadership', 'period', { periodFrom: '2026-09-01', periodTo: '2026-12-31' })]),
   };
   const expected = {
-    'Super admin': true, Admin: false, 'Producer, whole client': true, 'Producer, one session': true, Designer: false, 'Leadership, whole client': true,
-    'Leadership, one session': true, 'Producer of another client': false, 'Disabled Producer': false, 'Admin given Producer on the client': true,
+    'Super admin': true, Admin: false, 'Producer, whole client': true, 'Producer, one session': true, Designer: false, 'Leadership, whole client': false,
+    'Leadership, one session': false, 'Producer of another client': false, 'Disabled Producer': false, 'Admin given Producer on the client': true,
     // (Not a team row of the client: a period is given on People. The safe default: Results → Sessions, as today; an open question in the PR.)
     'Leadership for a period': false,
   };
@@ -147,11 +150,14 @@ describe('who sees a client\'s Session results (Prompt 76, S3)', () => {
     assert.equal(workspace.seesClientResults(people['Producer of another client'], kroger), true, 'their own client');
   });
 
-  it('it is the last item, and a Leadership person on the client has only it', () => {
+  it('it is the last item; a Leadership person has no item of the workspace, and no Clients tab to reach it by', async () => {
+    const { tabShown } = await import('../migration/src/lib/admin/tabs.js');
     assert.equal(workspaceTabsFor(people['Super admin'], dominos).at(-1), 'results');
-    assert.deepEqual(workspaceTabsFor(people['Leadership, whole client'], dominos), ['results']);
-    assert.deepEqual(workspaceTabsFor(people['Leadership, one session'], dominos), ['results']);
-    assert.equal(workspaceView(workspaceTabsFor(people['Leadership, whole client'], dominos), 'team'), 'results', 'the client opens on it');
+    assert.equal(workspaceTabsFor(people['Producer, one session'], dominos).at(-1), 'results');
+    assert.deepEqual(workspaceTabsFor(people['Leadership, whole client'], dominos), []);
+    assert.deepEqual(workspaceTabsFor(people['Leadership, one session'], dominos), []);
+    assert.equal(tabShown(people['Leadership, whole client'], 'clients'), false, 'Results only, as before');
+    assert.equal(tabShown(people['Leadership, whole client'], 'results'), true);
   });
 
   it('typed without access, its address opens the first item the person has, never the results', () => {
@@ -192,15 +198,15 @@ describe('a client\'s Session results: its reads and its list (Prompt 76, Phase 
   it('reads one list, of this client only: no read of the clients, none of another client', async () => {
     const { clientSessionReads, reachOf } = await import('../migration/src/lib/access/scope.js');
     assert.deepEqual(clientSessionReads(reachOf(person([row('Super admin', 'global')])), dominos), [{ list: 'sessions', where: { clientId: [dominos] } }], 'a global role: by the client');
-    assert.deepEqual(clientSessionReads(reachOf(person([row('Leadership', 'client', { clientId: dominos })])), dominos), [{ list: 'sessions', where: { clientId: [dominos] } }], 'a whole-client row: by the client');
+    assert.deepEqual(clientSessionReads(reachOf(person([row('Producer', 'client', { clientId: dominos })])), dominos), [{ list: 'sessions', where: { clientId: [dominos] } }], 'a whole-client row: by the client');
     assert.deepEqual(clientSessionReads(reachOf(person([row('Producer', 'session', { clientId: dominos, sessionId: held })])), dominos), [{ list: 'sessions', where: { id: [held] } }], 'a session row: by its sessions, never the whole client');
     assert.deepEqual(clientSessionReads(reachOf(person([row('Producer', 'client', { clientId: kroger })])), dominos), [], 'another client\'s team: nothing is read');
     assert.deepEqual(clientSessionReads(null, dominos), [{ list: 'sessions', where: { clientId: [dominos] } }], 'the PIN\'s legacy admin');
   });
 
-  it('a Producer on one session of three sees one; a Leadership person on the whole client sees three, newest first; a Super admin three', async () => {
+  it('a Producer on one session of three sees one; a Producer on the whole client sees three, newest first; a Super admin three', async () => {
     assert.deepEqual(await listed(person([row('Producer', 'session', { clientId: dominos, sessionId: held })])), [held]);
-    assert.deepEqual(await listed(person([row('Leadership', 'client', { clientId: dominos })])), ['dominos-2026-12-03-0900', 'dominos-2026-11-12-1400', held]);
+    assert.deepEqual(await listed(person([row('Producer', 'client', { clientId: dominos })])), ['dominos-2026-12-03-0900', 'dominos-2026-11-12-1400', held]);
     assert.deepEqual(await listed(person([row('Super admin', 'global')])), ['dominos-2026-12-03-0900', 'dominos-2026-11-12-1400', held]);
     assert.deepEqual(await listed(person([row('Producer', 'client', { clientId: kroger })])), [], 'a Producer of another client: none');
   });

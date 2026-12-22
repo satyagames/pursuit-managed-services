@@ -93,7 +93,7 @@ flowchart LR
 | `scripts/` | Node tests (`test-*.js`, run by `npm test` and the `test:*` scripts), the mocked SharePoint (`sharepoint-fake.js`), the oracle, the bundle and request baselines, the generators and the release packager. | 256 |
 | `scripts/admin-today/` | The parts of `scripts/test-admin-today.js`, by theme (Prompt 51, Phase F): its harness (`fixtures.js`), the rules, the requests on the mocked SharePoint and on the local server. That file runs them in one process, in this order. | 4 |
 | `scripts/local-site/` | The local PCOE stand-in (`npm run local:site`), its scenarios and VJR's dummy dataset, the screenshot harness and the measurements. | 12 |
-| `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 135 |
+| `scripts/migration-tests/` | The Playwright specs of `npm run test:migration`, and their harnesses (`admin-local.ts`, `polling-support.ts`, `fixtures.ts`). | 136 |
 | `scripts/participant-storage/` | The parts of `scripts/test-participant-storage.js`, by theme (Prompt 51, Phase F): its harness (`fixtures.js`), the request budgets, races and resume, the adapters, the site checks, Phase 9a and later fixes. That file runs them in one process, in this order. | 7 |
 | `scripts/rehearsal-tests/` | The rehearsal of RUNBOOK.md on the mock with a package's own pages (`npm run test:rehearsal`). | 1 |
 | `scripts/schema-baseline/` | The schema as it was before Phase 10c-2b, and the scripts that translated the request baselines (each baseline names the one that touched it). | 17 |
@@ -206,7 +206,7 @@ The admin page's rules and data: Today, Clients, Content, Guests and QR, Results
 | `today-state.svelte.ts` | The admin's Today screen, its state and actions (Prompt 51, Phase D: moved unchanged out of admin/AdminToday.svelte, which keeps its markup and sheet). | `ADD`, `createToday` |
 | `today-view.js` | What the admin's Today screen works out for itself before it draws: the words of its status ("Live since"), of its Go live button and of the reason it is off, of its readiness line, the order of the other sessions, and how a changed session joins the list. | 25 exports |
 | `unsaved.ts` | "You have unsaved changes": a screen that holds some (Brand Studio, a question being edited) registers a guard here, and the shell asks before it switches tab or locks the page; Content asks before it changes client. | `setLeaveGuard`, `hasUnsaved`, `mayLeave`, `provideReveal`, `revealer` |
-| `workspace.js` | A client's workspace (Prompt 45, design pages 5 to 17): the tab cards inside a client (Session and team, Activities, Brand, Guests & QR; Prompt 76: | `WORKSPACE_TABS`, `LAST`, `LIVE`, `clientKey`, `clientOfKey`, `workspaceOfHash`, `workspaceHash`, `sessionOfHash`, `redirectHash`, `tabAddress`, `workspaceTabsFor`, `workspaceView`, `seesClientResults`, `seesAnyClientResults` |
+| `workspace.js` | A client's workspace (Prompt 45, design pages 5 to 17): the tab cards inside a client (Session and team, Activities, Brand, Guests & QR; Prompt 76: | `WORKSPACE_TABS`, `LAST`, `LIVE`, `clientKey`, `clientOfKey`, `workspaceOfHash`, `workspaceHash`, `sessionOfHash`, `redirectHash`, `tabAddress`, `workspaceTabsFor`, `workspaceView`, `seesClientResults` |
 
 ## `lib/brand/`
 

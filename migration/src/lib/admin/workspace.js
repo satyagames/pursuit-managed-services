@@ -91,20 +91,15 @@ export const workspaceView = (shown, asked) => (shown.includes(asked) ? asked : 
 
 /**
  * (Prompt 76, S3) Whether a person sees a client's Session results: can() says they may view results for the client, or for one of its sessions
- * they were given. No new rule and no matrix change: a session's row does not cover its whole client (can.js covers()), so can() is asked for the
- * client, then for each of the client's sessions the person holds. A period (Leadership's, given on People) is not a team row of the client: such a
- * person keeps Results → Sessions. No access (the PIN's legacy admin): yes.
+ * they were given, and they already work in a client's workspace (one of the Clients tab's own screens: clients, content, guests). No new rule and
+ * no matrix change: a session's row does not cover its whole client (can.js covers()), so can() is asked for the client, then for each of the
+ * client's sessions the person holds. The owner, 22 Dec 2026: Producers only (and Super admins). Leadership sees the same on Results and keeps no
+ * Clients tab; an Admin or a Designer has no results.view. No access (the PIN's legacy admin): yes.
  * @param {any} access @param {string} clientId @param {{ now?: Date }} [options]
  */
 export function seesClientResults(access, clientId, options) {
   if (!access) return true;
+  if (!['clients', 'content', 'guests'].some((screen) => tabAllowed(access, screen, options))) return false;
   if (can(access, 'results.view', { clientId }, options)) return true;
   return grantsOf(access, options).some((grant) => grant.scopeType === 'session' && grant.clientId === clientId && can(access, 'results.view', { clientId, sessionId: grant.sessionId }, options));
 }
-
-/**
- * (Prompt 76) Whether a person sees some client's Session results through a row on that client or one of its sessions: the Clients tab shows for
- * them (a Leadership team member has no other item in a workspace). @param {any} access @param {{ now?: Date }} [options]
- */
-export const seesAnyClientResults = (access, options) => grantsOf(access, options)
-  .some((grant) => (grant.scopeType === 'client' || grant.scopeType === 'session') && Boolean(grant.clientId) && seesClientResults(access, grant.clientId, options));

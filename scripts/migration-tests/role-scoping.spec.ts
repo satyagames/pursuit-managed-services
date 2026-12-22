@@ -63,10 +63,9 @@ test.describe('the menu is the role matrix\'s', () => {
     await expect(page.locator('tr.client-row')).toHaveCount(1);
     await expect(page.locator('tr.client-row')).toContainText('Kroger');
   });
-  // (Prompt 76, S3: Clients also shows for a Leadership team member, whose only item there is their client's Session results; the page still opens on Results.)
-  test('Leadership: Results, and Clients for their client\'s Session results, with no Live display, no Delete session and no restart of a visit', async ({ page }) => {
+  test('Leadership: Results only, with no Live display, no Delete session and no restart of a visit', async ({ page }) => {
     await open(page, await site(me('ablepe', 'Lepe, Annabell'), 'Leadership', 'client', { ClientId: 'c-kroger' }));
-    expect(await tabs(page)).toEqual(['Clients', 'Results']);
+    expect(await tabs(page)).toEqual(['Results']);
     // (Prompt 21, Phase 5: Leadership opens Results on the dashboard; the sessions' cards are its Sessions view.)
     await expect(page.getByRole('heading', { name: 'Leadership dashboard', level: 2 })).toBeVisible();
     await page.getByRole('button', { name: 'Sessions', exact: true }).click();

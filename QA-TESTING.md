@@ -111,7 +111,7 @@
    Producer's and a Leadership member's Send, the allowed domains in Setup, the Outlook draft in Outlook for Windows and elsewhere, a name with
    accents, ten recipients, Stop, the tidy-up). At the end of this file. Item 653 first: nothing else works without the library.
 53. Items **665 to 670** (Prompt 76: a client's Session results, the last item of its workspace. A Producer on a whole client, a Producer on one
-   session, a Leadership person, an Admin who is not on the team, a session left open, Send by email from the item). At the end of this file.
+   session, a Leadership person who does not see it, an Admin who is not on the team, a session left open, Send by email from the item). At the end of this file.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2901,9 +2901,9 @@ people with the roles named; the table of who sees what is pinned by `scripts/te
      `$batch` for the list).
 666. **A Producer on one session.** *(Still to do.)* As a Producer given one session of a client with three: **expect** Clients to list the client,
      Session results to list that one session, and no request naming the other two.
-667. **A Leadership person.** *(Still to do.)* As Leadership given a whole client: **expect** the bar to show Clients and Results and the page to open
-     on Results' dashboard; Clients → the client opens on Session results, its only item, with every session of the client; no Live display, no
-     Restart, no Delete. As Leadership for a period: **expect** no Clients tab.
+667. **A Leadership person does not see it.** *(Still to do.)* As Leadership given a whole client: **expect** the bar to show Results only, as before,
+     with that client's sessions on Results → Sessions; typing `#clients/<slug>/results` opens Results. (The owner, 22 Dec 2026: Leadership sees
+     results on Results.)
 668. **An Admin who is not on the team.** *(Still to do.)* As an Admin with no Producer or Leadership row: **expect** no Session results in any client's
      menu, and typing `#clients/<slug>/results` opens Sessions & team with no session list. Give the Admin a Producer row on the client: **expect**
      the item after a reload.

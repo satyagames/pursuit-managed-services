@@ -37,9 +37,7 @@ export type Screen<T extends string> = { tab: T | string; printing: boolean; liv
 
 /**
  * Where the shell opens for an address: the QR sheet, the Live display (a view of Results), or a tab. An address for a screen the role does not
- * open is not followed (`allowed(tab)` says whether the role opens a tab; null when there is no access to ask): the first tab shown instead,
- * (Prompt 76) the first whose own screen the role opens: Clients, shown to a Leadership team member only for a client's Session results, is not
- * where their page opens (Results is, as before). Everyone else's first such tab is their first tab shown.
+ * open is not followed (`allowed(tab)` says whether the role opens a tab; null when there is no access to ask): the first tab shown instead.
  */
 export function openingScreen<T extends string>(hash: string, shown: readonly { id: T }[], allowed: ((tab: string) => boolean) | null): Screen<T> {
   let printing = hash.split('?')[0] === PRINT_HASH;
@@ -49,7 +47,7 @@ export function openingScreen<T extends string>(hash: string, shown: readonly { 
   if (printing && allowed && !allowed('guests')) printing = false;
   hash = redirectHash(hash) ?? hash;
   if (liveDisplay !== null && allowed && !allowed('results')) { liveDisplay = null; wall = false; }
-  const tab = printing ? 'clients' : liveDisplay !== null ? 'results' : tabOfHash(hash, shown) ?? (allowed ? shown.find((each) => allowed(each.id)) : undefined)?.id ?? shown[0]?.id ?? DEFAULT_TAB;
+  const tab = printing ? 'clients' : liveDisplay !== null ? 'results' : tabOfHash(hash, shown) ?? shown[0]?.id ?? DEFAULT_TAB;
   return { tab, printing, liveDisplay, wall };
 }
 
