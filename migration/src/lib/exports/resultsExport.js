@@ -23,7 +23,7 @@ import { PACK_PAGE, SHEET, SHEET_OFFSET, FONT, buildReport, channels, layoutRepo
 import { exportFileName, saveBlob } from './summary-csv.js';
 // (Prompt 44: the CSV is lib/exports/summary-csv.js, the pack's model and layout lib/exports/summary-pack.js; their names are passed on here, as before.)
 export { liveSections, PACK_PAGE, PACK_BODY_BOTTOM, buildReport, layoutReport } from './summary-pack.js';
-export { resultsToCsv, summaryCsvFile, exportFileName, downloadCsv } from './summary-csv.js';
+export { resultsToCsv, summaryCsvFile, summaryFile, exportFileName, downloadCsv, saveBlob } from './summary-csv.js';
 
 // (The charts' palette in each look is report-look.js's, shared with the leader report; passed on here as it always was.)
 export { packPalette };
@@ -149,12 +149,18 @@ export function pdfBytes(pages, report, { jsPDF, fonts, producer = 'Pursuits CEC
  * Results palette (lib/results/results-palette-source.ts RESULTS_PALETTE).
  */
 export async function downloadPdf(results, brand = {}) {
+  const file = await pdfPackFile(results, brand);
+  saveBlob(file.blob, file.name);
+  return file.name;
+}
+
+/** (Prompt 75, Phase 1) The summary pack as a PDF file, { name, mime, blob, names }: what downloadPdf saves and the email step sends. No names (rule 7). */
+export async function pdfPackFile(results, brand = {}) {
   const [, logo, fonts] = await Promise.all([loadScript('../vendor/jspdf/dist/jspdf.umd.min.js'), loadLogo(brand.logoUrl), loadReportFonts()]);
   const report = buildReport(results, brand);
-  const fileName = exportFileName(results, 'pdf');
   const pages = layoutReport(report, logo, brand.palette, createMeasure(fonts));
-  saveBlob(new Blob([pdfBytes(pages, report, { jsPDF: window.jspdf.jsPDF, fonts, producer: brand.appName })], { type: 'application/pdf' }), fileName);
-  return fileName;
+  const blob = new Blob([pdfBytes(pages, report, { jsPDF: window.jspdf.jsPDF, fonts, producer: brand.appName })], { type: 'application/pdf' });
+  return { name: exportFileName(results, 'pdf'), mime: 'application/pdf', blob, names: false };
 }
 
 // ---- PPT
@@ -216,9 +222,18 @@ export async function pptxFile(pages, report, { PptxGenJS, producer = 'Pursuits 
 
 /** Exports the same summary pack as PowerPoint slides (company = `brand.appName` when given). Resolves to the file name. */
 export async function downloadPptx(results, brand = {}) {
+  const file = await pptxPackFile(results, brand);
+  saveBlob(file.blob, file.name);
+  return file.name;
+}
+
+/** A PowerPoint file's type. */
+export const PPTX_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+
+/** (Prompt 75, Phase 1) The same pack as a PowerPoint file, { name, mime, blob, names }: what downloadPptx saves and the email step sends. No names. */
+export async function pptxPackFile(results, brand = {}) {
   const [, logo, fonts] = await Promise.all([loadScript('../vendor/pptxgenjs/dist/pptxgen.bundle.js'), loadLogo(brand.logoUrl), loadReportFonts()]);
   const report = buildReport(results, brand);
-  const fileName = exportFileName(results, 'pptx');
-  saveBlob(await pptxFile(layoutReport(report, logo, brand.palette, createMeasure(fonts)), report, { PptxGenJS: window.PptxGenJS, producer: brand.appName }), fileName);
-  return fileName;
+  const made = await pptxFile(layoutReport(report, logo, brand.palette, createMeasure(fonts)), report, { PptxGenJS: window.PptxGenJS, producer: brand.appName });
+  return { name: exportFileName(results, 'pptx'), mime: PPTX_TYPE, blob: new Blob([made], { type: PPTX_TYPE }), names: false };
 }

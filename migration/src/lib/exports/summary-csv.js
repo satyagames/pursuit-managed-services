@@ -77,9 +77,17 @@ export function saveBlob(blob, fileName) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000); // after the browser has started the download
 }
 
+/**
+ * (Prompt 75, Phase 1) The summary by activity as a file, { name, mime, blob, names }: no names (rule 7). `fileName` is the caller's (the Download
+ * dialog names it by the session), else exportFileName's. Nothing is stored.
+ */
+export function summaryFile(results, brand = {}, fileName = exportFileName(results, 'csv', 'summary-by-activity')) {
+  return { name: fileName, mime: 'text/csv;charset=utf-8', blob: new Blob([summaryCsvFile(results, brand)], { type: 'text/csv;charset=utf-8' }), names: false };
+}
+
 /** Exports the session's summary by activity as a CSV download (`brand.name` is the client's name in every row). Resolves to the file name. */
 export function downloadCsv(results, brand = {}) {
-  const fileName = exportFileName(results, 'csv', 'summary-by-activity');
-  saveBlob(new Blob([summaryCsvFile(results, brand)], { type: 'text/csv;charset=utf-8' }), fileName);
-  return fileName;
+  const file = summaryFile(results, brand);
+  saveBlob(file.blob, file.name);
+  return file.name;
 }

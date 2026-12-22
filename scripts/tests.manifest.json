@@ -120,7 +120,8 @@
       "scripts/test-leader-report-glance.js",
       "scripts/test-results-pack.js",
       "scripts/test-results-csv.js",
-      "scripts/test-review-9a.js"
+      "scripts/test-review-9a.js",
+      "scripts/test-results-files.js"
     ],
     "brand": [
       "scripts/test-theme.js",

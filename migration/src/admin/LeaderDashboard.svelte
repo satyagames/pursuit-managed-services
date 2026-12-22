@@ -22,7 +22,7 @@
   import ResultsHead from './ResultsHead.svelte';
   import { barShare, columnShares, latestIndex } from '../lib/results/chart-geometry.js';
   import { reachKey } from '../lib/admin/results-state.svelte.js';
-  import { SPANS, dashboardFileName, dashboardOf, defaultFilters, emptyStateOf, filterOptions, rebuildQuestion, reportCsv, shiftWords } from '../lib/results/dashboard-model.js';
+  import { SPANS, dashboardOf, dashboardReportFile, defaultFilters, emptyStateOf, filterOptions, rebuildQuestion, shiftWords } from '../lib/results/dashboard-model.js';
   import { METRICS } from '../lib/results/metric-words.js';
   import { readQueries, reachOf, sessionsFor } from '../lib/access/scope.js';
   import ClientTagChips from './ClientTagChips.svelte';
@@ -148,10 +148,11 @@
   }
 
   function exportReport() {
-    const blob = new Blob([`﻿${reportCsv(board)}`], { type: 'text/csv;charset=utf-8' });
+    // (Prompt 75, Phase 1: the file is lib/results/dashboard-model.js dashboardReportFile's, which the email step sends too.)
+    const file = dashboardReportFile(board);
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = dashboardFileName(board.window.words);
+    link.href = URL.createObjectURL(file.blob);
+    link.download = file.name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
