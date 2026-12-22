@@ -1,11 +1,8 @@
-<script lang="ts" module>
-  import { HIDE_NAMES_BY_DEFAULT } from '../lib/results/metric-words.js';
-  /** The Hide names switch (Prompt 21, Phase 6; decision B): one for every view of Results and their exports, kept while this page is open. */
-  let keptHidden = HIDE_NAMES_BY_DEFAULT;
-</script>
-
 <script lang="ts">
   import { canView } from '../lib/access/can.js';
+  // (The Hide names switch, Prompt 21, Phase 6; decision B: one for every view of Results and their exports, kept while this page is open. Since
+  // Prompt 76 it is lib/admin/hide-names.js, which a client's Session results reads and turns too.)
+  import { keepHidden, mayNameFor, switchedHidden } from '../lib/admin/hide-names.js';
   import AdminResults from './AdminResults.svelte';
   import LeaderDashboard from './LeaderDashboard.svelte';
 
@@ -22,12 +19,12 @@
   let chosen = $state<'dashboard' | 'sessions' | null>(null);
   const view = $derived(chosen ?? (runsSessions ? 'sessions' : 'dashboard'));
   /** A role without results.names never sees a guest's name (decision B), whatever the switch says; before there were roles, the PIN's admin does. */
-  const mayName = $derived(!access || canView(access, 'results.names', {}));
-  let switchedHidden = $state(keptHidden);
-  const hideNames = $derived(switchedHidden || !mayName);
+  const mayName = $derived(mayNameFor(access));
+  let switched = $state(switchedHidden());
+  const hideNames = $derived(switched || !mayName);
   function setHideNames(on: boolean) {
-    switchedHidden = on;
-    keptHidden = on;
+    switched = on;
+    keepHidden(on);
   }
 </script>
 

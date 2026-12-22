@@ -3,6 +3,8 @@
 // the session shown; the timer that keeps the live session up to date (lib/common/page-watch.ts: 15 s on SharePoint, 2.5 s locally); the reads
 // through the one loader (lib/admin/loader.svelte.ts); and the actions: Refresh, Restart, Remove a visit, Delete a session, Hide names. The
 // rules are plain JS in lib/admin/admin-results.js and session-delete.js. Only the admin page imports it.
+// Prompt 76: the same state draws a client's Session results (its workspace's last item): `clientId` narrows it to that client's sessions, and what
+// it keeps is kept under the reach and the client (keptKey), so Results → Sessions and a client's view never show each other's list or chosen session.
 
 import { onMount, tick, untrack, type Snippet } from 'svelte';
 import * as dataService from '../data/dataService.js';
@@ -14,7 +16,7 @@ import { createPageWatcher, type PageWatcher } from '../common/page-watch.js';
 import { adminDelay } from '../common/poll-schedule.js';
 import {
   codeStates, forgetNameSources, guestGroups, holdNameSources, keepShownOrder, newestFirst, readNameSources, resultRows, rowsInOrder,
-  rowsToLookForAgain, sessionsNeedingNames, type NameSources,
+  keptKey, rowsToLookForAgain, sessionsNeedingNames, type NameSources,
 } from './admin-results.js';
 import { answerCounts, answersOf, chartsOf, namesFor, picturesFor } from '../results/results-chart-model.js';
 import { cardCounts, deleteSessionData, deletedText, progressText, refusedText, stoppedText } from './session-delete.js';
@@ -48,6 +50,10 @@ export type ResultsProps = {
   onHideNames?: (on: boolean) => void;
   /** ResultsTab's Dashboard and Sessions switch, drawn in this title row (Prompt 39). */
   viewSwitch?: Snippet;
+  /** (Prompt 76) The client whose sessions only are listed: a client's Session results. None: every client the person may read, as Results always was. */
+  clientId?: string | null;
+  /** (Prompt 76) That client's name, known to the workspace: its sessions are named by it without a read of the clients. */
+  clientName?: string;
 };
 
 // Prompt 59, Phase 3: what Results read is kept for the life of the page (in memory only, never stored), under the person's reach
@@ -70,7 +76,11 @@ export function createResults(props: ResultsProps) {
   const mayName = $derived(props.mayName ?? true);
   const onHideNames = $derived(props.onHideNames ?? (() => {}));
   const viewSwitch = $derived(props.viewSwitch);
-
+  // (Prompt 76: the client a view is drawn for is fixed for its life: the workspace draws a new one for another client.)
+  // svelte-ignore state_referenced_locally
+  const clientId = props.clientId ?? null;
+  /** Where what this view reads is kept: the person's reach and, for a client's Session results, the client. */
+  const keptAt = () => keptKey(reachKey(access), clientId);
 
   /** The cards opened so far, in memory: a card keeps its numbers when the person pages away and back. */
   let cards = $state<SessionCard[]>([]);
@@ -150,7 +160,7 @@ export function createResults(props: ResultsProps) {
 
   onMount(() => {
     active = true;
-    const before = kept.get(reachKey(access));
+    const before = kept.get(keptAt());
     if (before) {
       seeded = true;
       keptWrites = before.writes;
@@ -192,8 +202,8 @@ export function createResults(props: ResultsProps) {
     void loader.load().finally(() => { refreshing = false; watcher?.start(); });
     return () => {
       active = false; requestVersion += 1; watcher?.stop(); watcher = undefined;
-      if (sessionRows.length) kept.set(reachKey(access), { sessionRows, results: cards.map((card) => card.results), names: namesHeld, tokens: tokensHeld, sources: sourcesHeld, joined, chosenId: shownId, updated, writes: dataService.writesSent() });
-      else kept.delete(reachKey(access));
+      if (sessionRows.length) kept.set(keptAt(), { sessionRows, results: cards.map((card) => card.results), names: namesHeld, tokens: tokensHeld, sources: sourcesHeld, joined, chosenId: shownId, updated, writes: dataService.writesSent() });
+      else kept.delete(keptAt());
     };
   });
 
@@ -399,6 +409,12 @@ export function createResults(props: ResultsProps) {
 
   /** The sessions and clients the person may read: the index for a global role, the places held for a scoped one (lib/access/scope.js). */
   async function readBasics(): Promise<[Session[], Client[]]> {
+    const [sessions, clients] = await readEvery();
+    // (Prompt 76: a client's Session results keeps that client's sessions only, named by the name the workspace knows.)
+    return clientId ? [sessions.filter((session) => session.clientId === clientId), [{ id: clientId, name: props.clientName || clients.find((client) => client.id === clientId)?.name || '' }]] : [sessions, clients];
+  }
+
+  async function readEvery(): Promise<[Session[], Client[]]> {
     const reach = access ? reachOf(access) : null;
     if (!reach || reach.all) return await dataService.readLists(RESULTS_INDEX as never) as unknown as [Session[], Client[]];
     const wantedSessions = readQueries(reach, 'sessions');
@@ -425,7 +441,8 @@ export function createResults(props: ResultsProps) {
     const counts = countsBySession(answers.slice(sessionReads.length).flat());
     joined = Object.fromEntries(ids.map((id) => [id, counts[id] ?? 0]));
     if (!rows) return true;
-    const now = new Set(answers.slice(0, sessionReads.length).flat().map((row) => row.id));
+    // (Prompt 76: a client's view holds that client's sessions only: another client's live session is not one it misses.)
+    const now = new Set(answers.slice(0, sessionReads.length).flat().filter((row) => !clientId || (row as Session).clientId === clientId).map((row) => row.id));
     return now.size === ids.length && ids.every((id) => now.has(id));
   }
 

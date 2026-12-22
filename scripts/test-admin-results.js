@@ -279,3 +279,44 @@ describe('Results: its words, out of the screen (Prompt 51)', () => {
     assert.deepEqual([...guestGroups(result, { visits: [], roster: [{ id: 'v1', guestGroup: 'Leaders' }, { id: 9, guestGroup: 'Ops' }] })], [['t1', 'Leaders'], ['t2', ''], ['3', 'Ops']]);
   });
 });
+
+// Prompt 76, Phase 1: Results → Sessions and a client's Session results are one component over one state, made per mount. What Results keeps
+// for the life of the page is kept under the person's reach AND the client it was drawn for, so neither place ever shows the other's list or
+// chosen session; Hide names is one switch, the same value in both (decision B).
+describe('one Sessions view in two places (Prompt 76, Phase 1)', () => {
+  it('what is kept is keyed by reach and client: Results\' own key is as before, each client\'s is its own', () => {
+    const { keptKey } = adminResults;
+    assert.equal(typeof keptKey, 'function');
+    assert.equal(keptKey('all', null), 'all', 'Results → Sessions: the key it always had');
+    assert.equal(keptKey('all', undefined), 'all');
+    assert.notEqual(keptKey('all', 'c-dominos'), keptKey('all', null), 'a client\'s view never reads back Results\' list');
+    assert.notEqual(keptKey('all', 'c-dominos'), keptKey('all', 'c-kroger'), 'nor another client\'s');
+    assert.equal(keptKey('all', 'c-dominos'), keptKey('all', 'c-dominos'), 'a return to the same client finds what it kept');
+    assert.notEqual(keptKey('{"x":1}', 'c-dominos'), keptKey('all', 'c-dominos'), 'nor another reach\'s');
+  });
+
+  it('Hide names is one value for the page, turned in either place, and a role without results.names never sees a name', async () => {
+    const hide = await import('../migration/src/lib/admin/hide-names.js');
+    const { HIDE_NAMES_BY_DEFAULT } = await import('../migration/src/lib/results/metric-words.js');
+    assert.equal(hide.switchedHidden(), HIDE_NAMES_BY_DEFAULT, 'as the page opens');
+    hide.keepHidden(true);
+    assert.equal(hide.switchedHidden(), true, 'turned on in one place, on in the other');
+    hide.keepHidden(false);
+    assert.equal(hide.switchedHidden(), false);
+    const person = (role, scopeType = 'global', more = {}) => ({ person: { key: 'x@deloitte.com' }, owner: false, legacy: false, user: { id: 'x@deloitte.com', status: 'Active' },
+      assignments: [{ userKey: 'x@deloitte.com', role, scopeType, clientId: null, sessionId: null, validUntil: null, extras: '', ...more }] });
+    assert.equal(hide.mayNameFor(null), true, 'the PIN\'s legacy admin');
+    assert.equal(hide.mayNameFor(person('Producer', 'client', { clientId: 'c1' })), true);
+    assert.equal(hide.mayNameFor(person('Admin')), false);
+    hide.keepHidden(HIDE_NAMES_BY_DEFAULT);
+  });
+
+  it('the screens share it: ResultsTab and the client\'s item read the one module, and AdminResults takes the client as a prop', async () => {
+    const [tab, screen, state] = await Promise.all(['admin/ResultsTab.svelte', 'admin/AdminResults.svelte', 'lib/admin/results-state.svelte.ts'].map((file) => readFile(path.join(ROOT, 'migration/src', file), 'utf8')));
+    assert.doesNotMatch(tab, /let keptHidden/, 'no second copy of the switch in ResultsTab');
+    assert.match(tab, /lib\/admin\/hide-names\.js/);
+    assert.match(state, /clientId\?: string \| null/, 'the filter is a prop of the state');
+    assert.match(state, /keptKey\(reachKey\(access\), clientId\)/, 'kept by reach and client');
+    assert.match(screen, /createResults\(props\)/, 'one state, made per mount');
+  });
+});
