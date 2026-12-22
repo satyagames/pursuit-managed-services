@@ -1,6 +1,6 @@
 // The sessions' summaries on the admin page (Prompt 21, Phase 5): which a person may read (placesOf: every one for a role on every client, else those of the
 // clients, sessions and fiscal quarters they hold), the Leadership dashboard's read (the summaries and the clients' names and tags, side by side: never an
-// answer), and a summary written (when a session ends, and by the dashboard's Rebuild for older sessions). Only the admin page imports it. The requests are
+// answer), and a summary written (when a session ends, and by the dashboard's Rebuild for older sessions). The admin page imports it, and Setup's Refresh summaries (lib/setup/summary-refresh.js, Prompt 77) for rebuildSummaries. The requests are
 // the data layer's (lib/data/summaries.js); the numbers are lib/results/session-summary.js's from the leader report's model.
 
 import * as dataService from '../data/dataService.js';

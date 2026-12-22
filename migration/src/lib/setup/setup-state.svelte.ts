@@ -7,7 +7,7 @@
 
 import { addEntry, type Entry } from './activity.js';
 import {
-  checkSharePointSchema, listAdminRows, markSiteReady, readOwner, readSiteSettings, readSizes, type LiveSettings, type ReadyResult,
+  checkSharePointSchema, listAdminRows, markSiteReady, readOwner, readSiteSettings, readSizes, readWaitingPlan, type LiveSettings, type ReadyResult,
   type SchemaList,
 } from './setupData.js';
 import { manageGate } from './destructive.js';
@@ -101,6 +101,12 @@ export async function readBackupNotes() {
   }
 }
 
+/** (Prompt 77) How many people wait for a site group, counted without the directory: ten reads, on SharePoint. Null when it cannot be read. Never throws. */
+export async function readWaiting() {
+  const found = dataService.isSharePointMode() ? await readWaitingPlan({ search: false }).catch(() => null) : null;
+  page.waiting = found?.ready ? found.waiting : null;
+}
+
 /** Reads the version again (and the live session with it): as the page opens, once Mark the site as ready has run, and on Refresh. */
 export async function readVersion() {
   try {
@@ -178,6 +184,8 @@ export async function refreshOverview(local: boolean) {
     }
     page.live = (await readLive()).rows;
     if (local) await readBackupNotes();
+    // (Prompt 77) While the restore's to-dos are up, how many people wait for their site groups.
+    if (!local && page.notes?.restore && !page.notes.restore.done) await readWaiting();
     if (page.sizes && !local) await readTheSizes();
     page.overviewStatus = 'Read again just now. Nothing on the site was changed.';
   } catch (cause) {

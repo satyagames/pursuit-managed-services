@@ -108,7 +108,9 @@ describe('the Overview\'s line (Prompt 73, Phase 6)', () => {
     assert.match(card, /lastBackupLine\(page\.notes\?\.backup \?\? null, \{ sizes: page\.sizes\?\.lists \?\? null \}\)/);
     assert.match(card, /setup-dot--warn" aria-hidden="true"><\/span>Needs attention<\/span>/);
     assert.match(card, /data-testid="after-restore"/);
-    assert.match(card, /\{#each NEXT_STEPS as step \(step\)\}<li>\{step\}<\/li>\{\/each\}/);
+    // (Prompt 77: the list is one component, the restore card's and the Overview's; every step is drawn, and the site groups' step has its count and link.)
+    assert.match(card, /<AfterRestoreSteps labelledby="after-restore-heading" \/>/);
+    assert.match(read('migration/src/setup/AfterRestoreSteps.svelte'), /\{#each NEXT_STEPS as step \(step\)\}\s*<li>\{step\}/);
     assert.match(card, />Done: put this list away<\/button>/);
     const state = read('migration/src/lib/setup/setup-state.svelte.ts');
     assert.match(state, /if \(!found\.problem\) await readBackupNotes\(\);/, 'read with the version, as the page opens and on Refresh');

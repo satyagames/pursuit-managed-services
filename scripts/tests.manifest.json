@@ -167,6 +167,7 @@
       "scripts/test-setup-backup.js",
       "scripts/test-setup-restore.js",
       "scripts/test-setup-restore-card.js",
+      "scripts/test-restore-follow-up.js",
       "scripts/test-setup-patient.js",
       "scripts/test-setup-backup-note.js",
       "scripts/test-setup-activity.js",

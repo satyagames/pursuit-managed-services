@@ -156,7 +156,7 @@ const ADDED_74 = ['scripts/test-participant-access.js', 'scripts/test-ipad-guard
 /** Prompt 75: the results of a client by email, and the report library. (Its files were in the manifest and missing here: added by Prompt 77.) */
 const ADDED_75 = ['scripts/test-eml-draft.js', 'scripts/test-mail-domains-setting.js', 'scripts/test-report-files.js', 'scripts/test-results-email-step.js', 'scripts/test-results-files.js', 'scripts/test-results-guard.js', 'scripts/test-results-mail.js', 'scripts/test-results-send.js'];
 /** Prompt 77: the people who wait for the site groups, added from Setup. */
-const ADDED_77 = ['scripts/test-site-groups-sync.js'];
+const ADDED_77 = ['scripts/test-site-groups-sync.js', 'scripts/test-restore-follow-up.js'];
 
 describe('the test manifest (scripts/tests.manifest.json)', async () => {
   const { allFiles, filesFor, readManifest } = await import('./run-tests.js');
