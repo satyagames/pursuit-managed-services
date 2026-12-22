@@ -125,7 +125,8 @@
       "scripts/test-results-pack.js",
       "scripts/test-results-csv.js",
       "scripts/test-review-9a.js",
-      "scripts/test-results-files.js"
+      "scripts/test-results-files.js",
+      "scripts/test-eml-draft.js"
     ],
     "brand": [
       "scripts/test-theme.js",
