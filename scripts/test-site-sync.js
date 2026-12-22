@@ -230,6 +230,71 @@ describe('syncSiteAccess', () => {
   });
 });
 
+// (Prompt 77, Phase 2: the owner's site, 22 Dec 2026. Setup's switch is off, Siva is in both groups by hand, and Re-check said "Not synced".)
+describe('the switch off: Check site access reads who is in the groups, and writes nothing', () => {
+  const siva = person('sisivakumar@deloitte.com', 'Active', '');
+  const both = [role(siva.id, 'Super admin'), role(siva.id, 'Admin')];
+  const claim = { Id: 71, Title: 'Sivakumar, Siva', Email: 'sisivakumar@deloitte.com', LoginName: 'i:0#.t|adfs prod|sisivakumar' };
+  const AT = new Date(2026, 11, 22, 21, 44);
+  const off = async (people, roles, groups = []) => {
+    const s = await site({ sync: false, people, roles });
+    for (const title of groups) s.look.group(title).users.push(claim);
+    return s;
+  };
+  const time = AT.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  it('in both groups their roles ask for: same (the chip\'s Synced), saying when and which', async () => {
+    const s = await off([siva], both, ['PMS staff', 'PMS access managers']);
+    const result = await syncSiteAccess(s.ds, s.access, siva.id, { now: AT });
+    assert.equal(result.status, 'same', result.words);
+    assert.equal(result.words, `Checked at ${time}: in PMS staff and PMS access managers.`);
+    assert.deepEqual(s.fake.writes(), []);
+  });
+  it('one missing: manual (Not synced), and says which one', async () => {
+    const s = await off([siva], both, ['PMS staff']);
+    const result = await syncSiteAccess(s.ds, s.access, siva.id, { now: AT });
+    assert.equal(result.status, 'manual');
+    assert.deepEqual(result.missing, ['managers']);
+    assert.equal(result.words, `Checked at ${time}: not in PMS access managers. A Super admin adds them to PMS access managers, so that the pages open for them.`);
+    assert.deepEqual(s.fake.writes(), []);
+  });
+  it('a read that is refused, of the groups\' row or of a group: failed (Needs attention), never Not synced', async () => {
+    for (const refused of [(entry) => /getbyid\(\d+\)\/users/.test(entry.path), (entry) => entry.list === 'appsettings' && entry.method === 'GET']) {
+      const s = await off([siva], both, ['PMS staff', 'PMS access managers']);
+      s.fake.failNext({ status: 403, times: 20, when: refused, message: 'Access denied.' });
+      const result = await syncSiteAccess(s.ds, s.access, siva.id, { now: AT });
+      assert.equal(result.status, 'failed', result.words);
+      assert.match(result.words, /^Could not read site access: /);
+      assert.deepEqual(s.fake.writes(), []);
+    }
+  });
+  it('turned off, or with no current role: needs no site group, which is not Not synced; still in one, it says so', async () => {
+    const s = await off([{ ...siva, status: 'Disabled' }], both);
+    const result = await syncSiteAccess(s.ds, s.access, siva.id, { now: AT });
+    assert.equal(result.status, 'none');
+    assert.equal(result.words, `Checked at ${time}: needs no site group.`);
+    const t = await off([siva], [], ['PMS staff']);
+    const still = await syncSiteAccess(t.ds, t.access, siva.id, { now: AT });
+    assert.equal(still.status, 'none');
+    assert.equal(still.words, `Checked at ${time}: needs no site group. Also in PMS staff, which their roles do not ask for.`);
+  });
+  it('Setup has not made the groups: nothing was read, and it is said to be unread', async () => {
+    const s = await off([siva], both);
+    const row = s.fake.exportState().lists.appsettings.find((each) => each.AppId === 'site-groups');
+    const ds = { ...s.ds, probeSharePointRead: async (list, resource) => (/site-groups/.test(resource) ? { ok: true, data: { results: [] } } : s.ds.probeSharePointRead(list, resource)) };
+    assert.ok(row);
+    const result = await syncSiteAccess(ds, s.access, siva.id, { now: AT });
+    assert.equal(result.status, 'manual');
+    assert.equal(result.unread, true);
+  });
+  it('the chip: Synced and Not synced only for what was read; Not checked otherwise; no group needed in words', () => {
+    const source = readFileSync(new URL('../migration/src/admin/SiteAccessHandoff.svelte', import.meta.url), 'utf8');
+    assert.match(source, /phase === 'none'\}<span class="chip chip--idle" data-testid="site-chip">No group needed</);
+    assert.match(source, /phase === 'manual' && unread\}<span class="chip chip--idle" data-testid="site-chip">Not checked</);
+    assert.match(source, /phase === 'manual'\}<span class="chip chip--warn" data-testid="site-chip">Not synced</);
+    assert.match(source, /phase === 'failed'\}<span class="chip chip--warn" data-testid="site-chip">Needs attention</);
+  });
+});
+
 describe('the audit words', () => {
   it('site-add and site-remove are actions, with the schema\'s words', () => {
     assert.ok(AUDIT_ACTIONS.includes('site-add') && AUDIT_ACTIONS.includes('site-remove'));
