@@ -6,7 +6,11 @@
 //
 // Passed on by the staff pages' door, staffService.js, not by dataService.js: the participant page carries none of it. The rules (who, to whom,
 // how long, the log row, a press sent once) are lib/access/mail-send.js's, which is handed both doors.
-import { request, send, sharePoint, spHttp } from './core.js';
+//
+// (Prompt 75) sendResultsEmail is the same one request for a results email: it first opens the write guard's results window for the place the
+// files are of (guard.results: who may send results mail there), so the guard holds that message to the results email's rules (the allowed
+// domains, links only to the report library), and closes it again however the send ends.
+import { currentAccessGuard, request, send, sharePoint, spHttp } from './core.js';
 
 const SEND_EMAIL = '/SP.Utilities.Utility.SendEmail';
 const VERBOSE = 'application/json;odata=verbose';
@@ -65,4 +69,20 @@ export async function sendEmail({ to, cc = '', replyTo = '', subject, bodyHtml }
   }
   if (reply?.SendEmail === false || reply?.value === false) throw failure('refused', 'SharePoint did not accept the notification email', farmVersion);
   return { ok: true, ...farmVersion };
+}
+
+/**
+ * (Prompt 75) Sends one results email: the same request as sendEmail, inside the write guard's results window for `target` (a session's
+ * { clientId, sessionId, date }, or {} for the Dashboard's report). Throws AccessDenied, sending nothing, for a person who may not send results mail
+ * there; otherwise resolves and throws as sendEmail does.
+ * @param {{ to: string, cc?: string, replyTo?: string, subject: string, bodyHtml: string }} message
+ * @param {{ target?: { clientId?: string, sessionId?: string, date?: string } }} [options]
+ */
+export async function sendResultsEmail(message, { target = {} } = {}) {
+  const close = currentAccessGuard()?.results?.(target) ?? (() => {});
+  try {
+    return await sendEmail(message);
+  } finally {
+    close();
+  }
 }

@@ -286,6 +286,15 @@ export const CHANGES = [
     shape.lists.appsettings.columns.push({ column: 'MaxLiveSessions', field: 'maxLiveSessions', kind: 'plain', type: 'Number', ...plain });
     return shape;
   }],
+  // (Prompt 75, no new version: words of two text columns, as Prompts 22, 54, 58 and 65 added theirs. The report library is a library Setup makes,
+  // not a list of the schema: lib/schema/pms-schema.js names its title, REPORT_LIBRARY, apart from LISTS.)
+  ['(Prompt 75) PMSMailOutbox.Kind gains results (a results email, one row for each recipient); PMSAuditLog.Action gains results-email and results-email-draft', (shape) => {
+    const kind = shape.lists.mailoutbox?.columns.find((column) => column.column === 'Kind');
+    if (kind) kind.values = [...kind.values, 'results'];
+    const action = shape.lists.auditlog?.columns.find((column) => column.column === 'Action');
+    if (action) action.values = [...action.values, 'results-email', 'results-email-draft'];
+    return shape;
+  }],
 ];
 
 describe('the snapshot of the old schema, with this phase\'s changes, is the schema file', () => {

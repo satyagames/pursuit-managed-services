@@ -11,7 +11,7 @@
  *    report-files.js  section 18 (Prompt 75), the report library PMSReportFiles: the results email's files stored, listed and recycled
  */
 export {
-  sendEmail,
+  sendEmail, sendResultsEmail,
 } from './mail.js';
 export {
   listReportFiles, recycleReportFile, reportLibraryTitle, storeReportFiles,

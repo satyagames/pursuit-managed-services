@@ -93,7 +93,9 @@
       "scripts/test-admin-clients-read.js",
       "scripts/test-loader-core.js",
       "scripts/test-loader-use.js",
-      "scripts/test-results-mail.js"
+      "scripts/test-results-mail.js",
+      "scripts/test-results-guard.js",
+      "scripts/test-results-send.js"
     ],
     "results": [
       "scripts/test-results-chart-model.js",

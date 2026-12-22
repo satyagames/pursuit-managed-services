@@ -1,0 +1,10 @@
+# Request baseline: scripts/test-report-files.js on the mocked SharePoint REST (5 recordings).
+# Recorded at Prompt 75, Phase 3 (the report library PMSReportFiles: its folder, the files stored, listed and recycled), when the suite was first recorded.
+# Do not regenerate this file to make a comparison pass: a difference is a finding. See scripts/request-baseline.js.
+# One entry for each distinct request and how many times it was sent ("~": the count depends on timing). <uuid> and <time> are placeholders.
+1 x GET /sites/cec/_api/web/GetFolderByServerRelativeUrl('%2Fsites%2Fcec%2FPMSReportFiles')/Files?$select=Name,ServerRelativeUrl,TimeCreated
+7 x GET /sites/cec/_api/web/lists/getbytitle('PMSReportFiles')/RootFolder?$select=ServerRelativeUrl
+3 x POST /sites/cec/_api/contextinfo
+2 x POST /sites/cec/_api/web/GetFileByServerRelativeUrl('%2Fsites%2Fcec%2FPMSReportFiles%2Fr-0123456789-abcdef0123.pdf')/recycle()
+1 x POST /sites/cec/_api/web/GetFolderByServerRelativeUrl('%2Fsites%2Fcec%2FPMSReportFiles')/Files/add(url='r-0123456789-abcdef0123.csv',overwrite=true)
+2 x POST /sites/cec/_api/web/GetFolderByServerRelativeUrl('%2Fsites%2Fcec%2FPMSReportFiles')/Files/add(url='r-0123456789-abcdef0123.pdf',overwrite=true)

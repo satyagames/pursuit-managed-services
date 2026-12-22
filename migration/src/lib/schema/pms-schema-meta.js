@@ -270,7 +270,7 @@ export const META = {
     columns: {
       AppId: id('audit-<UUID>'),
       Actor: text('Who did it (a Users.AppId).', { personal: true }),
-      Action: words('What was done; settings (a reporting setting) and client (a client\'s Industry or Region) since Prompt 22, in this text column, so no new version; template (a brand template made, changed, removed or applied) since Prompt 54; content (activities copied from another client) since Prompt 58; access-grid (the access grid changed or reset on Setup) since Prompt 65.',['grant', 'revoke', 'add-user', 'disable', 'enable', 'migrate', 'settings', 'client', 'picture', 'site-add', 'site-remove', 'access-email', 'template', 'content', 'access-grid']),
+      Action: words('What was done; settings (a reporting setting) and client (a client\'s Industry or Region) since Prompt 22, in this text column, so no new version; template (a brand template made, changed, removed or applied) since Prompt 54; content (activities copied from another client) since Prompt 58; access-grid (the access grid changed or reset on Setup) since Prompt 65; results-email (a press of Send on a results email: its counts only) and results-email-draft (an Outlook draft of one made) since Prompt 75.',['grant', 'revoke', 'add-user', 'disable', 'enable', 'migrate', 'settings', 'client', 'picture', 'site-add', 'site-remove', 'access-email', 'template', 'content', 'access-grid', 'results-email', 'results-email-draft']),
       TargetUser: text('To whom (a Users.AppId).', { personal: true }),
       Role: text('The role, for a grant or a removal.'),
       ClientId: text('The client, when the role was for one.'),
@@ -326,7 +326,7 @@ export const META = {
       CcEmail: text('The copy: empty, or the sender\'s own email. The message\'s Reply-To is the same (when the farm keeps it).', { default: 'empty: no copy', max: 254, personal: true }),
       Subject: text('The subject as the message was made.', { max: 200 }),
       BodyHtml: note('The message as the sender left it, as HTML: every character escaped, new lines as <br>, the admin page\'s link as an <a>. Never a PIN, a QR code, a participant link or anyone else\'s data.', { max: 8_000, personal: true }),
-      Kind: words('What the message is about: an access message\'s kind (lib/access/access-message.js), or test (Setup\'s Send a test email).', ['given', 'changed', 'removed', 'off', 'on', 'team-added', 'test']),
+      Kind: words('What the message is about: an access message\'s kind (lib/access/access-message.js), or test (Setup\'s Send a test email), or results (a results email, Prompt 75: one row for each recipient, its TargetUser the session\'s id or dashboard).', ['given', 'changed', 'removed', 'off', 'on', 'team-added', 'test', 'results']),
       TargetUser: text('The PMSUsers AppId of the person it is about (the sender\'s own for a test).', { personal: true }),
       RequestedBy: text('The sender\'s person key. A record only: the row\'s Created By says who wrote it.', { personal: true }),
       RequestedAt: when('When Send was pressed, by the browser\'s clock. A record only.'),

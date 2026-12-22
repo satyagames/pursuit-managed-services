@@ -61,7 +61,7 @@ describe('schema version 13 (Prompt 69)', () => {
 
   it('Status is Sent, Failed or Unconfirmed (Prompt 70: what SharePoint\'s SendEmail answered; Queued and Sending went with the flow); Kind is an access message\'s kind or test', () => {
     assert.deepEqual(META.mailoutbox.columns.Status.values, ['Sent', 'Failed', 'Unconfirmed']);
-    assert.deepEqual(META.mailoutbox.columns.Kind.values, [...KINDS, 'test']);
+    assert.deepEqual(META.mailoutbox.columns.Kind.values, [...KINDS, 'test', 'results'], '(Prompt 75: a results email\'s rows are kind results)');
     assert.deepEqual(META.mailoutbox.columns.Status.values, [...MAIL_STATUS], 'the words Send logs are the list\'s');
     assert.deepEqual(META.mailoutbox.columns.Kind.values, [...MAIL_KINDS]);
   });

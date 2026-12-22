@@ -10,14 +10,11 @@
 // import it (scripts/test-results-mail.js). The sending is lib/access/mail-send.js's, extended for the kind `results`.
 import { BODY_MAX, SUBJECT_MAX } from './mail-send.js';
 import { desiredGroups } from './site-access.js';
+import { DEFAULT_DOMAINS, DOMAINS_ITEM, PLAIN_ADDRESS, addressDomain, domainProblem, domainsOf, domainsRowTitle, matchesDomain } from './mail-domains.js';
 
 export { BODY_MAX, SUBJECT_MAX };
-/** The domains a results email may go to when Setup has listed none (R2). */
-export const DEFAULT_DOMAINS = Object.freeze(['deloitte.com']);
-/** The settings item (PMSAppSettings, an id of its own, JSON in its Title) that holds the allowed domains, as `site-groups` holds the groups. */
-export const DOMAINS_ITEM = 'mail-domains';
-/** SharePoint's Title column holds 255 characters. */
-const TITLE_MAX = 255;
+/** (The allowed domains live in mail-domains.js, which the guard and mail-send.js ask too; passed on here for the email step and Setup.) */
+export { DEFAULT_DOMAINS, DOMAINS_ITEM, domainProblem, domainsOf, domainsRowTitle, matchesDomain };
 export const RECIPIENTS_MAX = 10;
 export const FILES_MAX = 6;
 export const FILE_MAX = 25 * 1024 * 1024;
@@ -48,39 +45,7 @@ export const RESULTS_WORDS = Object.freeze({
   againUnconfirmed: (addresses) => `Could not confirm the message to ${addresses}. Send again may send a second copy. Send again?`,
 });
 
-const LABEL = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
-/** One plain address: a local part with no space, list mark, angle bracket, quote or bracket, an @, and a domain of two or more labels. */
-const ADDRESS = /^([^\s@;,<>"()[\]\\]+)@([^\s@;,<>"()[\]\\]+)$/;
 const lower = (text) => String(text ?? '').trim().toLowerCase();
-
-/** What is wrong with a domain, in words; '' when it is one. @param {string} text */
-export function domainProblem(text) {
-  const domain = String(text ?? '').trim().toLowerCase();
-  if (!domain) return 'Write a domain, such as deloitte.com.';
-  const labels = domain.split('.');
-  if (domain.length > 253 || labels.length < 2 || !labels.every((label) => label.length <= 63 && LABEL.test(label)) || /^\d+$/.test(labels.at(-1))) {
-    return `"${String(text).trim()}" is not a domain. Write it like deloitte.com, with no @ and no dot at the end.`;
-  }
-  return '';
-}
-
-/** The domain of one plain address, lower-cased, or null when the text is not one plain address. @param {string} text */
-function domainOf(text) {
-  const found = ADDRESS.exec(String(text ?? ''));
-  if (!found) return null;
-  const domain = found[2].toLowerCase();
-  return domainProblem(domain) ? null : domain;
-}
-
-/**
- * Whether `text` is one plain address on one of `domains` (R2): the domain itself, in any case, never a look-alike (`deloitte.com.evil.test`,
- * `evil-deloitte.com`), a trailing dot, a display name, two addresses or anything with a space or a line break.
- * @param {string} text @param {readonly string[]} domains
- */
-export function matchesDomain(text, domains) {
-  const domain = domainOf(text);
-  return domain !== null && domains.some((allowed) => lower(allowed) === domain);
-}
 
 /**
  * The To box's text as recipients: split on commas, semicolons, spaces and line breaks, trimmed, the domain lower-cased (the local part kept),
@@ -93,8 +58,8 @@ export function parseRecipients(text, domains, { already = [] } = {}) {
   const bad = [];
   const seen = new Set(already.map(lower));
   for (const piece of String(text ?? '').split(/[,;\s]+/).map((part) => part.trim()).filter(Boolean)) {
-    const found = ADDRESS.exec(piece);
-    const domain = domainOf(piece);
+    const found = PLAIN_ADDRESS.exec(piece);
+    const domain = addressDomain(piece);
     if (!found || domain === null) { bad.push({ text: piece, why: 'is not one email address' }); continue; }
     if (!domains.some((allowed) => lower(allowed) === domain)) { bad.push({ text: piece, why: `is not on an allowed domain: ${domains.join(', ')}` }); continue; }
     const address = `${found[1]}@${domain}`;
@@ -104,27 +69,6 @@ export function parseRecipients(text, domains, { already = [] } = {}) {
     ok.push(address);
   }
   return { ok, bad };
-}
-
-/** The allowed domains from the settings item's row (its Title, or the local server's `title`): the default when it is missing, unreadable or empty. @param {any} row */
-export function domainsOf(row) {
-  try {
-    const stored = JSON.parse(String(row?.Title ?? row?.title ?? ''))?.domains;
-    const domains = Array.isArray(stored) ? stored.map(lower).filter((domain) => !domainProblem(domain)) : [];
-    return domains.length ? [...new Set(domains)] : [...DEFAULT_DOMAINS];
-  } catch {
-    return [...DEFAULT_DOMAINS];
-  }
-}
-
-/** The settings item's Title for a list of domains; throws in words when one is not a domain, when there is none, or when they do not fit. @param {string[]} domains */
-export function domainsRowTitle(domains) {
-  const list = [...new Set(domains.map(lower).filter(Boolean))];
-  if (!list.length) throw new Error('List at least one domain.');
-  for (const domain of list) { const problem = domainProblem(domain); if (problem) throw new Error(problem); }
-  const title = JSON.stringify({ domains: list });
-  if (title.length > TITLE_MAX) throw new Error('There are too many domains to keep. Remove one.');
-  return title;
 }
 
 /** "Lee, Ada" (SharePoint's) as "Ada Lee"; an address as it is. @param {string} name */
