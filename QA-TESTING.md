@@ -112,6 +112,9 @@
    accents, ten recipients, Stop, the tidy-up). At the end of this file. Item 653 first: nothing else works without the library.
 53. Items **665 to 670** (Prompt 76: a client's Session results, the last item of its workspace. A Producer on a whole client, a Producer on one
    session, a Leadership person who does not see it, an Admin who is not on the team, a session left open, Send by email from the item). At the end of this file.
+54. Items **671 to 682** (Prompt 77: the restored people into the site groups. The plan for the 36 people, the adds, a group the account cannot
+   change, a person not in the directory, Copy emails, Re-check after, the PIN screen gone, Compare, the count on the Overview, Refresh summaries).
+   At the end of this file. Items 671 and 672 first, as a site owner.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2788,7 +2791,7 @@ of it has met the real site. Use a new, empty site for items 629 to 636, never t
      old library's files into the new library with the same names: **expect** every picture shown, with no record edited by hand.
      Check the file again: **expect** "All ... pictures the file names are in this site's picture library."
 635. **What is left to do, in one place.** *(Still to see.)* Setup's Overview after the restore. **Expect** the list: add the admins and
-     their PINs, copy the pictures, Check site access and sync the groups, the iPads' accounts in their group, Check Lists and the
+     their PINs, copy the pictures, add the people to the site groups, the iPads' accounts in their group, Check Lists and the
      Self-test, a test email. Do each. **Expect** the PIN of the old site not to work until the admin is added again. Press "Done: put
      this list away": **expect** it gone after a reload.
 636. **A test email from the new site.** *(Still to do.)* Email sending, Send a test email. **Expect** it to arrive ([docs/MAIL.md](docs/MAIL.md)).
@@ -2912,3 +2915,36 @@ people with the roles named; the table of who sees what is pinned by `scripts/te
 670. **Send by email from the item.** *(Still to do.)* As a Producer, Session results → a session → Download → Send by email, to yourself. **Expect**
      the same step and message as from Results (items 656 and 659), and with Hide names on, the files numbering Guest 1, Guest 2. Open the Live
      display from the item and press Back: **expect** to land on the client's Session results.
+
+### Prompt 77: the restored people into the site groups
+
+Setup → Site groups, People's Re-check, and the restore card's Compare and Refresh summaries (docs/DECISIONS.md, "The restored people into the site
+groups (Prompt 77)"). The calls are those PCOE answered on 3 and 4 Nov 2026; many of them in a row are ASSUMED. Do them on the new site, as a site owner.
+
+671. **The plan for the 36 people.** *(Still to do.)* Setup → Site groups → Read who is waiting. **Expect** "36 people wait for site access.
+     Nothing on the site was changed.", each with their roles, the groups they miss and Will be added, and Siva as Already there. **Record** the
+     number of requests (DevTools; the mock counts 46), the time, anyone Not found in the directory yet, and the two lists below (more than their
+     role asks; not in People).
+672. **Add.** *(Still to do.)* Type SYNC GROUPS and press Add. **Expect** a line for each person as it goes, "Added" for each, and at the end nobody
+     waiting. **Record** the time, any 429 or 503, and the words of any refusal. On each group's page in SharePoint: **expect** the people there, and
+     nobody gone. PMSAuditLog: one `site-add` line for each person and group.
+673. **A group the account cannot change.** *(Still to do.)* On a copy, or as an owner who does not own one group: **expect** "Your account cannot add
+     to it." beside that group, its people as Add by hand, and no request to it. **Record** SharePoint's words.
+674. **A person not in the directory.** *(Still to do.)* A person in People who has left the firm: **expect** Not found in the directory yet in the plan,
+     "Could not find in the directory" after Add, and everyone after them still added.
+675. **Stop, and press again.** *(Still to do.)* Press Stop part way. **Expect** it to end after the person in hand and say how many were added; Read
+     again: **expect** only the rest to wait; Add finishes them, with nobody added twice.
+676. **Copy emails.** *(Still to do.)* Copy emails: PMS staff, then paste into the group's New, Add users. **Expect** SharePoint to resolve every
+     address. The same from People, Waiting for site access.
+677. **Re-check after.** *(Still to do.)* People → Siva → Re-check, with Setup's switch off: **expect** Synced, and "in PMS staff and PMS access
+     managers". Then Kolachana and a Producer. Someone not yet added: **expect** Not synced and the group named. People → Check site access:
+     **expect** Waiting for site access empty.
+678. **The PIN screen is gone.** *(Still to do.)* One of the 36 opens the admin page on their own laptop. **Expect** their own screens and no PIN.
+     **Record** how long after the add it worked.
+679. **Compare is clean.** *(Still to do.)* Restore a backup → choose the file → Check the file → Compare. **Expect** no red row, and PMSClients,
+     PMSBrandTemplates and PMSAnswerOptions as "Same (picture addresses are this site's)". **Record** the row's words if one is still red.
+680. **A real difference is still red.** *(Still to do.)* Change one client's name by hand and Compare: **expect** PMSClients in red. Change it back.
+681. **The count after a restore.** *(Still to do.)* After a restore that brought People, before Site groups' Add: **expect** the restore card's list and
+     the Overview to say how many people wait for site access, and Open Site groups to lead to the card.
+682. **Refresh summaries.** *(Still to do.)* On the restore card, Refresh summaries, and confirm. **Expect** "Refreshed N of N summaries", then the
+     dashboard's guests for one ended session equal to that session's own Results. Only PMSSessionSummary has a new Modified date.

@@ -27,7 +27,7 @@ export const GAP_MS = 250;
 /** How often one write is sent at most. */
 export const TRIES = 4;
 /** How many people in a row SharePoint may refuse before the run stops. */
-export const REFUSED_IN_A_ROW = 3;
+const REFUSED_IN_A_ROW = 3;
 
 /** What a row of the plan says of a person. */
 export const WORDS = Object.freeze({ add: 'Will be added', there: 'Already there', unknown: 'Not found in the directory yet', hand: 'Add by hand' });

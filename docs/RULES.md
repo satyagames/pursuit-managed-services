@@ -2734,6 +2734,20 @@ The model is [SHAREPOINT.md](SHAREPOINT.md#who-may-open-the-participant-page-pro
 If you touched the card, its tools or the fake's groups: run `node --test scripts/test-participant-access.js scripts/test-ipad-guard.js`. If you
 touched the participant page's start: `node --test scripts/test-participant-no-access.js scripts/test-participant-waits.js`, then `npm run test:bundle`.
 
+## Rules from Prompt 77 (the restored people into the site groups; keep them holding)
+
+The decisions are [DECISIONS.md](DECISIONS.md#the-restored-people-into-the-site-groups-prompt-77).
+
+- **Setup adds to the three managed groups and removes no one.** Every write of `migration/src/lib/setup/site-groups-sync.js` goes through
+  `onlyManagedGroups`: `/web/ensureuser` and the three groups' `users`, for a site owner. PMS participants is Prompt 74's card's alone.
+- **Nothing says "Synced" that was not read.** A Re-check that read no membership says "Not checked".
+- **Restore never overwrites.** Only Refresh summaries (`migration/src/lib/setup/summary-refresh.js`) replaces a row, a derived one, and it writes no
+  other list. The numbers are `rebuildSummaries`': no second builder.
+- **Compare excuses a picture's address, never its file.**
+
+If you touched any of these: run `node --test scripts/test-site-groups-sync.js scripts/test-site-sync.js scripts/test-restore-follow-up.js
+scripts/test-setup-restore.js`, and the `setup-site-groups` spec.
+
 ## Architecture (Prompt 44; keep it holding)
 
 A refactor of structure only: the pages were compared with `pms-43`'s, picture by picture and byte by byte, after every step. The record is
