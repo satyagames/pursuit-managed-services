@@ -40,8 +40,10 @@ export const BUDGET = Object.freeze({
    * Raised to 895,005 B for Prompt 68 (16 Dec 2026: planning a session, no past dates or times, no clashes, Not held, Go live on another day,
    * Give access's end date), when the admin page stood at 894,722 B: by what Prompt 68 measured, 2,145 B, and no more (PHASE_68 says what the
    * bytes are); the owner said to raise it on 16 Dec 2026 ("Go ahead and increase the budget"). The way size is measured is unchanged.
+   * Raised to 915,000 B by the site owner on 22 Dec 2026, when the admin page stood at 912,805 B: Prompts 69 to 77 had grown it by 18,083 B since
+   * Prompt 68 with no raise (PHASE_77 says which prompt added what). The way size is measured is unchanged.
    */
-  admin: 895_005,
+  admin: 915_000,
 });
 
 /**
@@ -860,21 +862,15 @@ export const PHASE_68 = Object.freeze({
  * Prompt 69 (16 Dec 2026): Send on the access email, through a SharePoint mail outbox (PMSMailOutbox, schema version 13) and one Power Automate
  * flow. The admin page gains Send and its state line (admin/EmailPanel.svelte, lib/access/mail-queue.js, lib/access/mail-watch.ts) and the write
  * guard's backstop for the outbox; Setup gains the Email sending card (the recipe, the test email, the tidy-up). The participant page is Prompt 68's,
- * byte for byte, but for the schema version, which it checks against its lists: four places, 12 to 13 (test-bundle-budget.js puts them back and
- * compares the result with PHASE_67.participantSha256). The new list and its columns are left out of its build (__PMS_PARTICIPANT__).
- * NOT MEASURED in the prompt's session, whose agreement leaves the builds to the owner: participantAfter, adminAllowance, adminAfter and
- * setupAfter are null until the owner's npm run test:bundle prints them. If the admin page then stands past the 895,005 B budget, raising it by
- * what was measured is the owner's decision, as for every raise.
+ * byte for byte, but for the schema version, which it checks against its lists: four places, 12 to 13 (held byte for byte until Prompt 72
+ * changed the page). The new list and its columns are left out of its build (__PMS_PARTICIPANT__).
+ * Not measured in the prompt's session, whose agreement leaves the builds to the owner. Measured on 22 Dec 2026 from its last commit (b3c374b): the
+ * participant page 197,397 B, as it was; the admin page 894,722 B -> 897,917 B (+3,195 B), 2,912 B past the budget it had, which the owner raised
+ * on that day (BUDGET.admin); Setup 965,454 B.
  */
 export const PHASE_69 = Object.freeze({
-  participantBefore: 197_397, participantAfter: null,
-  adminBefore: 894_722, adminAllowance: null, adminAfter: null, adminBudgetBefore: 895_005, setupAfter: null,
-  /** Where the schema version stands in the participant page's build (its lists check and the settings item's version), and what it was. */
-  versionPlaces: Object.freeze([
-    [/wanted:13\}/g, 'wanted:12}'],
-    [/(\w+)!==13\)throw (\w+)\(\1<13\?`PMS-LST-011`/g, '$1!==12)throw $2($1<12?`PMS-LST-011`'],
-    [/\]<13&&(\w+)\(\{schemaVersion:/g, ']<12&&$1({schemaVersion:'],
-  ]),
+  participantBefore: 197_397, participantAfter: 197_397,
+  adminBefore: 894_722, adminAllowance: 3_195, adminAfter: 897_917, adminBudgetBefore: 895_005, setupAfter: 965_454,
 });
 
 /**
@@ -911,11 +907,26 @@ export const PHASE_73 = Object.freeze({
  * gzip): the card, its reads and its three tools are Setup's, the admin page's guard is the admin's, and no data call or audit word was added.
  * Phase 5's "You do not have access" screen is on the participant page and GREW it: 504,839 B -> 505,506 B raw, 198,203 B -> 198,504 B gzip
  * (+301 B: lib/participant/no-access.js, its words and the branch of App.svelte that shows them). The prompt says any growth needs the owner's
- * approval: `participantApproved` is his to set, and the tests of Prompt 72 and 73 that hold the page at 198,203 B fail by these 301 B until
- * he decides. The admin page 900,051 B -> 900,504 B (+453 B: the iPad accounts' read
+ * approval: `participantApproved` is his to set, and the older checks take these 301 B off the live page only while it is true. He gave it on
+ * 22 Dec 2026. The admin page 900,051 B -> 900,504 B (+453 B: the iPad accounts' read
  * and words); Setup 986,562 B -> 998,516 B (+11,954 B: the card), measured in the container this prompt ran in.
  */
 export const PHASE_74 = Object.freeze({
-  participantBefore: 198_203, participantGrowth: 301, participantAfter: 198_504, participantApproved: false,
+  participantBefore: 198_203, participantGrowth: 301, participantAfter: 198_504, participantApproved: true,
   adminBefore: 900_051, adminAfter: 900_504, setupBefore: 986_562, setupAfter: 998_516,
+});
+
+/**
+ * Prompt 77 (the restored people into the site groups) and, with it, where every page stands now: all three measured on 22 Dec 2026, on `main`
+ * (9d4aeec) and on the branch. The participant page did not change by a byte (participantSha256 is the page Prompt 74 left, and Prompts 75 and 76
+ * kept). The admin page 912,058 B -> 912,805 B (+747 B: Re-check's and Copy emails' words); Setup 1,001,412 B -> 1,025,994 B (+24,582 B: the Site
+ * groups card, Compare's pictures and Refresh summaries, with the summary builder it takes from the admin's modules; no budget of its own;
+ * a few bytes either way from build to build, as the page carries its build's stamp).
+ * What the admin page grew by since Prompt 68 (894,722 B): Prompt 69 +3,195 B, 70 +1,608 B, 71 +126 B, 72 +342 B, 73 +58 B, 74 +453 B,
+ * 75 +10,252 B (Results by email), 76 +1,302 B, 77 +747 B: 18,083 B, for which the owner raised the budget to 915,000 B on 22 Dec 2026.
+ * The next prompt that grows a page records its own phase here, and the test takes that growth off the older ones.
+ */
+export const PHASE_77 = Object.freeze({
+  participantBefore: 198_504, participantAfter: 198_504, participantSha256: 'e1f6c50496449dc70b641a4351bd4a3195b305a983cac479c7ed266aeb7192eb',
+  adminBefore: 912_058, adminAllowance: 747, adminAfter: 912_805, adminBudgetBefore: 895_005, setupBefore: 1_001_412, setupAfter: 1_025_994,
 });
