@@ -27,7 +27,7 @@ test('the check finds a dead path, a dead link, a missing anchor, an unknown scr
   try {
     const problems = checkDocs({ files: [fixture] }).map((line) => line.replace(/^[^:]+:\d+: /, ''));
     assert.deepEqual(problems.sort(), [
-      'PMSNoSuchList is not a list or the library of the schema',
+      'PMSNoSuchList is not a list or a library of the schema',
       'no tracked file is called nothing-called-this.js',
       'nothing in the repository is at migration/src/lib/nowhere/gone.js',
       'npm run inside-a-fence-is-still-checked is not a script of package.json',
