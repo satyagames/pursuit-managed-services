@@ -25,7 +25,7 @@ import { PER_PAGE, hashWithPage, pageOfHash, pageRows, pagerState } from '../com
 import { RESULTS_INDEX } from './list-index.js';
 import { createLoader } from './loader.svelte.js';
 import { can } from '../access/can.js';
-import { reachOf, readQueries, sessionsFor } from '../access/scope.js';
+import { clientSessionReads, clientSessionsFrom, reachOf, readQueries, sessionsFor } from '../access/scope.js';
 import { heldLive } from './today-sessions.js';
 import { countsBySession, liveTrackQueries } from './admin-today.js';
 import { isLiveNow } from '../schema/live-rule.js';
@@ -411,13 +411,15 @@ export function createResults(props: ResultsProps) {
 
   /** The sessions and clients the person may read: the index for a global role, the places held for a scoped one (lib/access/scope.js). */
   async function readBasics(): Promise<[Session[], Client[]]> {
-    const [sessions, clients] = await readEvery();
-    // (Prompt 76: a client's Session results keeps that client's sessions only, named by the name the workspace knows.)
-    return clientId ? [sessions.filter((session) => session.clientId === clientId), [{ id: clientId, name: props.clientName || clients.find((client) => client.id === clientId)?.name || '' }]] : [sessions, clients];
-  }
-
-  async function readEvery(): Promise<[Session[], Client[]]> {
     const reach = access ? reachOf(access) : null;
+    // (Prompt 76: a client's Session results reads that client's sessions only, the index's columns, in one list: no read of the clients, whose
+    // name the workspace knows; then Results' own rule, sessionsFor, and the client. lib/access/scope.js clientSessionReads.)
+    if (clientId) {
+      const [index] = RESULTS_INDEX;
+      const reads = clientSessionReads(reach, clientId).map((query) => ({ ...query, columns: index.columns }));
+      const answers = reads.length ? await dataService.readLists(reads as never) as unknown as Session[][] : [];
+      return [clientSessionsFrom(access, clientId, answers.flat()), [{ id: clientId, name: props.clientName ?? '' }]];
+    }
     if (!reach || reach.all) return await dataService.readLists(RESULTS_INDEX as never) as unknown as [Session[], Client[]];
     const wantedSessions = readQueries(reach, 'sessions');
     const wantedClients = readQueries(reach, 'clients');
@@ -428,6 +430,8 @@ export function createResults(props: ResultsProps) {
   /** The sessions marked live, asked of the places the person holds (the same plain read for a global role). */
   function liveQueries() {
     const reach = access ? reachOf(access) : null;
+    // (Prompt 76: for a client's Session results, that client's live sessions only.)
+    if (clientId) return clientSessionReads(reach, clientId).map((query) => ({ ...query, where: { ...query.where, isLive: true } }));
     if (!reach || reach.all) return [{ list: 'sessions', where: { isLive: true } }];
     return readQueries(reach, 'sessions').map((query) => ({ ...query, where: { ...(query.where ?? {}), isLive: true } }));
   }

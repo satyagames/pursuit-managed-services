@@ -161,6 +161,65 @@ describe('who sees a client\'s Session results (Prompt 76, S3)', () => {
   });
 });
 
+// Prompt 76, Phase 3: what a client's Session results reads, and what it lists. The reads name only this client (one list in one $batch, never
+// more than Results → Sessions reads for the same sessions); the sessions kept are Results' own rule (sessionsFor) over them, then this client's.
+// The read guard (lib/access/owners.js mayRead, which guard.read asks before every read) needs no new rule: it lets these reads through and
+// refuses another client's.
+describe('a client\'s Session results: its reads and its list (Prompt 76, Phase 3)', () => {
+  const dominos = 'c-dominos';
+  const kroger = 'c-kroger';
+  const held = 'dominos-2026-10-01-0930';
+  const row = (role, scopeType, more = {}) => ({ id: `x|${role}|${scopeType}`, userKey: 'x@deloitte.com', role, scopeType, clientId: null, sessionId: null, periodFrom: null, periodTo: null, validUntil: null, extras: '', grantedBy: 'v@deloitte.com', ...more });
+  const person = (rows) => ({ person: { key: 'x@deloitte.com', email: 'x@deloitte.com', name: 'X', loginName: '' }, owner: false, legacy: false, user: { id: 'x@deloitte.com', status: 'Active' }, assignments: rows });
+  const SESSIONS = [
+    { id: held, clientId: dominos, date: '2026-10-01', status: 'completed' },
+    { id: 'dominos-2026-11-12-1400', clientId: dominos, date: '2026-11-12', status: 'completed' },
+    { id: 'dominos-2026-12-03-0900', clientId: dominos, date: '2026-12-03', status: 'active' },
+    { id: 'kroger-2026-11-20-1000', clientId: kroger, date: '2026-11-20', status: 'completed' },
+  ];
+  /** The list as SharePoint would answer a read: the rows its where names (a value or any of an array's). */
+  const answer = ({ list, where = {} }) => (list !== 'sessions' ? [] : SESSIONS.filter((each) => Object.entries(where).every(([key, value]) => [value].flat().includes(each[key]))));
+  /** What the client's view lists: its reads, answered, through the guard's check, then the one rule. */
+  const listed = async (access) => {
+    const { clientSessionReads, clientSessionsFrom, reachOf } = await import('../migration/src/lib/access/scope.js');
+    const { mayRead, newOwners } = await import('../migration/src/lib/access/owners.js');
+    const reads = clientSessionReads(reachOf(access), dominos);
+    for (const read of reads) assert.ok(mayRead(newOwners(), access, read.list, read.where), `the guard lets ${JSON.stringify(read)} through`);
+    const { newestFirst } = await import('../migration/src/lib/admin/admin-results.js');
+    return newestFirst(clientSessionsFrom(access, dominos, reads.flatMap(answer)).map((session) => ({ session })), (each) => each).map((each) => each.session.id);
+  };
+
+  it('reads one list, of this client only: no read of the clients, none of another client', async () => {
+    const { clientSessionReads, reachOf } = await import('../migration/src/lib/access/scope.js');
+    assert.deepEqual(clientSessionReads(reachOf(person([row('Super admin', 'global')])), dominos), [{ list: 'sessions', where: { clientId: [dominos] } }], 'a global role: by the client');
+    assert.deepEqual(clientSessionReads(reachOf(person([row('Leadership', 'client', { clientId: dominos })])), dominos), [{ list: 'sessions', where: { clientId: [dominos] } }], 'a whole-client row: by the client');
+    assert.deepEqual(clientSessionReads(reachOf(person([row('Producer', 'session', { clientId: dominos, sessionId: held })])), dominos), [{ list: 'sessions', where: { id: [held] } }], 'a session row: by its sessions, never the whole client');
+    assert.deepEqual(clientSessionReads(reachOf(person([row('Producer', 'client', { clientId: kroger })])), dominos), [], 'another client\'s team: nothing is read');
+    assert.deepEqual(clientSessionReads(null, dominos), [{ list: 'sessions', where: { clientId: [dominos] } }], 'the PIN\'s legacy admin');
+  });
+
+  it('a Producer on one session of three sees one; a Leadership person on the whole client sees three, newest first; a Super admin three', async () => {
+    assert.deepEqual(await listed(person([row('Producer', 'session', { clientId: dominos, sessionId: held })])), [held]);
+    assert.deepEqual(await listed(person([row('Leadership', 'client', { clientId: dominos })])), ['dominos-2026-12-03-0900', 'dominos-2026-11-12-1400', held]);
+    assert.deepEqual(await listed(person([row('Super admin', 'global')])), ['dominos-2026-12-03-0900', 'dominos-2026-11-12-1400', held]);
+    assert.deepEqual(await listed(person([row('Producer', 'client', { clientId: kroger })])), [], 'a Producer of another client: none');
+  });
+
+  it('a Producer of client A who asks for client B\'s sessions is refused by the read guard, by client and by id', async () => {
+    const { mayRead, newOwners } = await import('../migration/src/lib/access/owners.js');
+    const producerA = person([row('Producer', 'client', { clientId: kroger })]);
+    const owners = newOwners();
+    owners.learn('sessions', SESSIONS);
+    assert.equal(mayRead(owners, producerA, 'sessions', { clientId: [dominos] }), false, 'B\'s sessions by client');
+    assert.equal(mayRead(owners, producerA, 'sessions', { id: [held] }), false, 'one of B\'s sessions by id');
+    assert.equal(mayRead(owners, producerA, 'tracks', { sessionId: [held] }), false, 'its visits');
+    assert.equal(mayRead(owners, producerA, 'sessions', { clientId: [kroger] }), true, 'their own');
+    const oneSession = person([row('Producer', 'session', { clientId: dominos, sessionId: held })]);
+    assert.equal(mayRead(owners, oneSession, 'sessions', { clientId: [dominos] }), false, 'a session row may not read the whole client');
+    assert.equal(mayRead(owners, oneSession, 'tracks', { sessionId: ['dominos-2026-11-12-1400'] }), false, 'nor another of its sessions');
+  });
+});
+
 describe('no admin source builds an old address (Prompt 45)', () => {
   it('#content, #sections, #guests and #people are written only in workspace.js, the map of where they land', async () => {
     const files = [];
