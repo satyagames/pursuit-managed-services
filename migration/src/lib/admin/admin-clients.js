@@ -278,5 +278,5 @@ export function qrAddress(address) {
   return { ok: true, warning: LOCAL_HOSTS.includes(base.hostname) ? `Participant devices cannot open ${base.hostname}. Enter the address they use.` : '' };
 }
 
-/** The heading a tab card's press puts the focus on: Brand's and Activities' (as Content's strip did), none for the others. @param {string} id */
-export const tabHeadingId = (id) => (id === 'brand' ? 'brand-title' : id === 'activities' ? 'activities-heading' : '');
+/** The heading a tab card's press puts the focus on: Brand's, Activities' (as Content's strip did) and (Prompt 76) Session results', none for the others. @param {string} id */
+export const tabHeadingId = (id) => (id === 'brand' ? 'brand-title' : id === 'activities' ? 'activities-heading' : id === 'results' ? 'client-results-heading' : '');

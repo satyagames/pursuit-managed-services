@@ -3,6 +3,8 @@
   // 47 to 57: Refresh in the head, Download in the row under it, the three figures in one strip, the chosen session's card, and Charts and
   // People as panels on the warm ground; Restart, Remove and the files are dialogs). Its state and actions are
   // lib/admin/results-state.svelte.ts (Prompt 51, Phase D), its rules lib/admin/admin-results.js; this file is its markup and its sheet.
+  // Prompt 76: the one Sessions view in two places: Results → Sessions (ResultsTab.svelte, no client) and a client's Session results
+  // (ClientResults.svelte, `clientId`: that client's sessions only, the head titled as the item, and the empty state's way to Sessions & team).
   import Select from './ui/Select.svelte';
   import { isRunning, statusOf } from '../lib/admin/today-sessions.js';
   import { localDay } from '../lib/results/fiscal-period.js';
@@ -53,14 +55,15 @@
 
 <section class="panel sessions-panel" aria-busy={t.face.loading || t.busy}>
   <!-- (Design pages 47 and 49: the eyebrow, the title and its line; Refresh at the top right with the time under it. ResultsHead.svelte.) -->
-  <ResultsHead focusable bind:heading={t.pageHeading} updated={t.updated} busy={t.busy} onRefresh={() => t.refreshAll()} />
+  <ResultsHead focusable bind:heading={t.pageHeading} updated={t.updated} busy={t.busy} onRefresh={() => t.refreshAll()}
+    title={props.clientId ? 'Session results' : undefined} eyebrow={props.clientId ? '' : undefined} id={props.clientId ? 'client-results-heading' : undefined} />
   <!-- (The view switch on the left; Hide names and Download, the chosen session's files, on the right.) -->
   <div class="results-actions">{@render t.viewSwitch?.()}<span class="results-actions__gap"></span><label class="choice" title={t.mayName ? undefined : 'Your role does not show guests\' names'}><input type="checkbox" checked={t.hideNames} disabled={!t.mayName} onchange={(event) => t.onHideNames((event.currentTarget as HTMLInputElement).checked)} /><span>Hide names</span></label>{#if t.shownCard ? t.may('results.export', t.shownCard.results.session) : t.mayExport}<button class="btn btn--primary btn--small btn--with-icon" type="button" data-testid="results-download" aria-haspopup="dialog" disabled={!t.shownCard} onclick={() => { downloading = true; }}>Download<Icon name="chevron-down" size={16} /></button>{/if}</div>
   {#if t.shownCard && t.may('results.export', t.shownCard.results.session)}
     {#key t.shownCard.results.session.id}<ReportExports bind:open={downloading} banner sessionId={t.shownCard.results.session.id} clientName={t.shownCard.clientName} hideNames={t.hideNames} access={props.access ?? null} session={t.shownCard.results.session} onToast={t.onToast} />{/key}
   {/if}
   <AsyncPanel loader={t.face} label="Loading results..." none={t.sessionRows.length === 0}>
-  {#snippet empty()}<div class="adm-empty"><Icon name="bar-chart" /><p>No sessions yet. Results appear here once a session has gone live on Today.</p></div>{/snippet}
+  {#snippet empty()}<div class="adm-empty"><Icon name="bar-chart" /><p>No sessions yet. Results appear here once a session has gone live on Today.</p>{#if props.onPlan}<button class="link" type="button" data-testid="results-plan" onclick={props.onPlan}>Plan a session in Sessions &amp; team</button>{/if}</div>{/snippet}
   {#snippet content()}
     <!-- (Prompt 38: three figures first, for the session shown, the newest unless another is chosen; then the sessions. Design: one strip.) -->
     {#if t.shownCard}

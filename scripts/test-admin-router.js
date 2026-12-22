@@ -15,7 +15,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { transformWithEsbuild } from 'vite';
 import { ADMIN_TABS, DEFAULT_TAB, legacyTabs, tabShown, tabsShown } from '../migration/src/lib/admin/tabs.js';
-import { TAB_ACTIONS, firstTab, tabsFor } from '../migration/src/lib/access/scope.js';
+import { TAB_ACTIONS, firstTab, tabAllowed, tabsFor } from '../migration/src/lib/access/scope.js';
+import { seesAnyClientResults } from '../migration/src/lib/admin/workspace.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROUTER = path.join(ROOT, 'migration/src/lib/admin/router.ts');
@@ -60,15 +61,32 @@ describe('the admin page\'s tabs (lib/admin/tabs.js, Prompt 45)', () => {
       const access = accessOf(role, scope, more);
       const before = ids(tabsFor(access, Object.keys(TAB_ACTIONS).map((id) => ({ id }))));
       const now = ids(tabsShown(access));
-      for (const tab of ADMIN_TABS) assert.equal(now.includes(tab.id), tab.screens.some((screen) => before.includes(screen)), `${role}: ${tab.id}`);
+      // (Prompt 76, S3: Clients also shows for a team row of a client or of its sessions whose role may view results there, a Leadership one,
+      // whose only item in the workspace is that client's Session results. Every other tab, and every other role, as before.)
+      for (const tab of ADMIN_TABS) assert.equal(now.includes(tab.id), tab.screens.some((screen) => before.includes(screen)) || (tab.id === 'clients' && seesAnyClientResults(access)), `${role}: ${tab.id}`);
       assert.equal(tabShown(access, 'clients'), now.includes('clients'));
     }
     assert.deepEqual(ids(tabsShown(accessOf('Super admin'))), ['today', 'clients', 'results', 'templates', 'users']);
     assert.deepEqual(ids(tabsShown(accessOf('Admin'))), ['clients', 'templates', 'users'], 'an Admin keeps templates too (Prompt 54)');
     assert.deepEqual(ids(tabsShown(accessOf('Producer', 'client', { clientId: 'acme' }))), ['today', 'clients', 'results']);
     assert.deepEqual(ids(tabsShown(accessOf('Designer', 'client', { clientId: 'acme' }))), ['clients']);
-    assert.deepEqual(ids(tabsShown(accessOf('Leadership', 'client', { clientId: 'acme' }))), ['results'], 'Leadership: Results only, no Clients tab');
+    assert.deepEqual(ids(tabsShown(accessOf('Leadership', 'client', { clientId: 'acme' }))), ['clients', 'results'], 'Leadership on a client: its Session results in Clients (Prompt 76), and Results');
+    assert.deepEqual(ids(tabsShown(accessOf('Leadership', 'session', { clientId: 'acme', sessionId: 's1' }))), ['clients', 'results'], 'Leadership on one session too');
+    assert.deepEqual(ids(tabsShown(accessOf('Leadership', 'period', { periodFrom: '2026-09-01', periodTo: '2026-12-31' }))), ['results'], 'Leadership for a period: Results only, as before');
     assert.equal(firstTab(accessOf('Leadership', 'client', { clientId: 'acme' }), ADMIN_TABS.map(({ id }) => ({ id: id === 'clients' ? 'content' : id }))), 'results');
+  });
+
+  it('a Leadership team member still opens on Results: Clients shown only for a client\'s Session results is not where the page opens (Prompt 76)', () => {
+    const leader = accessOf('Leadership', 'client', { clientId: 'acme' });
+    const allowed = (tab) => tabAllowed(leader, tab);
+    assert.equal(router.openingScreen('', tabsShown(leader), allowed).tab, 'results', 'no address: Results, as before');
+    assert.equal(router.openingScreen('#today', tabsShown(leader), allowed).tab, 'results', 'a tab it does not have: Results');
+    assert.equal(router.openingScreen('#clients/acme/results', tabsShown(leader), allowed).tab, 'clients', 'a deep link to the item opens it');
+    // (Everybody else opens where they always did.)
+    for (const [role, scope, more] of [['Super admin'], ['Admin'], ['Producer', 'client', { clientId: 'acme' }], ['Designer', 'client', { clientId: 'acme' }]]) {
+      const access = accessOf(role, scope, more);
+      assert.equal(router.openingScreen('', tabsShown(access), (tab) => tabAllowed(access, tab)).tab, tabsShown(access)[0].id, role);
+    }
   });
 
   it('are AdminApp.svelte\'s: it has no list of its own, draws a panel for every tab, and reads addresses only through the router', async () => {
@@ -88,7 +106,7 @@ describe('the admin page\'s addresses (lib/admin/router.ts, Prompt 45)', () => {
 
   it('reads a tab from its address; a client\'s workspace is Clients\'; every old address lands where its screen is now', () => {
     for (const tab of all) assert.equal(router.tabOfHash(`#${tab.id}`, all), tab.id);
-    for (const hash of ['#clients/kroger', '#clients/kroger/activities', '#clients/kroger/activities/s1', '#clients/kroger/brand', '#clients/kroger/guests']) {
+    for (const hash of ['#clients/kroger', '#clients/kroger/activities', '#clients/kroger/activities/s1', '#clients/kroger/brand', '#clients/kroger/guests', '#clients/kroger/results', '#clients/kroger/results?page=2']) {
       assert.equal(router.tabOfHash(hash, all), 'clients', hash);
     }
     for (const hash of ['#content', '#content/activities', '#content/brand', '#sections', '#content/nothing', '#guests']) assert.equal(router.tabOfHash(hash, all), 'clients', hash);

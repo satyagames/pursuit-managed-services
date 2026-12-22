@@ -54,6 +54,8 @@ export type ResultsProps = {
   clientId?: string | null;
   /** (Prompt 76) That client's name, known to the workspace: its sessions are named by it without a read of the clients. */
   clientName?: string;
+  /** (Prompt 76) Opens the client's Sessions & team, from the empty state; absent when the person's role does not draw that item. */
+  onPlan?: () => void;
 };
 
 // Prompt 59, Phase 3: what Results read is kept for the life of the page (in memory only, never stored), under the person's reach

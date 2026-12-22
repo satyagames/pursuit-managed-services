@@ -7,6 +7,7 @@
 // is chosen in AdminApp.svelte by the tab's id, and scripts/test-admin-router.js holds every tab to a panel there.
 
 import { tabAllowed } from '../access/scope.js';
+import { seesAnyClientResults } from './workspace.js';
 
 /**
  * The tabs in the bar's order (Prompt 45: four, words only). `screens` are the role matrix's screens (TAB_ACTIONS) a tab holds: Clients holds
@@ -24,8 +25,13 @@ export const ADMIN_TABS = Object.freeze([
   Object.freeze({ id: 'users', title: 'People', screens: Object.freeze(['users']), legacy: false }),
 ]);
 
-/** Whether a person's role opens a tab: any of its screens. @param {any} access @param {string} id */
-export const tabShown = (access, id) => (ADMIN_TABS.find((tab) => tab.id === id)?.screens ?? [id]).some((screen) => tabAllowed(access, screen));
+/**
+ * Whether a person's role opens a tab: any of its screens. (Prompt 76, S3: Clients also opens for a team row of a client, or of its sessions, whose
+ * role may view results there: a Leadership one, whose only item in the workspace is that client's Session results. The page does not open on it:
+ * lib/admin/router.ts openingScreen.) @param {any} access @param {string} id
+ */
+export const tabShown = (access, id) => (ADMIN_TABS.find((tab) => tab.id === id)?.screens ?? [id]).some((screen) => tabAllowed(access, screen))
+  || (id === 'clients' && seesAnyClientResults(access));
 
 /** The tabs a person's role opens, in the bar's order. @param {any} access */
 export const tabsShown = (access) => ADMIN_TABS.filter((tab) => tabShown(access, tab.id));
