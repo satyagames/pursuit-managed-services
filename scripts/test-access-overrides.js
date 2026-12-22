@@ -413,7 +413,8 @@ describe('Part 5: the owner\'s Admin set-up, a fixture of the tests (not a defau
     try {
       assert.deepEqual(tabsShown(ADMIN).map((tab) => tab.id), ['today', 'clients', 'results', 'templates', 'users']);
       assert.deepEqual(tabsFor(ADMIN, [{ id: 'guests' }, { id: 'content' }]).map((tab) => tab.id), ['guests', 'content']);
-      assert.deepEqual(workspaceTabsFor(ADMIN, 'acme'), ['team', 'activities', 'brand', 'guests']);
+      // (Prompt 76, the owner, 22 Dec 2026: an Admin the grid lets view results gets the client's Session results too: they see those sessions on Results.)
+      assert.deepEqual(workspaceTabsFor(ADMIN, 'acme'), ['team', 'activities', 'brand', 'guests', 'results']);
       assert.deepEqual(contentModes(ADMIN, 'acme'), { activities: 'view', brand: 'edit' });
       for (const action of ['events.run', 'content.edit', 'guests.manage', 'qr.manage']) {
         assert.equal(can(ADMIN, action, { clientId: 'acme' }, { now: NOW }), false, action);
