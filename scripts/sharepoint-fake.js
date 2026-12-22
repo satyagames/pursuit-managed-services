@@ -294,8 +294,16 @@ const fieldAsRead = (select) => (field) => {
  * data layer's own rule says. Options: `handmade` list titles that start with unique permissions of their own (matched as a part of the title), `rootFolders`
  * folders that are a library's root, `levels` more permission levels, `levelLow` the bits a made level really gets, `ownerNotSet` an owner that does not land,
  * `runningIsOwner` false when the signed-in account is not in the owners' group, `memberPage` the page size of a group's members.
+ *
+ * Prompt 74 (ASSUMED too, QA-TESTING.md): `domainGroups` are the directory's security groups by name ("DTTL Users"), each a principal with PrincipalType 4
+ * and a claim of its own (`domainClaim`), which `ensureuser` resolves by its claim or its name and the people picker finds when it is asked for more than
+ * people; a group's member may be one (`permissions.addGroupMember`), and a person may be in one (`permissions.joinDomain`). The site's Visitors and Members
+ * groups are `/web/AssociatedVisitorGroup` and `/web/AssociatedMemberGroup`. `getusereffectivepermissions(@u)` on the site, a list or the folder's item
+ * answers the union of the levels held there by the groups the login is in, directly or through a directory group; `effectiveRefused` answers it 403.
  */
-function sitePermissionsFake({ handmade = [], rootFolders = [], levels: moreLevels = [], levelLow = null, ownerNotSet = false, noOwnerCall = false, runningIsOwner = true, memberPage = 0, cannotEdit = [], missingUserStatus = 404, claimsRefused = false }, { ownerGroupId, currentUser }) {
+/** The claim the fake gives a directory group of this name. */
+export const domainClaim = (title) => `c:0+.w|s-1-5-21-${String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+function sitePermissionsFake({ handmade = [], rootFolders = [], levels: moreLevels = [], levelLow = null, ownerNotSet = false, noOwnerCall = false, runningIsOwner = true, memberPage = 0, cannotEdit = [], missingUserStatus = 404, claimsRefused = false, domainGroups = [], effectiveRefused = false }, { ownerGroupId, currentUser }) {
   const VERBOSE = /odata=verbose/;
   let nextId = 100;
   // (Part 4. As Part 0 showed on PCOE: ensureuser 200, an add 201 with the verbose SP.User body, removebyid 200, the owners' group 403, and a group's maker
@@ -306,6 +314,31 @@ function sitePermissionsFake({ handmade = [], rootFolders = [], levels: moreLeve
     if (!siteUsers.has(login.toLowerCase())) siteUsers.set(login.toLowerCase(), { Id: nextId++, Title: email, Email: email.includes('@') ? email : `${email}@x.com`, LoginName: login });
     return siteUsers.get(login.toLowerCase());
   };
+  /** A directory group as a principal of the site, made the first time it is named. */
+  const domainOf = (title) => {
+    const login = domainClaim(title);
+    if (!siteUsers.has(login)) siteUsers.set(login, { Id: nextId++, Title: title, Email: '', LoginName: login, PrincipalType: 4 });
+    return siteUsers.get(login);
+  };
+  const domainNamed = (text) => domainGroups.find((title) => title.toLowerCase() === String(text).toLowerCase() || domainClaim(title) === String(text).toLowerCase());
+  /** Who is in which directory group: the group's claim -> the people's logins. */
+  const inDomain = new Map();
+  /** The union of the levels a login holds in a scope: through each group it is in, itself or by a directory group it belongs to. */
+  const effective = (scope, login) => {
+    const mine = new Set([login.toLowerCase(), ...[...inDomain].filter(([, people]) => people.has(login.toLowerCase())).map(([claim]) => claim)]);
+    let low = 0; let high = 0;
+    for (const [id, held] of scope.bindings) {
+      const group = groups.get(id);
+      const direct = [...siteUsers.values()].find((each) => each.Id === id);
+      if (!(group?.users.some((each) => mine.has(each.LoginName.toLowerCase())) || (direct && mine.has(direct.LoginName.toLowerCase())))) continue;
+      for (const levelId of held) {
+        const level = levels.find((each) => each.Id === levelId);
+        low = (low | Number(level.BasePermissions.Low)) >>> 0; high = (high | Number(level.BasePermissions.High)) >>> 0;
+      }
+    }
+    return { GetUserEffectivePermissions: { High: String(high), Low: String(low) } };
+  };
+  const effectiveLogin = (url) => String(url.searchParams.get('@u') ?? '').replace(/^'|'$/g, '').replace(/''/g, "'");
   const maySet = (group) => group.Id !== ownerGroupId && !cannotEdit.includes(group.Title);
   const groups = new Map([[ownerGroupId, 'Site Owners'], [4, 'Site Members'], [5, 'Site Visitors']].map(([Id, Title]) => [Id, { Id, Title, OwnerTitle: 'Site Owners', AllowMembersEditMembership: false, users: [] }]));
   const levels = [
@@ -339,6 +372,12 @@ function sitePermissionsFake({ handmade = [], rootFolders = [], levels: moreLeve
     level: (name) => levels.find((level) => level.Name === name),
     folders: () => [...folders],
     addMembers(title, emails) { look.group(title).users.push(...emails.map((email) => userOf(`i:0e.t|adfs|${email.split('@')[0]}`, email))); },
+    /** (Prompt 74) A directory group made a member of a site group, as a site owner does on the group's page. */
+    addGroupMember(title, domainTitle) { const group = look.group(title); const member = domainOf(domainTitle); if (!group.users.includes(member)) group.users.push(member); },
+    /** (Prompt 74) A person is in a directory group (the directory's own business: the site cannot list it). */
+    joinDomain(domainTitle, email) { const claim = domainClaim(domainTitle); inDomain.set(claim, (inDomain.get(claim) ?? new Set()).add(`i:0e.t|adfs|${email.split('@')[0]}`)); },
+    /** (Prompt 74) Grants a level to a site group on the site itself, as a site owner does by sharing the site. */
+    grantOnSite(title, levelName) { const web = scopeOf('/web'); const id = look.group(title).Id; web.bindings.set(id, (web.bindings.get(id) ?? new Set()).add(look.level(levelName).Id)); },
     /** A rehearsal that stopped before it cleaned up: the scratch list and folder are left on the site. */
     leaveScratch(folder) { made.add(norm('PMSPermissionProbe')); folders.add(`${folder}/_pms-probe`); made.add(norm(`${folder}/_pms-probe`)); },
     dropOwners(name) { scopeOf(name).bindings.delete(ownerGroupId); },
@@ -357,6 +396,13 @@ function sitePermissionsFake({ handmade = [], rootFolders = [], levels: moreLeve
       return ok({ results: runningIsOwner ? [{ Id: me.Id }] : [] });
     }
     if (/\/web\/AssociatedOwnerGroup$/.test(path)) return ok({ Id: ownerGroupId, Title: 'Site Owners' });
+    if (/\/web\/AssociatedVisitorGroup$/.test(path)) return ok({ Id: 5, Title: 'Site Visitors' });
+    if (/\/web\/AssociatedMemberGroup$/.test(path)) return ok({ Id: 4, Title: 'Site Members' });
+    const asked = /\/(web|web\/lists\/getbytitle\('(.+?)'\)|web\/GetFolderByServerRelativeUrl\('(.+?)'\)\/ListItemAllFields)\/getusereffectivepermissions\(@u\)$/i.exec(path);
+    if (asked && method === 'GET') {
+      if (effectiveRefused) return error(403, 'Access denied. You do not have permission to perform this action or access this resource.', undefined, '-2147024891, System.UnauthorizedAccessException');
+      return ok(effective(scopeOf(asked[2] ?? asked[3] ?? '/web'), effectiveLogin(url)));
+    }
     if (/\/web\/roledefinitions$/.test(path)) {
       if (method === 'GET') return ok({ results: levels });
       const level = { Id: nextId++, Name: body.Name, RoleTypeKind: 0, BasePermissions: { High: body.BasePermissions.High, Low: (body.Name === 'PMS add only' && levelLow) || body.BasePermissions.Low } };
@@ -374,6 +420,7 @@ function sitePermissionsFake({ handmade = [], rootFolders = [], levels: moreLeve
     }
     // (`claimsRefused`: a farm that cannot resolve a stored claim for a person not yet on the site, and resolves the email.)
     if (/\/web\/ensureuser$/.test(path) && method === 'POST' && claimsRefused && String(body.logonName).includes('|') && !siteUsers.has(String(body.logonName).toLowerCase())) return error(500, 'User cannot be found.');
+    if (/\/web\/ensureuser$/.test(path) && method === 'POST' && domainNamed(body.logonName)) return ok((({ Id, LoginName, Email, Title, PrincipalType }) => ({ Id, LoginName, Email, Title, PrincipalType }))(domainOf(domainNamed(body.logonName))));
     if (/\/web\/ensureuser$/.test(path) && method === 'POST' && !String(body.logonName).includes('|')) {
       return ok((({ Id, LoginName, Email }) => ({ Id, LoginName, Email }))(userOf(`i:0e.t|adfs|${String(body.logonName).split('@')[0]}`, body.logonName)));
     }
@@ -780,9 +827,12 @@ export function createSharePointFake({ without = [], user = { Id: 42, Title: 'Ca
       const query = JSON.parse(request.body ?? '{}').queryParams ?? {};
       const text = String(query.QueryString ?? '').toLowerCase();
       const found = directory.filter((person) => `${person.name} ${person.email}`.toLowerCase().includes(text)).slice(0, Number(query.MaximumEntitySuggestions) || 30);
-      return ok({ ClientPeoplePickerSearchUser: JSON.stringify(found.map((person) => ({
+      // (Prompt 74, ASSUMED: asked for more than people (PrincipalType other than 1), the directory's security groups are found too, by their names.)
+      const groupsFound = Number(query.PrincipalType) === 1 ? [] : (sitePermissions?.domainGroups ?? []).filter((title) => title.toLowerCase().includes(text));
+      return ok({ ClientPeoplePickerSearchUser: JSON.stringify([...groupsFound.map((title) => ({
+        Key: domainClaim(title), DisplayText: title, IsResolved: true, EntityType: 'SecGroup', EntityData: { PrincipalType: 'SecurityGroup' } })), ...found.map((person) => ({
         Key: `i:0#.f|membership|${person.email}`, DisplayText: person.name, IsResolved: true, EntityType: 'User',
-        EntityData: { Email: person.email, Title: person.jobTitle ?? '', Department: '' } }))) });
+        EntityData: { Email: person.email, Title: person.jobTitle ?? '', Department: '' } }))]) });
     }
     if (path.endsWith('/web/AssociatedOwnerGroup') && method === 'GET') return ok({ Id: ownerGroupId });
     // The site itself: the light read that proves a sign-in works (Prompt 19).

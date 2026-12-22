@@ -1,5 +1,5 @@
 // Local dev server: the JSON-file API under /api, and the pictures and shared files under public/. It stands
-// in for SharePoint Online. It serves no page since Phase 10c-1 (the legacy pages that lived in public/ are in
+// in for SharePoint (the real site is SharePoint Server, on premises). It serves no page since Phase 10c-1 (the legacy pages that lived in public/ are in
 // the tag legacy-final): the three pages come from Vite (npm run dev:svelte, dev:svelte:admin, dev:svelte:setup),
 // which sends /api and /assets here.
 import os from 'node:os';

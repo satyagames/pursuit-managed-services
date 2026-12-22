@@ -18,6 +18,7 @@ export const AREAS = Object.freeze([
   { id: 'overview', title: 'Overview', group: 'overview', target: 'overview-heading' },
   { id: 'copy', title: 'This copy', group: 'setup', target: 'copy-heading' },
   { id: 'lists', title: 'Lists', group: 'setup', target: 'lists-heading' },
+  { id: 'participants', title: 'Who can open the participant page', group: 'setup', target: 'participant-access-heading' },
   { id: 'admins', title: 'Admins', group: 'setup', target: 'admins-heading' },
   { id: 'mail', title: 'Email sending', group: 'setup', target: 'mail-heading' },
   { id: 'samples', title: 'Sample clients', group: 'setup', target: 'clients-heading' },
@@ -68,9 +69,11 @@ export function sizeRows(sizes) {
  *   sizes: { key: string, title: string, count: number | null }[] | null, selfTest: 'passed' | 'failed' | null,
  *   templates?: { state: string, present: number, total: number } | null,
  *   manage?: { allowed: boolean, read: boolean, clients?: boolean, orphans?: number | null, backup?: boolean, activity?: number, without?: number | null },
- *   access?: 'ready' | 'ignored' | 'missing' | null, mail?: 'ready' | 'attention' | 'optional' | null }} Facts
+ *   access?: 'ready' | 'ignored' | 'missing' | null, mail?: 'ready' | 'attention' | 'optional' | null,
+ *   participantAccess?: 'ready' | 'attention' | null }} Facts
  *   (`without`: how many sessions have no activities of their own, once Sessions' own activities has checked: Prompt 52, Phase 3)
  *   (`mail`, Prompt 69: Email sending's state once read, lib/access/mail-send.js emailSendingState's area: Optional until read, as the feature is)
+ *   (`participantAccess`, Prompt 74: Who can open the participant page, once read: lib/setup/participant-access.js accessState)
  *   (`access`, Prompt 65: the access grid's state once read, lib/setup/access-grid.js accessGridState: 'ready', 'ignored' or 'missing')
  */
 
@@ -94,6 +97,8 @@ export function areaStatuses(facts) {
     overview: word(overview),
     copy: word(facts.blocked ? 'attention' : 'ready'),
     lists: word(lists),
+    // (Prompt 74) Not checked until the card is read (SharePoint only), then by what it found.
+    participants: word(facts.participantAccess ?? (facts.local ? 'optional' : 'unchecked')),
     admins: word(facts.admins === null ? 'unchecked' : facts.admins === 0 ? 'attention' : 'ready'),
     // (Prompt 69) Optional until the flow has sent a message in the last 30 days (Ready); Needs attention while the newest message failed.
     mail: word(facts.mail ?? 'optional'),

@@ -905,3 +905,17 @@ export const PHASE_73 = Object.freeze({
   participantBefore: 198_203, participantAllowance: 0, participantAfter: 198_203,
   adminBefore: 899_993, adminAfter: 900_051, setupBefore: 968_286, setupAfter: 986_581,
 });
+
+/**
+ * Prompt 74 (who may open the participant page). Phases 1 to 4 left the participant page byte for byte what it was (504,839 B; 198,203 B
+ * gzip): the card, its reads and its three tools are Setup's, the admin page's guard is the admin's, and no data call or audit word was added.
+ * Phase 5's "You do not have access" screen is on the participant page and GREW it: 504,839 B -> 505,506 B raw, 198,203 B -> 198,504 B gzip
+ * (+301 B: lib/participant/no-access.js, its words and the branch of App.svelte that shows them). The prompt says any growth needs the owner's
+ * approval: `participantApproved` is his to set, and the tests of Prompt 72 and 73 that hold the page at 198,203 B fail by these 301 B until
+ * he decides. The admin page 900,051 B -> 900,504 B (+453 B: the iPad accounts' read
+ * and words); Setup 986,562 B -> 998,516 B (+11,954 B: the card), measured in the container this prompt ran in.
+ */
+export const PHASE_74 = Object.freeze({
+  participantBefore: 198_203, participantGrowth: 301, participantAfter: 198_504, participantApproved: false,
+  adminBefore: 900_051, adminAfter: 900_504, setupBefore: 986_562, setupAfter: 998_516,
+});

@@ -586,3 +586,23 @@ The runbook is [BACKUP.md](BACKUP.md); the request counts are [perf/BACKUP.md](p
 | Only Setup's long writes wait 60 seconds and are tried three times, each try after a read; the pages' 20-second wait is as it was. The two lines of `core.js` that take a longer wait are compiled out of the participant page. | Create and Restore timed out on the real farm; a blind second send makes duplicates. | `scripts/test-setup-patient.js` |
 | When a backup was last taken and a restore last run are two items of PMSAppSettings with ids of their own (`last-backup`, `last-restore`), JSON in the Title, as `site-groups` is. The audit lines of both use the action `content`. | No new column, version or audit word (a new word would have grown the participant page). | `scripts/test-setup-backup-note.js` |
 | Setup's Activity record still lives in the page only (decision 4 of Prompt 50); a backup and a restore each also leave one line in PMSAuditLog. | The site's own record must say that it was restored, and from what. | `scripts/test-setup-restore.js` |
+
+## Who may open the participant page (Prompt 74)
+
+The site is SharePoint Server, on premises. The owner's decisions E1 to E5 (19 Dec 2026); the model is in
+[SHAREPOINT.md](SHAREPOINT.md#who-may-open-the-participant-page-prompt-74), the real-site items are 641 to 652 of QA-TESTING.md.
+
+| Decision | Why | Enforced by |
+|---|---|---|
+| E1. The firm's staff reach the participant page by the farm's group DTTL Users being a member of PMS participants: not through the site's Visitors or Members, and not by Read on the whole site. | Visitors and Members hold List Permission on the site; PMS participants holds only what the page needs. | Setup's card says whether DTTL Users is in the group and what Visitors and Members hold: `scripts/test-participant-access.js` |
+| E2. The iPads use a dedicated account, a member of PMS participants only: no role in People, no other PMS group, not a site owner. Never a Super admin account. More than one is allowed. | An iPad stays signed in on a table; the account on it must be able to answer and nothing else. | The card's checks of each named account (`accessFindings`), and the admin page's guard (`signInStep`, reason `ipad-account`): `scripts/test-participant-access.js`, `scripts/test-ipad-guard.js` |
+| E3. The admin page and Setup are reached as before. | Nothing about the staff's access changes. | `scripts/test-access.js` (unchanged) |
+| E4. No access-management feature: People, the roles and the matrix are untouched. The app writes one thing to a site group here: a named group or person into PMS participants, by a site owner, with the group's name typed. | The owner decides who is in the group; the app only saves him the site's own pages. | `addToParticipants` refuses any other group id before sending, and any name that means everyone: `scripts/test-participant-access.js` |
+| E5. Nothing about security is accepted silently: the card says in plain words what every member of PMS participants can do, before its button works, and the owner signs below. | A list's permission is the same for every item in it; the separation between clients is the page's. | The box's sentences are the document's (`groupCanWords`; `scripts/test-participant-access.js`) |
+| The iPad accounts are named in an item of PMSAppSettings with an id of its own (`ipad-accounts`), JSON in its Title, as `site-groups` is. Naming one is audited as `settings`, the add to the group as `site-add`. | No new column, version, data call or audit word (each would have grown the participant page). | `scripts/test-participant-access.js`, `scripts/test-data-surface.js` (139, unchanged) |
+| The participant page says "You do not have access" when its start is refused. It grew the page by 301 B gzip, which needs the owner's approval (`PHASE_74.participantApproved` in `scripts/bundle-budget.js`). | "Check your connection" is not true for an account that is not in the group. | `scripts/test-participant-no-access.js`, `scripts/test-bundle-budget.js` |
+| The calls no real site has answered are marked ASSUMED in the code, in SHAREPOINT.md and on QA items 641 to 645. | A document states only what the code does and a site has shown. | `npm run docs:check` (the paths); the owner's pass on PCOE |
+
+**The owner's sign-off on "What everyone in this group can do" (E5; his to write, with the date and the security contact's name):**
+
+> 

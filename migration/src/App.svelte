@@ -16,6 +16,9 @@
   import { dayIsOver, sessionFromSearch } from './lib/participant/session-link.js';
   import { clearTrack, offerEarlierVisit, participant, setGuestPicture, setTrack, type ParticipantTrack } from './lib/participant/session.svelte.js';
   import { isSignedOut } from './lib/participant/sign-in.js';
+  import { isRefused, noAccessWords } from './lib/participant/no-access.js';
+  import { focusHeading } from './lib/common/focus.js';
+  import { deployment } from './lib/settings/start.js';
   import { openSignInPopup } from './lib/common/sign-in-popup.js';
   import { navigateTo } from './lib/participant/navigation.js';
   import Agenda from './routes/Agenda.svelte';
@@ -59,6 +62,8 @@
   let startupError = $state('');
   /** The page's own saved-answers item is damaged (Phase 9b, DI-6): said in words, not as a lost connection. */
   let startupUnreadable = $state(false);
+  /** (Prompt 74) The start was refused (403, or a sign-in that ran out): the words of "you do not have access", else null. */
+  let noAccess = $state<{ title: string; lines: string[] } | null>(null);
   let movedRoute = $derived(router.location.startsWith('/master-results'));
   let wideStage = $derived(router.location.startsWith('/styleguide'));
   // Welcome says "Hi {name}!" in its own body; every other screen carries it in the header.
@@ -202,6 +207,7 @@
     booting = true;
     startupError = '';
     startupUnreadable = false;
+    noAccess = null;
     initialized = false;
     // The dev styleguide needs no session, so it neither waits for the API nor fails without it.
     if (import.meta.env.DEV && (router.location || '/').startsWith('/styleguide')) {
@@ -268,6 +274,7 @@
       showTheme();
       startupError = cause instanceof Error ? cause.message : 'Could not restore this session.';
       startupUnreadable = (cause as { code?: string } | null)?.code === 'responses-unreadable';
+      noAccess = isRefused(cause) ? noAccessWords(deployment()?.settings?.support, APP_NAME) : null;
     } finally {
       initialized = true;
       booting = false;
@@ -463,7 +470,10 @@
 
   {#if startupError}
     <section class="screen" role="alert">
-      {#if startupUnreadable}
+      {#if noAccess}
+        <h1 tabindex="-1" {@attach focusHeading}>{noAccess.title}</h1>
+        {#each noAccess.lines as line (line)}<p>{line}</p>{/each}
+      {:else if startupUnreadable}
         <h1>We can’t open your saved answers</h1>
         <p class="error-detail">{startupError}</p>
       {:else}

@@ -14,6 +14,10 @@ import { applyPermissions, permissionPlan, readPermissionState, removalPlan, rem
 import { adminsInSeed, importSeed } from './setup-import.js';
 import { evidenceLine } from '../data/session.js';
 import { installStarters, readStarters, refreshStarters } from './starter-templates.js';
+import { accessFindings, readParticipantAccess } from './participant-access.js';
+import { addToParticipants, changeIpadAccounts, checkAccount, searchPrincipals } from './participant-access-tools.js';
+import { superAdmins } from '../access/grants.js';
+import { resolveAccess } from '../access/resolve.js';
 
 type SetupListCheck = { list: string; status: string };
 export type SetupImportResult = { list: string; id: string; status: string };
@@ -136,3 +140,27 @@ export const checkStarterTemplates = () => readStarters(dataService);
 export const installStarterTemplates = (found: StartersFound | null, onProgress: (step: { done: number; total: number }) => void) => installStarters(dataService, { found, onProgress });
 /** (Prompt 62) Refresh starter looks: rewrites each starter look nobody edited to the current look; keeps and names the edited ones; adds the missing. */
 export const refreshStarterTemplates = (onProgress: (step: { done: number; total: number }) => void) => refreshStarters(dataService, { onProgress });
+
+/**
+ * (Prompt 74) Who can open the participant page (lib/setup/participant-access.js): everything its card shows, by reads alone, and the tools a site
+ * owner has there (participant-access-tools.js). The people and their roles are the access lists read whole, as People and access reads them.
+ */
+export type Principal = { login: string; name: string; email?: string; group?: boolean };
+type AccessSnapshot = Awaited<ReturnType<typeof readParticipantAccess>>;
+export type WhoCanOpen = { snapshot: AccessSnapshot; findings: ReturnType<typeof accessFindings> };
+export async function readWhoCanOpen(folder: string): Promise<WhoCanOpen> {
+  const people = async () => {
+    const [users, assignments] = await Promise.all([dataService.listAccessRecords('users') as Promise<any[]>, dataService.listAccessRecords('roleassignments') as Promise<any[]>]);
+    return { users, assignments };
+  };
+  const snapshot = await readParticipantAccess(siteApi(dataService as never).read, listTitles(), folder, { people });
+  return { snapshot, findings: accessFindings(snapshot as never, listTitles()) };
+}
+const accessDoors = async () => ({ api: siteApi(dataService as never), dataService, access: await resolveAccess(dataService as never) });
+/** The site's people search, asked for groups too. Null when the site will not answer it: the card then takes the name as typed. */
+export const findPrincipals = (text: string) => searchPrincipals(dataService.sendToSharePoint as never, text).catch(() => null) as Promise<(Principal & { key: string })[] | null>;
+export const changeIpads = async (snapshot: AccessSnapshot, change: { add?: Principal; remove?: string }) =>
+  changeIpadAccounts(await accessDoors() as never, snapshot as never, listTitles(), { ...change, supers: superAdmins(snapshot.users, snapshot.assignments) } as never);
+export const addPrincipalToParticipants = async (snapshot: AccessSnapshot, principal: Principal, typed: string) =>
+  addToParticipants(await accessDoors() as never, snapshot as never, principal, { typed });
+export const checkPrincipal = (snapshot: AccessSnapshot, principal: Principal) => checkAccount(siteApi(dataService as never).read, snapshot as never, principal, listTitles());

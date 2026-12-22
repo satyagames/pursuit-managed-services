@@ -2712,6 +2712,28 @@ The runbook is [BACKUP.md](BACKUP.md), the decisions [DECISIONS.md](DECISIONS.md
   scripts/test-setup-restore-card.js scripts/test-setup-patient.js scripts/test-setup-backup-note.js`, `npm run test:bundle`, and the
   `setup-manage-backup`, `setup-provision` and `setup-overview` specs.
 
+## Rules from Prompt 74 (who may open the participant page; keep them holding)
+
+The model is [SHAREPOINT.md](SHAREPOINT.md#who-may-open-the-participant-page-prompt-74), the decisions
+[DECISIONS.md](DECISIONS.md#who-may-open-the-participant-page-prompt-74).
+
+- **The app adds to one site group from Setup: PMS participants.** `addToParticipants` (`migration/src/lib/setup/participant-access-tools.js`)
+  refuses any other group's id before a request is sent, and its write filter lets through `/web/ensureuser` and that group's `users` only. It
+  removes no one, from anywhere.
+- **A name that means everyone is never added**, and is refused by name: "Everyone", "All Users", "Authenticated Users", an all-users claim
+  (`everyoneProblem` in `migration/src/lib/setup/participant-access.js`), checked on what was typed and again on what the site resolved.
+- **An iPad account is a participant and nothing else.** A Super admin, a site owner, a person with a role or a member of another PMS group
+  named as one is a finding of the card; the admin page shows it No access (`signInStep`, reason `ipad-account`). That guard is not a
+  boundary: the boundary is the account's lack of roles and groups.
+- **The card reads only when its button is pressed, and keeps nothing**: no browser storage, nothing a reload needs.
+- **The box "What everyone in this group can do" and SHAREPOINT.md say the same sentences.** Change them together.
+- **No data call, column, version or audit word was added**, so the participant page carries nothing of this but its own "You do not have
+  access" screen (`migration/src/lib/participant/no-access.js`).
+- **A call no site has answered stays marked ASSUMED** in the code and in SHAREPOINT.md until its QA item (641 to 645) is done.
+
+If you touched the card, its tools or the fake's groups: run `node --test scripts/test-participant-access.js scripts/test-ipad-guard.js`. If you
+touched the participant page's start: `node --test scripts/test-participant-no-access.js scripts/test-participant-waits.js`, then `npm run test:bundle`.
+
 ## Architecture (Prompt 44; keep it holding)
 
 A refactor of structure only: the pages were compared with `pms-43`'s, picture by picture and byte by byte, after every step. The record is
