@@ -2904,7 +2904,7 @@ people with the roles named; the table of who sees what is pinned by `scripts/te
 667. **A Leadership person does not see it.** *(Still to do.)* As Leadership given a whole client: **expect** the bar to show Results only, as before,
      with that client's sessions on Results → Sessions; typing `#clients/<slug>/results` opens Results. (The owner, 22 Dec 2026: Leadership sees
      results on Results.)
-668. **An Admin who is not on the team.** *(Still to do.)* As an Admin with no Producer or Leadership row: **expect** no Session results in any client's
+668. **An Admin who is not on the team.** *(Still to do.)* As an Admin with no Producer or Leadership row, on a site whose access grid gives Admins no results: **expect** no Session results in any client's
      menu, and typing `#clients/<slug>/results` opens Sessions & team with no session list. Give the Admin a Producer row on the client: **expect**
      the item after a reload.
 669. **A session left open.** *(Still to do.)* A session started on an earlier day and never ended: **expect** "Left open" in the client's list and
