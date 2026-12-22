@@ -110,6 +110,8 @@
 52. Items **653 to 664** (Prompt 75: Results by email. The report library made on PCOE, a link opening for PMS staff and not for a guest, a
    Producer's and a Leadership member's Send, the allowed domains in Setup, the Outlook draft in Outlook for Windows and elsewhere, a name with
    accents, ten recipients, Stop, the tidy-up). At the end of this file. Item 653 first: nothing else works without the library.
+53. Items **665 to 670** (Prompt 76: a client's Session results, the last item of its workspace. A Producer on a whole client, a Producer on one
+   session, a Leadership person, an Admin who is not on the team, a session left open, Send by email from the item). At the end of this file.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2885,3 +2887,28 @@ Every call here that no site has answered is ASSUMED until the item is done (doc
      took and whether the farm throttled (429 or 503).
 664. **The tidy-up.** *(Still to do.)* With report files older than 30 days (or after changing the server's date on a test copy), Setup → Email
      sending → Move report files older than 30 days. **Expect** the count first, then the files in the site's recycle bin, restorable.
+
+### Prompt 76: a client's Session results
+
+Results → Sessions for one client, inside its workspace (docs/DECISIONS.md, "A client's Session results (Prompt 76)"). Each needs the real site and
+people with the roles named; the table of who sees what is pinned by `scripts/test-admin-workspace.js`, but only the site shows the real reads.
+
+665. **A Producer on a whole client.** *(Still to do.)* As a Producer given one client on its Sessions & team, Clients → that client. **Expect** the
+     menu to end with Session results (the chart icon); press it: the address `#clients/<slug>/results`, the trail "Clients › <client> › Session
+     results", the heading focused, that client's sessions only, newest first, with the words Results uses (Live, In progress, Left open, Ended, Not
+     held, Upcoming). Open one: the charts, People, Hide names, Live display, Download as on Results. Then Results → Sessions: **expect** it as it
+     was, every session the Producer may read, and not the session chosen in the client. **Record** the requests of the first open (DevTools, one
+     `$batch` for the list).
+666. **A Producer on one session.** *(Still to do.)* As a Producer given one session of a client with three: **expect** Clients to list the client,
+     Session results to list that one session, and no request naming the other two.
+667. **A Leadership person.** *(Still to do.)* As Leadership given a whole client: **expect** the bar to show Clients and Results and the page to open
+     on Results' dashboard; Clients → the client opens on Session results, its only item, with every session of the client; no Live display, no
+     Restart, no Delete. As Leadership for a period: **expect** no Clients tab.
+668. **An Admin who is not on the team.** *(Still to do.)* As an Admin with no Producer or Leadership row: **expect** no Session results in any client's
+     menu, and typing `#clients/<slug>/results` opens Sessions & team with no session list. Give the Admin a Producer row on the client: **expect**
+     the item after a reload.
+669. **A session left open.** *(Still to do.)* A session started on an earlier day and never ended: **expect** "Left open" in the client's list and
+     card, as Results says it.
+670. **Send by email from the item.** *(Still to do.)* As a Producer, Session results → a session → Download → Send by email, to yourself. **Expect**
+     the same step and message as from Results (items 656 and 659), and with Hide names on, the files numbering Guest 1, Guest 2. Open the Live
+     display from the item and press Back: **expect** to land on the client's Session results.

@@ -173,7 +173,9 @@ export function createClients(props: ClientsProps) {
   function openTab(id: string) {
     write(workspaceHash(clientKey(workspace!), id));
     const heading = tabHeadingId(id);
-    if (heading) void tick().then(() => { const element = document.getElementById(heading); if (element && document.activeElement !== element) { element.tabIndex = -1; focusHeading(element); } });
+    // (Prompt 76: Session results is made when it opens, so its heading may come a frame or two after the address: looked for again, a few times.)
+    const focusOn = (tries: number) => { const element = document.getElementById(heading); if (element) { if (document.activeElement !== element) { element.tabIndex = -1; focusHeading(element); } } else if (tries < 5) requestAnimationFrame(() => focusOn(tries + 1)); };
+    if (heading) void tick().then(() => focusOn(0));
   }
   function onTabKey(event: KeyboardEvent, index: number) {
     const next = tabKeyTarget(event.key, index, tabsOf.length, true); // (Prompt 52, Phase 4: the tabs go down a sidebar)

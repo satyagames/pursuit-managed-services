@@ -249,16 +249,17 @@ test('Clients: a client\'s three sections, and panels that name the verb and the
 
 // ---- A client's workspace: four tab cards (Prompt 45; it was Content's two parts) -------------------------------------
 
-test('a client\'s workspace: four tab cards with a name and a meaning, a labelled tablist with arrows, Home and End', async ({ page }) => {
+// (Prompt 76, S1: a fifth, Session results, the last; the Super admin signed in here has it.)
+test('a client\'s workspace: five tab cards with a name and a meaning, a labelled tablist with arrows, Home and End', async ({ page }) => {
   for (const size of SIZES) {
     await page.setViewportSize(size);
     await open(page, await site(), 'clients/kroger/activities');
     const list = page.getByRole('tablist', { name: 'Kroger' });
     const parts = list.getByRole('tab');
-    await expect(parts).toHaveCount(4);
+    await expect(parts).toHaveCount(5);
     // (Prompt 52, v2 design page 17: the tab cards are a sidebar, named Sessions & team and Brand customization, words and an icon (the design
     // draws no meaning under them); the arrows are Up and Down, as for a list down the page.)
-    for (const [index, name] of ['Sessions & team', 'Activities', 'Brand customization', 'Guests & QR'].entries()) {
+    for (const [index, name] of ['Sessions & team', 'Activities', 'Brand customization', 'Guests & QR', 'Session results'].entries()) {
       await expect(parts.nth(index)).toContainText(name);
       expect((await parts.nth(index).boundingBox())!.height).toBeGreaterThanOrEqual(36);
     }
@@ -271,6 +272,8 @@ test('a client\'s workspace: four tab cards with a name and a meaning, a labelle
     await page.keyboard.press('Home');
     await expect(parts.first()).toBeFocused();
     await page.keyboard.press('End');
+    await expect(parts.nth(4)).toBeFocused();
+    await page.keyboard.press('ArrowUp');
     await expect(parts.nth(3)).toBeFocused();
     await shoot(page, 'workspace-guests');
   }

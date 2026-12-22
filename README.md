@@ -8,7 +8,7 @@ nothing is loaded from outside the site.
 | Page | Who opens it | What it does |
 |---|---|---|
 | `index.html` (participant) | Guests on iPads (a QR code each), the firm's staff on their own devices | Welcome, the activities one question a screen, Thank you |
-| `admin.html` (admin) | People with a role: Super admin, Admin, Producer, Designer, Leadership | Today, Clients (a client's sessions, activities, brand, guests and QR codes), Results and exports, Templates, People |
+| `admin.html` (admin) | People with a role: Super admin, Admin, Producer, Designer, Leadership | Today, Clients (a client's sessions, activities, brand, guests and QR codes, and its session results), Results and exports, Templates, People |
 | `setup.html` (Setup) | The site's owner | Makes and checks the lists, the groups and the settings; backup and restore |
 
 ## The platform

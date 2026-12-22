@@ -78,7 +78,7 @@ export function createResults(props: ResultsProps) {
   const mayName = $derived(props.mayName ?? true);
   const onHideNames = $derived(props.onHideNames ?? (() => {}));
   const viewSwitch = $derived(props.viewSwitch);
-  // (Prompt 76: the client a view is drawn for is fixed for its life: the workspace draws a new one for another client.)
+  // (Prompt 76: the client a view is drawn for stays the same for its life: the workspace draws a new one for another client.)
   // svelte-ignore state_referenced_locally
   const clientId = props.clientId ?? null;
   /** Where what this view reads is kept: the person's reach and, for a client's Session results, the client. */
