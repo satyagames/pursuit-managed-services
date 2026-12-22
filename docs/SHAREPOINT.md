@@ -133,6 +133,27 @@ The table, list by list, is in [SHAREPOINT-LISTS.md](../SHAREPOINT-LISTS.md#perm
   answer lists to do their work, and a list's permission is the same for every item in it, so the separation between clients there is the app's alone
   (`can()`, the write guard and the read check). Holding it against someone who goes around the page would need a server component between the page
   and the lists, which this app does not have (no server, by design).
+- **Adding the people who wait to the site groups, from Setup** (Prompt 77, `lib/setup/site-groups-sync.js`, the card **Site groups: add the
+  people who are waiting**, after Admins). A person's role in People does not put them in a SharePoint group: **Add user** writes
+  `PMSUsers` and `PMSRoleAssignments` only, and changes a group only while Setup's switch is on and a Super admin is the one adding
+  (Part 4 above). A restore never changes a group either. Until somebody adds them, SharePoint refuses the person the staff lists and the admin
+  page shows them the PIN screen. The card, for a site owner:
+  - **Read who is waiting** writes nothing. It reads who is signed in, `PMSUsers` and `PMSRoleAssignments`, the three managed groups' members
+    and `CanCurrentUserEditMembership`, and looks each missing person up with the people picker (at most 60; above that it looks nobody up and
+    says so). It says for each person Will be added, Already there, Not found in the directory yet, or Add by hand.
+  - **Add**, once SYNC GROUPS is typed, reads it all again, then for one person at a time calls `/web/ensureuser` and
+    `/web/sitegroups/getbyid(<id>)/users`: the calls PCOE answered on 3 and 4 Nov 2026. Each add is an audit line (`site-add`). On 429 or 503 it
+    waits and tries again; after an answer that never came it reads the group before it sends again; after three people refused in a row it stops.
+    Pressed again it adds only who is still missing.
+  - It writes to PMS staff, PMS access managers and PMS leadership and to no other group (`onlyManagedGroups` refuses anything else before it is
+    sent), and it has no request that removes anyone. Who has more than their role asks, and who is in a group and not in People, are lists to read.
+  - Where SharePoint refuses the account, **Copy emails** gives the missing people of a group to paste into the group's own Add users.
+  - For 36 people (8 Admins, 24 Producers, 4 Leadership) the mocked site counts 46 requests for the plan and 139 for the adds
+    (`scripts/test-site-groups-sync.js`). Thirty-six adds in a row on the real farm, and what it says when it refuses one, are
+    **ASSUMED** (QA items 671 to 675).
+- **Re-check in People says what it read** (Prompt 77, `lib/access/site-access.js`): with Setup's switch off it reads the person's membership of
+  the groups their roles ask for and says Synced or Not synced from that; "Not checked" where nothing could be read, "No group needed" where no
+  role asks for one. It adds and removes no one while the switch is off.
 - **The starter looks to the Deloitte brand** (Prompt 62; data only, schema stays 11): the 43 starter looks have new colours, drawings and sector names, and the industry word `Technology, Media & Telecommunications` is now `Technology, Media & Telecom` (a stored old spelling is still read as the new one; nothing on the site is rewritten for it). A site that installed the looks before Prompt 62 keeps the old ones until its owner presses **Refresh starter looks** in Setup (Set up, Starter templates): one read of `PMSBrandTemplates`, then each starter look nobody edited (its name, industry and colours still those of `PREVIOUS_STARTERS` in `lib/setup/starter-templates.js`) is rewritten to the new look, its status and place kept and its theme version raised by one; each one someone edited is kept and named; a missing one is added; an admin's own looks and every client are never touched. Each rewrite is a find and a write (the data layer's update), so on a site with all 43 untouched it is 1 + 43 reads and 43 writes; a second press is one read and no write. A client that took a look before keeps its own copy of the old colours.
 - **Schema version 11** (Prompt 54): one list more, `PMSBrandTemplates` (the brand templates), and no new column on any other list. Run Setup before replacing the pages: a page of this build on lists of version 10 stops with `PMS-LST-011` ("this version of the app needs version 11"). Show the plan names the one list; Create makes it and, while its box is ticked, installs the starter templates (43 since Prompt 57) after the site is marked ready. A template's own picture is a file of the picture library named `t-<template id without tpl->-bg-<10 hex>.<ext>`; a client that uses a template gets a copy of that picture under the client's own name. The read of the templates answers "none" on a site whose list is not made, so the Brand screen never fails on it. On a site whose groups Setup applied before this version, run **Apply** again so that the new list gets its permissions (staff Contribute, nobody else).
 - **Schema version 10** (Prompt 52, Phase 3): `PMSClientSessions.EndTime`, `PMSActivities.SessionId` (indexed) and `PMSGuestList.Industry` and `Region`, all optional. Run Setup before replacing the pages: a page of this build on lists of version 9 stops with `PMS-LST-011` ("this version of the app needs version 10").

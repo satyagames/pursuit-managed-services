@@ -106,7 +106,7 @@ export function defaultBody({ kind, client = '', session, sender, appName }) {
 const escapeHtml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 /** A size in words: "2 KB", "1.4 MB". @param {number} bytes */
-export function sizeWords(bytes) {
+function sizeWords(bytes) {
   const size = Number(bytes) || 0;
   if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
   return `${(size / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`;

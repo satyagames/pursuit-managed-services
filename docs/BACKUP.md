@@ -3,7 +3,7 @@
 A backup is a file the site's owner downloads from Setup. A restore puts what the file holds on a site where it is missing. Nothing here runs by
 itself: there is no server and no schedule, so the app can only remind (the Overview's **Backup** line). The rules are
 `migration/src/lib/setup/backup.js` (the file), `backup-tools.js` (taking it), `restore-plan.js` and `setup-restore.js` (the restore),
-`backup-note.js` (the reminder and the sizes); the cards are `migration/src/setup/BackupCard.svelte`, `MoveContentCard.svelte` (the card named
+`backup-note.js` (the reminder and the sizes), `summary-refresh.js` (Refresh summaries); the cards are `migration/src/setup/BackupCard.svelte`, `MoveContentCard.svelte` (the card named
 **Restore a backup**) and `CapacityCard.svelte`. What each costs in requests is [perf/BACKUP.md](perf/BACKUP.md).
 
 ## What a backup holds
@@ -78,12 +78,22 @@ than the backup held, when the backup held no answers, and when none was ever ta
    record that is here. No session is made live. **Stop** ends it after the request in hand; **Restore** again carries on, as it does after
    a closed page: a record whose id is here is skipped. A request the site did not answer in 60 seconds is never sent again blind: the page
    first reads which of its records are there.
-6. **Compare**. It reads the site again and shows file against site for each list; a list that differs is in red and named.
-7. Do by hand what no backup can do (the card lists these, and the Overview keeps them until **Done: put this list away**):
+6. **Compare**. It reads the site again and shows file against site for each list; a list that differs is in red and named. A picture's address
+   that stands in the old site's library in the file and in this site's here is not a difference: the list says "Same (picture addresses are
+   this site's)". Another picture file, or any other value, still is.
+7. **Add the people to the site groups from Setup** (Set up, **Site groups**; Admins' Apply must have made the groups first). The people and
+   their roles came back and the groups did not, so the admin page is still shut to everyone but the site owner. Press **Read who is
+   waiting**, read the plan, type SYNC GROUPS and press Add. The step's line on the card and on the Overview says how many people wait.
+   Then press **Check site access** in the admin page's People: "Waiting for site access" is empty.
+8. **Refresh summaries**, on the same card, if anything was opened or ended on the new site before the answers were restored. The dashboard
+   reads one stored summary for each ended session, and Restore never overwrites one that is here, so a summary made too early keeps its
+   empty numbers. This counts the restored answers again and replaces the summary of each ended session that has answers here. It writes
+   PMSSessionSummary and no other list. A site owner's or a Super admin's.
+9. Do by hand what no backup can do (the card lists these, and the Overview keeps them until **Done: put this list away**):
    - add the admins and their PINs again (Admins);
    - copy the picture files from the old site's library into the new one's, with the same file names (the restore has already written
      each record's picture address as the new library's);
-   - press **Check site access** in the admin page's People, then sync the groups: a restore never changes SharePoint's own groups;
+   - add the people to the site groups (step 7): a restore never changes SharePoint's own groups;
    - put the iPads' accounts in their group (PMS participants);
    - press **Check Lists**, and run the Self-test;
    - send a test email (Email sending).

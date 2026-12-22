@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  AREAS, LOCK_LINE, SIZE_LIMIT_LINE, STATUS_WORDS, areaStatuses, checkSummary, nextSteps, opensOnSetup, sizeRows, sizeState,
+  AREAS, LOCK_LINE, SIZE_LIMIT_LINE, STATUS_WORDS, areaStatuses, checkSummary, nextSteps, opensOnSetup, sizeRows, sizeState, waitingLine,
 } from '../migration/src/lib/setup/overview.js';
 import { readListSizes } from '../migration/src/lib/setup/setup-checks.js';
 
@@ -42,7 +42,7 @@ describe('the rail: each area in a word', () => {
   it('a ready site: Overview, This copy and Lists ready, Admins ready, the optional ones optional', () => {
     const states = areaStatuses(READY);
     assert.deepEqual(Object.fromEntries(Object.entries(states).map(([id, state]) => [id, state.word])), {
-      overview: 'Ready', copy: 'Ready', lists: 'Ready', participants: 'Not checked', admins: 'Ready', mail: 'Optional', samples: 'Optional', templates: 'Optional', selftest: 'Optional', move: 'Optional', access: 'Not checked', sessions: 'Not checked', clients: 'Not checked', cleanup: 'Not checked', backup: 'Optional', capacity: 'Not checked', pins: 'Ready', activity: 'Optional',
+      overview: 'Ready', copy: 'Ready', lists: 'Ready', participants: 'Not checked', admins: 'Ready', sitegroups: 'Not checked', mail: 'Optional', samples: 'Optional', templates: 'Optional', selftest: 'Optional', move: 'Optional', access: 'Not checked', sessions: 'Not checked', clients: 'Not checked', cleanup: 'Not checked', backup: 'Optional', capacity: 'Not checked', pins: 'Ready', activity: 'Optional',
     });
     assert.deepEqual(Object.values(STATUS_WORDS), ['Ready', 'Needs attention', 'Optional', 'Not checked']);
   });
@@ -68,12 +68,19 @@ describe('the rail: each area in a word', () => {
 
   it('every area the rail names has an id, a title and a group, and the Set up group is in today\'s order', () => {
     assert.deepEqual(AREAS.filter((area) => area.group === 'setup').map((area) => area.title),
-      ['This copy', 'Lists', 'Who can open the participant page', 'Admins', 'Email sending', 'Sample clients', 'Starter templates', 'Self-test', 'Restore a backup']); // (Starter templates: Prompt 54, Phase 5; Email sending: Prompt 69; Restore a backup, until then Move content: Prompt 73; Who can open the participant page, after Lists: Prompt 74)
+      ['This copy', 'Lists', 'Who can open the participant page', 'Admins', 'Site groups', 'Email sending', 'Sample clients', 'Starter templates', 'Self-test', 'Restore a backup']); // (Starter templates: Prompt 54, Phase 5; Email sending: Prompt 69; Restore a backup, until then Move content: Prompt 73; Who can open the participant page, after Lists: Prompt 74; Site groups, after Admins: Prompt 77)
     // (Prompt 74) The card's word: Not checked until it is read on SharePoint, then Ready or Needs attention by its findings; the local server has no groups.
     assert.deepEqual(AREAS.find((area) => area.id === 'participants'), { id: 'participants', title: 'Who can open the participant page', group: 'setup', target: 'participant-access-heading' });
     assert.equal(areaStatuses({ ...READY, participantAccess: 'ready' }).participants.word, 'Ready');
     assert.equal(areaStatuses({ ...READY, participantAccess: 'attention' }).participants.word, 'Needs attention');
     assert.equal(areaStatuses({ ...READY, local: true }).participants.word, 'Optional');
+    // (Prompt 77) Site groups: not checked until read, then by whether someone waits; the number is a next step that leads to the card.
+    assert.equal(areaStatuses(READY).sitegroups.word, 'Not checked');
+    assert.equal(areaStatuses({ ...READY, waiting: 36 }).sitegroups.word, 'Needs attention');
+    assert.equal(areaStatuses({ ...READY, waiting: 0 }).sitegroups.word, 'Ready');
+    assert.equal(areaStatuses({ ...READY, local: true }).sitegroups.word, 'Optional');
+    assert.deepEqual(nextSteps({ ...READY, waiting: 36 })[0], { text: '36 people wait for site access. Add them to the site groups.', target: 'site-groups-heading' });
+    assert.equal(waitingLine(1), '1 person waits for site access.');
     assert.equal(AREAS[0].id, 'overview');
     for (const area of AREAS) assert.match(area.target, /^[a-z-]+-heading$/, `${area.id} points at its card's heading`);
   });

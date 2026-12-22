@@ -2,7 +2,7 @@
 // the card's name and what it says of itself, why it cannot run yet and which card to open, the question it asks once before it writes, what a
 // row of the plan says of the records it leaves out, and what to do by hand afterwards. No DOM; only the Setup page imports it.
 import { counted } from './backup.js';
-import { AFTER_RESTORE } from './restore-plan.js';
+import { AFTER_RESTORE, GROUPS_STEP } from './restore-plan.js';
 
 export const RESTORE_TITLE = 'Restore a backup';
 export const RESTORE_LEAD = 'Puts what a backup file holds on this site where it is missing: the clients, activities, sessions and brand templates, the people and their roles, the guests, the answers and the logs. It never changes or removes a record that is here, never makes a session live, and can be pressed again at any point: it carries on. A new site does not need it.';
@@ -54,5 +54,9 @@ export function missingColumnWords(missing, titles) {
   return `The old site's lists were of an older version, so the file holds nothing for: ${lists.map(([list, columns]) => `${titles[list] ?? list} (${columns.join(', ')})`).join('; ')}. Those columns stay empty here.`;
 }
 
+/** (Prompt 77) What Compare says of a list that is the same. @param {{ pictures?: number, leftOut: number, words: string }} row */
+export const comparedWords = (row) => `Same${row.pictures ? ' (picture addresses are this site\'s)' : ''}${row.leftOut ? `. ${row.words}` : ''}`;
+
+export { GROUPS_STEP };
 /** What to do by hand after a restore (the card's checklist, and the Overview's until it is put away). */
 export const NEXT_STEPS = AFTER_RESTORE;

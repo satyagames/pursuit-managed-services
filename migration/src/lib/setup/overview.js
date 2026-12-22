@@ -20,6 +20,7 @@ export const AREAS = Object.freeze([
   { id: 'lists', title: 'Lists', group: 'setup', target: 'lists-heading' },
   { id: 'participants', title: 'Who can open the participant page', group: 'setup', target: 'participant-access-heading' },
   { id: 'admins', title: 'Admins', group: 'setup', target: 'admins-heading' },
+  { id: 'sitegroups', title: 'Site groups', group: 'setup', target: 'site-groups-heading' },
   { id: 'mail', title: 'Email sending', group: 'setup', target: 'mail-heading' },
   { id: 'samples', title: 'Sample clients', group: 'setup', target: 'clients-heading' },
   { id: 'templates', title: 'Starter templates', group: 'setup', target: 'templates-heading' },
@@ -70,10 +71,11 @@ export function sizeRows(sizes) {
  *   templates?: { state: string, present: number, total: number } | null,
  *   manage?: { allowed: boolean, read: boolean, clients?: boolean, orphans?: number | null, backup?: boolean, activity?: number, without?: number | null },
  *   access?: 'ready' | 'ignored' | 'missing' | null, mail?: 'ready' | 'attention' | 'optional' | null,
- *   participantAccess?: 'ready' | 'attention' | null }} Facts
+ *   participantAccess?: 'ready' | 'attention' | null, waiting?: number | null }} Facts
  *   (`without`: how many sessions have no activities of their own, once Sessions' own activities has checked: Prompt 52, Phase 3)
  *   (`mail`, Prompt 69: Email sending's state once read, lib/access/mail-send.js emailSendingState's area: Optional until read, as the feature is)
  *   (`participantAccess`, Prompt 74: Who can open the participant page, once read: lib/setup/participant-access.js accessState)
+ *   (`waiting`, Prompt 77: how many people's roles ask for a site group they are not in, once read: lib/setup/site-groups-sync.js)
  *   (`access`, Prompt 65: the access grid's state once read, lib/setup/access-grid.js accessGridState: 'ready', 'ignored' or 'missing')
  */
 
@@ -100,6 +102,8 @@ export function areaStatuses(facts) {
     // (Prompt 74) Not checked until the card is read (SharePoint only), then by what it found.
     participants: word(facts.participantAccess ?? (facts.local ? 'optional' : 'unchecked')),
     admins: word(facts.admins === null ? 'unchecked' : facts.admins === 0 ? 'attention' : 'ready'),
+    // (Prompt 77) Not checked until it is read (SharePoint only); Needs attention while someone waits for a group.
+    sitegroups: word(facts.waiting == null ? (facts.local ? 'optional' : 'unchecked') : facts.waiting ? 'attention' : 'ready'),
     // (Prompt 69) Optional until the flow has sent a message in the last 30 days (Ready); Needs attention while the newest message failed.
     mail: word(facts.mail ?? 'optional'),
     samples: word('optional'),
@@ -134,6 +138,7 @@ export function nextSteps(facts) {
   if (facts.version === 'error') steps.push({ text: 'Read the version of the lists again: press Refresh.', target: 'overview-heading' });
   if (facts.check?.problems) steps.push({ text: 'Fix what Check Lists found.', target: 'lists-heading' });
   if (facts.admins === 0) steps.push({ text: 'Add an admin.', target: 'admins-heading' });
+  if (facts.waiting) steps.push({ text: `${waitingLine(facts.waiting)} Add them to the site groups.`, target: 'site-groups-heading' });
   if (!facts.check && (facts.version === 'ok' || facts.local)) steps.push({ text: 'Run Check Lists.', target: 'lists-heading' });
   for (const size of worst(facts.sizes, 'limit')) steps.push({ text: `${size.title} is near its limit: clean up old sessions.`, target: 'sessions-heading' });
   for (const size of worst(facts.sizes, 'full')) steps.push({ text: `${size.title} is getting full.`, target: 'overview-heading' });
@@ -142,6 +147,9 @@ export function nextSteps(facts) {
   if (facts.manage?.without) steps.push({ text: `${facts.manage.without} session${facts.manage.without === 1 ? ' has' : 's have'} no activities of ${facts.manage.without === 1 ? 'its' : 'their'} own: check Sessions' own activities.`, target: 'own-activities-heading' });
   return steps.slice(0, 2);
 }
+
+/** (Prompt 77) How many people wait for site access, in words. @param {number} count */
+export const waitingLine = (count) => (count ? `${count} ${count === 1 ? 'person waits' : 'people wait'} for site access.` : 'Nobody waits for site access.');
 
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 

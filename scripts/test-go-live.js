@@ -142,9 +142,11 @@ describe('Go live: one function, one write, to the session\'s own row', () => {
 
   it('activateClient(client, day) finds or makes the day\'s session and makes it live the same way: no pointer', async () => {
     const { fake, ds } = await site();
-    const made = await ds.activateClient('kroger', DAY);
-    assert.equal(made.session.id, `kroger-${DAY}`);
-    assert.equal(liveNow(fake, `kroger-${DAY}`), true);
+    // (One fixed day: the session's id holds it, and scripts/request-baseline/test-go-live.txt holds the request that asks for that id.)
+    const day = '2026-12-18';
+    const made = await ds.activateClient('kroger', day);
+    assert.equal(made.session.id, `kroger-${day}`);
+    assert.equal(liveNow(fake, `kroger-${day}`), true);
     assert.equal(writesTo(fake, 'appsettings').length, 0);
     assert.equal(fake.item('appsettings', 'default').ActiveSessionId ?? null, null);
   });

@@ -46,14 +46,16 @@ export function groupsOfRow(row) {
 /** `sync` is Setup's switch: whether a Super admin's actions on the admin page change the groups' members (off unless a site owner turns it on). */
 export const groupsRowTitle = (ids, sync = false, titles = MANAGED_GROUPS) => JSON.stringify({ ...Object.fromEntries(Object.keys(MANAGED_GROUPS).map((key) => [key, { id: ids[key], title: titles[key] }])), sync });
 
+const namesOf = (member) => [lower(member.LoginName), lower(member.Email)].filter(Boolean);
+/** Whether a group's member is this person: by the sign-in name or the email, or by a claim that ends in the person's id. @param {any} user a PMSUsers record @param {any} member */
+export const isThem = (user, member) => namesOf(member).some((name) => [lower(user.id), lower(user.email), lower(user.loginName)].includes(name) || name.split('|').at(-1) === lower(user.id));
+
 /**
  * The comparison, with nothing asked of the site.
  * @param {{ users: any[], assignments: any[], members: Record<string, { Title?: string, Email?: string, LoginName?: string }[]>, now?: Date }} input
  * @returns {{ waiting: any[], more: any[], strangers: any[] }} waiting: a group is missing (the Admin's hand-off queue); more: in a group the roles do not ask for; strangers: in a group, not in People
  */
 export function driftOf({ users, assignments, members, now = new Date() }) {
-  const namesOf = (member) => [lower(member.LoginName), lower(member.Email)].filter(Boolean);
-  const isThem = (user, member) => namesOf(member).some((name) => [lower(user.id), lower(user.email), lower(user.loginName)].includes(name) || name.split('|').at(-1) === lower(user.id));
   const inGroup = (user, key) => (members[key] ?? []).some((member) => isThem(user, member));
   const words = (user) => ({ key: user.id, name: user.fullName || user.email || user.id, email: user.email || user.id });
   const waiting = [];
@@ -77,6 +79,20 @@ export function driftOf({ users, assignments, members, now = new Date() }) {
   return { waiting, more, strangers: [...strangers.values()] };
 }
 
+/** (Prompt 77) The emails of the people who wait for a group, as SharePoint's "Add users" box takes them pasted. @param {{ email: string, missing: string[] }[]} waiting @param {string} key */
+export const emailsToAdd = (waiting, key) => waiting.filter((each) => each.missing.includes(key)).map((each) => each.email).join('; ');
+
+/** Everyone in one group, a page at a time by `__next`. Reads only; throws on a refusal. @param {(resource: string) => Promise<any>} read @param {number} id @returns {Promise<any[]>} */
+export async function membersOf(read, id) {
+  const members = [];
+  for (let address = `/web/sitegroups/getbyid(${id})/users?$select=Id,Title,Email,LoginName&$top=500`; address;) {
+    const data = await read(address);
+    members.push(...results(data));
+    address = nextOf(data);
+  }
+  return members;
+}
+
 /**
  * The drift report: one read of the row, then the members of each group, a page at a time by `__next`. Reads only, and never throws: `ready` false says why.
  * @param {(resource: string) => Promise<any>} read one GET of the REST API that throws on a refusal
@@ -95,17 +111,12 @@ export async function readDrift(read, titles, people) {
   for (const key of Object.keys(MANAGED_GROUPS)) {
     const title = groups[key].title ?? MANAGED_GROUPS[key];
     try {
-      members[key] = [];
-      for (let address = `/web/sitegroups/getbyid(${groups[key].id})/users?$select=Id,Title,Email,LoginName&$top=500`; address;) {
-        const data = await read(address);
-        members[key].push(...results(data));
-        address = nextOf(data);
-      }
+      members[key] = await membersOf(read, groups[key].id);
     } catch (cause) {
       return { ready: false, words: `Could not read the members of ${title} (${cause.status ?? 'no answer'}: ${cause.message})` };
     }
   }
-  return { ready: true, groups, drift: driftOf({ ...people, members }) };
+  return { ready: true, groups, members, drift: driftOf({ ...people, members }) };
 }
 
 /** The drift in one sentence, for Setup's self-test. */
@@ -114,6 +125,8 @@ export const driftWords = ({ waiting, more, strangers }) => `${waiting.length} w
 // ---- Part 4: the app changes who is in the three managed groups (a Super admin's, behind Setup's switch) --------------------------------------------
 
 let reading = null;
+/** Why the groups' row could not be read, the last time it was asked for; '' when the site answered. */
+let rowRefused = '';
 const learned = new Set();
 /** The ids of the three managed groups once groupIds has read them: the write guard refuses any other group (lib/access/guard.js). */
 export const knownGroupIds = () => learned;
@@ -128,7 +141,8 @@ export function forgetGroupIds() { reading = null; learned.clear(); }
 /** @returns {Promise<any>} */
 export function groupIds(dataService) {
   reading ??= (async () => {
-    const answer = await dataService.probeSharePointRead(null, siteGroupsAddress(dataService.sharePointListTitles())).catch(() => ({ ok: false }));
+    const answer = await dataService.probeSharePointRead(null, siteGroupsAddress(dataService.sharePointListTitles())).catch((cause) => ({ ok: false, message: cause?.message }));
+    rowRefused = answer.ok ? '' : String(answer.message ?? 'no answer');
     const groups = answer.ok ? groupsOfRow(results(answer.data)[0]) : null;
     // (Read again next time: a refusal is not an answer, and a switch that is off may be turned on in Setup while this page is open.)
     if (!answer.ok || !groups?.sync) reading = null;
@@ -160,21 +174,45 @@ const named = (keys, groups) => (keys.length ? keys.map((key) => titleOf(key, gr
 export const waitingWords = (wanted, groups = null) => (wanted.length ? `A Super admin adds them to ${named(wanted, groups)}, so that the pages open for them.` : 'They need no site group.');
 
 /**
+ * (Prompt 77) With Setup's switch off: whether the person is in the groups their roles ask for, by reading the three groups' members (readDrift's reads,
+ * narrowed to them). It writes nothing. 'same' when they are; 'manual' with `missing` when they are not; 'none' when they need no group.
+ */
+async function readMembership(dataService, user, assignments, groups, now) {
+  const read = async (resource) => {
+    const answer = await dataService.probeSharePointRead(null, resource);
+    if (!answer.ok) throw Object.assign(new Error(answer.message), { reading: true });
+    return answer.data;
+  };
+  const members = {};
+  for (const key of Object.keys(MANAGED_GROUPS)) members[key] = await membersOf(read, groups[key].id);
+  const drift = driftOf({ users: [user], assignments, members, now });
+  const wanted = desiredGroups(user, assignments, now);
+  const missing = drift.waiting[0]?.missing ?? [];
+  const extra = drift.more[0]?.extra ?? [];
+  const at = `Checked at ${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}:`;
+  const also = extra.length ? ` Also in ${named(extra, groups)}, which their roles do not ask for.` : '';
+  if (missing.length) return { status: 'manual', words: `${at} not in ${named(missing, groups)}. ${waitingWords(missing, groups)}${also}`, groups: wanted, missing };
+  return wanted.length ? { status: 'same', words: `${at} in ${named(wanted, groups)}.${also}`, groups: wanted } : { status: 'none', words: `${at} needs no site group.${also}`, groups: wanted };
+}
+
+/**
  * Makes the person's membership of the three managed groups what their roles ask: reads, compares and changes only the difference, so a second run
- * changes nothing. Never throws: { status: 'done' | 'same' | 'manual' | 'failed', words, groups }. Only a Super admin's call does anything (the guard
- * holds it too), and only with Setup's switch on; the groups the app does not manage are never read for a change, let alone written.
+ * changes nothing. Never throws: { status: 'done' | 'same' | 'none' | 'manual' | 'failed', words, groups }. Only a Super admin's call does anything (the
+ * guard holds it too), and only with Setup's switch on; with it off, the membership is read and said, and nothing is written (readMembership). `unread`
+ * is on a 'manual' that no membership was read for; the groups the app does not manage are never read for a change, let alone written.
  * @param {any} dataService @param {any} access @param {string} userKey @param {{ now?: Date }} [options]
  */
 export async function syncSiteAccess(dataService, access, userKey, { now = new Date() } = {}) {
   let wanted = [];
   try {
     const { user, assignments } = await dataService.readAccessRows(userKey);
-    if (!user) return { status: 'manual', words: 'This person is not in People.', groups: [] };
+    if (!user) return { status: 'manual', words: 'This person is not in People.', groups: [], unread: true };
     wanted = desiredGroups(user, assignments, now);
-    if (!can(access, 'roles.global', {}, { now })) return { status: 'manual', words: waitingWords(wanted), groups: wanted };
+    if (!can(access, 'roles.global', {}, { now })) return { status: 'manual', words: waitingWords(wanted), groups: wanted, unread: true };
     const groups = await groupIds(dataService);
-    if (!groups) return { status: 'manual', words: `Setup has not made the site groups yet. ${waitingWords(wanted)}`, groups: wanted };
-    if (!groups.sync) return { status: 'manual', words: waitingWords(wanted, groups), groups: wanted };
+    if (!groups && rowRefused) throw Object.assign(new Error(rowRefused), { reading: true });
+    if (!groups) return { status: 'manual', words: `Setup has not made the site groups yet. ${waitingWords(wanted)}`, groups: wanted, unread: true };
+    if (!groups.sync) return await readMembership(dataService, user, assignments, groups, now);
     const found = await membership(dataService, user);
     const actual = Object.keys(MANAGED_GROUPS).filter((key) => found?.groups.has(groups[key].id));
     const add = wanted.filter((key) => !actual.includes(key));
@@ -212,6 +250,6 @@ export async function syncSiteAccess(dataService, access, userKey, { now = new D
   } catch (cause) {
     const guid = dataService.sessionEvidence?.().at(-1)?.requestGuid;
     const said = String(cause?.message ?? cause).replace(/^SharePoint \(\d+\):\s*/, '');
-    return { status: 'failed', words: `Could not change site access: ${said}${guid ? ` (SPRequestGuid ${guid})` : ''}`, groups: wanted };
+    return { status: 'failed', words: `Could not ${cause?.reading ? 'read' : 'change'} site access: ${said}${guid ? ` (SPRequestGuid ${guid})` : ''}`, groups: wanted };
   }
 }

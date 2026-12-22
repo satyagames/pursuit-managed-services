@@ -7,7 +7,7 @@
 
 import { addEntry, type Entry } from './activity.js';
 import {
-  checkSharePointSchema, listAdminRows, markSiteReady, readOwner, readSiteSettings, readSizes, type LiveSettings, type ReadyResult,
+  checkSharePointSchema, listAdminRows, markSiteReady, readOwner, readSiteSettings, readSizes, readWaitingPlan, type LiveSettings, type ReadyResult,
   type SchemaList,
 } from './setupData.js';
 import { manageGate } from './destructive.js';
@@ -48,6 +48,8 @@ export const page = $state({
   accessGrid: null as 'ready' | 'ignored' | 'missing' | null,
   /** Who can open the participant page, once read (Prompt 74, lib/setup/participant-access.js accessState): the rail's word, or null. */
   participantAccess: null as 'ready' | 'attention' | null,
+  /** (Prompt 77) How many people's roles ask for a site group they are not in, as last read (the Site groups card, or a restore): null until then. */
+  waiting: null as number | null,
   /** Email sending's state once read (Prompt 69, lib/access/mail-send.js emailSendingState's area): the rail's word, or null. */
   mail: null as 'ready' | 'attention' | 'optional' | null,
   /** What this page did in this visit, newest first (lib/setup/activity.js). */
@@ -97,6 +99,12 @@ export async function readBackupNotes() {
   } catch (cause) {
     page.notes = { backup: null, restore: null, words: `The note of the last backup could not be read: ${message(cause)}` };
   }
+}
+
+/** (Prompt 77) How many people wait for a site group, counted without the directory: ten reads, on SharePoint. Null when it cannot be read. Never throws. */
+export async function readWaiting() {
+  const found = dataService.isSharePointMode() ? await readWaitingPlan({ search: false }).catch(() => null) : null;
+  page.waiting = found?.ready ? found.waiting : null;
 }
 
 /** Reads the version again (and the live session with it): as the page opens, once Mark the site as ready has run, and on Refresh. */
@@ -176,6 +184,8 @@ export async function refreshOverview(local: boolean) {
     }
     page.live = (await readLive()).rows;
     if (local) await readBackupNotes();
+    // (Prompt 77) While the restore's to-dos are up, how many people wait for their site groups.
+    if (!local && page.notes?.restore && !page.notes.restore.done) await readWaiting();
     if (page.sizes && !local) await readTheSizes();
     page.overviewStatus = 'Read again just now. Nothing on the site was changed.';
   } catch (cause) {

@@ -4,7 +4,7 @@
 //   - a path in `code` (migration/src/lib/data/dataService.js, lib/results/results-tally.js, scripts/check-docs.js, src/admin/charts/) names a
 //     file or folder that exists; a bare file name in `code` (boot.js) is the name of a tracked file;
 //   - `npm run <script>` names a script of package.json;
-//   - a list title such as PMSClients is a list or the library of the schema file.
+//   - a list title such as PMSClients is a list or a library of the schema file.
 // What a document names on purpose although it is gone (a file a phase removed, in a sentence that says so) is in GONE below, each with why.
 // Run: node scripts/check-docs.js (prints every problem, and exits 1 if there is one). scripts/test-check-docs.js runs it in `npm test`.
 import { execSync } from 'node:child_process';
@@ -104,8 +104,8 @@ export function pathProblem(token) {
 
 export function checkDocs({ files } = {}) {
   const packageScripts = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).scripts;
-  const { LISTS, LIBRARY } = schema;
-  const titles = new Set([...Object.values(LISTS).map((list) => list.title), LIBRARY]);
+  const { LISTS, LIBRARY, REPORT_LIBRARY } = schema;
+  const titles = new Set([...Object.values(LISTS).map((list) => list.title), LIBRARY, REPORT_LIBRARY]); // (REPORT_LIBRARY: the results email's files, Prompt 75)
   const documents = files ?? tracked.filter((file) => file.endsWith('.md') || file === 'llms.txt');
   const problems = [];
   for (const file of documents) {
@@ -135,7 +135,7 @@ export function checkDocs({ files } = {}) {
         if (problem) problems.push(`${at}: ${problem}`);
       }
       for (const match of line.replace(/`[^`]*`/g, (code) => code.replace(/\bPMS[A-Z]\w*\b/g, (title) => (titles.has(title) ? title : title))).matchAll(/(?<![\w-])PMS[A-Z][A-Za-z]+\b/g)) {
-        if (!titles.has(match[0])) problems.push(`${at}: ${match[0]} is not a list or the library of the schema`);
+        if (!titles.has(match[0])) problems.push(`${at}: ${match[0]} is not a list or a library of the schema`);
       }
     });
   }

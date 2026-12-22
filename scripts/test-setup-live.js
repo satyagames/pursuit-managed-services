@@ -15,6 +15,8 @@ import { createSharePointFake } from './sharepoint-fake.js';
 
 const realFetch = globalThis.fetch;
 const NOW = Date.parse('2026-12-18T10:00:00Z');
+/** The local day it is run on: a session made live in the data layer is live until the end of today, and the old setting's check asks about today's sessions. */
+const DAY = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 const CLIENTS = [{ id: 'c-kroger', name: 'Kroger' }, { id: 'c-dominos', name: "Domino's" }];
 const live = (since, until) => ({ isLive: true, liveSince: since, liveUntil: until });
 const SESSIONS = [
@@ -88,8 +90,8 @@ describe('the Live sessions card on the mocked SharePoint (Prompt 72, Phase 5)',
     fake.install();
     ds.configure({ sharePoint: fake.settings });
     await seedPack(ds, samplePack());
-    const kroger = await ds.activateClient('c-kroger', '2026-12-18');
-    const dominos = await ds.activateClient('c-dominos', '2026-12-18');
+    const kroger = await ds.activateClient('c-kroger', DAY);
+    const dominos = await ds.activateClient('c-dominos', DAY);
     ids = [kroger.session.id, dominos.session.id];
     await ds.beginVisit(crypto.randomUUID(), ids[0], 'c-kroger');
     await ds.beginVisit(crypto.randomUUID(), ids[0], 'c-kroger');

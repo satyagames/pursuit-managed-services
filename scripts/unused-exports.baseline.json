@@ -37,6 +37,10 @@
     "migration/src/lib/results/results-chart-model.js isMost": "a const binding: the bundler treats an exported const otherwise than a plain one, and taking the export from these 36 made the pages bigger (the participant page +38 B, the admin page +91 B; measured in Prompt 44), so they keep it",
     "migration/src/lib/results/results-chart-model.js joinParts": "a const binding: the bundler treats an exported const otherwise than a plain one, and taking the export from these 36 made the pages bigger (the participant page +38 B, the admin page +91 B; measured in Prompt 44), so they keep it",
     "migration/src/lib/results/results-palette.js PALETTE_TOKENS": "a const binding: the bundler treats an exported const otherwise than a plain one, and taking the export from these 36 made the pages bigger (the participant page +38 B, the admin page +91 B; measured in Prompt 44), so they keep it",
+    "migration/src/lib/access/mail-send.js SEND_GAP_MS": "a const binding that only its own module reads (Prompt 75: the gap between two messages): kept exported as the others here are, by RULES.md's rule for a const (Prompt 44)",
+    "migration/src/lib/exports/resultsExport.js PPTX_TYPE": "a const binding that only its own module reads (Prompt 75: a PowerPoint file's type): kept exported as the others here are, by RULES.md's rule for a const (Prompt 44)",
+    "migration/src/lib/schema/report-file-rules.js REPORT_TYPES": "a const binding that only its own module reads (Prompt 75: what may be stored in the report library): kept exported as the others here are, by RULES.md's rule for a const (Prompt 44)",
+    "migration/src/lib/setup/setupData.ts titlesWithReports": "a const binding that only its own module reads (Prompt 75: Setup's list titles with the report library's): kept exported as the others here are, by RULES.md's rule for a const (Prompt 44)",
     "migration/src/lib/setup/setup-checks.js PROBE_LENGTHS": "a const binding: the bundler treats an exported const otherwise than a plain one, and taking the export from these 36 made the pages bigger (the participant page +38 B, the admin page +91 B; measured in Prompt 44), so they keep it"
   }
 }

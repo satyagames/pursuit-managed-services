@@ -11,7 +11,7 @@
   import { CHECK_OWN_ACTIVITIES } from '../lib/setup/setup-checks.js';
   import { templatesLine } from '../lib/setup/starter-templates.js';
   import { lastBackupLine, noteRestore } from '../lib/setup/backup-note.js';
-  import { NEXT_STEPS } from '../lib/setup/restore-card.js';
+  import AfterRestoreSteps from './AfterRestoreSteps.svelte';
   import * as dataService from '../lib/data/dataService.js';
   import { message, page, readBackupNotes, readTheSizes, refreshOverview } from '../lib/setup/setup-state.svelte.js';
   import SetupStatus from './SetupStatus.svelte';
@@ -105,9 +105,7 @@
     <div class="setup-lock" data-testid="after-restore">
       <h3 id="after-restore-heading">After the restore</h3>
       <p>{restoreNote ? `A backup of ${String(restoreNote.takenAt).slice(0, 10)} was restored on this site.` : 'A backup was restored on this site in this visit.'} A restore cannot do these: do them by hand, in this order.</p>
-      <ol aria-labelledby="after-restore-heading">
-        {#each NEXT_STEPS as step (step)}<li>{step}</li>{/each}
-      </ol>
+      <AfterRestoreSteps labelledby="after-restore-heading" />
       <div class="setup-actions">
         <button class="btn" type="button" onclick={() => void putAwayNow()} disabled={page.busy}>Done: put this list away</button>
       </div>

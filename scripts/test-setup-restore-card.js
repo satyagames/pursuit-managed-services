@@ -54,9 +54,9 @@ describe('the words of Restore a backup (Prompt 73, Phase 4)', () => {
       'The old site\'s lists were of an older version, so the file holds nothing for: PMSClientSessions (IsLive, LiveSince). Those columns stay empty here.');
   });
 
-  it('lists what a restore cannot do, in order: the admins\' PINs, the pictures, site access and the groups, the iPads\' accounts, Check Lists, a test email', () => {
+  it('lists what a restore cannot do, in order: the admins\' PINs, the pictures, the site groups and site access, the iPads\' accounts, Check Lists, a test email', () => {
     assert.equal(NEXT_STEPS.length, 6);
-    const order = [/admins and their PINs/, /Copy the pictures/, /Check site access in People, then sync the groups/, /iPads' accounts in their group/, /Check Lists/, /Send a test email/];
+    const order = [/admins and their PINs/, /Copy the pictures/, /Add the people to the site groups \(Site groups\).*Check site access in People/, /iPads' accounts in their group/, /Check Lists/, /Send a test email/];
     order.forEach((words, at) => assert.match(NEXT_STEPS[at], words));
   });
 });
@@ -77,7 +77,7 @@ describe('the card (Prompt 73, Phase 4)', () => {
   it('a version 2 file has Check the file, Restore and Compare; Restore asks once, plans first, and can be stopped', () => {
     for (const name of ['Check the file', 'Restore', 'Compare']) assert.match(card, new RegExp(`>${name}</button>`));
     assert.match(card, /if \(!await ask\(restoreQuestion\(planned, source\.meta\)\)\)/);
-    assert.equal(card.split('await ask(').length - 1, 2, 'one question for a restore, and the version 1 import\'s own');
+    assert.equal(card.split('await ask(').length - 1, 3, 'one question for a restore, the version 1 import\'s own, and Refresh summaries\' (Prompt 77)');
     assert.ok(card.indexOf('await planRestore(source, site);\n      plan = planned;') < card.indexOf('await runRestore('), 'the plan before any write');
     assert.match(card, /<SetupProgress [^>]*onStop=/);
   });

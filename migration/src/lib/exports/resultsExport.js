@@ -5,8 +5,8 @@
  * migration/src/lib/results/session-results.js readSessionResults() returns) into files for the facilitator.
  *
  *   CSV  summary by activity (Phase 13): summaryRows() and resultsToCsv() build it, downloadCsv() saves it.
- *   PDF  downloadPdf(): the summary pack (jsPDF): a summary page, then a page for each live activity (Phase 13).
- *   PPT  downloadPptx(): the same pack as 16:9 slides with speaker notes (PptxGenJS).
+ *   PDF  pdfPackFile(): the summary pack (jsPDF): a summary page, then a page for each live activity (Phase 13).
+ *   PPT  pptxPackFile(): the same pack as 16:9 slides with speaker notes (PptxGenJS).
  *
  * Nothing here fetches data. Every file shows each question as the Live display's chart does,
  * from the same chart model (Phase 11b) and the same takeaways (lib/results/export-summary.js, Phase 13),
@@ -20,7 +20,7 @@ import { markShape } from '../results/results-chart-figure.js';
 import { binaryString, createMeasure, loadReportFonts } from './report-fonts.js';
 import { packPalette } from './report-look.js';
 import { PACK_PAGE, SHEET, SHEET_OFFSET, FONT, buildReport, channels, layoutReport, tickStrokes } from './summary-pack.js';
-import { exportFileName, saveBlob } from './summary-csv.js';
+import { exportFileName } from './summary-csv.js';
 // (Prompt 44: the CSV is lib/exports/summary-csv.js, the pack's model and layout lib/exports/summary-pack.js; their names are passed on here, as before.)
 export { liveSections, PACK_PAGE, PACK_BODY_BOTTOM, buildReport, layoutReport } from './summary-pack.js';
 export { resultsToCsv, summaryCsvFile, summaryFile, exportFileName, downloadCsv, saveBlob } from './summary-csv.js';
@@ -144,17 +144,10 @@ export function pdfBytes(pages, report, { jsPDF, fonts, producer = 'Pursuits CEC
 }
 
 /**
- * Exports the session's summary pack as a PDF. Resolves to the file name.
+ * (Prompt 75, Phase 1) The session's summary pack as a PDF file, { name, mime, blob, names }: what Download saves and the email step sends. No names (rule 7).
  * `brand.appName`, when given, is written as the PDF's creator instead of the original product name; `brand.palette` is the
  * Results palette (lib/results/results-palette-source.ts RESULTS_PALETTE).
  */
-export async function downloadPdf(results, brand = {}) {
-  const file = await pdfPackFile(results, brand);
-  saveBlob(file.blob, file.name);
-  return file.name;
-}
-
-/** (Prompt 75, Phase 1) The summary pack as a PDF file, { name, mime, blob, names }: what downloadPdf saves and the email step sends. No names (rule 7). */
 export async function pdfPackFile(results, brand = {}) {
   const [, logo, fonts] = await Promise.all([loadScript('../vendor/jspdf/dist/jspdf.umd.min.js'), loadLogo(brand.logoUrl), loadReportFonts()]);
   const report = buildReport(results, brand);
@@ -220,17 +213,10 @@ export async function pptxFile(pages, report, { PptxGenJS, producer = 'Pursuits 
   return pptx.write({ outputType });
 }
 
-/** Exports the same summary pack as PowerPoint slides (company = `brand.appName` when given). Resolves to the file name. */
-export async function downloadPptx(results, brand = {}) {
-  const file = await pptxPackFile(results, brand);
-  saveBlob(file.blob, file.name);
-  return file.name;
-}
-
 /** A PowerPoint file's type. */
 export const PPTX_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
-/** (Prompt 75, Phase 1) The same pack as a PowerPoint file, { name, mime, blob, names }: what downloadPptx saves and the email step sends. No names. */
+/** (Prompt 75, Phase 1) The same pack as PowerPoint slides, { name, mime, blob, names } (company = `brand.appName` when given): what Download saves and the email step sends. No names. */
 export async function pptxPackFile(results, brand = {}) {
   const [, logo, fonts] = await Promise.all([loadScript('../vendor/pptxgenjs/dist/pptxgen.bundle.js'), loadLogo(brand.logoUrl), loadReportFonts()]);
   const report = buildReport(results, brand);

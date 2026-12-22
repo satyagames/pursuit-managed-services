@@ -9,16 +9,18 @@
   // The rules are lib/setup/restore-plan.js and setup-restore.js; the words lib/setup/restore-card.js.
   import SetupCard from './SetupCard.svelte';
   import SetupProgress from './SetupProgress.svelte';
+  import AfterRestoreSteps from './AfterRestoreSteps.svelte';
   import * as dataService from '../lib/data/dataService.js';
   import * as setupService from '../lib/data/setupService.js';
   import { resolveAccess } from '../lib/access/resolve.js';
   import { ask } from '../lib/setup/ask.svelte.js';
   import { namedMany } from '../lib/setup/backup.js';
-  import { FILE_LABEL, NEXT_STEPS, NO_FILE, RESTORE_LEAD, RESTORE_TITLE, V1_NOTE, missingColumnWords, notReadyWords, pictureWords, restoreQuestion, skippedWords } from '../lib/setup/restore-card.js';
+  import { FILE_LABEL, NO_FILE, RESTORE_LEAD, RESTORE_TITLE, V1_NOTE, comparedWords, missingColumnWords, notReadyWords, pictureWords, restoreQuestion, skippedWords } from '../lib/setup/restore-card.js';
   import { MAX_FILE_WORDS, compareRestore, openBackup, planRestore, runRestore } from '../lib/setup/setup-restore.js';
   import { adminsInSeed, importSharePointSeed, type SetupImportResult } from '../lib/setup/setupData.js';
   import { noteRestore } from '../lib/setup/backup-note.js';
-  import { checkLists, message, page, readBackupNotes, record } from '../lib/setup/setup-state.svelte.js';
+  import { mayRefresh, refreshQuestion, refreshSummaries } from '../lib/setup/summary-refresh.js';
+  import { checkLists, message, page, readBackupNotes, readWaiting, record } from '../lib/setup/setup-state.svelte.js';
   import SetupStatus from './SetupStatus.svelte';
 
   let { blocked, local = false, siteUrl = null }: { blocked: boolean; local?: boolean; siteUrl?: string | null } = $props();
@@ -36,7 +38,7 @@
   let plan = $state<Plan | null>(null);
   let compared = $state<Compared | null>(null);
   let restored = $state(false);
-  let running = $state<'' | 'check' | 'restore' | 'compare'>('');
+  let running = $state<'' | 'check' | 'restore' | 'compare' | 'refresh'>('');
   let progress = $state({ what: '', done: 0, total: 1 });
   let stopper: AbortController | null = null;
   let stopping = $state(false);
@@ -151,12 +153,44 @@
       if (done.state === 'done') {
         page.restoredAt = new Date().toISOString();
         // (Phase 6) The to-dos stay on the Overview after a reload, until they are put away.
+        if (source.counts.users) await readWaiting();
         if (done.created) await noteRestore(dataService, { takenAt: source.meta.takenAt, site: source.meta.site, created: done.created }).then(readBackupNotes, () => {});
       }
       record('Restore a backup', done.words, done.state === 'done' ? 'ok' : done.state);
     } catch (cause) {
       importStatus = `${step === 'restore' ? 'Restore stopped' : step === 'compare' ? 'Could not compare' : 'The file could not be checked'}: ${message(cause)}${step === 'restore' ? ' What was created stays; press Restore again to carry on.' : ''}`;
       record(step === 'restore' ? 'Restore a backup' : step === 'compare' ? 'Compare a backup with the site' : 'Check a backup file', importStatus, 'failed');
+    } finally {
+      running = '';
+      stopper = null;
+      page.busy = false;
+    }
+  }
+
+  // (Prompt 77) Refresh summaries: rebuilt from the answers that are here, with no file needed (lib/setup/summary-refresh.js).
+  let refreshWords = $state('');
+  let refreshed = $state(false);
+  async function refresh() {
+    if (page.busy || blocked) return;
+    page.busy = true;
+    refreshed = false;
+    refreshWords = 'Checking who is signed in...';
+    try {
+      const access = await resolveAccess(dataService);
+      if (!mayRefresh(access)) { refreshWords = 'Only a site owner or a Super admin refreshes the summaries. Nothing was read or changed.'; return; }
+      if (!await ask(refreshQuestion())) { refreshWords = ''; return; }
+      stopping = false;
+      stopper = new AbortController();
+      running = 'refresh';
+      progress = { what: 'Refreshing summaries', done: 0, total: 1 };
+      refreshWords = 'Reading the ended sessions and their answers...';
+      const done = await refreshSummaries({ data: dataService, staff: setupService, access }, { signal: stopper.signal, onProgress: (step) => { progress = { what: 'Refreshing summaries', ...step }; } });
+      refreshed = done.ok;
+      refreshWords = done.words;
+      record('Refresh summaries', done.words, done.ok ? 'ok' : 'stopped');
+    } catch (cause) {
+      refreshWords = `Could not refresh the summaries: ${message(cause)}`;
+      record('Refresh summaries', refreshWords, 'failed');
     } finally {
       running = '';
       stopper = null;
@@ -221,7 +255,7 @@
             <th scope="row">{row.title}</th>
             <td>{row.inFile.toLocaleString('en-US')}</td>
             <td>{row.onSite.toLocaleString('en-US')}</td>
-            <td>{#if row.same}Same{row.leftOut ? `. ${row.words}` : ''}{:else}<strong>Different:</strong> {row.words}{/if}</td>
+            <td>{#if row.same}{comparedWords(row)}{:else}<strong>Different:</strong> {row.words}{/if}</td>
           </tr>
         {/each}
       </tbody>
@@ -230,11 +264,15 @@
   {#if restored}
     <div data-testid="restore-next">
       <p><strong>What a restore cannot do: do these by hand, in this order.</strong></p>
-      <ol>
-        {#each NEXT_STEPS as step (step)}<li>{step}</li>{/each}
-      </ol>
+      <AfterRestoreSteps />
     </div>
   {/if}
+  <h3>Refresh summaries</h3>
+  <p class="muted">The dashboard reads one summary for each ended session. A summary made here before the answers were restored keeps its old numbers: Restore never overwrites it. This counts the answers again.</p>
+  <div class="setup-actions">
+    <button class="btn" type="button" onclick={() => void refresh()} disabled={page.busy || blocked} data-testid="refresh-summaries">Refresh summaries</button>
+  </div>
+  {#if refreshWords}<SetupStatus text={refreshWords} kind={running === 'refresh' ? 'info' : refreshed ? 'success' : 'info'} testid="refresh-status" />{/if}
   {#if activity.length > 0}
     <ul class="setup-activity" aria-label="Import progress">
       {#each activity as result, index (`${result.list}-${result.id}-${index}`)}

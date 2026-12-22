@@ -35,11 +35,11 @@
 //
 // A picture's address is stored whole (https://<site>/<library>/<file>), so a record of the old site names the old site's library. Restore
 // writes each such address as this site's library's (the same file name), so that copying the pictures across is all that is left to do; Compare
-// does the same before it compares. People: PMSUsers and PMSRoleAssignments come back as they were (status, scope, expiry: an expired role is
-// restored expired). Restore never touches SharePoint's own groups: the words after it say to press Check site access.
+// does the same before it compares, and (Prompt 77) takes a picture's address in either library, however it is spelt, as its file. People: PMSUsers and PMSRoleAssignments come back as they were (status, scope, expiry: an expired role is
+// restored expired). Restore never touches SharePoint's own groups: the words after it lead to the Site groups card.
 import { LIVE_FIELDS, counted } from './backup.js';
 import { LISTS } from '../schema/pms-schema.js';
-import { comparable, planRestore, plural, restoredRecord } from './restore-plan.js';
+import { comparable, planRestore, plural, restoredRecord, withPicturesAtHome } from './restore-plan.js';
 
 export { AFTER_RESTORE, MAX_FILE_WORDS, RESTORE_ORDER, openBackup, planRestore, restoredRecord } from './restore-plan.js';
 
@@ -185,7 +185,7 @@ export async function runRestore(source, site, { signal = null, onProgress = () 
     }
   }
   const skippedAll = plan.totals.skipped ? ` ${plural(plan.totals.skipped, 'record')} of the file ${plan.totals.skipped === 1 ? 'was' : 'were'} left out, as Check the file said.` : '';
-  return finish('done', `Restore complete: ${summary()}.${skippedAll}${auditWords} No session was made live, no admin was added and no SharePoint group was changed. Now press Compare; then press Check site access in People, then sync the groups.`);
+  return finish('done', `Restore complete: ${summary()}.${skippedAll}${auditWords} No session was made live, no admin was added and no SharePoint group was changed. Now press Compare; then add the people to the site groups (Site groups), and press Check site access in People.`);
 }
 
 const hashOf = (/** @type {string} */ text) => {
@@ -198,7 +198,8 @@ const hashOf = (/** @type {string} */ text) => {
 /**
  * Compare: reads the site again, every list of the file whole, and compares each record of the file (as Restore writes it) with the record of
  * the same id here. Reads only. Resolves to
- *   { same, rows: [{ list, title, inFile, onSite, missing, different, leftOut, same, words }], words }
+ *   { same, rows: [{ list, title, inFile, onSite, missing, different, leftOut, pictures, same, words }], words }
+ * `pictures` (Prompt 77): the same but for a picture's address, which is this site's library's here and the old site's in the file: not a difference.
  * `missing`: in the file, to be restored, and not here. `different`: here, and not as the file has it (a record that was here before: Restore
  * never overwrites). `leftOut`: what Check the file said it skips (an orphan, an unknown column, an id twice): not a difference. `onSite`: how
  * many records the list holds here in all.
@@ -224,11 +225,16 @@ export async function compareRestore(source, site, { onProgress = () => {}, sign
     if (planned.problem) { rows.push({ list, title: planned.title, inFile: planned.inFile, onSite: 0, missing: planned.inFile, different: 0, leftOut, same: false, words: planned.problem }); continue; }
     /** @type {Map<string, string>} */
     const onSite = new Map();
+    // (Prompt 77) A record whose pictures' addresses stand in one of the two libraries, by its file names alone. An answer names no picture.
+    /** @type {Map<string, string>} */
+    const atHome = new Map();
+    const homed = (/** @type {Record<string, any>} */ record) => hashOf(withPicturesAtHome(list, record, plan.homes));
     await site.staff.readListPages(list, { signal, top: ['responses', 'sessionsummary', 'mailoutbox', 'clients', 'brandtemplates'].includes(list) ? 200 : 1000,
       columns: list === 'responses' ? null : Object.keys(LISTS[list].fields).filter((key) => !(list === 'sessions' && LIVE_FIELDS.includes(key))),
-      onPage: (/** @type {Record<string, any>[]} */ records) => { for (const record of records) onSite.set(String(record.id), hashOf(comparable(list, record))); } });
+      onPage: (/** @type {Record<string, any>[]} */ records) => { for (const record of records) { onSite.set(String(record.id), hashOf(comparable(list, record))); if (list !== 'responses') atHome.set(String(record.id), homed(record)); } } });
     let missing = 0;
     let different = 0;
+    let pictures = 0;
     const seen = new Set();
     for (const n of [...new Set(source.index[list].map((entry) => entry.part))].sort((a, b) => a - b)) {
       for (const record of (await source.load(n)).data[list] ?? []) {
@@ -237,11 +243,13 @@ export async function compareRestore(source, site, { onProgress = () => {}, sign
         seen.add(id);
         const mine = onSite.get(id);
         if (mine === undefined) missing += 1;
+        else if (mine === hashOf(comparable(list, record))) continue;
+        else if (list !== 'responses' && atHome.get(id) === homed(record)) pictures += 1;
         else if (mine !== hashOf(comparable(list, restoredRecord(list, record, plan.move)))) different += 1;
       }
     }
     const lacking = Math.max(0, missing - leftOut);
-    rows.push({ list, title: planned.title, inFile: planned.inFile, onSite: onSite.size, missing: lacking, different, leftOut, same: lacking === 0 && different === 0,
+    rows.push({ list, title: planned.title, inFile: planned.inFile, onSite: onSite.size, missing: lacking, different, leftOut, pictures, same: lacking === 0 && different === 0,
       words: [lacking ? `${counted(list, lacking)} of the file ${lacking === 1 ? 'is' : 'are'} not here` : '', different ? `${counted(list, different)} here ${different === 1 ? 'differs' : 'differ'} from the file (already here before: Restore never overwrites)` : '',
         leftOut ? `${counted(list, leftOut)} left out on purpose (${planned.skipped.map((/** @type {{ reason: string }} */ each) => each.reason).join(', ')})` : ''].filter(Boolean).join('; ') || 'The same.' });
   }

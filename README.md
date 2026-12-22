@@ -70,10 +70,11 @@ As a site owner, upload the four files, open `setup.html`, and work down its Set
    before adding anyone.
 4. **Admins**: the people who may unlock the admin page with a PIN, and the site's groups and permissions: Apply makes the five site groups
    and gives each list its own permissions.
-5. **Email sending**: says whether the site's SendEmail works, and sends a test to the site owner.
-6. **Sample clients** and 7. **Starter templates**: optional content to begin with.
-8. **Self-test**: optional, on a test site only: proves the answers list behaves the way saving depends on.
-9. **Restore a backup**: only when moving a site.
+5. **Site groups**: after a restore, or whenever people with a role are not in their groups: reads who is waiting, and adds them all at once.
+6. **Email sending**: says whether the site's SendEmail works, and sends a test to the site owner.
+7. **Sample clients** and 8. **Starter templates**: optional content to begin with.
+9. **Self-test**: optional, on a test site only: proves the answers list behaves the way saving depends on.
+10. **Restore a backup**: only when moving a site. Then go back to **Site groups**: a restore brings the people and not their groups.
 
 Then open `admin.html`. The Manage group (Access management, Sessions, Clients, Cleanup, Backup, Capacity, PIN list, Activity) is for later.
 Adding a person to the site and to the app: [docs/ONBOARDING.md](docs/ONBOARDING.md).

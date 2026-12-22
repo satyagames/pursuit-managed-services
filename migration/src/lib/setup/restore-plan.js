@@ -10,6 +10,7 @@
 //                   twice in the file). It names the pictures the file names that this site's library lacks, and the columns the old site lacked.
 //   restoredRecord  a record of the file as it is written here: never a session's live state; a picture's address moved to this site's library.
 //   comparable      what a record comes to, for Compare.
+//   withPicturesAtHome  the same with each picture's address in either site's library brought down to its file, for Compare (Prompt 77).
 import { LISTS } from '../schema/pms-schema.js';
 import { BACKUP_PLAN, LIVE_FIELDS, POINTS_AT, SETTINGS_FIELDS, SETTINGS_ITEM, countWords, describeBackup, namedMany } from './backup.js';
 import { LIBRARY_KEY, listAddress } from './provision-site.js';
@@ -138,6 +139,36 @@ export function comparable(/** @type {string} */ list, /** @type {Record<string,
   return JSON.stringify(out);
 }
 
+/**
+ * (Prompt 77) The picture libraries a picture may stand in for Compare: the old site's (as the file names it) and this one's, each as a whole address
+ * and as the server's path, decoded and in lower case. Where this site's library cannot be read, its address is taken from the site's and its title.
+ * @param {any} source @param {string | null | undefined} siteUrl @param {{ path: string | null } | null} library @param {string | undefined} title
+ */
+function pictureHomes(source, siteUrl, library, title) {
+  const whole = [folderAddress(source.meta.site, source.pictureFolder), folderAddress(siteUrl, library?.path) ?? (siteUrl && title ? `${siteUrl.replace(/\/+$/, '')}/${title}` : null)];
+  return [...new Set(whole.filter((each) => each !== null).flatMap((each) => [plainAddress(each), plainAddress(new URL(each).pathname)]))];
+}
+const plainAddress = (/** @type {string} */ value) => { try { return decodeURIComponent(value).toLowerCase(); } catch { return value.toLowerCase(); } };
+
+/**
+ * (Prompt 77) What a record comes to once every picture's address in one of `homes` is only its file: where the library stands is each site's own, and
+ * the file is what a record names. Another file, or an address in neither library, is kept as it is, and so still differs.
+ * @param {string} list @param {Record<string, any>} record @param {string[]} homes planRestore's
+ */
+export function withPicturesAtHome(list, record, homes) {
+  const walk = (/** @type {any} */ value) => {
+    if (typeof value === 'string') {
+      if (!value.includes('/')) return value;
+      const plain = plainAddress(value);
+      const home = homes.find((each) => plain.startsWith(`${each}/`));
+      return home ? `picture:${plain.slice(home.length + 1)}` : value;
+    }
+    if (Array.isArray(value)) return value.map(walk);
+    return value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, each]) => [key, walk(each)])) : value;
+  };
+  return comparable(list, walk(record));
+}
+
 /** The names of the files in this site's picture library, in lower case, and the library's own address; null where it cannot be read (or on the local server). */
 async function libraryHere(/** @type {any} */ data) {
   if (!data.isSharePointMode()) return null;
@@ -239,15 +270,18 @@ export async function planRestore(source, site) {
   return {
     ok: trouble.length === 0, version: /** @type {const} */ (2), rows: ordered,
     pictures: { named: source.pictures.length, missing, unread: !library && source.pictures.length > 0 }, missingColumns: source.missingColumns, move, totals,
+    homes: pictureHomes(source, site.siteUrl, library, data.isSharePointMode() ? titles[LIBRARY_KEY] : undefined),
     words: trouble.length ? trouble.join(' ') : `${plural(totals.create, 'record')} will be created; ${totals.here.toLocaleString('en-US')} ${totals.here === 1 ? 'is' : 'are'} here already and will not be touched; ${totals.skipped.toLocaleString('en-US')} will be skipped. Nothing was written.`,
   };
 }
 
+/** (Prompt 77) The step whose count is live, and which the Site groups card does. */
+export const GROUPS_STEP = 'Add the people to the site groups (Site groups): a restore never changes SharePoint\'s own groups. Then press Check site access in People.';
 /** The words of what Restore cannot do, to do by hand afterwards, in order (the card's checklist and the Overview's). */
 export const AFTER_RESTORE = Object.freeze([
   'Add the admins and their PINs again (Admins): a PIN is never in a backup.',
   'Copy the pictures: the files of the old site\'s picture library into this site\'s. Check the file names those that are missing.',
-  'Press Check site access in People, then sync the groups: a restore never changes SharePoint\'s own groups.',
+  GROUPS_STEP,
   'Put the iPads\' accounts in their group (PMS participants).',
   'Press Check Lists (Lists), and run the Self-test.',
   'Send a test email (Email sending).',

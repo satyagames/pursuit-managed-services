@@ -153,6 +153,10 @@ const ADDED_72 = ['scripts/test-multi-live.js', 'scripts/test-go-live.js', 'scri
 /** Prompt 73: a full backup and its restore (the round trip, the resume, the old file, the older site, the secrets, the large site, the orphans). */
 const ADDED_73 = ['scripts/test-setup-restore.js', 'scripts/test-setup-restore-card.js', 'scripts/test-setup-patient.js', 'scripts/test-setup-backup-note.js'];
 const ADDED_74 = ['scripts/test-participant-access.js', 'scripts/test-ipad-guard.js', 'scripts/test-participant-no-access.js', 'scripts/test-readme.js'];
+/** Prompt 75: the results of a client by email, and the report library. (Its files were in the manifest and missing here: added by Prompt 77.) */
+const ADDED_75 = ['scripts/test-eml-draft.js', 'scripts/test-mail-domains-setting.js', 'scripts/test-report-files.js', 'scripts/test-results-email-step.js', 'scripts/test-results-files.js', 'scripts/test-results-guard.js', 'scripts/test-results-mail.js', 'scripts/test-results-send.js'];
+/** Prompt 77: the people who wait for the site groups, added from Setup. */
+const ADDED_77 = ['scripts/test-site-groups-sync.js', 'scripts/test-restore-follow-up.js'];
 
 describe('the test manifest (scripts/tests.manifest.json)', async () => {
   const { allFiles, filesFor, readManifest } = await import('./run-tests.js');
@@ -179,8 +183,8 @@ describe('the test manifest (scripts/tests.manifest.json)', async () => {
     assert.deepEqual(named.filter((file) => !existsSync(path.join(ROOT, file))), []);
   });
 
-  it('runs, as npm test, exactly what the hand-written list ran, and the tests Prompt 44 (and 46, 47, 48, 49, 50, 51, 52, 54, 56, 58, 59, 62, 63, 65, 66, 67, 68, 69, 71, 72, 73) added', () => {
-    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44, ...ADDED_46, ...ADDED_47, ...ADDED_48, ...ADDED_49, ...ADDED_50, ...ADDED_51, ...ADDED_52, ...ADDED_52_3, ...ADDED_54, ...ADDED_56, ...ADDED_58, ...ADDED_59, ...ADDED_62, ...ADDED_63, ...ADDED_65, ...ADDED_66, ...ADDED_67, ...ADDED_68, ...ADDED_69, ...ADDED_70, ...ADDED_71, ...ADDED_72, ...ADDED_73, ...ADDED_74].sort());
+  it('runs, as npm test, exactly what the hand-written list ran, and the tests Prompt 44 (and 46, 47, 48, 49, 50, 51, 52, 54, 56, 58, 59, 62, 63, 65, 66, 67, 68, 69, 71, 72, 73, 74, 75, 77) added', () => {
+    assert.deepEqual([...allFiles(manifest)].sort(), [...BEFORE_44, ...ADDED_44, ...ADDED_46, ...ADDED_47, ...ADDED_48, ...ADDED_49, ...ADDED_50, ...ADDED_51, ...ADDED_52, ...ADDED_52_3, ...ADDED_54, ...ADDED_56, ...ADDED_58, ...ADDED_59, ...ADDED_62, ...ADDED_63, ...ADDED_65, ...ADDED_66, ...ADDED_67, ...ADDED_68, ...ADDED_69, ...ADDED_70, ...ADDED_71, ...ADDED_72, ...ADDED_73, ...ADDED_74, ...ADDED_75, ...ADDED_77].sort());
   });
 
   it('gives every per-area npm script its suite, made of files the manifest knows, and package.json runs them all through scripts/run-tests.js', () => {
