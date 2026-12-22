@@ -40,7 +40,7 @@ export const SLOW = 'SharePoint is slow: it is still working. Press Create again
 /** How often one write of Create is sent at most; before each further send, a read finds out whether the one before worked. */
 export const CREATE_TRIES = 3;
 /** True for a request that got no answer in time (the wait ran out, or the connection dropped): what it did on the site is not known. */
-const unanswered = (cause) => cause?.status === undefined && (['TimeoutError', 'AbortError'].includes(cause?.name) || cause instanceof TypeError);
+export const unanswered = (cause) => cause?.status === undefined && (['TimeoutError', 'AbortError'].includes(cause?.name) || cause instanceof TypeError);
 
 const only = (changes, allowed) => Object.fromEntries(Object.entries(changes).filter(([name]) => allowed.includes(name)));
 const joined = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);

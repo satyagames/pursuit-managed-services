@@ -457,7 +457,7 @@ function sitePermissionsFake({ handmade = [], rootFolders = [], levels: moreLeve
         return ok({ results: group.users.slice(from, from + size), ...(from + size < group.users.length ? { __next: there.href } : {}) });
       }
       if (method === 'MERGE') { group.AllowMembersEditMembership = Boolean(body.AllowMembersEditMembership); return ok(null, 204); }
-      return ok({ OwnerTitle: group.OwnerTitle, CanCurrentUserEditMembership: maySet(group) });
+      return ok({ Id: group.Id, Title: group.Title, OwnerTitle: group.OwnerTitle, CanCurrentUserEditMembership: maySet(group) });
     }
     if (/\/web\/folders$/.test(path) && method === 'POST') { folders.add(body.ServerRelativeUrl); made.add(norm(body.ServerRelativeUrl)); return ok({ ServerRelativeUrl: body.ServerRelativeUrl }, 201); }
     if (/\/web\/lists$/.test(path) && method === 'POST' && body?.Title === 'PMSPermissionProbe') { made.add(norm(body.Title)); return ok({ Id: 'scratch', Title: body.Title }, 201); }

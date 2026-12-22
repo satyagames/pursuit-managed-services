@@ -46,14 +46,16 @@ export function groupsOfRow(row) {
 /** `sync` is Setup's switch: whether a Super admin's actions on the admin page change the groups' members (off unless a site owner turns it on). */
 export const groupsRowTitle = (ids, sync = false, titles = MANAGED_GROUPS) => JSON.stringify({ ...Object.fromEntries(Object.keys(MANAGED_GROUPS).map((key) => [key, { id: ids[key], title: titles[key] }])), sync });
 
+const namesOf = (member) => [lower(member.LoginName), lower(member.Email)].filter(Boolean);
+/** Whether a group's member is this person: by the sign-in name or the email, or by a claim that ends in the person's id. @param {any} user a PMSUsers record @param {any} member */
+export const isThem = (user, member) => namesOf(member).some((name) => [lower(user.id), lower(user.email), lower(user.loginName)].includes(name) || name.split('|').at(-1) === lower(user.id));
+
 /**
  * The comparison, with nothing asked of the site.
  * @param {{ users: any[], assignments: any[], members: Record<string, { Title?: string, Email?: string, LoginName?: string }[]>, now?: Date }} input
  * @returns {{ waiting: any[], more: any[], strangers: any[] }} waiting: a group is missing (the Admin's hand-off queue); more: in a group the roles do not ask for; strangers: in a group, not in People
  */
 export function driftOf({ users, assignments, members, now = new Date() }) {
-  const namesOf = (member) => [lower(member.LoginName), lower(member.Email)].filter(Boolean);
-  const isThem = (user, member) => namesOf(member).some((name) => [lower(user.id), lower(user.email), lower(user.loginName)].includes(name) || name.split('|').at(-1) === lower(user.id));
   const inGroup = (user, key) => (members[key] ?? []).some((member) => isThem(user, member));
   const words = (user) => ({ key: user.id, name: user.fullName || user.email || user.id, email: user.email || user.id });
   const waiting = [];
@@ -77,6 +79,20 @@ export function driftOf({ users, assignments, members, now = new Date() }) {
   return { waiting, more, strangers: [...strangers.values()] };
 }
 
+/** (Prompt 77) The emails of the people who wait for a group, as SharePoint's "Add users" box takes them pasted. @param {{ email: string, missing: string[] }[]} waiting @param {string} key */
+export const emailsToAdd = (waiting, key) => waiting.filter((each) => each.missing.includes(key)).map((each) => each.email).join('; ');
+
+/** Everyone in one group, a page at a time by `__next`. Reads only; throws on a refusal. @param {(resource: string) => Promise<any>} read @param {number} id @returns {Promise<any[]>} */
+export async function membersOf(read, id) {
+  const members = [];
+  for (let address = `/web/sitegroups/getbyid(${id})/users?$select=Id,Title,Email,LoginName&$top=500`; address;) {
+    const data = await read(address);
+    members.push(...results(data));
+    address = nextOf(data);
+  }
+  return members;
+}
+
 /**
  * The drift report: one read of the row, then the members of each group, a page at a time by `__next`. Reads only, and never throws: `ready` false says why.
  * @param {(resource: string) => Promise<any>} read one GET of the REST API that throws on a refusal
@@ -95,17 +111,12 @@ export async function readDrift(read, titles, people) {
   for (const key of Object.keys(MANAGED_GROUPS)) {
     const title = groups[key].title ?? MANAGED_GROUPS[key];
     try {
-      members[key] = [];
-      for (let address = `/web/sitegroups/getbyid(${groups[key].id})/users?$select=Id,Title,Email,LoginName&$top=500`; address;) {
-        const data = await read(address);
-        members[key].push(...results(data));
-        address = nextOf(data);
-      }
+      members[key] = await membersOf(read, groups[key].id);
     } catch (cause) {
       return { ready: false, words: `Could not read the members of ${title} (${cause.status ?? 'no answer'}: ${cause.message})` };
     }
   }
-  return { ready: true, groups, drift: driftOf({ ...people, members }) };
+  return { ready: true, groups, members, drift: driftOf({ ...people, members }) };
 }
 
 /** The drift in one sentence, for Setup's self-test. */

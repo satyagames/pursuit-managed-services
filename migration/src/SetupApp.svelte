@@ -20,6 +20,7 @@
   import ListsCard from './setup/ListsCard.svelte';
   import ParticipantAccessCard from './setup/ParticipantAccessCard.svelte';
   import AdminsCard from './setup/AdminsCard.svelte';
+  import SiteGroupsSyncCard from './setup/SiteGroupsSyncCard.svelte';
   import EmailSendingCard from './setup/EmailSendingCard.svelte';
   import SampleClientsCard from './setup/SampleClientsCard.svelte';
   import StarterTemplatesCard from './setup/StarterTemplatesCard.svelte';
@@ -81,7 +82,7 @@
   const facts = $derived({
     local, blocked, version: page.version.state, check: checkFacts(), admins: page.admins ? page.admins.length : null,
     sizes: page.sizes?.lists ?? null, selfTest: page.selfTest,
-    templates: page.templates ? { ...page.templates, total: STARTERS.length } : null, access: page.accessGrid, mail: page.mail, participantAccess: page.participantAccess,
+    templates: page.templates ? { ...page.templates, total: STARTERS.length } : null, access: page.accessGrid, mail: page.mail, participantAccess: page.participantAccess, waiting: page.waiting,
     manage: { allowed: !blocked && manageGate({ local, owner: page.owner }).allowed, read: sessionsRead, clients: clientsRead, orphans, backup: page.backupAt !== null, activity: page.activity.length, without: page.ownActivities?.count ?? null },
   });
   const statuses = $derived(areaStatuses(facts));
@@ -137,6 +138,7 @@
         <ListsCard {local} {blocked} {titles} />
         <ParticipantAccessCard {local} {blocked} folder={folderPath} />
         <AdminsCard {local} {blocked} folder={folderPath} />
+        <SiteGroupsSyncCard {local} {blocked} />
         <EmailSendingCard {local} {blocked} {titles} siteUrl={found.settings?.siteUrl ? String(found.settings.siteUrl) : null} />
         <SampleClientsCard siteUrl={found.settings?.siteUrl ? String(found.settings.siteUrl) : null} />
         <StarterTemplatesCard {blocked} />

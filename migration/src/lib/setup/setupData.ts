@@ -17,6 +17,7 @@ import { evidenceLine } from '../data/session.js';
 import { installStarters, readStarters, refreshStarters } from './starter-templates.js';
 import { accessFindings, readParticipantAccess } from './participant-access.js';
 import { addToParticipants, changeIpadAccounts, checkAccount, searchPrincipals } from './participant-access-tools.js';
+import { addWaiting, readGroupsPlan } from './site-groups-sync.js';
 import { superAdmins } from '../access/grants.js';
 import { resolveAccess } from '../access/resolve.js';
 
@@ -169,4 +170,14 @@ export const changeIpads = async (snapshot: AccessSnapshot, change: { add?: Prin
   changeIpadAccounts(await accessDoors() as never, snapshot as never, titlesWithReports(), { ...change, supers: superAdmins(snapshot.users, snapshot.assignments) } as never);
 export const addPrincipalToParticipants = async (snapshot: AccessSnapshot, principal: Principal, typed: string) =>
   addToParticipants(await accessDoors() as never, snapshot as never, principal, { typed });
+/**
+ * (Prompt 77) The people whose roles ask for a site group they are not in (lib/setup/site-groups-sync.js): who they are and what Add would do, by reads
+ * alone; and Add, a site owner's, behind the typed words. Only the three managed groups, and only ever an add.
+ */
+type Progress = { signal?: AbortSignal; onProgress?: (step: { done: number; total: number }) => void };
+export type SiteGroupsPlan = Awaited<ReturnType<typeof readGroupsPlan>>;
+export type SiteGroupsResult = Awaited<ReturnType<typeof addWaiting>>;
+export const readWaitingPlan = (options: Progress & { search?: boolean } = {}) => readGroupsPlan({ api: siteApi(dataService as never), dataService }, listTitles(), options);
+export const addWaitingPeople = async (plan: SiteGroupsPlan, options: Progress & { typed: string; onRow: (row: SiteGroupsResult['rows'][number]) => void }) =>
+  addWaiting(await accessDoors() as never, listTitles(), plan, options);
 export const checkPrincipal = (snapshot: AccessSnapshot, principal: Principal) => checkAccount(siteApi(dataService as never).read, snapshot as never, principal, titlesWithReports());

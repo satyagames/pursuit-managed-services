@@ -48,6 +48,8 @@ export const page = $state({
   accessGrid: null as 'ready' | 'ignored' | 'missing' | null,
   /** Who can open the participant page, once read (Prompt 74, lib/setup/participant-access.js accessState): the rail's word, or null. */
   participantAccess: null as 'ready' | 'attention' | null,
+  /** (Prompt 77) How many people's roles ask for a site group they are not in, as last read (the Site groups card, or a restore): null until then. */
+  waiting: null as number | null,
   /** Email sending's state once read (Prompt 69, lib/access/mail-send.js emailSendingState's area): the rail's word, or null. */
   mail: null as 'ready' | 'attention' | 'optional' | null,
   /** What this page did in this visit, newest first (lib/setup/activity.js). */
