@@ -11,17 +11,18 @@
 </p>
 
 <style>
+  /* The band's labels are at least 16 px and its numbers at least 48 px, at every size the wall is drawn (Prompt 79: a room reads them from the back). */
   .live__figures {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: calc(1rem * var(--chart-scale, 1));
     flex: 0 0 auto;
     margin: 0;
-    padding: calc(0.25rem * var(--chart-scale, 1)) calc(1.25rem * var(--chart-scale, 1));
+    padding: calc(0.6rem * var(--chart-scale, 1)) calc(1.25rem * var(--chart-scale, 1));
     color: var(--wall-ink);
     background: var(--wall-band);
     border-radius: 12px;
-    font-size: calc(0.75rem * var(--chart-scale, 1));
+    font-size: max(1rem, calc(1rem * var(--chart-scale, 1)));
     font-weight: 600;
     line-height: 1.15;
   }
@@ -33,14 +34,14 @@
   .live__figure strong {
     display: block;
     color: var(--wall-figure);
-    font-size: calc(1.2rem * var(--chart-scale, 1));
+    font-size: max(3rem, calc(1.6rem * var(--chart-scale, 1)));
     font-variant-numeric: tabular-nums;
     font-weight: 700;
     line-height: 1.05;
   }
 
-  /* (A phone or a small tablet as the wall: the card alone, as before.) */
-  @media (max-width: 1099px) {
+  /* (A phone is too narrow for three figures at a room's type: the card alone there, as before.) */
+  @media (max-width: 639px) {
     .live__figures { display: none; }
   }
 </style>

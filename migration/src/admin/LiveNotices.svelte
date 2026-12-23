@@ -15,6 +15,7 @@
   .live__status {
     margin: 0;
     padding: 0.75rem 1rem;
+    color: var(--adm-ink); /* (on the wall, whose words are white) */
     background: var(--adm-card);
     border: 1px solid var(--adm-line);
     border-radius: 0.5rem;
@@ -22,5 +23,6 @@
 
   .live__unreadable {
     margin: 0;
+    color: var(--adm-ink);
   }
 </style>

@@ -18,7 +18,7 @@
   //
   // (The label of the numbers button is spelt in two parts in chart-ui.ts: Tailwind reads every file under migration/ for class names, and that one
   // word would add a rule to the participant page, which must not change.)
-  let { chart, wall = false, withNames = false, marked, onToggleAnswer, selected = null, onSelect, scale = 1, fit = false, spill = false, level = 4 }: {
+  let { chart, wall = false, withNames = false, marked, onToggleAnswer, selected = null, onSelect, scale = 1, fit = false, grows = false, spill = false, level = 4 }: {
     chart: Chart;
     /** The wall display: no names, and Show answer on a graded question. */
     wall?: boolean;
@@ -33,6 +33,8 @@
     scale?: number;
     /** Full screen: the card fills the height it is given, and its chart takes what the words above it leave. */
     fit?: boolean;
+    /** The wall on the page: the wall's card, as tall as it needs, so written answers are listed and not counted as left out. */
+    grows?: boolean;
     /** Full screen, for a question too long for the screen even at the smallest type: the card is as tall as it needs, and the screen scrolls as one page. */
     spill?: boolean;
     /** The heading level of the question. */
@@ -170,7 +172,7 @@
     {:else if chart.kind === 'matrix'}
       <MatrixChart {chart} withNames={withNames && !wall} fit={wall} level={level + 1} head={fit ? undefined : metaLine} tools={fit ? undefined : numbersTool} />
     {:else if chart.kind === 'text'}
-      <WordsChart {chart} chosen={selected} onChoose={(word) => onSelect?.(word)} fit={fit && !spill} headingLevel={level + 1} />
+      <WordsChart {chart} chosen={selected} onChoose={(word) => onSelect?.(word)} fit={fit && !spill && !grows} headingLevel={level + 1} />
     {:else if chart.kind === 'truefalse' && sides}
       <SplitBar {sides} {selected} {onSelect} {withNames} {panelId} fit={fit && !spill} />
     {:else if chart.kind === 'scale'}
@@ -278,13 +280,20 @@
     min-width: 0;
   }
 
-  /* Full screen: the card is exactly as tall as the room it is given, and the chart takes what the words above it leave. */
+  /* The wall's card grows with its content (Prompt 79): it has no height of its own and clips nothing, on the page and in full screen alike. Full
+     screen (LiveDisplay's .live--present) gives the card the room its stage leaves, and the type is made smaller until its content is whole there. */
   .result-card--fit {
     --mark-target: 24px; /* in full screen a bar opens no names: its row needs only the 24px hit area, and the room goes to the chart */
-    flex: 1 1 0;
-    height: 100%;
     min-height: 0;
-    overflow: hidden;
+  }
+
+  :global(.live--present) .result-card--fit {
+    flex: 1 1 0;
+  }
+
+  /* The question on the wall, at the room's size: 32 px or more at 1920 wide (Prompt 79); the same scale as the figures and the words around it. */
+  .result-card--fit .result-card__prompt {
+    font-size: calc(1.2rem * var(--chart-scale, 1));
   }
 
   /* The chart takes the room that is left and never less than it needs, so a card that is too tall overflows where the full screen's fit can see it
@@ -302,7 +311,7 @@
     flex: 1 0 auto;
   }
 
-  .result-card--fit[data-kind='text'] .result-card__body {
+  :global(.live--present) .result-card--fit[data-kind='text'] .result-card__body {
     flex: 1 1 0;
     min-height: 0;
   }

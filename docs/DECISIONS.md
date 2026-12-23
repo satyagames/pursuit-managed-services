@@ -672,3 +672,14 @@ and the real-site items are 683 to 689 of [QA-TESTING.md](../QA-TESTING.md).
 | P78-3. The wall's colours are the client's brand (`liveBrand`, the stored theme when there is one), set as `--wall-*` custom properties on the wall. Words and figures pass 4.5:1: a colour that does not is moved to the nearest one that does, and the move is said in Display options, never on the wall. Bars keep `results-tokens.css`. | The client's own look, readable from the back of a room. | `scripts/test-wall-brand.js` (the guard, the fallback, the tokens) |
 | P78-4. Download is `ReportExports.svelte` in both places: one dialog, one file list, one Send by email (Prompt 75). It is opened with `hideNames`, so the leader report and the all-answers CSV say Guest 1, Guest 2 on the Live display. | One copy of the files, the email and their names. | `scripts/test-live-display-78.js` (one dialog, no other file buttons) |
 | Figma pages 56 and 57 could not be read here: the Windows PDF renderer draws them blank. The layout follows the written spec of Prompt 78; the frame-level match is for the owner to check on a projector. | A document states only what the code does and what was seen. | PR body; QA items 683 to 689 |
+
+## The Live display's wall, its layout (Prompt 79)
+
+The owner's photo of the real site (23 Dec 2026) showed the controls over the figures, the question cut to a strip and the admin page's ground. The
+real-site items are 690 to 692 of [QA-TESTING.md](../QA-TESTING.md).
+
+| Decision | Why | Enforced by |
+|---|---|---|
+| P79-1. The wall is one surface (`.live__wall`): its heading, figures, question, footer line and controls follow each other in one column. On the page each is as tall as its content; only full screen shares out a fixed height. | The full screen's rules (a basis of 0, a height of 100%, clipping) were used on the page, whose column has no height, so the stage was 0 px tall. | `scripts/test-live-display-79.js`; `live-wall-79.spec.ts` (every question, three sizes, page and full screen) |
+| P79-2. The page's type is the room's: the full screen's scale by the window's width. Figures are 48 px or more, labels 16 px or more, the question 32 px or more at 1920 wide. In full screen a question too long for the room is still made smaller. | It is read from the back of a room. | the same two files; `scripts/test-present-fit.js` |
+| P79-3. A client with no primary colour has the Deloitte dark green wall (`wallBrandOf`). The figures pass 4.5:1 on their band as well as on the ground. The exports keep `liveBrand`'s stand-in. | The band is lighter than the ground, and was not checked (3.58:1 for a sample client). | `scripts/test-live-display-79.js` |

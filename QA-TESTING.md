@@ -2974,3 +2974,12 @@ Pass these on a real site and on real hardware. Each needs a person: the automat
      same order of parts; the frame-level match could not be checked in the build. **Record** every difference.
 689. **Names.** *(Still to do.)* On the wall, in a session with named guests, and on the Live display's files. **Expect** no name anywhere, with
      Hide names off on Results too.
+
+## Prompt 79: the Live display's wall, its layout (23 Dec 2026)
+
+690. **The wall as in the owner's photo.** *(Still to do.)* On the real site, Results → Sessions → Live display for a live Kroger session, on the same
+     laptop. **Expect** the figures, the whole question with its bars, the footer line, and the controls under it, nothing over anything else; the
+     wall in the client's colour. **Record** the window's size if anything is cut.
+691. **Full screen on the projector.** *(Still to do.)* Display options → Show the wall full screen, then Next through every question. **Expect** each
+     question whole, with no scrolling, and the figures readable from the back of the room. **Record** any question whose type is too small.
+692. **A client with no colours.** *(Still to do.)* The wall of a client whose brand was never set. **Expect** the Deloitte dark green wall.

@@ -56,13 +56,15 @@
   style:--wall-line={t.wallTokens['--wall-line']}
 >
   {#if !t.presenting}<Breadcrumb parts={[{ label: 'Results', onclick: t.onBack }, { label: t.crumbLabel }, { label: 'Live' }]} />{/if}
-  <header class="live__head">
-    <LiveHead
-      brand={t.brand} failedLogo={t.failedLogo} clientName={t.structure ? t.brand.name : APP_NAME} meta={t.metaLine} presenting={t.presenting}
-      live={Boolean(t.results?.session) && isRunning(statusOf(t.results!.session, localDay()))} session={t.results?.session ?? null}
-      onLogoFailed={() => { t.failedLogo = t.brand.logoUrl ?? ''; }} onLeave={() => t.leave()}
-    />
-  </header>
+  {#snippet head()}
+    <header class="live__head">
+      <LiveHead
+        brand={t.brand} failedLogo={t.failedLogo} clientName={t.structure ? t.brand.name : APP_NAME} meta={t.metaLine} presenting={t.presenting}
+        live={Boolean(t.results?.session) && isRunning(statusOf(t.results!.session, localDay()))} session={t.results?.session ?? null}
+        onLogoFailed={() => { t.failedLogo = t.brand.logoUrl ?? ''; }} onLeave={() => t.leave()}
+      />
+    </header>
+  {/snippet}
 
   {#if t.phase === 'display'}
     {#if toolbarShown(t.presenting) && t.structure}
@@ -71,11 +73,15 @@
         {#if mayExport}<ReportExports bind:open={downloading} trigger banner sessionId={t.structure.session.id} clientName={t.structure.client?.name ?? ''} hideNames access={props.access ?? null} session={t.results?.session ?? null} onToast={props.onToast} />{/if}
       </div>
     {/if}
-    <LiveNotices message={t.message} unreadableText={t.unreadableText} />
-    <LiveStage
-      figures={t.figures} bind:stage={t.stage} bind:footHeight={t.footHeight} current={t.current} currentChart={t.currentChart} currentTitle={t.currentTitle} at={t.at} count={t.count} revealed={t.revealed} selected={t.selected} scale={t.scale} spill={t.spill} atEnd={t.atEnd} autoAdvance={t.autoAdvance}
-      onToggleAnswer={t.toggleAnswer} onSelect={t.select} onGo={t.go} onToggleAuto={() => { t.autoAdvance = !t.autoAdvance; }}
-    />
+    <!-- (Prompt 79: the wall is one surface, its heading, notices, figures, question and controls, in the client's brand; the toolbar is not on it.) -->
+    <div class="live__wall" data-testid="live-wall">
+      {@render head()}
+      <LiveNotices message={t.message} unreadableText={t.unreadableText} />
+      <LiveStage
+        figures={t.figures} bind:stage={t.stage} bind:footHeight={t.footHeight} current={t.current} currentChart={t.currentChart} currentTitle={t.currentTitle} at={t.at} count={t.count} revealed={t.revealed} selected={t.selected} scale={t.scale} spill={t.spill} atEnd={t.atEnd} autoAdvance={t.autoAdvance} updated={t.updated} presenting={t.presenting}
+        onToggleAnswer={t.toggleAnswer} onSelect={t.select} onGo={t.go} onToggleAuto={() => { t.autoAdvance = !t.autoAdvance; }}
+      />
+    </div>
     {#if options && t.structure}
       <LiveDisplayOptions
         meta={t.metaLine} answers={t.answered.answers} check={t.results?.confidenceCheck} newTabAddress={t.newTabAddress} wallLook={t.wallLook} contrastNote={t.contrastNote}
@@ -84,6 +90,7 @@
       />
     {/if}
   {:else}
+    {@render head()}
     <LiveNotReady phase={t.phase} message={t.message} sessions={t.sessions} clients={t.clients} onOpen={t.onOpen} />
   {/if}
 </section>
@@ -99,8 +106,35 @@
   }
 
 
+  /* The wall on the page (Prompt 79): one full-width surface in the client's brand (the wall's ground and words, lib/brand/wall-brand.js), at least
+     the window's height under the toolbar. It grows with its content: nothing in it has a height of its own, so no control or figure can be drawn
+     over another (LiveStage.svelte's stage and foot are in its column, one after the other). */
+  .live__wall {
+    display: flex;
+    flex-direction: column;
+    gap: var(--live-gap);
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 100vh;
+    padding: 1.25rem;
+    color: var(--wall-ink);
+    background: var(--wall-ground);
+    border-radius: 12px;
+  }
+
+  /* On the wall the heading is the wall's own: no box of its own, and the wall's ground under it (Prompt 78: the page shows the client's brand). */
+  .live__wall > .live__head {
+    padding: 0;
+    background: none;
+    border-radius: 0;
+  }
+
   /* On the page the wall's heading is drawn in the wall's own ground and words, so the page shows the client's brand as the room does (Prompt 78). */
   .live__head {
+    display: flex; /* (Prompt 79: lost in Prompt 78, so the logo and the Live chip fell under the title, over its last line) */
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
     padding: 1rem 1.25rem;
     border-bottom: 0;
     border-radius: 0.75rem;
@@ -156,24 +190,24 @@
     --wall-line: var(--adm-primary);
   }
 
-  /* The card, in either look: white, with the card's own hairline; its hero figure in the primary (7.4:1 on white). */
-  .live--present :global(.result-card) {
+  /* (Prompt 79: these four are the wall's on the page and in full screen alike.) The card, in either look: white, with the card's own hairline; its hero figure in the primary (7.4:1 on white). */
+  .live__wall :global(.result-card) {
     --wall-figure: var(--adm-primary);
     --wall-line: var(--adm-card-line);
   }
 
   /* The rating grid's four steps on the wall are the four steps of its tiles on the admin page. */
-  .live--present :global(.aop) {
+  .live__wall :global(.aop) {
     --viz-ramp-4-1: var(--viz-heat-1); --viz-ramp-4-2: var(--viz-heat-2); --viz-ramp-4-3: var(--viz-heat-3); --viz-ramp-4-4: var(--viz-heat-4);
   }
 
   /* (Its third step is pale: ink on it, as on the admin page; white is for the deepest only.) */
-  .live--present :global(.aop__heat[data-tone='2']) {
+  .live__wall :global(.aop__heat[data-tone='2']) {
     color: var(--viz-text);
   }
 
   /* The wall's buttons: outlined, in the wall's words on its ground, with its hairline. */
-  .live--present :global(.btn) {
+  .live__wall :global(.btn) {
     color: var(--wall-ink);
     background: var(--wall-ground);
     border: 1.5px solid var(--wall-line);
@@ -182,6 +216,19 @@
   }
 
   .live--present .live__head {
+    flex: 0 0 auto;
+  }
+
+  /* Full screen: the wall is the cover's whole height, its padding is the cover's (the section's own). */
+  .live--present .live__wall {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 0;
+    border-radius: 0;
+  }
+
+  /* A question too long for the screen: the wall grows with it, and the screen scrolls as one page (LiveStage's foot stays at its end). */
+  .live--present.live--spill .live__wall {
     flex: 0 0 auto;
   }
 

@@ -18,7 +18,7 @@ import {
 } from './live-view.js';
 import { nextFit, scaleOf } from '../results/present-fit.js';
 import { answerCounts, chartsOf } from '../results/results-chart-model.js';
-import { wallTokens } from '../brand/wall-brand.js';
+import { wallBrandOf, wallTokens } from '../brand/wall-brand.js';
 
 export type Session = { id: string; clientId: string; date?: string; status?: string };
 export type Client = { id: string; name: string };
@@ -110,7 +110,8 @@ export function createLive(props: LiveProps) {
   const wall = true;
   const chartSections = $derived(results ? chartsOf({ sections }, { names: null }) : []);
   /** The wall's colours in the client's brand, with the contrast guard (lib/brand/wall-brand.js); the note is the first move it made, if any. */
-  const wallColours = $derived(wallTokens({ primary: brand.primary, secondary: brand.secondary }, wallLook));
+  // (Prompt 79: a client with no colour of its own is drawn in the Deloitte dark green, lib/brand/wall-brand.js's wallBrandOf.)
+  const wallColours = $derived(wallTokens(wallBrandOf(structure?.client ?? null), wallLook));
   const contrastNote = $derived(wallColours.adjustments.map((each) => each.reason).join(' '));
   const charts = $derived(new Map(chartSections.flatMap((section) => section.charts.map((chart) => [chart.id, chart]))));
   // Who, if some saved answers could not be read: on the wall, how many and nothing else.
@@ -124,7 +125,8 @@ export function createLive(props: LiveProps) {
   const currentTitle = $derived(sectionTitleOf(sections, current?.id));
   // The type, and the steps that make it smaller for a card that does not fit, are lib/results/present-fit.js (Phase 11a-3): never below SMALLEST, and past
   // it the card spills.
-  const scale = $derived(presenting ? scaleOf(presentScale, fitFactor) : 1);
+  // (Prompt 79: the page is the wall, so its type is the room's too: the same size by the window's width, and the fit only in full screen.)
+  const scale = $derived(presenting ? scaleOf(presentScale, fitFactor) : presentScale);
 
   // ---- Opening ----------------------------------------------------------------------------------------------------
 
@@ -316,8 +318,7 @@ export function createLive(props: LiveProps) {
   });
 
   $effect(() => {
-    if (!presenting) return;
-    // Larger type for a projector: 1.2 on a laptop, up to 2.4 on a wide screen.
+    // Larger type for a projector: 1.2 on a laptop, up to 2.4 on a wide screen. The page is the wall too (Prompt 79), so it is measured always.
     const measure = () => {
       presentScale = presentScaleFor(window.innerWidth);
       viewHeight = window.innerHeight;
@@ -448,6 +449,7 @@ export function createLive(props: LiveProps) {
     get currentChart() { return currentChart; }, get currentTitle() { return currentTitle; }, get scale() { return scale; }, refreshStructure,
     wake, go, enter, leave, onKeydown, noteScroll, get newTabAddress() { return newTabAddress; }, get metaLine() { return metaLine; }, get figures() { return figures; },
     get crumbLabel() { return crumbLabel; }, select, toggleAnswer, get wallPage() { return wallPage; }, get onOpen() { return onOpen; },
+    get updated() { return updated; },
     get onBack() { return onBack; },
   };
 }
