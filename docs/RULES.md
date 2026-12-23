@@ -510,7 +510,8 @@ in `migration/src/`, not by editing them, so that what the tests measure stays w
     six moves to no request, and the SharePoint specs hold the 12-second refresh). The way out and the controls fade together after 3 idle seconds
     (a control reached by the keyboard stays) and the room they take is kept, so the card never moves. The browser's own Fullscreen API is used
     where it is offered and is not needed (the cover alone works, and is all iPad Safari does for an element); Escape, the button, or the
-    browser ending its full screen leaves it. Outside full screen the display is as it was: every question's card, in a grid.
+    browser ending its full screen leaves it. Outside full screen the page is the same wall since Prompt 78: one question at a time, with
+    Previous, Next and Auto-advance working as in full screen, and as tall as its content needs.
   - A session that no longer exists says so with Try again; a logo that cannot load leaves no empty chip.
 - **Leader report and participant CSV (Phase 7b)** (`admin/ReportExports.svelte`: two buttons, **Leader report (PDF)** and **Participant
   answers (CSV)**, under each session card's heading on Results, so for today's session or any past one; the Live display and its

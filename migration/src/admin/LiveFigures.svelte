@@ -40,6 +40,11 @@
     line-height: 1.05;
   }
 
+  /* Full screen on a short screen (a 720p projector, a laptop): less of the band around the same figures, for the chart (LiveDisplay.svelte's edge too). */
+  @media (max-height: 800px) {
+    :global(.live--present) .live__figures { padding-block: calc(0.3rem * var(--chart-scale, 1)); }
+  }
+
   /* (A phone is too narrow for three figures at a room's type: the card alone there, as before.) */
   @media (max-width: 639px) {
     .live__figures { display: none; }

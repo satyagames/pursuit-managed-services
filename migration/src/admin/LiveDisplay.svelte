@@ -181,6 +181,11 @@
     background: var(--wall-ground);
   }
 
+  /* A short screen (a 720p projector, a laptop): the wall's edge gives its room to the chart. The figures and the labels keep their sizes (P79-2). */
+  @media (max-height: 800px) {
+    .live--present { --live-pad: clamp(0.75rem, 2vw, 1rem); }
+  }
+
   /* LIGHT, for a bright room: the page's pale ground, the ink, the band in the primary's wash, figures and outlines in the primary. */
   .live--present.live--light {
     --wall-ground: var(--adm-bg);

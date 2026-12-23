@@ -49,7 +49,7 @@ export function createLive(props: LiveProps) {
   // it. It reads ONE request every 12 s on SharePoint (lib/admin/live-session.ts) and nothing while the tab is hidden. The CSV, PDF and
   // An answer item that cannot be read is left out of the tally and said so at the top (Phase 9b, DI-6), here and in the exports' own message.
   // In full screen it shows ONE question at a time, sized so the whole card is on the screen (a projector has no scroll wheel and the
-  // pointer is hidden): Previous and Next, the arrow keys, and an Auto-advance switch. None of that reads anything.
+  // pointer is hidden): Previous and Next, and an Auto-advance switch (the page has them too), and the arrow keys. None of that reads anything.
   //
   // Since Phase 11a each question is a chart of its own kind (admin/charts/, its numbers from lib/results/results-chart-model.js), in Deloitte's colours.
   // Since Prompt 78 the page is the wall alone: one question at a time (full screen or not), its charts made from a model given no names (rule 7),
@@ -328,10 +328,11 @@ export function createLive(props: LiveProps) {
     return () => window.removeEventListener('resize', measure);
   });
 
-  // Auto-advance: the next question every 15 seconds, and round again. It waits while the tab is hidden and starts a fresh 15 seconds when
+  // Auto-advance: the next question every 15 seconds, and round again, in full screen or not (the page is the wall, and a second screen may show it as
+  // a plain tab). Entering or leaving full screen turns it off. It waits while the tab is hidden and starts a fresh 15 seconds when
   // the tab is shown, and a move by hand (Previous, Next, a key) starts the 15 seconds again, so the question you went to is not taken away.
   $effect(() => {
-    if (!presenting || !autoAdvance || count < 2) return;
+    if (!autoAdvance || count < 2) return;
     void at;
     let timer: number | undefined;
     const arm = () => {

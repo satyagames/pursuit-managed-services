@@ -283,12 +283,12 @@
   /* The wall's card grows with its content (Prompt 79): it has no height of its own and clips nothing, on the page and in full screen alike. Full
      screen (LiveDisplay's .live--present) gives the card the room its stage leaves, and the type is made smaller until its content is whole there. */
   .result-card--fit {
-    --mark-target: 24px; /* in full screen a bar opens no names: its row needs only the 24px hit area, and the room goes to the chart */
     min-height: 0;
   }
 
   :global(.live--present) .result-card--fit {
     flex: 1 1 0;
+    --mark-target: 24px; /* full screen only: a bar opens no names there, so its row needs only the 24px hit area, and the room goes to the chart. On the page it is 44px (D7) */
   }
 
   /* The question on the wall, at the room's size: 32 px or more at 1920 wide (Prompt 79); the same scale as the figures and the words around it. */

@@ -282,14 +282,11 @@ test('Full screen on a phone and a tablet: the cards fit, nothing scrolls sidewa
     await page.waitForTimeout(500); // the charts lay themselves out again for the new width
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), { message: `the page stops scrolling sideways at ${viewport.width}`, timeout: 5000 }).toBe(true);
     // (D7: Results keeps its 44 px, the Live display among it; the bar and the breadcrumb are the admin page's, 36 px since Prompt 52.)
-    // (Every question's card is looked at, one at a time. Every control, a word of the written answers among them, keeps its 44 px. A bar of a chart
-    // is 36 px at 820 wide since Prompt 78 put the wall's card on the page, whose --mark-target is full screen's 24 px, admin/charts/ResultCard.svelte:
-    // it is held to that 24 px here, and to the 44 px it had by the test marked as a known fault below.)
+    // (Every question's card is looked at, one at a time: every control, a chart's bars and a word of the written answers among them, keeps its 44 px.)
     await eachQuestion(page, async (at) => {
-      await expectFits(page, `Live display at ${viewport.width}, question ${at}`, 24);
-      await expectFits(page, `Live display at ${viewport.width}, question ${at}`, 44, { within: '.live', except: 'nav, [data-mark]:not(.words__word)' });
+      await expectFits(page, `Live display at ${viewport.width}, question ${at}`, 44, { within: '.live', except: 'nav' });
     });
-    await expectFits(page, `Live display at ${viewport.width}, the page around it`, 32, { except: '[data-mark]' });
+    await expectFits(page, `Live display at ${viewport.width}, the page around it`, 32);
     await shoot(page, `live-display-${viewport.width}x${viewport.height}`, { full: false });
     // The two popups fit too: they hold the controls that were on the page.
     const options = await openOptions(page);
@@ -305,7 +302,7 @@ test('Full screen on a phone and a tablet: the cards fit, nothing scrolls sidewa
   await expect(display(page)).toHaveAttribute('data-presenting', 'false');
 });
 
-test('KNOWN FAULT (Prompt 78), expected to fail until the page is mended: on a tablet a bar of a chart on the page is 44 px for a finger', async ({ page }) => {
+test('on a tablet a bar of a chart on the page is 44 px for a finger', async ({ page }) => {
   await liveKroger();
   await page.setViewportSize({ width: 820, height: 1180 });
   await openAdmin(page, local);
@@ -315,8 +312,6 @@ test('KNOWN FAULT (Prompt 78), expected to fail until the page is mended: on a t
     heights.push(...await cards(page).locator('[data-mark]:not(.words__word)').evaluateAll((marks) => marks.map((mark) => mark.getBoundingClientRect().height)));
   });
   expect(heights.length, 'there are bars to measure').toBeGreaterThan(0);
-  // (Marked here, after everything that must work, so that only this last line may fail. Once it passes, take the mark and the 24 px above out.)
-  test.fail(true, 'Prompt 78: the page has the wall\'s card, whose bars are sized for full screen, where nobody presses them');
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(43.5);
 });
 
@@ -328,7 +323,6 @@ const placed = (page: Page) => page.evaluate(() => {
   const live = document.querySelector('section.live') as HTMLElement;
   const card = document.querySelector('.result-card') as HTMLElement;
   return {
-    kind: card.dataset.kind ?? '',
     cards: document.querySelectorAll('.result-card').length,
     view: { width: window.innerWidth, height: window.innerHeight },
     card: box(card),
@@ -346,15 +340,10 @@ const placed = (page: Page) => page.evaluate(() => {
 
 /** The least height of a chart that is read from the back of a room. */
 const READABLE = 140;
-/** Two kinds of question are under it at 1280 by 720 since Prompt 79 gave its room to the figures and the footer line: about 123 px, where a ranking of
- *  three had 214 px before Prompt 78. Until the page is mended they are held to no worse than that here, and to READABLE by the test marked as a known
- *  fault below. */
-const SHORT_AT_720 = { kinds: ['ranking', 'truefalse'], least: 110 };
 
 /** The whole card is inside the window, and nothing in it is cut off by the card's own edge. */
 async function expectWholeCard(page: Page, label: string, { chartAtLeast = READABLE } = {}) {
   const at = await placed(page);
-  if (at.view.width === 1280 && at.view.height === 720 && SHORT_AT_720.kinds.includes(at.kind)) chartAtLeast = Math.min(chartAtLeast, SHORT_AT_720.least);
   expect(at.cards, `${label}: one card`).toBe(1);
   expect(at.card!.x, `${label}: left`).toBeGreaterThanOrEqual(0);
   expect(at.card!.y, `${label}: top`).toBeGreaterThanOrEqual(0);
@@ -414,7 +403,7 @@ test('Full screen shows ONE question at a time, and the whole card fits: 1920x10
   expect([...prompts]).toEqual(expect.arrayContaining(['Rank what mattered most', 'What would you change?']));
 });
 
-test('KNOWN FAULT (Prompt 79), expected to fail until the page is mended: at 1280x720 a ranking of three and a true or false have a chart you can read', async ({ page }) => {
+test('at 1280x720 a ranking of three and a true or false have a chart you can read', async ({ page }) => {
   const live = await liveKroger();
   const quizId = await addActivity('c-kroger', { title: 'Quiz', questions: [{ prompt: 'True or false: the harbour opened in 1887.', type: 'true-false', options: [['True', true], ['False', false]] }] });
   await ds.updateSession(live.session.id, { sectionIds: [...((await ds.getSession(live.session.id)) as { sectionIds: string[] }).sectionIds, quizId] });
@@ -432,8 +421,6 @@ test('KNOWN FAULT (Prompt 79), expected to fail until the page is mended: at 128
     await page.waitForTimeout(600); // (the fit has settled)
     heights.push((await placed(page)).chart!.height);
   }
-  // (Marked here, after everything that must work, so that only this last line may fail. Once it passes, take the mark and SHORT_AT_720 out.)
-  test.fail(true, 'Prompt 79: the figures band and the footer line take the chart\'s room at 1280x720');
   expect(Math.min(...heights), `the charts are ${heights.map(Math.round).join(' and ')} px`).toBeGreaterThan(READABLE);
 });
 
@@ -596,6 +583,52 @@ test('the controls fade with the way out when the pointer is idle, and come back
   await focusWithKeys(page, page.getByRole('button', { name: 'Previous question' }));
   await page.waitForTimeout(3400);
   await expect(pager, 'a control of the pager, reached by the keyboard, stays visible').toHaveCSS('opacity', '1');
+});
+
+test('Auto-advance works on the page too, where a second screen shows the wall without full screen: the question changes every 15 seconds, and a move by hand holds it', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'it runs on Playwright\'s clock, as the test below does');
+  await liveKroger();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.clock.install({ time: new Date() });
+  await openAdmin(page, local);
+  await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
+  const total = await questionCount(page);
+  await expect(display(page)).toHaveAttribute('data-presenting', 'false');
+  const auto = page.getByRole('switch', { name: 'Auto-advance every 15 s' });
+  /** Moves the page's clock on, a second at a time so that what it asks the server for arrives. */
+  const run = async (ms: number) => { for (let done = 0; done < ms; done += 1000) { await page.clock.runFor(Math.min(1000, ms - done)); await page.waitForTimeout(30); } };
+  const at = (question: number) => expect(place(page)).toContainText(`Question ${question} of ${total}`);
+
+  // Off by default: nothing moves.
+  await expect(auto).toHaveAttribute('aria-checked', 'false');
+  await run(20_000);
+  await at(1);
+
+  await auto.click();
+  await expect(auto).toHaveAttribute('aria-checked', 'true');
+  await run(14_000);
+  await at(1);
+  await run(1_500);
+  await at(2);
+  // A move by hand starts the 15 seconds again.
+  await run(10_000);
+  await page.getByRole('button', { name: 'Next question' }).click();
+  await run(14_000);
+  await at(3);
+  await run(1_500);
+  await at(4);
+
+  // Off again: it stays where it is.
+  await auto.click();
+  await expect(auto).toHaveAttribute('aria-checked', 'false');
+  await run(20_000);
+  await at(4);
+
+  // Full screen starts with it off, whatever the page had.
+  await auto.click();
+  await expect(auto).toHaveAttribute('aria-checked', 'true');
+  await enterFullScreen(page);
+  await expect(auto).toHaveAttribute('aria-checked', 'false');
 });
 
 test('Auto-advance is off until it is switched on, then moves to the next question every 15 seconds and goes round; a move by hand or a hidden tab holds it', async ({ page, browserName }) => {

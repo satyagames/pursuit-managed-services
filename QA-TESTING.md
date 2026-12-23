@@ -2981,5 +2981,6 @@ Pass these on a real site and on real hardware. Each needs a person: the automat
      laptop. **Expect** the figures, the whole question with its bars, the footer line, and the controls under it, nothing over anything else; the
      wall in the client's colour. **Record** the window's size if anything is cut.
 691. **Full screen on the projector.** *(Still to do.)* Display options → Show the wall full screen, then Next through every question. **Expect** each
-     question whole, with no scrolling, and the figures readable from the back of the room. **Record** any question whose type is too small.
+     question whole, with no scrolling, and the figures readable from the back of the room. **Record** any question whose type is too small. On a
+     720p projector, **record** whether the wall's edge (16 px there) is cut by the projector, and whether a ranking and a true or false are readable.
 692. **A client with no colours.** *(Still to do.)* The wall of a client whose brand was never set. **Expect** the Deloitte dark green wall.
