@@ -103,6 +103,8 @@
       "scripts/test-results-chart-model.js",
       "scripts/test-results-palette.js",
       "scripts/test-results-wall.js",
+      "scripts/test-wall-brand.js",
+      "scripts/test-live-display-78.js",
       "scripts/test-results-chart-fit.js",
       "scripts/test-chart-geometry.js",
       "scripts/test-present-fit.js",
@@ -290,6 +292,8 @@
       "scripts/test-results-chart-model.js",
       "scripts/test-results-palette.js",
       "scripts/test-results-wall.js",
+      "scripts/test-wall-brand.js",
+      "scripts/test-live-display-78.js",
       "scripts/test-results-chart-fit.js",
       "scripts/test-chart-geometry.js",
       "scripts/test-present-fit.js"
