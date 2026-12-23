@@ -7,7 +7,6 @@ import { seedPack } from '../../migration/src/lib/setup/seed.js';
 // the new lists, against the mocked SharePoint REST. It is Results → Sessions for that client only: the same list, cards and buttons. A Producer of
 // the client sees it with the client's sessions and never asks for another client's; a Producer on one session sees that session alone; an Admin,
 // whose role does not view results, has no such item, and typing its address opens Sessions & team. Results → Sessions is as it was.
-// (Written for Prompt 76 and not run in its session: the owner runs it with `npm run test:migration`.)
 
 const mail = (name: string) => `${name}@deloitte.com`;
 const me = (name: string, title: string) => ({ Id: 7, Title: title, Email: mail(name), LoginName: `i:0#.f|membership|${mail(name)}`, IsSiteAdmin: false });
@@ -80,7 +79,8 @@ test('Results → Sessions is as it was, and never shows the client view\'s chos
   await expect(listed(page)).toHaveCount(3);
   await listed(page).nth(2).click();
   await expect(page.locator('article[data-session]')).toHaveAttribute('data-session', KROGER[0]);
-  await page.getByRole('tab', { name: 'Results' }).click();
+  // (By its whole name: the workspace's own item, "Session results", is a tab too.)
+  await page.getByRole('tab', { name: 'Results', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Results', level: 2 })).toBeVisible();
   await expect(listed(page)).toHaveCount(3);
   await expect(page.locator('article[data-session]')).toHaveAttribute('data-session', KROGER[2], { timeout: 10_000 });

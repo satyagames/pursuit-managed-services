@@ -77,19 +77,23 @@ test('the head, the row under it, the strip and the two cards are the design\'s 
   expect(heights.filter((height) => height !== 36), 'every .btn is 36 px high').toEqual([]);
 });
 
-test('People: a guest a row under six heads, with the facts the one line held (page 49)', async ({ page }) => {
-  const { fake, session } = await site();
-  await openResults(page, fake, session.id);
-  await card(page, session.id).getByRole('button', { name: /^People/ }).click();
-  await expect(page.getByTestId('guest-heads').locator('span')).toHaveText(['Guest', 'Answers', 'Joined / method', 'Visit history', 'Status', 'Actions']);
-  const row = rowNamed(page, 'Person 2');
-  await expect(row.locator('[data-cell="answers"]')).toContainText(/^1 of \d+/);
-  await expect(row.locator('[data-cell="joined"]')).toContainText(/\d{1,2}:01.* · Participant link/);
-  await expect(row.locator('[data-cell="history"]')).toHaveText('Resumed 2×');
-  await expect(row).toContainText('In progress');
-  await expect(row.getByRole('button', { name: 'Restart...' })).toBeVisible();
-  await expect(rowNamed(page, 'Person 1').locator('[data-cell="history"]')).toHaveText('—');
-  await expect(rowNamed(page, 'Person 1').getByRole('button', { name: 'Remove...' })).toBeVisible();
+test.describe('in a time zone of its own', () => {
+  // The row says when a guest joined in the browser's own time, so the test says which: on a computer half an hour off UTC, 9:01 there is 2:31 here.
+  test.use({ timezoneId: 'America/New_York', locale: 'en-US' });
+  test('People: a guest a row under six heads, with the facts the one line held (page 49)', async ({ page }) => {
+    const { fake, session } = await site();
+    await openResults(page, fake, session.id);
+    await card(page, session.id).getByRole('button', { name: /^People/ }).click();
+    await expect(page.getByTestId('guest-heads').locator('span')).toHaveText(['Guest', 'Answers', 'Joined / method', 'Visit history', 'Status', 'Actions']);
+    const row = rowNamed(page, 'Person 2');
+    await expect(row.locator('[data-cell="answers"]')).toContainText(/^1 of \d+/);
+    await expect(row.locator('[data-cell="joined"]'), '09:01 UTC, in New York').toHaveText(/4:01\sAM · Participant link$/);
+    await expect(row.locator('[data-cell="history"]')).toHaveText('Resumed 2×');
+    await expect(row).toContainText('In progress');
+    await expect(row.getByRole('button', { name: 'Restart...' })).toBeVisible();
+    await expect(rowNamed(page, 'Person 1').locator('[data-cell="history"]')).toHaveText('—');
+    await expect(rowNamed(page, 'Person 1').getByRole('button', { name: 'Remove...' })).toBeVisible();
+  });
 });
 
 test('Remove... asks in a dialog of the page, and only "Remove visit" removes (page 51)', async ({ page }) => {

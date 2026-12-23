@@ -159,7 +159,8 @@ test('item 3: the dashboard\'s head in the design\'s order, as a Super admin: Re
     const dash = page.locator('.dash .panel__head');
     const title = await box(dash.getByRole('heading', { name: 'Leadership dashboard', level: 2 }));
     const buttons = dash.getByRole('button');
-    expect((await buttons.allTextContents()).map((each) => each.trim()), `${width}: the buttons in the design's order`).toEqual(['Save this view', 'Reset', 'Reporting settings', 'Export report (CSV)']);
+    // (Prompt 75: Send by email, which the design does not draw, stands beside Export report; Export stays last.)
+    expect((await buttons.allTextContents()).map((each) => each.trim()), `${width}: the buttons in the design's order`).toEqual(['Save this view', 'Reset', 'Reporting settings', 'Send by email', 'Export report (CSV)']);
     const last = await box(buttons.last());
     const filters = await box(page.getByTestId('dash-filters'));
     const notice = await box(page.getByTestId('dash-rebuild'));
@@ -171,7 +172,10 @@ test('item 3: the dashboard\'s head in the design\'s order, as a Super admin: Re
       .toBeLessThan(parseFloat(await page.locator('.results-head h2').evaluate((element) => getComputedStyle(element).fontSize)));
     expect(Math.abs(last.x + last.width - (filters.x + filters.width)), `${width}: Export at the right edge`).toBeLessThanOrEqual(1);
     if (width >= 1280) expect(Math.abs(centre(last) - centre(title)), `${width}: the buttons level with the title`).toBeLessThanOrEqual(12);
-    if (width >= 1280) expect(await lines(dash.locator('.page-desc')), `${width}: the dashboard's line of words on one line, as drawn`).toBe(1);
+    // (With five buttons the words are wider than the room beside them: they run under the buttons, never squeezed into lines and never over one.)
+    const words = dash.locator('.page-desc');
+    expect(await lines(words), `${width}: the dashboard's line of words on one line, as drawn`).toBe(1);
+    expect((await box(words)).y, `${width}: the words clear of the buttons`).toBeGreaterThanOrEqual(last.y + last.height);
     expect(filters.y, `${width}: the filters under the head`).toBeGreaterThanOrEqual(last.y + last.height);
     expect(notice.y, `${width}: the notice under the filters`).toBeGreaterThanOrEqual(filters.y + filters.height);
     expect(snapshot.y, `${width}: then the snapshot`).toBeGreaterThanOrEqual(notice.y + notice.height);
