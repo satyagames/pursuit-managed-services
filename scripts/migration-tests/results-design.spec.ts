@@ -66,7 +66,7 @@ test('the head, the row under it, the strip and the two cards are the design\'s 
   const chosen = card(page, session.id);
   await expect(chosen.locator('.page-eyebrow')).toHaveText('Selected session');
   await expect(chosen).toContainText('Tue, 8 December 2026');
-  await expect(chosen.getByRole('button', { name: 'Live display' })).toBeVisible();
+  await expect(chosen.getByRole('link', { name: /^Live display/ })).toBeVisible(); // (Prompt 78: a link, to a new tab)
   await expect(chosen.getByRole('heading', { name: 'At a glance' })).toBeVisible();
   await expect(chosen.locator('[data-glance]')).toHaveText(['Joined3', 'Answered1', 'Total answers1', 'Finished every activity0 of 3']);
   await expect(chosen.getByTestId('live-refresh-note')).toHaveText('Live results refresh every 15 seconds on SharePoint, and every few seconds locally.');

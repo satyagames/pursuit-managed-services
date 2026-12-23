@@ -10,6 +10,7 @@ import * as ds from '../../migration/src/lib/data/dataService.js';
 import { localDate } from '../../migration/src/lib/admin/admin-today.js';
 import { sharePointFolderPath } from '../deployment-config.js';
 import { clientRow, openBrand } from './workspace-support.js';
+import { meta, wallTitle } from './live-wall-support.js';
 import { expectToday, pickTodayClient, todayCard } from './today-support.js';
 import { dayWords } from '../../migration/src/lib/access/people.js';
 import { chooseOption } from './fields.js';
@@ -679,7 +680,7 @@ test.describe('capabilities that moved', () => {
     await expect(tabNamed(page, 'today')).toHaveAttribute('aria-selected', 'true');
   });
 
-  test('Results: each iPad, the live tally, the Live display, and restarting one track', async ({ page, browser }) => {
+  test('Results: each iPad, the live tally, the Live display, and restarting one track', async ({ page, browser, context }) => {
     const session = (await ds.activateClient('c-kroger', today)).session;
     const guest = await another(browser);
     await guest.page.goto(participantUrl);
@@ -692,11 +693,17 @@ test.describe('capabilities that moved', () => {
     await openAdmin(page, 'Results');
     await expect(page.getByRole('heading', { name: 'Results', exact: true })).toBeVisible();
     const card = page.locator(`article[data-session="${session.id}"]`);
-    // The card's Live display (it was the Master screen link, opening the participant page) opens in this page, and Back returns here.
-    await card.getByRole('button', { name: 'Live display', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Live results' })).toBeVisible();
-    await expect(page.locator('.live__meta')).toContainText('1 answer from 1 iPad');
-    await page.getByRole('button', { name: 'Results', exact: true }).click();
+    // The card's Live display (it was the Master screen link, opening the participant page) opens the wall in a new tab (Prompt 78), and Results in its
+    // breadcrumb goes to Results there; this page stays where it is.
+    const [wall] = await Promise.all([context.waitForEvent('page'), card.getByRole('link', { name: /^Live display/ }).click()]);
+    await useServer(wall);
+    await wall.getByRole('textbox', { name: 'PIN' }).fill(PIN);
+    await wall.getByRole('button', { name: 'Unlock' }).click();
+    await expect(wallTitle(wall)).toHaveText('Kroger');
+    await expect(meta(wall)).toContainText('1 answer from 1 iPad');
+    await wall.getByRole('button', { name: 'Results', exact: true }).click();
+    await expect(wall.locator(`article[data-session="${session.id}"]`)).toBeVisible();
+    await wall.close();
     await expect(card).toContainText('1 of');
     await expect(card.locator('details.tally')).toHaveAttribute('open', ''); // (Prompt 34: the charts are open unless folded.)
     await expect(card.getByText(/1 answer from 1 iPad\b/)).toBeVisible();

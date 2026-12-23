@@ -128,7 +128,7 @@ export const DATA_COLOURS = [
   { file: 'migration/src/admin/BrandColours.svelte', value: '#ffffff', why: 'the accent picker\'s starting value when a client has no accent: a native colour input needs a literal #rrggbb, and it is the client\'s data, not the page\'s look' },
   { file: 'migration/src/lib/admin/live-view.js', value: '#0f172a', why: 'the Live display\'s stand-in for a client with no primary colour, passed to the exports as the client\'s colour (data, as Phase 11b had it)' },
   { file: 'migration/src/lib/admin/live-view.js', value: '#64748b', why: 'the stand-in for a client with no secondary colour, passed on as the client\'s colour (data)' },
-  { file: 'migration/src/admin/ReportExports.svelte', value: '#000000', why: 'an SVG path with no fill of its own is black by the SVG rule; the PDF writer is given that literal for it, so the file draws what the screen does' },
+  { file: 'migration/src/admin/wordmark.ts', value: '#000000', why: 'an SVG path with no fill of its own is black by the SVG rule; the PDF writer is given that literal for it, so the file draws what the screen does' },
 ];
 
 /** Every admin file with code: the components' scripts and markup, lib/admin, and the two apps. */

@@ -11,12 +11,14 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { writeGuard } from '../migration/src/lib/access/guard.js';
 import { againList, newMailMemory, newRequestId, resultsAuditDetail, sendToEach } from '../migration/src/lib/access/mail-send.js';
-import { createSharePointFake } from './sharepoint-fake.js';
+import { createSharePointFake, plainTitles } from './sharepoint-fake.js';
 
 const NOW = new Date('2026-12-22T10:00:00Z');
 const grant = (role) => ({ id: `x|${role}`, userKey: 'pat@deloitte.com', role, scopeType: 'global', clientId: null, sessionId: null, periodFrom: null, periodTo: null, validUntil: null, extras: '', grantedBy: 'owner@deloitte.com' });
 const ACCESS = { person: { key: 'pat@deloitte.com', email: 'pat@deloitte.com', name: 'Roe, Pat' }, owner: false, legacy: false, user: { id: 'pat@deloitte.com', status: 'Active' }, assignments: [grant('Producer')] };
-const LINK = 'https://tenant.example/sites/cec/PMSReportFiles/r-0123456789-abcdef0123.pdf';
+/** This site's report library: under the suite's prefix when it runs again on Test lists (scripts/test-list-namespace.js), as the app refuses any other. */
+const LIBRARY = `${process.env.PMS_TEST_LIST_PREFIX ?? ''}PMSReportFiles`;
+const LINK = `https://tenant.example/sites/cec/${LIBRARY}/r-0123456789-abcdef0123.pdf`;
 const BODY = `Hello,<br>The files are linked below.<br><br><ul><li><a href="${LINK}">PDF pack</a> (2 KB)</li></ul>`;
 const TARGET = { clientId: 'vine', sessionId: 's-vine-1', date: '2026-10-15' };
 const SEND = /\/SP\.Utilities\.Utility\.SendEmail$/;
@@ -156,7 +158,7 @@ describe('what a press costs', () => {
     }
     // Each recipient: one $batch of the log's two indexed reads, one SendEmail, one log row; then one audit line for the press. The write token is
     // asked once a page, and each list's columns once a page (the first write to it).
-    assert.deepEqual(listed[0], ['POST /contextinfo', 'POST /$batch', 'POST /SP.Utilities.Utility.SendEmail', "GET /web/lists/getbytitle('PMSMailOutbox')/fields", "POST /web/lists/getbytitle('PMSMailOutbox')/items",
+    assert.deepEqual(plainTitles(listed[0]), ['POST /contextinfo', 'POST /$batch', 'POST /SP.Utilities.Utility.SendEmail', "GET /web/lists/getbytitle('PMSMailOutbox')/fields", "POST /web/lists/getbytitle('PMSMailOutbox')/items",
       "GET /web/lists/getbytitle('PMSAuditLog')/fields", "POST /web/lists/getbytitle('PMSAuditLog')/items"]);
     assert.equal(listed[1].length, 1 + 10 * 3 + 2 + 1);
   });

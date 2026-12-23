@@ -51,6 +51,17 @@ export async function eachQuestion(page: Page, visit: (at: number, activity: str
   await expect(place(page)).toContainText(`Question 1 of ${count}`);
 }
 
+/** Presses Next until the question on the wall is the one with this id, and hands back its card. */
+export async function goToQuestionId(page: Page, id: string): Promise<Locator> {
+  const card = page.locator('section.live .result-card');
+  for (let left = await questionCount(page); left > 0; left -= 1) {
+    if ((await card.getAttribute('data-question')) === id) break;
+    await page.getByRole('button', { name: 'Next question' }).click();
+  }
+  await expect(card, 'the wall has this question').toHaveAttribute('data-question', id);
+  return card;
+}
+
 /** Presses Next until the question on the wall is this one. */
 export async function goToQuestion(page: Page, prompt: string) {
   const shown = page.locator('.result-card__prompt');
