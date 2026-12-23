@@ -15,6 +15,7 @@
   import LiveStage from './LiveStage.svelte';
   import { createLive, type LiveProps } from '../lib/admin/live-state.svelte.js';
   import { toolbarShown } from '../lib/admin/live-view.js';
+  import { can } from '../lib/access/can.js';
   // (Prompt 71: the wall's Live mark by the one rule, lib/admin/today-sessions.js: a session started today and not ended; never Left open or Ended.)
   import { isRunning, statusOf } from '../lib/admin/today-sessions.js';
   import { localDay } from '../lib/results/fiscal-period.js';
@@ -26,6 +27,8 @@
   /** Display options and Download are popups: their open state is the page's. */
   let options = $state(false);
   let downloading = $state(false);
+  /** Download is the same permission Results asks: results.export on this session (no access: nothing is asked, as Results). */
+  const mayExport = $derived(!props.access || (t.results ? can(props.access, 'results.export', { clientId: t.results.session.clientId, sessionId: t.results.session.id, date: t.results.session.date }) : false));
 </script>
 
 <svelte:window onkeydown={(event) => { t.wake(); t.onKeydown(event); }} onpointermove={t.wake} onpointerdown={t.wake} />
@@ -65,7 +68,7 @@
     {#if toolbarShown(t.presenting) && t.structure}
       <div class="live__toolbar" role="toolbar" aria-label="Live display" data-testid="live-toolbar">
         <button class="btn live__option" type="button" aria-haspopup="dialog" onclick={() => { options = true; }}><Icon name="sliders" />Display options</button>
-        <ReportExports bind:open={downloading} trigger banner sessionId={t.structure.session.id} clientName={t.structure.client?.name ?? ''} hideNames access={props.access ?? null} session={t.results?.session ?? null} onToast={props.onToast} />
+        {#if mayExport}<ReportExports bind:open={downloading} trigger banner sessionId={t.structure.session.id} clientName={t.structure.client?.name ?? ''} hideNames access={props.access ?? null} session={t.results?.session ?? null} onToast={props.onToast} />{/if}
       </div>
     {/if}
     <LiveNotices message={t.message} unreadableText={t.unreadableText} />

@@ -85,6 +85,12 @@ describe('one Download dialog, opened from both places (Phase 3)', () => {
     assert.match(results, /import ReportExports from '\.\/ReportExports\.svelte'/);
   });
 
+  it('Download is behind the same permission Results asks (results.export), and Send by email stays with the dialog', async () => {
+    const page = await read('admin/LiveDisplay.svelte');
+    assert.match(page, /can\(props\.access, 'results\.export'/);
+    assert.match(page, /\{#if mayExport\}<ReportExports/);
+  });
+
   it('no other copy of the Live display\'s file buttons remains in the admin page', async () => {
     const files = (await readdir(path.join(SRC, 'admin'))).filter((name) => name.endsWith('.svelte'));
     const sources = await Promise.all(files.map(async (name) => [name, await read(`admin/${name}`)]));
