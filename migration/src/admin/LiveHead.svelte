@@ -1,43 +1,28 @@
 <script lang="ts">
-  // The Live display's heading, inside LiveDisplay.svelte's header (Phase 17; Prompt 34 gave the admin view Prompt 33's title line). On the admin
-  // view: the chart icon, "Live results" and one sentence on what the page is, with the client's logo and name on the right; on the wall page
-  // (not yet full screen) its one main action, Show the wall full screen, beside them. In full screen: the client's logo and name, "Live results",
-  // how many answered, and the way out. The steps and the downloads are LiveSteps.svelte's. Every press is LiveDisplay's. The rules for full
-  // screen name the display (`.live--present`) as the ancestor it is.
-  // Prompt 56, Phase 5 (design page 55): in full screen, the small capitals "Deloitte. / Live display" over the heading, and a Live chip
-  // (a dot and the word) while the session is in progress.
-  // Prompt 60 (design page 57, at the owner's word): in full screen the heading is the session's own (its title, or its client's name), its
-  // client and day under it, and beside them, quieter, how many answered and when; the small capitals over it. The client's name at the right
-  // is then said once already, so only its logo stays there.
+  // The Live display's heading (Prompt 78, Phase 2): the wall's title block, Figma page 57. "Deloitte. / Live display" in small capitals, the
+  // session's title (its client's name when it has none), its client and day under it, and how many answered and when. On the right, the client's
+  // logo and, while the session runs, the one "Live" chip. In full screen the way out is here too. Every press is LiveDisplay's.
   import Icon from './Icon.svelte';
   import { wallHeadingOf } from '../lib/admin/live-view.js';
   import { focusHeading } from '../lib/common/focus.js';
-  import LookChoice, { type Look } from './LookChoice.svelte';
 
   let {
-    wallLook, onWallLook, brand, failedLogo, clientName, wallPage, meta, phase, presenting, live = false, session = null,
-    onLogoFailed, onEnter, onLeave,
+    brand, failedLogo, clientName, meta, presenting, live = false, session = null, onLogoFailed, onLeave,
   }: {
-    /** The wall's look, chosen on the wall page before it goes full screen. */
-    wallLook: Look;
-    onWallLook: (look: Look) => void;
     /** The client's look as the display takes it: its name and its logo's address. */
     brand: { name: string; logoUrl: string | null };
     /** A logo address that could not be loaded: no empty chip is left for it. */
     failedLogo: string;
     /** The name beside the logo (the product's while nothing is loaded). */
     clientName: string;
-    wallPage: boolean;
-    /** How many answered, and when it was read (in full screen; the admin view says it in step 1). */
+    /** How many answered, and when it was read. */
     meta: string;
-    phase: string;
     presenting: boolean;
     /** The session is in progress: the wall says Live. */
     live?: boolean;
     /** The session on the display, once read: its title and day head the wall. */
     session?: { id?: string; title?: string; date?: string } | null;
     onLogoFailed: () => void;
-    onEnter: () => void;
     onLeave: () => void;
   } = $props();
 
@@ -48,25 +33,17 @@
 </script>
 
 <div class="live__title">
-  {#if presenting}
-    <p class="live__wall-eyebrow">Deloitte. / Live display</p>
-    <h2 bind:this={heading} tabindex="-1">{wall.title}</h2>
-    <p class="live__day">{#if wall.line}<span data-testid="wall-day">{wall.line}</span>{/if}<span class="live__meta" aria-live="off">{meta}</span></p>
-  {:else}
-    <h2 bind:this={heading} tabindex="-1"><Icon name="bar-chart" />Live results{wallPage ? ' · Wall display' : ''}</h2>
-    <p class="live__lead">{wallPage ? 'What the room sees, live. Nobody\'s name is on this page.' : 'What the room sees, live.'}</p>
-    {#if wallPage}<p class="live__meta" aria-live="off">{meta}</p>{/if}
-  {/if}
+  <p class="live__wall-eyebrow">Deloitte. / Live display</p>
+  <h2 bind:this={heading} tabindex="-1">{wall.title}</h2>
+  <p class="live__day">{#if wall.line}<span data-testid="wall-day">{wall.line}</span>{/if}<span class="live__meta" aria-live="off">{meta}</span></p>
 </div>
 <div class="live__brand">
   {#if brand.logoUrl && failedLogo !== brand.logoUrl}<span class="live__logo"><img src={brand.logoUrl} alt={brand.name} onerror={onLogoFailed} /></span>{/if}
-  {#if !presenting}<strong class="live__client">{clientName}</strong>{/if}
 </div>
-{#if presenting}
-  <div class="live__actions">{#if live}<span class="live__on" data-testid="wall-live"><span class="live__on-dot" aria-hidden="true"></span>Live</span>{/if}<button class="btn live__exit" type="button" onclick={onLeave}>Exit full screen</button></div>
-{:else if wallPage && phase === 'display'}
-  <div class="live__actions"><LookChoice label="Wall" value={wallLook} onChange={onWallLook} /><button class="btn btn--primary live__go" type="button" onclick={onEnter}><Icon name="screen" />Show the wall full screen</button></div>
-{/if}
+<div class="live__actions">
+  {#if live}<span class="live__on" data-testid="wall-live"><span class="live__on-dot" aria-hidden="true"></span>Live</span>{/if}
+  {#if presenting}<button class="btn live__exit" type="button" onclick={onLeave}>Exit full screen</button>{/if}
+</div>
 
 <style>
   .live__brand {
@@ -92,9 +69,6 @@
     object-fit: contain;
   }
 
-  .live__client {
-    font-size: 1.1rem;
-  }
 
   .live__title {
     flex: 1 1 14rem;
@@ -113,21 +87,13 @@
     color: var(--adm-deep);
   }
 
-  .live__lead {
-    margin: 0.25rem 0 0;
-    color: var(--adm-muted);
-  }
 
+  /* The heading is drawn in the wall's words (LiveDisplay.svelte), so its meta line takes them, not the admin page's muted grey. */
   .live__meta {
     margin: 0.15rem 0 0;
-    color: var(--adm-muted);
+    color: inherit;
   }
 
-  .live__go {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
 
   .live__actions {
     display: flex;

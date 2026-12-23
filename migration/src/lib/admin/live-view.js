@@ -141,3 +141,9 @@ export const csvClientName = (client) => (typeof client?.name === 'string' ? cli
 
 /** What an export that failed says. @param {unknown} cause */
 export const exportFailedText = (cause) => `Export failed: ${cause instanceof Error ? cause.message : 'Unknown error.'}`;
+
+/**
+ * The toolbar above the wall (Display options and Download) is drawn on the page, and not in full screen, where the wall is all there is (Prompt 78,
+ * Phase 3). @param {boolean} presenting
+ */
+export const toolbarShown = (presenting) => !presenting;
