@@ -94,7 +94,7 @@ describe('the question card grows with its content (Prompt 79, fix 2)', () => {
     assert.doesNotMatch(fit, /overflow: hidden/, 'nothing clipped');
     assert.match(card, /:global\(\.live--present\) \.result-card--fit \{\s*flex: 1 1 0;/, 'only full screen gives the card the stage\'s room');
     assert.doesNotMatch(card, /(^|\n)\s*\.result-card--fit\[data-kind='text'\] \.result-card__body \{/, 'the written answers\' basis of 0 is full screen only');
-    assert.match(card, /:global\(\.live--present\) \.result-card--fit\[data-kind='text'\] \.result-card__body/);
+    assert.match(card, /:global\(\.live--present\) \.result-card--fit\[data-kind='text'\]:not\(\.result-card--spill\) \.result-card__body \{/, 'and never once the screen scrolls as one page: the card then grows with its answers');
   });
 
   it('the full-screen wall keeps the cover, the chart and the question text sized to the room', async () => {

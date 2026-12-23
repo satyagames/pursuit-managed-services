@@ -311,7 +311,7 @@
     flex: 1 0 auto;
   }
 
-  :global(.live--present) .result-card--fit[data-kind='text'] .result-card__body {
+  :global(.live--present) .result-card--fit[data-kind='text']:not(.result-card--spill) .result-card__body {
     flex: 1 1 0;
     min-height: 0;
   }

@@ -73,11 +73,8 @@ test('Live results, the Results cards and the wall: axe finds nothing, in every 
   expect(findings, describeFindings(findings)).toEqual([]);
 });
 
-// KNOWN FAULT of the page, there since Prompt 59 and on the page itself since Prompt 78: the word chosen on the wall is ink on the dark green, 2.11:1 (charts/WordsChart.svelte,
-// `.words__word[aria-pressed='true']`, written for the lighter green the charts had before Prompt 59). Results' own card has white there and
-// passes. When the page is put right this test says so by passing: take the mark off.
-test('KNOWN FAULT, the wall: a word chosen among the written answers can be read (4.5:1)', async ({ page }) => {
-  test.fail();
+// (Until Prompt 79 the word chosen on the wall was ink on the dark green, 2.11:1: written for the lighter green the charts had before Prompt 59.)
+test('the wall: a word chosen among the written answers can be read (4.5:1)', async ({ page }) => {
   const { session } = await seedVine(ds);
   const findings: Finding[] = [];
   await page.setViewportSize({ width: 1280, height: 800 });

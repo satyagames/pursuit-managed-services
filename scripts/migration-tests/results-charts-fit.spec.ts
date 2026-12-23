@@ -28,11 +28,6 @@ const SIZES = [
 type Size = (typeof SIZES)[number];
 const named = (size: Size) => `${size.width}x${size.height}${size.scale === 1 ? '' : `@${size.scale}`}`;
 const PICTURED = new Set(['1536x864', '1366x768', '1536x864@1.25', '390x844']);
-/**
- * KNOWN FAULT of the page since Prompts 78 and 79 (b85a5d4, before them, has none of it): on these screens on their side eight answers of 90
- * characters no longer fit, and the screen scrolls as one page. Held by the test marked `test.fail` below; when it passes, take both off.
- */
-const SPILLS = new Set(['1366x768 w1', '1280x800 w1', '1024x768 w1']);
 /** The questions, by session: VJR's confidence scale and ranking, and the large session's eight answers of 90 characters. */
 const QUESTIONS = { vine: ['v4', 'v5'], big: ['w1'] } as const;
 
@@ -123,7 +118,7 @@ for (const fixture of ['vine', 'big'] as const) {
         const where = `${named(size)}, full screen, ${questionId}`;
         const landscape = size.width > size.height;
         const state = await screenState(page);
-        if ((landscape && !SPILLS.has(`${named(size)} ${questionId}`)) || !state.spills) {
+        if (landscape || !state.spills) {
           // A screen on its side (and anything that fits) shows the whole question with nothing to scroll.
           expect(state, `${where}: nothing to scroll`).toEqual({ spills: false, scrolls: false, more: false });
           problems.push(...(await fitProblems(page)).map((problem) => `${where}: ${problem}`));
@@ -191,7 +186,7 @@ test('the admin view: every tooltip of every chart is whole, seen at its corners
   for (const size of [{ width: 1280, height: 800, scale: 1 }, { width: 390, height: 844, scale: 1 }] as const) {
     const page = await pageAt(browser, size as unknown as Size);
     await openResults(page, sessions.vine); // (Prompt 78: the admin view of the charts is Results'; the Live display is the wall, above)
-    await layOutEveryCard(page); // (which also puts the tooltips where they belong: see the known fault at the end of this file)
+    await layOutEveryCard(page);
     await page.waitForTimeout(600);
     problems.push(...(await scrollProblems(page)).map((problem) => `${size.width}x${size.height}: ${problem}`));
     for (const questionId of ['v1', 'v2', 'v3', 'v4', 'v5']) problems.push(...(await everyTip(page, questionId)).map((problem) => `${size.width}x${size.height}, admin view, ${questionId}: ${problem}`));
@@ -308,25 +303,10 @@ test("in full screen a ranking's tooltips cover no other bar's figure, where the
   expect(problems).toEqual([]);
 });
 
-for (const size of SIZES.filter((each) => SPILLS.has(`${named(each)} w1`))) {
-  test(`KNOWN FAULT, full screen at ${named(size)}: eight answers of 90 characters are whole, with nothing to scroll`, async ({ browser }) => {
-    test.fail();
-    const page = await pageAt(browser, size);
-    try {
-      await openDisplay(page, sessions.big);
-      await fullScreenAt(page, 'w1');
-      expect(await screenState(page)).toEqual({ spills: false, scrolls: false, more: false });
-    } finally {
-      await page.context().close();
-    }
-  });
-}
-
-// KNOWN FAULT of the page since Prompt 59 (not Prompt 78: b85a5d4 has it too), found when this check moved to Results. A card's cell there has
-// `content-visibility: auto` (AdminResults.svelte, `.tally__cell`), which makes it the box a `position: fixed` tooltip is placed in and cut off by,
-// so the tooltip is drawn the cell's own distance too far right and down, and mostly not seen at all.
-test("KNOWN FAULT, Results as it is: a bar's tooltip is inside the window, seen, and clear of its label", async ({ browser }) => {
-  test.fail();
+// A card's cell on Results has `content-visibility: auto` (AdminResults.svelte, `.tally__cell`, Prompt 59), which makes it the box a `position: fixed`
+// tooltip is placed in and cut off by: until Prompt 79 the tooltip was drawn the cell's own distance too far right and down, and mostly not seen. The
+// cell is laid out as any other while a tooltip is open in it. (Results as it is: the check above lays every card out first, which hid the fault.)
+test("Results as it is: a bar's tooltip is inside the window, seen, and clear of its label", async ({ browser }) => {
   const page = await pageAt(browser, SIZES[5]);
   try {
     await openResults(page, sessions.vine);

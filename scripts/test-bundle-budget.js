@@ -863,7 +863,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.match(built.setup.html, /SYNC GROUPS/, 'Setup carries the card');
   });
 
-  it('Prompt 79 (the Live display\'s wall) left the participant page byte for byte as it was, and grew the admin page by the 424 B it measured and no more, inside its budget', () => {
+  it('Prompt 79 (the Live display\'s wall) left the participant page byte for byte as it was, and grew the admin page by the 481 B it measured and no more, inside its budget', () => {
     console.log(`  Prompt 79: the participant page ${bytes(built.participant.htmlGzip)} gzip; the admin page ${bytes(PHASE_79.adminBefore)} -> ${bytes(built.admin.htmlGzip)} (the budget is ${bytes(BUDGET.admin)})`);
     assert.equal(PHASE_79.participantBefore, PHASE_77.participantAfter, 'it starts where Prompt 77 (and 78, which did not change it) left the participant page');
     assert.equal(PHASE_79.participantAfter, PHASE_79.participantBefore, 'the participant page did not grow (its bytes are held by Prompt 77\'s check, above)');

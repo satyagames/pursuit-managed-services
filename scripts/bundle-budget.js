@@ -932,13 +932,13 @@ export const PHASE_77 = Object.freeze({
 });
 
 /**
- * Prompt 79 (the Live display's wall as one surface, and the three faults its tests then found), measured on 23 Dec 2026 with
+ * Prompt 79 (the Live display's wall as one surface, and the eight faults its tests then found), measured on 23 Dec 2026 with
  * `npm run build:svelte:release` and gzip level 9. The participant page and Setup did not grow; the participant page is byte for byte Prompt 77's.
- * The admin page 912,595 B -> 913,019 B (+424 B: the wall's surface, footer line and default colours, +369 B; the short screen's edge, the page's
- * 44 px bars and Auto-advance on the page, +55 B). Prompt 78 had made it 210 B smaller than Prompt 77 left it, so it is 214 B past PHASE_77.
- * The budget is not raised: 1,981 B of it are left.
+ * The admin page 912,595 B -> 913,076 B (+481 B: the wall's surface, footer line and default colours, +369 B; the short screen's edge, the page's
+ * 44 px bars and Auto-advance on the page, +55 B; long answers, the scale, the phone's written answers, a chosen word and Results' tooltips, +57 B). Prompt 78 had made it 210 B smaller than Prompt 77 left it, so it is 271 B past PHASE_77.
+ * The budget is not raised: 1,924 B of it are left.
  */
 export const PHASE_79 = Object.freeze({
   participantBefore: 198_504, participantAfter: 198_504,
-  adminBefore: 912_595, adminAllowance: 424, adminAfter: 913_019,
+  adminBefore: 912_595, adminAllowance: 481, adminAfter: 913_076,
 });

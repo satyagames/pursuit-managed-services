@@ -30,9 +30,9 @@
 
   /** Comments that do not fit the card in full screen are not drawn (a comment cut in half reads as a mistake), and counted instead. */
   function measure() {
+    const items = [...(list?.children ?? [])] as HTMLElement[];
+    for (const item of items) item.style.visibility = ''; // (all of them again, once the screen scrolls as one page)
     if (!fit || !list) { more = 0; return; }
-    const items = [...list.children] as HTMLElement[];
-    for (const item of items) item.style.visibility = '';
     const bottom = list.getBoundingClientRect().bottom + 1;
     const cut = items.filter((item) => item.getBoundingClientRect().bottom > bottom);
     for (const item of cut) item.style.visibility = 'hidden';
@@ -42,8 +42,8 @@
   $effect(() => {
     void visible;
     const target = list;
-    if (!target || !fit || typeof ResizeObserver === 'undefined') return;
     measure();
+    if (!target || !fit || typeof ResizeObserver === 'undefined') return;
     const watch = new ResizeObserver(() => measure());
     watch.observe(target);
     return () => watch.disconnect();
@@ -145,7 +145,7 @@
   }
 
   .words__word[aria-pressed='true'] {
-    color: var(--adm-ink); /* ink on graph 1, 4.55:1 (white is 3.5:1) */
+    color: var(--viz-surface); /* white on the charts' dark green, 7.48:1 (ink on it was 2.11:1) */
     background: var(--viz-primary);
     border-color: var(--viz-primary);
   }

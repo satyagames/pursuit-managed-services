@@ -39,16 +39,6 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await stopLocal(local); });
 
-// KNOWN FAULTS of the page, all since Prompts 78 and 79 took the wall's room for its figures and its foot (b85a5d4, before them, has none). Each is
-// held by a test of its own at the end of this file, marked `test.fail`, so nothing else here is let off. When one passes, take its mark and its
-// allowance off.
-/** VJR's confidence scale is drawn smaller than the window asks for: 1.15 for 1.3, and 1.7 for 1.9. */
-const SMALLER = new Set(['1280x800 v4', '1920x1080 v4']);
-/** Eight answers of 90 characters do not fit an iPad on its side: the screen scrolls as one page. */
-const SPILLS = '1024x768';
-/** On a phone the written answers' card is 206 px high and its words run out of it. */
-const WORDS_CUT = new Set(['390x844 w9', '390x844 w15']);
-
 async function openDisplay(page: Page, sessionId: string) {
   await openAdmin(page, local);
   await page.evaluate((hash) => { window.location.hash = hash; }, `#live-display/${sessionId}`);
@@ -136,22 +126,20 @@ for (const [fixture, session] of [['VJR\'s four people', () => vineId], ['sixty 
       for (let index = 0; index < total; index += 1) {
         await page.waitForTimeout(700); // drawn in, and made smaller if it has to be
         const label = `${fixture}, the wall, ${size.width}x${size.height}, question ${index + 1} of ${total}`;
-        const at = `${size.width}x${size.height} ${await page.locator('section.live .result-card').getAttribute('data-question')}`;
         const scale = Number(await page.locator('section.live').evaluate((element) => getComputedStyle(element).getPropertyValue('--chart-scale')));
         // The type is what the window asks for (Phase 7c), made smaller only when a long question would not fit, and never below 0.75.
         expect(scale, `${label}: the type`).toBeLessThanOrEqual(expected + 0.001);
         expect(scale, `${label}: the type`).toBeGreaterThanOrEqual(0.75);
         // On a wall (a screen on its side) VJR's questions are short enough that nothing is made smaller; a phone held upright may take a step.
-        if (fixture.startsWith('VJR') && size.width > size.height && !SMALLER.has(at)) expect(scale, `${label}: VJR's questions are short, so nothing is made smaller`).toBeCloseTo(expected, 3);
+        if (fixture.startsWith('VJR') && size.width > size.height) expect(scale, `${label}: VJR's questions are short, so nothing is made smaller`).toBeCloseTo(expected, 3);
         const prompt = await page.locator('.result-card__prompt').evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
         // (1.2rem since Prompt 79, 1rem before: the question is 32 px or more at 1920 wide.)
         expect(prompt, `${label}: the question's size follows the type`).toBeCloseTo(19.2 * scale, 0);
         // Nothing is ever cut; top to bottom, one question is whole on the screen. (Sixty people's 90-character answers do not fit a phone or an
         // upright iPad even at the smallest type, and those are not walls: since Phase 11a-2 the card is then as tall as it needs, nothing in it is
         // cut, and the screen scrolls as one page and says "More below": results-charts-fit.spec.ts.)
-        if (!WORDS_CUT.has(at)) expect(await chartProblems(page), label).toEqual([]);
-        const spills = at.startsWith(SPILLS) && await page.locator('section.live.live--spill').count() > 0;
-        if (fixture.startsWith('VJR') || (size.width > size.height && !spills)) expect(await fitProblems(page), label).toEqual([]);
+        expect(await chartProblems(page), label).toEqual([]);
+        if (fixture.startsWith('VJR') || size.width > size.height) expect(await fitProblems(page), label).toEqual([]);
         if (fixture.startsWith('VJR') && PICTURED.has(size.name) && browserName === 'chromium') {
           await page.mouse.move(0, 0);
           await page.screenshot({ path: `${pictures}wall-${await page.locator('.result-card').getAttribute('data-kind')}-${size.name}.png` });
@@ -268,21 +256,23 @@ async function wallAt(page: Page, sessionId: string, size: { width: number; heig
 }
 
 for (const [size, expected] of [[{ width: 1280, height: 800 }, 1.3], [{ width: 1920, height: 1080 }, 1.9]] as const) {
-  test(`KNOWN FAULT, the wall at ${size.width}x${size.height}: VJR's confidence scale is as large as the window asks for`, async ({ page }) => {
-    test.fail();
+  test(`the wall at ${size.width}x${size.height}: VJR's confidence scale is as large as the window asks for`, async ({ page }) => {
     await wallAt(page, vineId, size, 'v4');
     expect(Number(await page.locator('section.live').evaluate((element) => getComputedStyle(element).getPropertyValue('--chart-scale')))).toBeCloseTo(expected, 3);
   });
 }
 
-test('KNOWN FAULT, the wall on an iPad on its side: eight answers of 90 characters are whole on the screen', async ({ page }) => {
-  test.fail();
+test('the wall on an iPad on its side: eight answers of 90 characters are whole on the screen', async ({ page }) => {
   await wallAt(page, bigId, { width: 1024, height: 768 }, 'w1');
   expect(await fitProblems(page)).toEqual([]);
 });
 
-test('KNOWN FAULT, the wall on a phone: the written answers are inside their card', async ({ page }) => {
-  test.fail();
+test('the wall on a phone: the written answers are inside their card', async ({ page }) => {
   await wallAt(page, bigId, { width: 390, height: 844 }, 'w9');
   expect(await chartProblems(page)).toEqual([]);
+  // The screen scrolls as one page there: every answer is drawn, the ones left out while the card still had the screen's height among them.
+  await expect(page.locator('section.live')).toHaveClass(/live--spill/);
+  const answers = await page.locator('.words__comment').evaluateAll((items) => items.map((item) => getComputedStyle(item).visibility));
+  expect(answers.length).toBeGreaterThan(1);
+  expect(answers.filter((visibility) => visibility !== 'visible'), 'answers left blank').toEqual([]);
 });

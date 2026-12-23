@@ -428,6 +428,11 @@
     contain-intrinsic-size: auto 180px;
   }
 
+  /* A card with a chart's tooltip open: `auto` makes the cell the box its fixed tooltip is placed in and cut off by, so the tooltip was hardly seen. */
+  .tally__cell:has(:global(.chart-tip)) {
+    content-visibility: visible;
+  }
+
   /* On paper every card is drawn, whatever was near the window. */
   @media print {
     .tally__cell {
