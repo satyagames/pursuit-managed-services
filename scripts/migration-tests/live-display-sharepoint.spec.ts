@@ -6,6 +6,7 @@ import { sha256Hex } from '../../migration/src/lib/admin/sha256.js';
 import { resultsToCsv } from '../../migration/src/lib/exports/resultsExport.js';
 import { readSessionResults } from '../../migration/src/lib/results/session-results.js';
 import { advance, calls, freezeClock, gaps, lookTimes, looks, partsOf, quiet, recordFetches, setHidden, takeClock } from './polling-support.js';
+import { openDownload, wallTitle } from './live-wall-support.js';
 import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, shape, type Fake } from './sharepoint.js';
 import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
 // (Prompt 52, Phase 3: a session made by Go live answers its own copy of the client's template, each id `<template id>~<session id>`.)
@@ -158,25 +159,27 @@ test('the exports from the admin page are the same files on SharePoint: CSV byte
   await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(meta(page)).toContainText(/4 answers from 3 iPads/);
 
+  const files = await openDownload(page);
   const csv = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download CSV' }).click();
+  await files.getByRole('button', { name: 'Summary by activity (CSV)' }).click();
   const text = (await readFile((await (await csv).path())!, 'utf8')).replace(/^﻿/, '');
   // Phase 13: the summary by activity, with the client's name (the one the display shows) in every row; shares as whole numbers.
-  const client = (await page.locator('.live__client').innerText()).trim();
+  const client = (await wallTitle(page).innerText()).trim(); // (this session has no title, so its client's name heads the wall)
+  expect(client).toBe('Kroger');
   const expected = await onSite(fake, async () => resultsToCsv(await readSessionResults(session.id), { name: client }));
   expect(text).toBe(expected);
   expect(text).toContain('Great Western Tea co.,2,67,');
   expect(text, 'the third iPad\'s answer is counted').toContain('Kroger grocery and Baking co.,1,33,');
 
   const pdf = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download PDF pack' }).click();
+  await files.getByRole('button', { name: 'PDF pack', exact: true }).click();
   const pdfBytes = await readFile((await (await pdf).path())!);
   expect(pdfBytes.subarray(0, 5).toString()).toBe('%PDF-');
   expect(pdfBytes.toString('latin1')).toContain('/Creator (Pursuit Managed Services)');
   expect(pdfBytes.toString('latin1')).toContain('Kroger');
 
   const ppt = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download PowerPoint pack' }).click();
+  await files.getByRole('button', { name: 'PowerPoint pack', exact: true }).click();
   const archive = await JSZip.loadAsync(await readFile((await (await ppt).path())!));
   expect(await archive.file('ppt/slides/slide1.xml')!.async('string')).toContain('Kroger');
   expect(await archive.file('docProps/app.xml')!.async('string')).toContain('<Company>Pursuit Managed Services</Company>');
