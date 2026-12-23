@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { sha256Hex } from '../../migration/src/lib/admin/sha256.js';
 import { newFake, onSite, pageUrl, seedAndGoLive, serveSharePoint, type Fake } from './sharepoint.js';
 
@@ -48,6 +48,20 @@ async function unlock(page: Page, fake: Fake, hash: string) {
   await page.getByRole('button', { name: 'Unlock' }).click();
 }
 
+/**
+ * The words of a session's first chart card, as the next frame paints them. The card's cell has `content-visibility: auto` (AdminResults.svelte): from
+ * the moment it is put in the page until the browser's next frame it is not laid out, wherever it is, and `innerText` is '' though every word is
+ * there. Nobody sees that: the browser decides what is near the window in the same frame, before it paints. A ResizeObserver is told once, in that
+ * frame, after the layout and before the paint. It is one frame and never a retry, so a card drawn late still reads as empty and fails.
+ * (`requestAnimationFrame` will not do: Playwright's clock replaces it with a timer.)
+ */
+async function firstCardWords(card: Locator) {
+  await card.locator('.tally__cell').first().evaluate((cell) => new Promise<void>((done) => { const watch = new ResizeObserver(() => { watch.disconnect(); done(); }); watch.observe(cell); }));
+  const words = await card.locator('.result-card').first().innerText();
+  expect(words, 'the first card is drawn with its words').not.toBe('');
+  return words;
+}
+
 test('the list of sessions is drawn while the chosen session is still being read', async ({ page }) => {
   const { fake, session } = await site();
   await unlock(page, fake, '#results');
@@ -89,7 +103,7 @@ test('coming back to Results draws the session at once from what was read, with 
   await unlock(page, fake, '#results');
   const card = page.locator(`article[data-session="${session.id}"]`);
   await expect(card.locator('.result-card').first()).toBeVisible();
-  const figures = async () => ({ glance: await card.locator('.glance').innerText(), lead: await page.getByTestId('results-lead').innerText(), first: await card.locator('.result-card').first().innerText() });
+  const figures = async () => ({ glance: await card.locator('.glance').innerText(), lead: await page.getByTestId('results-lead').innerText(), first: await firstCardWords(card) });
   const before = await figures();
   await page.getByRole('tab', { name: 'Today' }).click();
   await expect(card).toHaveCount(0);
@@ -97,8 +111,8 @@ test('coming back to Results draws the session at once from what was read, with 
   const asked = sent(fake).length;
   await page.getByRole('tab', { name: 'Results' }).click();
   await expect(card.locator('.result-card').first()).toBeVisible({ timeout: WAIT - 50 });
-  expect(sent(fake).length, 'drawn before any answer came back').toBe(asked);
   expect(await figures()).toEqual(before);
+  expect(sent(fake).length, 'drawn, with its figures, before any answer came back').toBe(asked);
   // The read behind it: the list again, and the live session (never shown stale).
   await expect.poll(() => sent(fake).length).toBeGreaterThan(asked);
   await page.waitForTimeout(WAIT * 6);
@@ -112,7 +126,7 @@ test('behind a return, an ended session\'s answers are not read again; Refresh r
   await unlock(page, fake, '#results');
   const card = page.locator(`article[data-session="${session.id}"]`);
   await expect(card.locator('.result-card').first()).toBeVisible();
-  const words = await card.locator('.result-card').first().innerText();
+  const words = await firstCardWords(card);
   await page.getByRole('tab', { name: 'Today' }).click();
   await expect(card).toHaveCount(0);
   await page.waitForTimeout(WAIT * 3);
@@ -122,7 +136,7 @@ test('behind a return, an ended session\'s answers are not read again; Refresh r
   await expect.poll(() => listsOf(fake), 'the list of sessions is read again behind it').toContain('sessions');
   await page.waitForTimeout(WAIT * 6);
   expect(listsOf(fake), 'an ended session\'s answers do not change by themselves').not.toContain('responses');
-  expect(await card.locator('.result-card').first().innerText()).toBe(words);
+  expect(await firstCardWords(card)).toBe(words);
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect.poll(() => listsOf(fake), 'Refresh reads everything').toContain('responses');
 });
