@@ -50,8 +50,8 @@ test('both buttons download: the leader report as a PDF with embedded fonts and 
   await page.setViewportSize({ width: 1280, height: 900 });
   await openAdmin(page, local, 'Results');
   await expect(card(page, session.id)).toBeVisible();
-  // The exports that were there before are untouched: the Live display button is still on the card, beside the new ones.
-  await expect(card(page, session.id).getByRole('button', { name: 'Live display' })).toBeVisible();
+  // The exports that were there before are untouched: the way to the Live display is still on the card, beside the new ones. (A link since Prompt 78.)
+  await expect(card(page, session.id).getByRole('link', { name: /^Live display/ })).toBeVisible();
 
   const pdf = await download(page, session.id, 'Leader report (PDF)');
   expect(pdf.name).toMatch(/^leader-report-harbour-2026-10-11-\d{4}-\d{2}-\d{2}\.pdf$/);

@@ -7,6 +7,7 @@ import { addFeedbackFixture, addQuestionTypeFixture, mockApi } from './fixtures.
 import { clientRow } from './workspace-support.js';
 import { expectToday } from './today-support.js';
 import { chooseOption } from './fields.js';
+import { openDownload } from './live-wall-support.js';
 
 const appPath = (page: string) => `${sharePointFolderPath}${page}`;
 
@@ -303,7 +304,7 @@ test('PPT exports use each selected session client branding', async ({ page }) =
   await mockApi(page);
   for (const [sessionId, name, color] of [['session-a', 'Synthetic Alpha', '0060A9'], ['session-b', 'Synthetic Beta', '008044']]) {
     await openLiveDisplay(page, sessionId);
-    const exportButton = page.getByRole('button', { name: 'Download PowerPoint pack', exact: true });
+    const exportButton = (await openDownload(page)).getByRole('button', { name: 'PowerPoint pack', exact: true }); // (Prompt 78: in the Download dialog)
     await expect(exportButton).toBeVisible();
     const downloadPromise = page.waitForEvent('download');
     await exportButton.click();
@@ -320,7 +321,7 @@ test('PPT exports use each selected session client branding', async ({ page }) =
 test('PDF exports record the product name as the creator', async ({ page }) => {
   await mockApi(page);
   await openLiveDisplay(page, 'session-a');
-  const exportButton = page.getByRole('button', { name: 'Download PDF pack', exact: true });
+  const exportButton = (await openDownload(page)).getByRole('button', { name: 'PDF pack', exact: true });
   await expect(exportButton).toBeVisible();
   const downloadPromise = page.waitForEvent('download');
   await exportButton.click();

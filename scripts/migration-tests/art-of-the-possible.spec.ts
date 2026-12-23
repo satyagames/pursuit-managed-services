@@ -289,8 +289,9 @@ test.describe('the admin page', () => {
       fake.add('tracks', { Title: `t${at}`, AppId: `t${at}`, SessionId: session, ClientId: 'c-acme', JoinedVia: 'qr', VisitorId: `v-${at + 1}`, ParticipantName: name, CreatedAt: '2026-10-30T09:00:00Z' });
       fake.add('responses', { Title: `t${at}`, AppId: `t${at}`, TrackId: `t${at}`, SessionId: session, ClientId: 'c-acme', ResponsesJson: JSON.stringify([{ questionId: copyIdFor('q-aop', session), answer, firstAnswer: answer, attempts: 1, correct: null, answeredAt: '2026-10-30T09:10:00Z' }]) });
     }
-    await page.route(`**/${FACE_NAME}`, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') }));
     await admin(page, fake, 'results');
+    // (After the site's own catch-all, which answers first otherwise and has no such picture: the row is not open yet, so none has been asked for.)
+    await page.route(`**/${FACE_NAME}`, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') }));
     // (Prompt 34: the session's charts are open unless folded.)
     const card = page.locator('[data-kind="matrix"]');
     await expect(card).toBeVisible();
@@ -307,9 +308,20 @@ test.describe('the admin page', () => {
     await expect(page.locator(`img[src*="${FACE_NAME}"]`)).toHaveCount(0);
     // The wall: no name and no picture, whatever the switch says.
     await page.getByRole('checkbox', { name: 'Hide names' }).uncheck();
-    await page.getByRole('button', { name: 'Live display' }).first().click();
-    await expect(page.locator('[data-kind="matrix"]').first()).toBeVisible();
-    await expect(page.locator('[data-kind="matrix"]').first()).toContainText(/have rated|guests answered/);
+    await expect(card).toContainText('Priya');
+    // (Prompt 78: its link opens the wall in a new tab; here it is opened in this page, which holds the names Results read.)
+    const link = page.getByRole('link', { name: /^Live display/ }).first();
+    await expect(link).toHaveAttribute('target', '_blank');
+    const hash = new URL((await link.getAttribute('href'))!, page.url()).hash;
+    await page.evaluate((next) => { window.location.hash = next; }, hash);
+    const wall = page.locator('section.live');
+    await expect(wall.locator('.result-card')).toBeVisible();
+    await expect(wall.locator('[data-kind="matrix"]')).toContainText(/have rated|guests answered/);
+    // (The wall draws the same grid with nothing in it to open, so who said High has no way in: charts/MatrixChart.svelte.)
+    await expect(wall.locator('[data-kind="matrix"]')).toContainText('Sub-process 1');
+    await expect(wall.locator('[data-kind="matrix"] [aria-expanded]')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.outerHTML.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')), 'no name on the wall').not.toMatch(/Priya|Ben Carter/);
+    await expect(page.locator(`img[src*="${FACE_NAME}"]`), 'and no picture').toHaveCount(0);
     await page.screenshot({ path: `${shots}live.png`, fullPage: true });
   });
 });

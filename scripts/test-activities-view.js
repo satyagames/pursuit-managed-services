@@ -7,7 +7,7 @@
 import { liveAt } from './live-fixture.js';
 import './fresh-page.js';
 import assert from 'node:assert/strict';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { createSharePointFake } from './sharepoint-fake.js';
 import {
   TEMPLATE, sessionChoices, pickSession, ownedActivities, ownedCheck, moveInOrder, orderChanges, movedWords, orderSummary, savedOrderWords,
@@ -26,6 +26,10 @@ const sessions = [
 ];
 
 describe('the session picker (design page 21)', () => {
+  // The picker words a session by today's date (lib/admin/today-sessions.js), so today is one fixed day: before the 4 Dec session, after the 2 Nov one.
+  beforeEach(() => mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-01T12:00:00Z') }));
+  afterEach(() => mock.timers.reset());
+
   it('lists the client\'s sessions, the live one first, in the design\'s words, and the client\'s template last', () => {
     const choices = sessionChoices(liveAt(sessions, LIVE), { clientId: 'c-acme' });
     assert.deepEqual(choices.map((choice) => [choice.value, choice.label]), [

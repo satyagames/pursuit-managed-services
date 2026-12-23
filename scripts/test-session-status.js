@@ -223,6 +223,7 @@ const DATA_ONLY = {
   'lib/setup/own-activities.js': 3, // Setup's tool: an ended session keeps its activities
   'lib/setup/session-tools.js': 1, // Setup's clean up: ended sessions but the live one
   'lib/setup/sessions-browser.js': 2, // Setup's own browser and its clean-up filters (Prompt 50): left as it is, an open item
+  'lib/setup/summary-refresh.js': 1, // Setup's Refresh summaries (Prompt 77): which sessions have a summary to make again, the ended ones
 };
 
 describe('one rule in the source', () => {

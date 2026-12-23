@@ -65,7 +65,7 @@ test('Delete session... is at the foot of every session; opening the warning wri
     await expect(card(page, id!).locator('.card__foot').getByRole('button', { name: DELETE_SESSION.button })).toBeVisible();
   }
   await show(page, OLD);
-  await expect(card(page, OLD).locator('.card__head button')).toHaveText(['Live display']);
+  await expect(card(page, OLD).locator('.card__head :is(button, a)')).toHaveText([/^Live display/]); // (Prompt 78: a link, to a new tab)
   await expect(card(page, OLD).locator('.report-exports').getByRole('button', { name: DELETE_SESSION.button })).toHaveCount(0);
 
   const writes = fake.writes().length;
