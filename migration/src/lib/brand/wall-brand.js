@@ -10,7 +10,7 @@ import { contrastRatio, normalizeHex } from './theme.js';
 export const WALL_TOKEN_NAMES = Object.freeze(['--wall-ground', '--wall-band', '--wall-ink', '--wall-figure', '--wall-line']);
 
 /** Lowest contrast for the words and the figures on the wall (WCAG 2.x AA, normal text: the same rule as theme.js). */
-export const WALL_MIN_CONTRAST = 4.5;
+const WALL_MIN_CONTRAST = 4.5;
 
 const WHITE = '#FFFFFF';
 const BLACK = '#000000';
@@ -24,7 +24,7 @@ const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 
  * The colour a share of the way from `from` to `to` (0 is `from`, 1 is `to`), as #RRGGBB.
  * @param {string} from @param {string} to @param {number} amount
  */
-export function mixHex(from, to, amount) {
+function mixHex(from, to, amount) {
   const start = channels(normalizeHex(from));
   const end = channels(normalizeHex(to));
   const mixed = start.map((value, at) => Math.round(value + (end[at] - value) * amount));
