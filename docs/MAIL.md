@@ -106,7 +106,13 @@ site refuses it, set Read access in the list's Advanced settings by hand.
 ## Results email (Prompt 75)
 
 Results → Sessions → **Download** has **Send by email**, and Results → **Dashboard** has **Send by email** beside Export report. Both open the same
-step (`migration/src/admin/ResultsEmail.svelte`), which says: "Send emails a link. Open as Outlook draft attaches the files themselves."
+compact dialog (`migration/src/admin/ResultsEmail.svelte` in `admin/ui/Modal.svelte`, drawn as its `SEND_DIALOG` says; Prompt 80). **Send email** is alone
+in its bottom row, an X closes it, and from Download **Back to downloads** at the top left goes back to the files.
+
+**Open as Outlook draft** is a button of the Download dialog, beside **Send by email**: one press makes the draft with every file the dialog offers, the
+sender copied and no recipient, and the line under it says how many. It does not ask about names: the leader report and All answers name guests, unless
+Hide names is on. The Dashboard has no Download dialog, so its Send by email dialog says "Send emails a link. Open as Outlook draft attaches the files
+themselves." and carries the button itself. Neither button shows to a person without `results.export` there (`mayEmailResults`).
 
 **Why two ways.** SharePoint Server's SendEmail carries a subject, an HTML body, To and CC, and **no attachment**. So **Send** stores the chosen files
 in the report library and emails each recipient links to them; **Open as Outlook draft** makes an `.eml` file with the files themselves attached,
@@ -167,6 +173,7 @@ audit line, `results-email-draft`, and nothing is sent. With no recipients, To i
 `/api/uploads/report/<name>`; the allowed domains are the default. The tests: `scripts/test-results-mail.js` (the words, the domains, the body),
 `scripts/test-results-guard.js` (the guard), `scripts/test-results-send.js` (each recipient on the mocked SharePoint), `scripts/test-report-files.js`
 (the library), `scripts/test-eml-draft.js` (the draft, read back), `scripts/test-results-email-step.js` (the step's rules),
+`scripts/test-results-email-dialog.js` (the compact dialog, its openers, the draft from the Download dialog),
 `scripts/test-mail-domains-setting.js` (Setup's half) and `scripts/migration-tests/results-email.spec.ts` (the step in a browser).
 
 ## The fallback, and SharePoint Online

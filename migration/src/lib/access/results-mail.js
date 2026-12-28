@@ -22,6 +22,10 @@ export const TOTAL_MAX = 40 * 1024 * 1024;
 
 /** The words of the email step (rule 10: user-visible). */
 export const RESULTS_WORDS = Object.freeze({
+  title: 'Send by email',
+  back: 'Back to downloads',
+  linkMode: 'Sends each recipient a link to the chosen reports.',
+  draftHelp: (count) => `Downloads an .eml draft with ${count === 1 ? 'the report' : `all ${count} reports`} attached.`,
   modes: 'Send emails a link. Open as Outlook draft attaches the files themselves.',
   linksWho: 'The links open for people with access to the results site (PMS staff and PMS leadership), with their own sign-in.',
   draftWhere: 'The draft opens as a message in Outlook for Windows (the desktop app). The new Outlook, Outlook on the web and Mac Mail may open it as a file instead.',
@@ -32,12 +36,15 @@ export const RESULTS_WORDS = Object.freeze({
   noFiles: 'Choose at least one file.',
   noRecipients: 'Add at least one recipient.',
   namesAsk: 'This file includes guests\' names. Send it to these recipients?',
+  namesAskAll: 'These files include guests\' names. Send them to these recipients?',
   namesTag: 'Includes names',
   namesHidden: 'Names hidden: guests are Guest 1, Guest 2 in this file.',
   making: (at, of, name) => `Preparing file ${at} of ${of}: ${name}...`,
   storing: (at, of) => `Storing file ${at} of ${of} in the results site...`,
   stopped: 'Stopped. Nothing was sent.',
+  draftStopped: 'Stopped. No draft was made.',
   draftMade: (name) => `Saved ${name}. Open it in Outlook and press Send there.`,
+  draftSaid: (name, recipients) => [RESULTS_WORDS.draftMade(name), recipients ? '' : RESULTS_WORDS.draftNoTo, RESULTS_WORDS.draftWhere].filter(Boolean).join(' '),
   cannotCheck: 'The app could not check who can open the links.',
   cannotOpen: (who) => `${who} can't open the links: they don't have access to the results site.`,
   sendAnyway: 'Send anyway',

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { PAGES, ROOT, analyzePage } from './analyze-bundle.js';
-import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, PHASE_57, PHASE_58, PHASE_61, PHASE_62, PHASE_63, PHASE_65, PHASE_66, PHASE_67, PHASE_68, PHASE_69, PHASE_72, PHASE_73, PHASE_74, PHASE_77, checkBudgets, utilityClasses } from './bundle-budget.js';
+import { BUDGET, FORBIDDEN, PHASE_8, PHASE_9A, PHASE_9B, PHASE_10B, PHASE_10C1, PHASE_10C2A, PHASE_10C2B, PHASE_10C3, PHASE_10F, PHASE_10G, PHASE_10H, PHASE_10I, PHASE_10J, PHASE_11A, PHASE_11A3, PHASE_11B, PHASE_12, PHASE_13, PHASE_14, PHASE_15, PHASE_16, PHASE_17, PHASE_18, PHASE_19, PHASE_20, PHASE_21A, PHASE_21B, PHASE_21C, PHASE_21D, PHASE_21E, PHASE_21F, PHASE_21G, PHASE_22, PHASE_23, PHASE_24, PHASE_26, PHASE_32, PHASE_33, PHASE_34, PHASE_35, PHASE_36, PHASE_38, PHASE_39, PHASE_40, PHASE_41, PHASE_42, PHASE_43, PHASE_44, PHASE_47, PHASE_49, PHASE_52, PHASE_54, PHASE_56, PHASE_57, PHASE_58, PHASE_61, PHASE_62, PHASE_63, PHASE_65, PHASE_66, PHASE_67, PHASE_68, PHASE_69, PHASE_72, PHASE_73, PHASE_74, PHASE_77, PHASE_80, checkBudgets, utilityClasses } from './bundle-budget.js';
 import { SAMPLE_PICTURE_NAMES } from '../migration/src/lib/setup/sample-pictures.js';
 import { pageProblems } from './release-proofs.js';
 
@@ -29,11 +29,12 @@ after(async () => { await rm(outRoot, { recursive: true, force: true }); });
 const headroom = (size, limit) => `${(((limit - size) / limit) * 100).toFixed(1)}%`;
 const bytes = (value) => `${value.toLocaleString('en-US')} B`;
 /**
- * What the pages grew by after Prompt 68, as measured (Prompt 77 recorded where they stand). A check that holds the live page to an older prompt's
+ * What the pages grew by after Prompt 68, as measured (Prompt 77 recorded where they stood, Prompt 80 where the admin page stands). A check that holds the live page to an older prompt's
  * size takes this off first, so one byte past the newest record still fails every one of them. Prompt 74's 301 B count only once the owner approved them.
  */
 const PARTICIPANT_SINCE_68 = PHASE_72.participantAllowance + (PHASE_74.participantApproved ? PHASE_74.participantGrowth : 0);
-const ADMIN_SINCE_68 = PHASE_77.adminAfter - PHASE_68.adminAfter;
+const ADMIN_SINCE_68 = PHASE_80.adminAfter - PHASE_68.adminAfter;
+const ADMIN_SINCE_77 = PHASE_80.adminAfter - PHASE_77.adminAfter;
 
 const measured = () => ({
   participantGzip: built.participant.htmlGzip,
@@ -808,7 +809,7 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.doesNotMatch(built.admin.html, /Find_the_failure|Terminate/, 'the flow recipe is Setup\'s alone');
     // (Measured from its last commit on 22 Dec 2026: the session that wrote Prompt 69 did not build.)
     assert.equal(PHASE_69.adminAllowance, PHASE_69.adminAfter - PHASE_69.adminBefore, 'the admin allowance is the measured growth');
-    assert.ok(built.admin.htmlGzip - (PHASE_77.adminAfter - PHASE_69.adminAfter) <= PHASE_69.adminAfter, `the admin page grew past what Prompts 69 to 77 measured, by ${built.admin.htmlGzip - PHASE_77.adminAfter} B`);
+    assert.ok(built.admin.htmlGzip - (PHASE_80.adminAfter - PHASE_69.adminAfter) <= PHASE_69.adminAfter, `the admin page grew past what Prompts 69 to 80 measured, by ${built.admin.htmlGzip - PHASE_80.adminAfter} B`);
     assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget`);
   });
 
@@ -854,12 +855,24 @@ describe('Phase 8: the unsupported-browser notice, and nothing of the test tools
     assert.equal(PHASE_77.participantBefore, PHASE_74.participantAfter, 'it starts where Prompt 74 (and 75, 76, which did not change it) left the participant page');
     assert.equal(createHash('sha256').update(built.participant.html).digest('hex'), PHASE_77.participantSha256, 'the participant page is byte for byte what Prompt 74 left');
     assert.equal(PHASE_77.adminAllowance, PHASE_77.adminAfter - PHASE_77.adminBefore, 'the admin allowance is the measured growth');
-    assert.ok(built.admin.htmlGzip <= PHASE_77.adminAfter, `the admin page grew past what Prompt 77 measured, by ${built.admin.htmlGzip - PHASE_77.adminAfter} B`);
+    assert.ok(built.admin.htmlGzip - ADMIN_SINCE_77 <= PHASE_77.adminAfter, `the admin page grew past what Prompts 77 to 80 measured, by ${built.admin.htmlGzip - PHASE_80.adminAfter} B`);
     assert.equal(BUDGET.admin, 915_000, 'raised by the site owner on 22 Dec 2026, and no further');
     assert.equal(PHASE_74.participantApproved, true, "Prompt 74's 301 B on the participant page: approved by the site owner on 22 Dec 2026");
     assert.doesNotMatch(built.participant.html, /SYNC GROUPS|Waiting for site access|Refresh summaries/, 'nothing of the card, the Re-check or the refresh is on the participant page');
     assert.doesNotMatch(built.admin.html, /SYNC GROUPS|Refresh summaries/, 'the card and the refresh are Setup\'s alone');
     assert.match(built.setup.html, /SYNC GROUPS/, 'Setup carries the card');
+  });
+
+  it('Prompt 80 (the compact Send by email dialog) left the participant page as it was, and grew the admin page by the 2,082 B it measured and no more, inside its budget', () => {
+    console.log(`  Prompt 80: the participant page ${bytes(built.participant.htmlGzip)} gzip; the admin page ${bytes(PHASE_80.adminBefore)} -> ${bytes(built.admin.htmlGzip)} (the budget is ${bytes(BUDGET.admin)})`);
+    assert.equal(PHASE_80.participantBefore, PHASE_77.participantAfter, 'it starts where Prompt 77 left the participant page');
+    assert.equal(PHASE_80.participantAfter, PHASE_80.participantBefore, 'the participant page did not grow (its bytes are held by Prompt 77\'s check, above)');
+    assert.equal(PHASE_80.adminBefore, PHASE_77.adminAfter, 'and where it left the admin page');
+    assert.equal(PHASE_80.adminAllowance, PHASE_80.adminAfter - PHASE_80.adminBefore, 'the admin allowance is the measured growth');
+    assert.ok(built.admin.htmlGzip <= PHASE_80.adminAfter, `the admin page grew past what Prompt 80 measured, by ${built.admin.htmlGzip - PHASE_80.adminAfter} B`);
+    assert.ok(built.admin.htmlGzip < BUDGET.admin, `the admin page is under its ${bytes(BUDGET.admin)} budget, which is not raised`);
+    assert.doesNotMatch(built.participant.html, /Back to downloads|Downloads an \.eml draft/, 'nothing of the dialog is on the participant page');
+    assert.match(built.admin.html, /Downloads an \.eml draft/, 'the admin page carries it');
   });
 
   it('the Tailwind rules check can fail: a rule added to the participant page, or one taken away, is found', () => {

@@ -85,6 +85,35 @@ test('Leadership on one client: that client only, and another client\'s data is 
   await axe(page, 'a client\'s sessions open');
 });
 
+test('Prompt 80: the one Send by email dialog opens from the Dashboard, with no way back to downloads, and from a session\'s Download there', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await open(page, await site(me('ablepe', 'Lepe, Annabell'), 'Leadership', 'client', { ClientId: 'c-kroger' }));
+  const opener = page.getByTestId('dash-send-by-email');
+  // (Off until the figures are read, and a button that is off cannot take the focus: the key would go to the heading.)
+  await expect(opener).toBeEnabled();
+  await opener.press('Enter'); // (Safari gives a clicked button no focus to go back to)
+  const dialog = page.getByRole('dialog', { name: 'Send by email' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId('results-email-to')).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Back to downloads' }), 'there is no Download dialog behind it').toHaveCount(0);
+  await expect(dialog.locator('.results-email__actions').getByRole('button')).toHaveText(['Send email']);
+  await expect(dialog).toContainText('1 of 1 selected');
+  await expect(dialog.getByRole('button', { name: 'Open as Outlook draft' }), 'the dashboard\'s report has no other way to a draft').toBeVisible();
+  expect(await dialog.evaluate((box: HTMLElement) => box.scrollHeight - box.clientHeight), 'nothing to scroll').toBeLessThanOrEqual(0);
+  await axe(page, 'the Send by email dialog');
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+
+  await page.getByRole('button', { name: /sessions of Kroger/ }).click();
+  await page.getByRole('list', { name: 'Sessions of Kroger' }).getByRole('button', { name: 'Download' }).click();
+  await page.getByRole('dialog', { name: 'Download session results' }).getByRole('button', { name: 'Send by email' }).click();
+  await expect(dialog.getByRole('button', { name: 'Back to downloads' })).toBeVisible();
+  await expect(dialog.getByTestId('results-email')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+});
+
 test('Prompt 26: every i bubble is whole in the window, over no other i or label, one at a time, and closes on a scroll and a tap elsewhere', async ({ page }) => {
   await open(page, await site(me('bmilder', 'Milder, Brian'), 'Leadership', 'period', { PeriodFrom: '2026-09-01T00:00:00Z', PeriodTo: '2027-08-31T00:00:00Z' }));
   for (const size of [{ width: 1024, height: 768 }, { width: 390, height: 852 }]) {
@@ -168,7 +197,7 @@ test('Prompt 56 (design page 59): the head, the period\'s snapshot, the key figu
   await expect(head.locator('.page-eyebrow')).toHaveCount(0);
   await expect(head).toContainText('Based on summaries from ended sessions. Saved views last only while this page is open.');
   const actions = await head.getByRole('button').allTextContents();
-  expect(actions.map((each) => each.trim())).toEqual(['Save this view', 'Reset', 'Export report (CSV)']);
+  expect(actions.map((each) => each.trim())).toEqual(['Save this view', 'Reset', 'Send by email', 'Export report (CSV)']); // (Prompt 75: Send by email beside Export report)
   await expect(head.getByRole('button', { name: 'Export report (CSV)' })).toHaveClass(/btn--primary/);
   await expect(page.locator('.dash__snapshot .page-eyebrow')).toHaveText('FY27 Q2 snapshot');
   await expect(page.locator('.dash__snapshot .dash__headline')).toContainText('2 sessions with 24 guests at 2 clients in FY27 Q2.');
