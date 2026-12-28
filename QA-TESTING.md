@@ -2966,8 +2966,9 @@ at 1366 by 768; only a real screen shows what the browser's own bars leave of it
      the files.
 695. **One real email to yourself.** *(Still to do.)* Send by email → your own address, the two files ticked at first, Send email. **Expect** "Sent to
      the mail server for ... at ...", then the message, with the subject and text the dialog showed and two links that open.
-696. **The Outlook draft from Download.** *(Still to do.)* Download → Open as Outlook draft. **Expect** the progress, then a saved `.eml` and no second
-     dialog; in Outlook for Windows (classic), a new message with all five files, you in Cc and To empty. It includes the two files that name guests,
-     without asking: turn on Hide names and do it again, and **expect** Guest 1, Guest 2 in them. **Record** whether you want it to ask first.
+696. **The Outlook draft from Download.** *(Still to do.)* Download → Open as Outlook draft. **Expect** a question about guests' names
+     under the buttons. Include them: **expect** the progress, then a saved `.eml` and no second dialog; in Outlook for Windows (classic), a new message
+     with all five files, you in Cc and To empty. Again with Leave them out: three files, none with a name. Turn on Hide names and do it once more:
+     **expect** no question, five files, and Guest 1, Guest 2 in them.
 697. **The Dashboard.** *(Still to do.)* Dashboard → Send by email. **Expect** the same dialog with one file, no Back to downloads, and its own Open as
      Outlook draft above Send email. Escape and the X close it.

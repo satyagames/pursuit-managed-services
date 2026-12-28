@@ -90,14 +90,28 @@ describe('the two buttons in Download session results', () => {
     const source = await read('admin/ReportExports.svelte');
     const box = markup(source);
     const row = between(box, '{#if mayEmail}', '{/if}');
-    assert.match(row, /data-testid="results-send-by-email"[^>]*>|onclick=\{openEmail\}/);
     assert.match(row, /onclick=\{openEmail\}[\s\S]*Send by email/);
-    assert.match(row, /onclick=\{\(\) => void draftAll\(\)\}[\s\S]*Open as Outlook draft/);
     assert.match(row, /RESULTS_WORDS\.draftHelp\(FILES\.length\)/, 'the line follows the real count');
     assert.ok(box.indexOf('{#if mayEmail}') < box.indexOf('report-exports__count'), 'over the footer');
-    assert.match(source, /makeFor\(FILES\.map\(\(file\) => file\.kind\), /, 'every available file');
     const footer = box.slice(box.indexOf('report-exports__count'));
     assert.doesNotMatch(footer, /Send by email|Outlook/, 'the footer stays: the count, Close, Download all');
+  });
+
+  it('the draft asks before it takes the files that name guests (the owner, 28 Dec 2026); with Hide names on no file does, and it does not ask', async () => {
+    const source = await read('admin/ReportExports.svelte');
+    const box = markup(source);
+    assert.match(between(box, '{#if mayEmail}', '{/if}'), /onclick=\{\(\) => \{ if \(hideNames\) void draftAll\(\); else asking = true; \}\}[^\n]*>Open as Outlook draft/);
+    const ask = between(box, '{#if asking}', '{/if}');
+    assert.match(ask, /role="alertdialog" aria-label="Include names"/);
+    assert.match(ask, /RESULTS_WORDS\.namesAskDraft/);
+    assert.match(ask, /draftAll\(FILES\.filter\(\(file\) => !file\.names\)\)\}[^\n]*>Leave them out/, 'left out: the files that name nobody');
+    assert.match(ask, /draftAll\(\)\}[^\n]*>Include them/, 'included: every available file');
+    assert.match(source, /async function draftAll\(chosen = FILES\)/);
+    assert.match(source, /makeFor\(chosen\.map\(\(file\) => file\.kind\), /);
+    // The question names the files that FILES marks, so another one cannot be left unsaid.
+    const naming = [...source.matchAll(/name: '([^']+)'[^\n]*names: true/g)].map(([, name]) => name.replace(/ \(.*\)$/, ''));
+    assert.deepEqual(naming, ['Leader report', 'All answers']);
+    assert.equal(RESULTS_WORDS.namesAskDraft, 'Leader report and All answers include guests\' names. Attach them?');
   });
 
   it('the helper line says the real count', () => {

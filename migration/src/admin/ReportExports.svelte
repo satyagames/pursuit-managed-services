@@ -27,7 +27,8 @@
   // (`banner`: drawn in the page, where this component is placed, so it stays when the dialog is closed).
   // Prompt 75, Phase 6: "Send by email" turns the dialog to the email step (admin/ResultsEmail.svelte), with "Back to downloads" at its top.
   // Prompt 80 (the 28 Dec design): it stands under the files with "Open as Outlook draft", which makes the draft here with every available file, as
-  // the step would with its own first words; both only for a signed-in person who may export these results (R3), else neither is drawn.
+  // the step would with its own first words; both only for a signed-in person who may export these results (R3), else neither is drawn. The draft asks
+  // first, as the step does, whether to take the files that name guests (`asking`); with Hide names on no file does, and it does not ask.
 
   let { sessionId, clientName = '', hideNames = false, open = $bindable(false), trigger = false, banner = false, access = null, session = null, onToast }: {
     sessionId: string;
@@ -74,13 +75,18 @@
   let emailing = $state(false);
   let emailBusy = $state(false);
   let drafting = $state(false);
+  let asking = $state(false);
   let emailButton = $state<HTMLButtonElement>();
+  let leaveOut = $state<HTMLButtonElement>();
   const day = $derived(String(session?.date ?? '').slice(0, 10));
   const target = $derived({ clientId: session?.clientId, sessionId, date: day || undefined });
   const mayEmail = $derived(mayEmailResults(access, target));
   /** The session in the email's words, and the day in the draft's file name. */
   const what = $derived(session?.label || [session ? sessionTitle(session) : '', day].filter(Boolean).join(', ') || sessionId);
   const fileDay = $derived(day || new Date().toISOString().slice(0, 10));
+  // The question goes when the dialog closes or something else is done; it is asked at each press, and the keyboard starts on Leave them out.
+  $effect(() => { if (!open || emailing || busy || drafting) asking = false; });
+  $effect(() => leaveOut?.focus());
   function openEmail() { emailing = true; }
   /** Back to downloads: the focus goes to the button that opened the step. */
   function backToFiles() {
@@ -136,8 +142,8 @@
     }
   }
 
-  /** (Prompt 80) "Open as Outlook draft": Prompt 75's draft with every available file, the step's own first subject and text, and no recipient yet. */
-  async function draftAll() {
+  /** (Prompt 80) "Open as Outlook draft": Prompt 75's draft with every available file (or those the answer left), the step's own first subject and text, and no recipient yet. */
+  async function draftAll(chosen = FILES) {
     if (busy || all || drafting) return;
     drafting = true;
     failed = false;
@@ -152,7 +158,7 @@
         subject: defaultSubject('session', clientName, what),
         text: defaultBody({ kind: 'session', client: clientName, session: what, sender: access?.person?.name || sender, appName: APP_NAME }),
       }, {
-        make: () => makeFor(FILES.map((file) => file.kind), { signal, onStatus: (words) => { status = words; } }),
+        make: () => makeFor(chosen.map((file) => file.kind), { signal, onStatus: (words) => { status = words; } }),
         log: (detail) => { void writeAudit(dataService, access, { action: 'results-email-draft', clientId: target.clientId ?? '', sessionId, detail }).catch(() => {}); },
       });
       status = RESULTS_WORDS.draftSaid(name, 0);
@@ -223,12 +229,19 @@
       {/each}
       {#if mayEmail}
         <div class="report-exports__mail">
-          <button class="btn" type="button" bind:this={emailButton} onclick={openEmail} disabled={!!busy || drafting} data-testid="results-send-by-email">Send by email</button>
-          <button class="btn" type="button" onclick={() => void draftAll()} disabled={!!busy || drafting} aria-describedby="draft-{sessionId}" data-testid="results-open-draft">Open as Outlook draft</button>
+          <button class="btn" type="button" bind:this={emailButton} onclick={openEmail} disabled={!!busy || drafting}>Send by email</button>
+          <button class="btn" type="button" onclick={() => { if (hideNames) void draftAll(); else asking = true; }} disabled={!!busy || drafting} aria-describedby="draft-{sessionId}">Open as Outlook draft</button>
           <p id="draft-{sessionId}">{RESULTS_WORDS.draftHelp(FILES.length)}</p>
         </div>
       {/if}
-      {#if drafting}<div class="report-exports__drafting"><progress max="1" aria-label="Preparing the draft"></progress><button class="btn btn--small" type="button" onclick={cancel}>Stop</button></div>{/if}
+      {#if asking}
+        <div class="report-exports__mail" role="alertdialog" aria-label="Include names">
+          <strong>{RESULTS_WORDS.namesAskDraft}</strong>
+          <button class="btn" type="button" bind:this={leaveOut} onclick={() => void draftAll(FILES.filter((file) => !file.names))}>Leave them out</button>
+          <button class="btn btn--primary" type="button" onclick={() => void draftAll()}>Include them</button>
+        </div>
+      {/if}
+      {#if drafting}<div class="report-exports__mail"><button class="btn" type="button" onclick={cancel}>Stop</button><progress max="1" aria-label="Preparing the draft"></progress></div>{/if}
       {#if busy === 'pdf' || all}<div><button class="btn btn--small" type="button" onclick={cancel}>Cancel</button></div>{/if}
       {#if status}<p class="report-exports__status" class:report-exports__status--failed={failed} role={failed ? 'alert' : 'status'} data-ms={took || undefined}>{status}</p>{/if}
     </section>
@@ -367,7 +380,8 @@
     color: inherit;
   }
 
-  /* (Prompt 80) The two email ways side by side, their line under them. */
+  /* (Prompt 80) The two email ways side by side, their line under them; the names question's answers and the draft's Stop are laid out the same.
+     (Stop stands over its bar, clear of where Include them was, so that a second click there does not stop the draft.) */
   .report-exports__mail {
     display: flex;
     flex-wrap: wrap;
@@ -386,15 +400,8 @@
     font-size: var(--adm-fs-small);
   }
 
-  .report-exports__drafting {
-    display: flex;
-    gap: var(--adm-s3);
-    align-items: center;
-  }
-
-  .report-exports__drafting > progress {
-    flex: 1;
-    height: 6px;
+  .report-exports__mail > progress {
+    flex: 1 1 100%;
     accent-color: var(--adm-primary);
   }
 

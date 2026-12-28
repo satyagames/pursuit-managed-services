@@ -934,12 +934,12 @@ export const PHASE_77 = Object.freeze({
 /**
  * Prompt 80 (the compact Send by email dialog, and Send by email and Open as Outlook draft in the Download dialog), measured on 28 Dec 2026 with
  * `npm run build:svelte:release` and gzip level 9, on a branch of `main` without Prompts 78 and 79. The participant page did not change.
- * The admin page 912,805 B -> 914,887 B (+2,082 B: the compact dialog's look, its way back and its X, the draft from the Download dialog with its
- * progress and errors, and their words). The budget is not raised: 113 B of it are left. On their own branches Prompt 78 took 210 B off the page and
- * Prompt 79 put 481 B on it: with all three merged it is expected about 160 B past the budget, and the owner decides then (raise it, or take
+ * The admin page 912,805 B -> 914,969 B (+2,164 B: the compact dialog's look, its way back and its X, the draft from the Download dialog with its
+ * progress and errors, its question before guests' names, and their words). The budget is not raised: 31 B of it are left. On their own branches Prompt 78 took 210 B off the page and
+ * Prompt 79 put 481 B on it: with all three merged it is expected about 240 B past the budget, and the owner decides then (raise it, or take
  * something off the page).
  */
 export const PHASE_80 = Object.freeze({
   participantBefore: 198_504, participantAfter: 198_504,
-  adminBefore: 912_805, adminAllowance: 2_082, adminAfter: 914_887,
+  adminBefore: 912_805, adminAllowance: 2_164, adminAfter: 914_969,
 });

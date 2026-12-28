@@ -155,7 +155,7 @@ test('Send by email fits a 1366 x 768 window whole: one button at the bottom, th
   await expect(page.locator('.results-actions').getByRole('button', { name: 'Download' }), 'the focus goes back to the page').toBeFocused();
 });
 
-test('Open as Outlook draft, in the Download dialog, saves an .eml that opens as a new message, with all the files attached and no second dialog', async ({ page }) => {
+test('Open as Outlook draft, in the Download dialog, saves an .eml that opens as a new message, with all the files attached once names are included, and no second dialog', async ({ page }) => {
   test.setTimeout(120_000);
   const { session } = await seedSession(ds, harbour());
   await openAdmin(page, local, 'Results');
@@ -163,7 +163,24 @@ test('Open as Outlook draft, in the Download dialog, saves an .eml that opens as
   await page.locator('.results-actions').getByRole('button', { name: 'Download' }).click();
   await expect(dialog(page)).toContainText('Downloads an .eml draft with all 5 reports attached.');
   await expect(dialog(page)).toContainText('5 files available');
-  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 90_000 }), dialog(page).getByRole('button', { name: 'Open as Outlook draft' }).click()]);
+  const opener = dialog(page).getByRole('button', { name: 'Open as Outlook draft' });
+  const ask = dialog(page).getByRole('alertdialog', { name: 'Include names' });
+  await opener.click();
+  await expect(ask).toContainText('Leader report and All answers include guests\' names. Attach them?');
+  await expect(ask.getByRole('button', { name: 'Leave them out' }), 'the keyboard starts on the answer that shares less').toBeFocused();
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(result.violations.map((each) => each.id)).toEqual([]);
+  // Closed with no answer, nothing is made, and the question is gone the next time.
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+  await page.locator('.results-actions').getByRole('button', { name: 'Download' }).click();
+  await expect(opener).toBeEnabled();
+  await expect(ask).toHaveCount(0);
+
+  await opener.click();
+  // (Pressed twice, as people do: Stop, drawn where the question was, is not under the second press.)
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 90_000 }), ask.getByRole('button', { name: 'Include them' }).dblclick()]);
+  await expect(ask).toHaveCount(0);
   expect(file.suggestedFilename()).toMatch(/^results-draft-[a-z0-9-]+-\d{4}-\d{2}-\d{2}\.eml$/);
   const eml = (await readFile((await file.path())!)).toString('latin1');
   expect(eml.startsWith('X-Unsent: 1\r\n')).toBe(true);
@@ -174,6 +191,30 @@ test('Open as Outlook draft, in the Download dialog, saves an .eml that opens as
   await expect(dialog(page).getByRole('button', { name: 'Download all' })).toBeEnabled();
 });
 
+test('the draft with the names left out has the three files that name nobody; with Hide names on it does not ask, and has all five', async ({ page }) => {
+  test.setTimeout(120_000);
+  const { session } = await seedSession(ds, harbour());
+  await openAdmin(page, local, 'Results');
+  await expect(page.locator(`[data-session="${session.id}"]`)).toBeVisible();
+  const attached = async (press: () => Promise<void>) => {
+    const [file] = await Promise.all([page.waitForEvent('download', { timeout: 90_000 }), press()]);
+    const eml = (await readFile((await file.path())!)).toString('latin1');
+    return [...eml.matchAll(/Content-Disposition: attachment;\s+filename="([^"]+)"/g)].map(([, name]) => name.split('.').pop());
+  };
+  const opener = dialog(page).getByRole('button', { name: 'Open as Outlook draft' });
+  await page.locator('.results-actions').getByRole('button', { name: 'Download' }).click();
+  await opener.click();
+  expect(await attached(() => dialog(page).getByRole('button', { name: 'Leave them out' }).click())).toEqual(['pdf', 'pptx', 'csv']);
+  await expect(opener).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+
+  await page.getByRole('checkbox', { name: 'Hide names' }).check();
+  await page.locator('.results-actions').getByRole('button', { name: 'Download' }).click();
+  expect(await attached(() => opener.click())).toEqual(['pdf', 'pdf', 'pptx', 'csv', 'csv']);
+  await expect(dialog(page).getByRole('alertdialog')).toHaveCount(0);
+});
+
 test('a draft whose files cannot be made says so in the Download dialog, and the buttons work again', async ({ page }) => {
   const { session } = await seedSession(ds, harbour());
   await openAdmin(page, local, 'Results');
@@ -181,6 +222,7 @@ test('a draft whose files cannot be made says so in the Download dialog, and the
   await page.locator('.results-actions').getByRole('button', { name: 'Download' }).click();
   await stopLocal(local);
   await dialog(page).getByRole('button', { name: 'Open as Outlook draft' }).click();
+  await dialog(page).getByRole('button', { name: 'Include them' }).click();
   await expect(dialog(page).getByRole('alert')).toContainText(/\w/, { timeout: 25_000 });
   await expect(dialog(page).getByRole('button', { name: 'Open as Outlook draft' })).toBeEnabled();
 });
