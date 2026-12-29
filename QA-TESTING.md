@@ -118,6 +118,8 @@
 55. Items **683 to 689** (Prompt 78: the Live display in a new tab as the wall, in the client's brand; Display options and Download in their popups;
    the readability from the back of a room, full screen in Edge and Chrome, the second screen past the pop-up blocker, the Download dialog's email).
    At the end of this file. Item 683 first: it needs a projector and an iPad.
+56. Items **693 to 697** (Prompt 80: the compact Send by email dialog. A real laptop, an iPad, one real email to yourself, the Outlook draft from the
+   Download dialog, the Dashboard). At the end of this file. Item 695 needs item 653's library.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -2871,7 +2873,7 @@ Every call here that no site has answered is ASSUMED until the item is done (doc
 655. **Setup's card counts the library.** *(Still to do.)* Setup → Email sending → Read the state. **Expect** "The report library ... holds N files"
      and, on the Overview after Read sizes, "Report library: N files". **Record** whether N matches the library's own view.
 656. **A Producer sends.** *(Still to do.)* As a Producer for one client, Results → a session of that client → Download → Send by email. Add your own
-     address and one colleague's, keep the PDF pack and the summary ticked, press Send. **Expect** a line for each "Sent to the mail server for ... at
+     address and one colleague's, keep the PDF pack and the summary ticked, press Send email. **Expect** a line for each "Sent to the mail server for ... at
      ..."; each message has one To, you copied on the first only, Reply-To you, and two links with names and sizes; PMSMailOutbox has two rows of kind
      `results`; PMSAuditLog one `results-email` line with counts only. On PCOE only site owners could send the access email (item 329): if
      SharePoint refuses with "Access denied", **expect** "SharePoint on this site lets only its owners send mail..." and **record** it.
@@ -2885,8 +2887,9 @@ Every call here that no site has answered is ASSUMED until the item is done (doc
 660. **Leadership.** *(Still to do.)* As Leadership for one client, the Dashboard → Send by email. **Expect** SharePoint to refuse the upload (PMS
      leadership holds Read on the library) and the step to say why; then Open as Outlook draft works. **Record** the words, and whether the owner
      wants Leadership given Contribute on the library.
-661. **The Outlook draft.** *(Still to do.)* Open as Outlook draft with two recipients and the leader report ticked. Open the `.eml` in Outlook for
-     Windows (classic): **expect** a new message to send, the files attached, To, Cc and the subject filled, From your own account (ASSUMED:
+661. **The Outlook draft.** *(Still to do.)* On the Dashboard, Send by email → Open as Outlook draft with two recipients (a
+     session's draft, from its Download dialog, is item 696). Open the `.eml` in Outlook for
+     Windows (classic): **expect** a new message to send, the file attached, To, Cc and the subject filled, From your own account (ASSUMED:
      X-Unsent: 1). Then in the new Outlook, Outlook on the web and Mac Mail: **record** what each does with it.
 662. **A client name with accents.** *(Still to do.)* A client named like "Café Société": **expect** the draft's subject and attachment names to
      show the accents in Outlook (RFC 2047 and RFC 2231, ASSUMED), and the download named `results-draft-cafe-societe-<date>.eml`.
@@ -2984,3 +2987,24 @@ Pass these on a real site and on real hardware. Each needs a person: the automat
      question whole, with no scrolling, and the figures readable from the back of the room. **Record** any question whose type is too small. On a
      720p projector, **record** whether the wall's edge (16 px there) is cut by the projector, and whether a ranking and a true or false are readable.
 692. **A client with no colours.** *(Still to do.)* The wall of a client whose brand was never set. **Expect** the Deloitte dark green wall.
+
+## Prompt 80: the compact Send by email dialog
+
+Results → a session → Download, and the Dashboard's Send by email (docs/DECISIONS.md, "The compact Send by email dialog (Prompt 80)"). Proven in Chromium
+at 1366 by 768; only a real screen shows what the browser's own bars leave of it.
+
+693. **A real laptop.** *(Still to do.)* On a 1366 by 768 laptop, or your own, in Edge at 100% zoom: Download → Send by email. **Expect** the title,
+     Back to downloads at the top left, an X at the top right and Send email alone at the bottom. The dialog is 737 px high, so it shows whole in full
+     screen (F11); with the browser's bars on that screen it scrolls a little inside. **Record** whether Send email is in sight without scrolling and,
+     beside the Figma frame, anything that differs.
+694. **An iPad.** *(Still to do.)* The same, upright and on its side, with the keyboard open. **Expect** every box, the X and Back to downloads to
+     answer the first tap, no zoom when a field is tapped, no sideways scroll, and Send email in reach by scrolling. Back to downloads returns to
+     the files.
+695. **One real email to yourself.** *(Still to do.)* Send by email → your own address, the two files ticked at first, Send email. **Expect** "Sent to
+     the mail server for ... at ...", then the message, with the subject and text the dialog showed and two links that open.
+696. **The Outlook draft from Download.** *(Still to do.)* Download → Open as Outlook draft. **Expect** a question about guests' names
+     under the buttons. Include them: **expect** the progress, then a saved `.eml` and no second dialog; in Outlook for Windows (classic), a new message
+     with all five files, you in Cc and To empty. Again with Leave them out: three files, none with a name. Turn on Hide names and do it once more:
+     **expect** no question, five files, and Guest 1, Guest 2 in them.
+697. **The Dashboard.** *(Still to do.)* Dashboard → Send by email. **Expect** the same dialog with one file, no Back to downloads, and its own Open as
+     Outlook draft above Send email. Escape and the X close it.

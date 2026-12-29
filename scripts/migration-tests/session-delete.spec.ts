@@ -77,6 +77,7 @@ test('Delete session... is at the foot of every session; opening the warning wri
   // (Design page 52: "Save results first" and a Download button that opens the files; they were a box of buttons in the warning.)
   await dialog(page).getByRole('button', { name: 'Download' }).click();
   await expect(page.getByTestId('downloads').getByRole('button', { name: 'Leader report (PDF)' }), 'the report can be kept first').toBeVisible();
+  for (const name of ['Send by email', 'Open as Outlook draft']) await expect(page.getByTestId('downloads').getByRole('button', { name }), '(Prompt 80) only the files are offered here').toHaveCount(0);
   await page.getByTestId('downloads').getByRole('button', { name: 'Close' }).click();
   await dialog(page).getByRole('button', { name: DELETE_SESSION.cancel }).focus();
   await expect(dialog(page).getByRole('button', { name: DELETE_SESSION.cancel })).toBeFocused();

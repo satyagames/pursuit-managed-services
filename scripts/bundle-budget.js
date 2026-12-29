@@ -42,8 +42,10 @@ export const BUDGET = Object.freeze({
    * bytes are); the owner said to raise it on 16 Dec 2026 ("Go ahead and increase the budget"). The way size is measured is unchanged.
    * Raised to 915,000 B by the site owner on 22 Dec 2026, when the admin page stood at 912,805 B: Prompts 69 to 77 had grown it by 18,083 B since
    * Prompt 68 with no raise (PHASE_77 says which prompt added what). The way size is measured is unchanged.
+   * Raised to 916,000 B by the site owner on 29 Dec 2026, for Prompt 80 on top of Prompts 78 and 79 (PHASE_80 says what the bytes are). The way
+   * size is measured is unchanged.
    */
-  admin: 915_000,
+  admin: 916_000,
 });
 
 /**
@@ -941,4 +943,16 @@ export const PHASE_77 = Object.freeze({
 export const PHASE_79 = Object.freeze({
   participantBefore: 198_504, participantAfter: 198_504,
   adminBefore: 912_595, adminAllowance: 481, adminAfter: 913_076,
+});
+
+/**
+ * Prompt 80 (the compact Send by email dialog, and Send by email and Open as Outlook draft in the Download dialog), measured on 29 Dec 2026 with
+ * `npm run build:svelte:release` and gzip level 9, on top of Prompts 78 and 79. The participant page did not change.
+ * The admin page 913,076 B -> 915,208 B (+2,132 B: the compact dialog's look, its way back and its X, the draft from the Download dialog with its
+ * progress and errors, its question before guests' names, and their words). That is 208 B past the 915,000 B budget, so the owner raised it to
+ * 916,000 B on 29 Dec 2026: 792 B of it are left.
+ */
+export const PHASE_80 = Object.freeze({
+  participantBefore: 198_504, participantAfter: 198_504,
+  adminBefore: 913_076, adminAllowance: 2_132, adminAfter: 915_208, adminBudgetBefore: 915_000,
 });

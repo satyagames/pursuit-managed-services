@@ -7,13 +7,19 @@
   // Prompt 56: `focusTitle` puts the focus on the title instead (History of changes, which opens to be read, not to choose).
   // Prompt 63 (the 15 Dec design, pages 38 and 39): `mark` draws an icon on a green wash before the title, and `closable` an X at the top right
   // ("Close <title>", off while busy), as those two dialogs draw them; a dialog with neither is drawn as before.
+  // Prompt 80 (Send by email): `tight` is the compact dialog, 20 px inside with less between its parts and 16 px words; `back` a link with a left
+  // arrow at the top left; `closeName` an X that is the dialog's only Close, so it has that name and the keyboard reaches it (`closable`'s is for a
+  // pointer, beside a Close of the dialog's own).
   import { onMount, type Snippet } from 'svelte';
   import { focusHeading } from '../../lib/common/focus.js';
   import Icon, { type IconName } from '../Icon.svelte';
 
-  let { eyebrow = '', title, lead = '', busy = false, width = 0, testid = '', focusTitle = false, mark, closable = false, side, children, actions, onClose }: {
+  let { eyebrow = '', title, lead = '', busy = false, width = 0, testid = '', focusTitle = false, mark, closable = false, tight = false, back, closeName = '', side, children, actions, onClose }: {
     mark?: IconName;
     closable?: boolean;
+    tight?: boolean;
+    back?: { label: string; onBack: () => void };
+    closeName?: string;
     /** (Prompt 58, design page 38) A panel down the dialog's left side (the steps of "Apply an industry template"); above the rest when narrow. */
     side?: Snippet;
     focusTitle?: boolean;
@@ -45,15 +51,26 @@
   });
 </script>
 
-{#snippet words()}
-  {#if eyebrow}<p class="modal__eyebrow">{eyebrow}</p>{/if}
+{#snippet name()}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <h2 id={titleId} class="modal__title" bind:this={heading} tabindex={focusTitle ? -1 : undefined}>{title}</h2>
+{/snippet}
+
+{#snippet words()}
+  {#if eyebrow}<p class="modal__eyebrow">{eyebrow}</p>{/if}
+  {@render name()}
   {#if lead}<p class="modal__lead">{lead}</p>{/if}
 {/snippet}
 
 {#snippet main()}
-  {#if mark || closable}
+  {#if tight}
+    <div class="modal__top">
+      {#if back}<button class="modal__back" type="button" disabled={busy} onclick={back.onBack}><Icon name="arrow-left" size={18} />{back.label}</button>{/if}
+      {@render name()}
+      {#if closeName}<button class="modal__close modal__close--named" type="button" aria-label={closeName} disabled={busy} onclick={onClose}><Icon name="close" size={20} /></button>{/if}
+    </div>
+    {#if lead}<p class="modal__lead">{lead}</p>{/if}
+  {:else if mark || closable}
     <div class="modal__head">
       {#if mark}<span class="modal__mark" aria-hidden="true"><Icon name={mark} /></span>{/if}
       <div class="modal__words">{@render words()}</div>
@@ -64,7 +81,7 @@
   {#if actions}<div class="modal__actions">{@render actions()}</div>{/if}
 {/snippet}
 
-<dialog bind:this={dialog} class="modal" class:modal--split={!!side} aria-labelledby={titleId} data-testid={testid || undefined} style:--modal-w={width ? `${width}px` : undefined}
+<dialog bind:this={dialog} class="modal" class:modal--split={!!side} class:modal--tight={tight} aria-labelledby={titleId} data-testid={testid || undefined} style:--modal-w={width ? `${width}px` : undefined}
   oncancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
   {#if side}<div class="modal__side">{@render side()}</div><div class="modal__main">{@render main()}</div>{:else}{@render main()}{/if}
 </dialog>
@@ -81,6 +98,63 @@
     background: var(--adm-surface);
     color: var(--adm-ink);
     box-shadow: var(--adm-shadow-dialog);
+  }
+
+  /* The compact dialog (Prompt 80): 20 px inside; 8 px of the page above and below it, so that it is whole in a 768 px window. */
+  .modal--tight {
+    max-height: calc(100dvh - 2 * var(--adm-s2));
+    padding: 1.25rem;
+  }
+
+  .modal__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--adm-s3);
+  }
+
+  .modal__top .modal__title {
+    flex: 1;
+    font-size: var(--adm-fs-h2);
+    line-height: var(--adm-lh-h2);
+  }
+
+  /* A text link with a finger's room round it. */
+  .modal__back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--adm-s1);
+    min-height: var(--target-min);
+    padding: 0;
+    border: 0;
+    border-radius: var(--adm-radius-sm);
+    background: none;
+    color: var(--adm-link);
+    font: inherit;
+    font-size: var(--adm-fs-h3);
+    font-weight: var(--fw-semibold);
+    cursor: pointer;
+  }
+
+  .modal__back:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+
+  .modal__back:disabled {
+    color: var(--adm-disabled-text);
+    cursor: not-allowed;
+  }
+
+  .modal--tight .modal__lead {
+    max-width: none;
+    margin: 0;
+    font-size: var(--adm-fs-h3);
+    line-height: var(--adm-lh-h3);
+    font-weight: var(--fw-regular);
+  }
+
+  .modal--tight .modal__body {
+    margin-top: var(--adm-s2);
   }
 
   .modal--split[open] {
@@ -163,6 +237,13 @@
     background: transparent;
     color: var(--adm-ink);
     cursor: pointer;
+  }
+
+  .modal__close--named {
+    width: var(--target-min);
+    height: var(--target-min);
+    margin: 0;
+    border: 1px solid var(--adm-line);
   }
 
   .modal__close:hover:not(:disabled) {

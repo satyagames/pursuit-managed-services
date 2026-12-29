@@ -4,12 +4,48 @@
 // words: sent to the mail server, never "delivered"). The sending itself is lib/access/mail-send.js's sendToEach; the words and the body are
 // lib/access/results-mail.js's. Plain JS with no DOM but Blob; only the admin page imports it (scripts/test-results-email-step.js).
 import { MAIL_WORDS, mailView } from '../access/mail-send.js';
-import { ATTACHED, LINKED_BELOW, RESULTS_WORDS, bodyProblem, countProblem, subjectProblem } from '../access/results-mail.js';
+import { can } from '../access/can.js';
+import { ATTACHED, LINKED_BELOW, RESULTS_WORDS, bodyProblem, countProblem, filesProblem, subjectProblem } from '../access/results-mail.js';
 import { draftFileName, emlBlob } from '../exports/eml-draft.js';
 import { extensionOfName, reportStoredName } from '../exports/report-store.js';
 
 /** A web address typed into the message: a mail program would make it a link, and the guard sends links only to the report library. */
 const TYPED_ADDRESS = /[a-z][a-z0-9+.-]*:\/\/|\bwww\./i;
+/**
+ * Whether the email ways are drawn for a person: signed in, and allowed to export these results (the write guard's own rule for a results email,
+ * guard.results). Without it they are left out, never shown switched off.
+ * @param {any} access @param {{ clientId?: string, sessionId?: string, date?: string }} target {} for the dashboard's report
+ */
+export const mayEmailResults = (access, target) => Boolean(access) && can(access, 'results.export', target);
+
+/** The choices under their groups' names, in the order given; choices with no group are one group with no name. @param {any[]} choices */
+export function groupsOf(choices) {
+  const groups = [];
+  for (const choice of choices) {
+    const name = choice.group ?? '';
+    const found = groups.find((group) => group.name === name);
+    if (found) found.choices.push(choice); else groups.push({ name, choices: [choice] });
+  }
+  return groups;
+}
+
+/**
+ * "Select all": the files ticked at once, and those that wait for the one question about guests' names (R4).
+ * @param {{ key: string, names: boolean }[]} choices @param {{ namesAsked: boolean }} state
+ * @returns {{ chosen: string[], ask: string[] }}
+ */
+export function chooseAll(choices, { namesAsked }) {
+  const keys = (list) => list.map((choice) => choice.key);
+  return namesAsked ? { chosen: keys(choices), ask: [] } : { chosen: keys(choices.filter((choice) => !choice.names)), ask: keys(choices.filter((choice) => choice.names)) };
+}
+
+/** The made files, or a throw in words when one, or all together, are too big to send. @param {{ name: string, blob: Blob }[]} files */
+export function sized(files) {
+  const problem = filesProblem(files.map((file) => ({ title: file.name, size: file.blob.size })));
+  if (problem) throw new Error(problem);
+  return files;
+}
+
 const bytesOf = async (blob) => new Uint8Array(await blob.arrayBuffer());
 
 /**

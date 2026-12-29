@@ -31,7 +31,9 @@
   import ReportingSettings from './ReportingSettings.svelte';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import Modal from './ui/Modal.svelte';
-  import ResultsEmail from './ResultsEmail.svelte';
+  import ResultsEmail, { SEND_DIALOG } from './ResultsEmail.svelte';
+  import { RESULTS_WORDS } from '../lib/access/results-mail.js';
+  import { mayEmailResults } from '../lib/admin/results-email.js';
 
   // The Leadership dashboard (Prompt 21, Phase 5; wireframe board 9): Results as a leader's view, from the sessions' summaries (PMSSessionSummary), never
   // every answer. The person sees only their scope: the clients they hold, or every client for their period (lib/admin/session-summaries.js); a Producer sees
@@ -74,7 +76,7 @@
   /** (Prompt 75) The email step for the dashboard's report, offered to who may export results (results.export, anywhere: R3), and whether it is busy. */
   let emailing = $state(false);
   let emailBusy = $state(false);
-  const mayEmail = $derived(Boolean(access) && can(access, 'results.export', {}));
+  const mayEmail = $derived(mayEmailResults(access, {}));
   /** When the figures were last read (Prompt 60: the Results head's time, as on Sessions). */
   let updated = $state('');
   const stamp = () => { if (!loader.error) updated = `Updated ${new Date().toLocaleTimeString()}`; };
@@ -239,10 +241,9 @@
 </script>
 
 {#if emailing}
-  <Modal title="Email the dashboard report" width={560} testid="dash-email" busy={emailBusy} onClose={() => { emailing = false; }}>
-    <ResultsEmail {access} kind="dashboard" what={board.window.words} date={new Date().toISOString().slice(0, 10)} target={{}} scope="dashboard" {onToast} onBusy={(next) => { emailBusy = next; }}
+  <Modal {...SEND_DIALOG} lead={RESULTS_WORDS.modes} testid="dash-email" busy={emailBusy} onClose={() => { emailing = false; }}>
+    <ResultsEmail {access} kind="dashboard" what={board.window.words} date={new Date().toISOString().slice(0, 10)} target={{}} scope="dashboard" draftHere {onToast} onBusy={(next) => { emailBusy = next; }}
       choices={[{ key: 'report', label: 'Dashboard report (CSV)', line: 'Clients and sessions in this view. No guest names.', names: false, on: true }]} make={async () => [dashboardReportFile(board)]} />
-    {#snippet actions()}<button class="btn" type="button" onclick={() => { emailing = false; }} disabled={emailBusy}>Close</button>{/snippet}
   </Modal>
 {/if}
 {#if settingsOpen}<ReportingSettings {access} onBack={closeSettings} onSaved={() => void loader.load().then(checkMissing)} {onToast} />{/if}

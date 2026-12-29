@@ -1,11 +1,18 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { makeSessionFiles, type SessionKind } from '../lib/exports/session-files.js';
   import { wordmark } from './wordmark.js';
   import Icon from './Icon.svelte';
   import LookChoice, { type Look } from './LookChoice.svelte';
   import Modal from './ui/Modal.svelte';
-  import ResultsEmail from './ResultsEmail.svelte';
-  import { RESULTS_WORDS } from '../lib/access/results-mail.js';
+  import ResultsEmail, { SEND_DIALOG } from './ResultsEmail.svelte';
+  import * as dataService from '../lib/data/dataService.js';
+  import { APP_NAME } from '../lib/common/app-name.js';
+  import { writeAudit } from '../lib/access/audit.js';
+  import { RESULTS_WORDS, defaultBody, defaultSubject } from '../lib/access/results-mail.js';
+  import { mayEmailResults } from '../lib/admin/results-email.js';
+  import { saveBlob } from '../lib/exports/summary-csv.js';
+  import { downloadDraft } from '../lib/admin/results-draft.js';
   import { sessionTitle } from '../lib/access/people.js';
 
   // The exports for leaders, for one session of the Results screen (Phase 7b): the leader report, a PDF made here in the page
@@ -18,8 +25,10 @@
   // (`open`, bindable) or, with `trigger`, by a Download button of its own (the Delete warning's "Save results first"). Each file is a row
   // that makes it; "Download all" makes the five in turn. While a file is being made a green banner says which, with a bar and Cancel
   // (`banner`: drawn in the page, where this component is placed, so it stays when the dialog is closed).
-  // Prompt 75, Phase 6: "Send by email" turns the dialog to the email step (admin/ResultsEmail.svelte), with "Back to the files"; it is offered to a
-  // signed-in person (`access`), whom the dialog is shown to only when they may download these results (results.export, R3).
+  // Prompt 75, Phase 6: "Send by email" turns the dialog to the email step (admin/ResultsEmail.svelte), with "Back to downloads" at its top.
+  // Prompt 80 (the 28 Dec design): it stands under the files with "Open as Outlook draft", which makes the draft here with every available file, as
+  // the step would with its own first words; both only for a signed-in person who may export these results (R3), else neither is drawn. The draft asks
+  // first, as the step does, whether to take the files that name guests (`asking`); with Hide names on no file does, and it does not ask.
 
   let { sessionId, clientName = '', hideNames = false, open = $bindable(false), trigger = false, banner = false, access = null, session = null, onToast }: {
     sessionId: string;
@@ -65,7 +74,25 @@
   /** (Prompt 75) The dialog shows the email step, and whether that step is busy. */
   let emailing = $state(false);
   let emailBusy = $state(false);
+  let drafting = $state(false);
+  let asking = $state(false);
+  let emailButton = $state<HTMLButtonElement>();
+  let leaveOut = $state<HTMLButtonElement>();
   const day = $derived(String(session?.date ?? '').slice(0, 10));
+  const target = $derived({ clientId: session?.clientId, sessionId, date: day || undefined });
+  const mayEmail = $derived(mayEmailResults(access, target));
+  /** The session in the email's words, and the day in the draft's file name. */
+  const what = $derived(session?.label || [session ? sessionTitle(session) : '', day].filter(Boolean).join(', ') || sessionId);
+  const fileDay = $derived(day || new Date().toISOString().slice(0, 10));
+  // The question goes when the dialog closes or something else is done; it is asked at each press, and the keyboard starts on Leave them out.
+  $effect(() => { if (!open || emailing || busy || drafting) asking = false; });
+  $effect(() => leaveOut?.focus());
+  function openEmail() { emailing = true; }
+  /** Back to downloads: the focus goes to the button that opened the step. */
+  function backToFiles() {
+    emailing = false;
+    void tick().then(() => emailButton?.focus());
+  }
   /** The email step makes the chosen files the way the rows do, one kind after another. */
   async function makeFor(keys: string[], { signal, onStatus }: { signal: AbortSignal; onStatus: (words: string) => void }) {
     const made = [];
@@ -77,19 +104,9 @@
     return made;
   }
 
-  /** Saves a Blob through the browser's download (Safari on an iPad shows its own download prompt). */
-  function save(blob: Blob, fileName: string) {
-    const url = URL.createObjectURL(blob);
-    const link = Object.assign(document.createElement('a'), { href: url, download: fileName });
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000); // after the browser has started the download
-  }
-
   /** Makes one file; true when it was saved. */
   async function run(kind: Kind): Promise<boolean> {
-    if (busy) return false;
+    if (busy || drafting) return false;
     busy = kind;
     failed = false;
     took = 0;
@@ -104,7 +121,7 @@
         sessionId, clientName, hideNames, look, signal, wordmark,
         onStatus: (words) => { status = words; }, onPart: (next) => { part = next; },
       });
-      for (const file of files) save(file.blob, file.name);
+      for (const file of files) saveBlob(file.blob, file.name);
       const [{ name: fileName }] = files;
       took = Math.round(performance.now() - started);
       status = `Saved ${fileName}${detail ? ` (${detail})` : ''}`;
@@ -125,9 +142,38 @@
     }
   }
 
+  /** (Prompt 80) "Open as Outlook draft": Prompt 75's draft with every available file (or those the answer left), the step's own first subject and text, and no recipient yet. */
+  async function draftAll(chosen = FILES) {
+    if (busy || all || drafting) return;
+    drafting = true;
+    failed = false;
+    took = 0;
+    status = '';
+    controller = new AbortController();
+    const { signal } = controller;
+    const sender = String(access?.person?.email ?? '');
+    try {
+      const name = await downloadDraft({
+        recipients: [], copyMe: true, sender, client: clientName, date: fileDay,
+        subject: defaultSubject('session', clientName, what),
+        text: defaultBody({ kind: 'session', client: clientName, session: what, sender: access?.person?.name || sender, appName: APP_NAME }),
+      }, {
+        make: () => makeFor(chosen.map((file) => file.kind), { signal, onStatus: (words) => { status = words; } }),
+        log: (detail) => { void writeAudit(dataService, access, { action: 'results-email-draft', clientId: target.clientId ?? '', sessionId, detail }).catch(() => {}); },
+      });
+      status = RESULTS_WORDS.draftSaid(name, 0);
+    } catch (cause) {
+      failed = true;
+      status = cause instanceof DOMException && cause.name === 'AbortError' ? RESULTS_WORDS.draftStopped : cause instanceof Error ? cause.message : String(cause);
+    } finally {
+      drafting = false;
+      controller = null;
+    }
+  }
+
   /** "Download all": the five files, one after another; it stops at the first that is cancelled or cannot be made. */
   async function runAll() {
-    if (busy || all) return;
+    if (busy || all || drafting) return;
     const saved: string[] = [];
     try {
       for (const [index, file] of FILES.entries()) {
@@ -159,11 +205,11 @@
 {/if}
 {#if trigger}<button class="btn btn--primary btn--small report-exports__open" type="button" onclick={() => { open = true; }}>Download<Icon name="chevron-down" size={16} /></button>{/if}
 {#if open}
-  <Modal title={emailing ? 'Email session results' : 'Download session results'} lead={emailing ? '' : 'Files are prepared in your browser. Nothing is stored.'} width={560} testid="downloads" busy={!!busy || emailBusy} onClose={() => { open = false; emailing = false; }}>
+  <Modal {...(emailing ? { ...SEND_DIALOG, lead: RESULTS_WORDS.linkMode } : { title: 'Download session results', lead: 'Files are prepared in your browser. Nothing is stored.', width: 560 })} testid="downloads" busy={!!busy || emailBusy || drafting}
+    back={emailing ? { label: RESULTS_WORDS.back, onBack: backToFiles } : undefined} actions={emailing ? undefined : footer} onClose={() => { open = false; emailing = false; }}>
     {#if emailing}
-      <ResultsEmail {access} kind="session" client={clientName} what={session?.label || [session ? sessionTitle(session) : '', day].filter(Boolean).join(', ') || sessionId} date={day || new Date().toISOString().slice(0, 10)}
-        target={{ clientId: session?.clientId, sessionId, date: day || undefined }} scope={sessionId} make={makeFor} {onToast} onBusy={(next) => { emailBusy = next; }} onBack={() => { emailing = false; }}
-        choices={FILES.map((file) => ({ key: file.kind, label: file.name, line: file.line, names: file.names && !hideNames, on: file.kind === 'pack-pdf' || file.kind === 'summary' }))} />
+      <ResultsEmail {access} kind="session" client={clientName} {what} date={fileDay} {target} scope={sessionId} make={makeFor} {onToast} onBusy={(next) => { emailBusy = next; }}
+        choices={FILES.map((file) => ({ key: file.kind, label: file.name, line: file.line, group: file.group, names: file.names && !hideNames, on: file.kind === 'pack-pdf' || file.kind === 'summary' }))} />
     {:else}
     <section class="report-exports" data-report-session={sessionId} aria-label="Files">
       {#each GROUPS as group, at (group)}
@@ -172,7 +218,7 @@
           {#if group === 'For the room'}<LookChoice label="Look" value={look} onChange={(next) => { look = next; }} />{/if}
           <div class="report-exports__buttons">
             {#each FILES.filter((file) => file.group === group) as file (file.kind)}
-              <button class="report-exports__file" type="button" aria-labelledby="name-{file.kind}-{sessionId}" aria-describedby="file-{file.kind}-{sessionId}" onclick={() => void run(file.kind)} disabled={!!busy}>
+              <button class="report-exports__file" type="button" aria-labelledby="name-{file.kind}-{sessionId}" aria-describedby="file-{file.kind}-{sessionId}" onclick={() => void run(file.kind)} disabled={!!busy || drafting}>
                 <Icon name={file.icon} size={18} />
                 <span class="report-exports__words"><strong id="name-{file.kind}-{sessionId}">{busy === file.kind ? 'Preparing...' : file.name}</strong><span id="file-{file.kind}-{sessionId}">{file.line}</span></span>
                 <Icon name="download" size={18} />
@@ -181,22 +227,32 @@
           </div>
         </div>
       {/each}
+      {#if mayEmail}
+        <div class="report-exports__mail">
+          <button class="btn" type="button" bind:this={emailButton} onclick={openEmail} disabled={!!busy || drafting}>Send by email</button>
+          <button class="btn" type="button" onclick={() => { if (hideNames) void draftAll(); else asking = true; }} disabled={!!busy || drafting} aria-describedby="draft-{sessionId}">Open as Outlook draft</button>
+          <p id="draft-{sessionId}">{RESULTS_WORDS.draftHelp(FILES.length)}</p>
+        </div>
+      {/if}
+      {#if asking}
+        <div class="report-exports__mail" role="alertdialog" aria-label="Include names">
+          <strong>{RESULTS_WORDS.namesAskDraft}</strong>
+          <button class="btn" type="button" bind:this={leaveOut} onclick={() => void draftAll(FILES.filter((file) => !file.names))}>Leave them out</button>
+          <button class="btn btn--primary" type="button" onclick={() => void draftAll()}>Include them</button>
+        </div>
+      {/if}
+      {#if drafting}<div class="report-exports__mail"><button class="btn" type="button" onclick={cancel}>Stop</button><progress max="1" aria-label="Preparing the draft"></progress></div>{/if}
       {#if busy === 'pdf' || all}<div><button class="btn btn--small" type="button" onclick={cancel}>Cancel</button></div>{/if}
       {#if status}<p class="report-exports__status" class:report-exports__status--failed={failed} role={failed ? 'alert' : 'status'} data-ms={took || undefined}>{status}</p>{/if}
     </section>
     {/if}
-    {#snippet actions()}
-      {#if emailing}
-      <button class="btn" type="button" onclick={() => { open = false; emailing = false; }} disabled={emailBusy}>Close</button>
-      {:else}
-      <span class="report-exports__count">{FILES.length} files available</span>
-      <button class="btn" type="button" onclick={() => { open = false; }}>Close</button>
-      {#if access}<button class="btn" type="button" onclick={() => { emailing = true; }} disabled={!!busy} data-testid="results-send-by-email">Send by email</button>{/if}
-      <button class="btn btn--primary" type="button" onclick={() => void runAll()} disabled={!!busy}>Download all</button>
-      {/if}
-    {/snippet}
   </Modal>
 {/if}
+{#snippet footer()}
+  <span class="report-exports__count">{FILES.length} files available</span>
+  <button class="btn" type="button" onclick={() => { open = false; }} disabled={drafting}>Close</button>
+  <button class="btn btn--primary" type="button" onclick={() => void runAll()} disabled={!!busy || drafting}>Download all</button>
+{/snippet}
 
 <style>
   /* (Design page 53) The file being made: a green wash across the page, its name, what is happening, a bar and Cancel. */
@@ -322,6 +378,31 @@
 
   .report-exports__file:disabled .report-exports__words span {
     color: inherit;
+  }
+
+  /* (Prompt 80) The two email ways side by side, their line under them; the names question's answers and the draft's Stop are laid out the same.
+     (Stop stands over its bar, clear of where Include them was, so that a second click there does not stop the draft.) */
+  .report-exports__mail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--adm-s2);
+  }
+
+  .report-exports__mail > .btn {
+    flex: 1 1 12rem;
+    min-height: var(--target-min);
+  }
+
+  .report-exports__mail > p {
+    flex: 1 1 100%;
+    margin: 0;
+    color: var(--adm-ink-2);
+    font-size: var(--adm-fs-small);
+  }
+
+  .report-exports__mail > progress {
+    flex: 1 1 100%;
+    accent-color: var(--adm-primary);
   }
 
   .report-exports__count {

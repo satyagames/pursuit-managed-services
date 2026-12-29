@@ -309,7 +309,8 @@ to say who cannot open the links, makes the chosen files in the browser, then `s
 write token together, then one `Files/add` each into `PMSReportFiles`. Then, for each recipient, `sendMail`: one `$batch` of the log's two
 indexed reads, one `SendEmail`, one PMSMailOutbox row; then one PMSAuditLog line for the press. For one recipient and one file that is about 1 + 2
 + 2 + 1 + 3 + 1 requests (with each list's columns once a page); for ten, 30 for the messages instead of 3 (`scripts/test-results-send.js` pins
-the messages' part). **Open as Outlook draft** makes the files and the `.eml` in the browser and writes one audit line; nothing is stored or sent.
+the messages' part). **Open as Outlook draft** (the Download dialog's button, and the Dashboard's) makes the files and the `.eml` in the
+browser and writes one audit line; nothing is stored or sent.
 [MAIL.md](MAIL.md#results-email-prompt-75).
 
 ## How often each open page looks
