@@ -65,8 +65,8 @@ test('the Svelte app shows the product name from one constant and no longer show
   assert.match(await read('migration/index.html'), /apple-mobile-web-app-title" content="%APP_NAME%"/);
 });
 
-test('the shared export code still defaults to the old product name, and the Live display passes its own', async () => {
-  // The Live display (admin) passes brand.appName. The default was for the legacy callers, which left in Phase 10c-1; it is not changed here.
+test('the shared export code still defaults to the old product name, and the packs pass the app\'s own', async () => {
+  // The one maker of the packs (admin) passes brand.appName. The default was for the legacy callers, which left in Phase 10c-1; it is not changed here.
   const source = await read('migration/src/lib/exports/resultsExport.js');
   // (Phase 11b: the writers take their library as an argument, so a node test can run them; the default is where it was.)
   // (Phase 13: the PDF writer also takes the embedded fonts.)
@@ -76,8 +76,10 @@ test('the shared export code still defaults to the old product name, and the Liv
   assert.match(source, /pptx\.company = producer;/);
   // (Prompt 34: the Live display and Results' Downloads make the pack through lib/exports/pack-download.js, which passes the name.)
   assert.match(await read('migration/src/lib/exports/pack-download.js'), /appName: APP_NAME/);
-  // (Prompt 51, Phase D: the Live display's exports are in its state, lib/admin/live-state.svelte.ts.)
-  assert.match(await read('migration/src/lib/admin/live-state.svelte.ts'), /downloadPack\(kind, current, fileLook\)/);
+  // (Prompt 78: the Live display's packs are the Download dialog's, admin/ReportExports.svelte, made by lib/exports/session-files.ts through that maker.)
+  assert.match(await read('migration/src/lib/exports/session-files.ts'), /await packFile\(kind === 'pack-pdf' \? 'pdf' : 'pptx', results, look\)/);
+  assert.match(await read('migration/src/admin/ReportExports.svelte'), /await makeSessionFiles\(kind, \{/);
+  assert.match(await read('migration/src/admin/LiveDisplay.svelte'), /<ReportExports /);
 });
 
 test('the HTML shells no longer block zoom', async () => {

@@ -402,7 +402,7 @@
       {:else if activeTab === 'results'}
         {#if liveDisplay !== null}
           {#key `${liveDisplay}|${wallPage}`}
-            <LiveDisplay sessionId={liveDisplay} {wallPage} onToast={showToast} onOpen={(sessionId) => void openLiveDisplay(sessionId)} onBack={closeLiveDisplay} />
+            <LiveDisplay sessionId={liveDisplay} {wallPage} {access} onToast={showToast} onOpen={(sessionId) => void openLiveDisplay(sessionId)} onBack={closeLiveDisplay} />
           {/key}
         {:else}
           <ResultsTab {access} onToast={showToast} onLiveDisplay={(sessionId) => void openLiveDisplay(sessionId)} />

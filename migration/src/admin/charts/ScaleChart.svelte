@@ -150,7 +150,11 @@
     border-bottom: 1px solid var(--viz-grid);
   }
 
-  /* Full screen: the plot takes what the card leaves it, and never less than its own height. */
+  /* Full screen: the plot takes what the card leaves it, and never less than this height (at the wall's type, 1.3 to 2.4, 140 px or more). */
+  .scale--fit {
+    --plot-height: calc(6.75rem * var(--chart-scale, 1));
+  }
+
   .scale--fit .scale__plot {
     flex: 1 0 auto;
     grid-template-rows: minmax(var(--plot-height), 1fr);

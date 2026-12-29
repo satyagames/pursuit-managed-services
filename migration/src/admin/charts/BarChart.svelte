@@ -124,7 +124,8 @@
   /* The columns every row shares, so that the labels line up on the left and every bar starts on one baseline: the label, then the bar's room. A
      ranking has its place before the label. The bar's room keeps space at its right end for the value, so a full bar's value is never cut off. */
   .bars {
-    --bars-columns: minmax(0, 38%) minmax(0, 1fr);
+    /* (In full screen, type made smaller than 1 is for long answers: their column grows to 60% as it shrinks, so they take fewer lines.) */
+    --bars-columns: minmax(0, max(38%, 38% + (1 - var(--chart-scale, 1)) * 88%)) minmax(0, 1fr);
     --bars-gap: calc(0.75rem * var(--chart-scale, 1));
     --value-room: calc(6rem * var(--chart-scale, 1)); /* in rem: the scale under the bars has smaller type, and must line up */
     --bar-thickness: calc(24px * var(--chart-scale, 1));

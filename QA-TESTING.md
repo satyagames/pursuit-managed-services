@@ -115,6 +115,9 @@
 54. Items **671 to 682** (Prompt 77: the restored people into the site groups. The plan for the 36 people, the adds, a group the account cannot
    change, a person not in the directory, Copy emails, Re-check after, the PIN screen gone, Compare, the count on the Overview, Refresh summaries).
    At the end of this file. Items 671 and 672 first, as a site owner.
+55. Items **683 to 689** (Prompt 78: the Live display in a new tab as the wall, in the client's brand; Display options and Download in their popups;
+   the readability from the back of a room, full screen in Edge and Chrome, the second screen past the pop-up blocker, the Download dialog's email).
+   At the end of this file. Item 683 first: it needs a projector and an iPad.
 56. Items **693 to 697** (Prompt 80: the compact Send by email dialog. A real laptop, an iPad, one real email to yourself, the Outlook draft from the
    Download dialog, the Dashboard). At the end of this file. Item 695 needs item 653's library.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
@@ -289,6 +292,8 @@ with a finger (44×44 pt minimum). Run the console audit in section 6 on each sc
       **Numbers** (of the card's "Chart, Numbers" switch; "View as table" on the wall) shows the same numbers, and on the facilitator's
       view a bar opens **who picked it** under its card; **Names shown** hides every name. **Open in a new tab** opens the wall display
       (`#live-display/<id>/wall`): no names anywhere, and **Show answer** on each quiz question.
+      *(Prompt 78: the page is the wall alone, with no names and no Names shown switch; Results → Sessions → Live display opens the wall
+      in a new tab, and the step cards are two popups: items 683 to 689.)*
 - [ ] Export CSV / PDF / PPT each produce a file that opens (on an iPad: Safari's download prompt).
 - [ ] **Full screen** (see "Projecting the Live display" in section 10): large type, no tabs or buttons, ONE question at a time with the whole card
       on the screen (nothing to scroll), **Previous / Next** and the left and right arrow keys, an **Auto-advance** switch (off by default), and a way
@@ -2952,7 +2957,38 @@ groups (Prompt 77)"). The calls are those PCOE answered on 3 and 4 Nov 2026; man
 682. **Refresh summaries.** *(Still to do.)* On the restore card, Refresh summaries, and confirm. **Expect** "Refreshed N of N summaries", then the
      dashboard's guests for one ended session equal to that session's own Results. Only PMSSessionSummary has a new Modified date.
 
-### Prompt 80: the compact Send by email dialog
+## Prompt 78: the Live display is the wall, in a new tab (23 Dec 2026)
+
+Pass these on a real site and on real hardware. Each needs a person: the automated checks cannot see a projector, a pop-up blocker or a sent email.
+
+683. **The wall from the back of the room.** *(Still to do.)* On a projector, with three real client brands: one dark, one very light, one low-contrast.
+     Full screen in Dark and in Light. **Expect** the question, its figures and the footer readable from the back of the room; the brand's ground
+     and its accent in every one of the three. **Record** which brand needed the contrast guard and what Display options said it did.
+684. **Full screen in Edge and Chrome.** *(Still to do.)* Results → Sessions → Live display opens the wall in a new tab; Display options → Show the
+     wall full screen. **Expect** the window to cover the screen, no toolbar, and Escape to bring the page back. Repeat in Chrome. **Record** any
+     browser that does not take the whole screen (the page then covers the window only).
+685. **The second screen past the pop-up blocker.** *(Still to do.)* On the real SharePoint site, Results → Sessions → Live display, and Display
+     options → Open the wall on a second screen. **Expect** the new tab to open, with the wall and no names. If the browser blocks it, **record** what it showed.
+686. **The Download dialog sends an email.** *(Still to do.)* On the Live display, Download → Send by email → the recipients, a message and the files;
+     and the same from Results. **Expect** the same dialog and the same mail in both places, and no name in the Live display's files.
+687. **An iPad.** *(Still to do.)* The wall in both looks on an iPad (landscape), Display options, Copy the wall link, and Download all. **Expect** the
+     Copy button to copy or to say why not, and the files to save through Safari's own prompt.
+688. **Figma pages 56 and 57.** *(Still to do.)* Put the wall and the Download dialog beside Figma pages 56 and 57 (the Dec 15 PDF). **Expect** the
+     same order of parts; the frame-level match could not be checked in the build. **Record** every difference.
+689. **Names.** *(Still to do.)* On the wall, in a session with named guests, and on the Live display's files. **Expect** no name anywhere, with
+     Hide names off on Results too.
+
+## Prompt 79: the Live display's wall, its layout (23 Dec 2026)
+
+690. **The wall as in the owner's photo.** *(Still to do.)* On the real site, Results → Sessions → Live display for a live Kroger session, on the same
+     laptop. **Expect** the figures, the whole question with its bars, the footer line, and the controls under it, nothing over anything else; the
+     wall in the client's colour. **Record** the window's size if anything is cut.
+691. **Full screen on the projector.** *(Still to do.)* Display options → Show the wall full screen, then Next through every question. **Expect** each
+     question whole, with no scrolling, and the figures readable from the back of the room. **Record** any question whose type is too small. On a
+     720p projector, **record** whether the wall's edge (16 px there) is cut by the projector, and whether a ranking and a true or false are readable.
+692. **A client with no colours.** *(Still to do.)* The wall of a client whose brand was never set. **Expect** the Deloitte dark green wall.
+
+## Prompt 80: the compact Send by email dialog
 
 Results → a session → Download, and the Dashboard's Send by email (docs/DECISIONS.md, "The compact Send by email dialog (Prompt 80)"). Proven in Chromium
 at 1366 by 768; only a real screen shows what the browser's own bars leave of it.

@@ -32,3 +32,10 @@ export function wallAddress(pageUrl, sessionId) {
   url.hash = wallHash(sessionId);
   return url.href;
 }
+
+/**
+ * The link Results → Sessions draws for "Live display" (Prompt 78, Phase 1): the wall, in a new tab. The address is the wall's, and it
+ * starts cold: the session is found from the address alone, so the tab needs nothing of this one.
+ * @param {string} pageUrl @param {string} sessionId
+ */
+export const wallLink = (pageUrl, sessionId) => wallAddress(pageUrl, sessionId);

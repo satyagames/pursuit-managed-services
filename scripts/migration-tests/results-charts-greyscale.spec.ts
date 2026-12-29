@@ -3,6 +3,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { ds, openAdmin, startLocal, stopLocal, type Local } from './admin-local.js';
 import { seedBigCharts, seedVine } from '../results-charts-fixtures.js';
+import { goToQuestionId, place } from './live-wall-support.js';
+import { openResults } from './results-charts-support.js';
 
 // Phase 11a, part E: the charts read in greyscale (a page printed in black and white, a projector washed out, a reader who cannot tell the hues
 // apart). Each chart is photographed as the admin view draws it, the picture is turned grey (luma, 0.299 R + 0.587 G + 0.114 B) in a Chromium page,
@@ -68,24 +70,29 @@ test('in greyscale, the highlighted mark and the tint are 1.5:1 apart or more, o
   await openAdmin(page, local);
   const lines: string[] = [];
   // (Prompt 59) On the admin page every bar is the design's one dark green: what is highlighted is said in words (a "Correct" or "Top choice"
-  // tag, the two sides' own words), so there the check is the mark against what it lies on, and that the words are there. The wall keeps its
-  // highlighted mark and its tint, held apart as before.
+  // tag, the two sides' own words), so there the check is the mark against what it lies on, and that the words are there. The wall's bars
+  // are drawn the same way in its full-screen form (design page 57), the only form it has had since Prompt 78, so it is held to the same; its
+  // true or false keeps the two sides' colours, held apart as before.
   const pairs: { kind: string; sessionId: string; question: string; first: string; second: string; what: string; wall?: boolean; words?: string }[] = [
     { kind: 'choice', sessionId: session.id, question: 'v1', first: '.bars__bar', second: '.bars__item:last-child .bars__track', what: 'a bar against its track, the correct answer said in words', words: 'Correct' },
     { kind: 'choice-top', sessionId: big.session.id, question: 'w2', first: '.bars__bar', second: '.bars__item:last-child .bars__track', what: 'a bar against its track, the top choice said in words', words: 'Top choice' },
     { kind: 'truefalse', sessionId: big.session.id, question: 'w12', first: '.split__side', second: '.split__side--right', what: 'the two sides of the one bar (dark and pale), each with its word', words: 'True' },
     { kind: 'scale', sessionId: big.session.id, question: 'w5', first: '.scale__column:last-of-type .scale__fill', second: '.result-card__body', what: 'a column against the card' },
-    { kind: 'choice-top-wall', sessionId: big.session.id, question: 'w2', first: '.bars__bar--top', second: '.bars__bar--rest', what: 'the top choice against the tint', wall: true },
+    { kind: 'choice-top-wall', sessionId: big.session.id, question: 'w2', first: '.bars__bar--top', second: '.bars__item:last-child .bars__track', what: 'a bar against its track, the top choice said in words', wall: true, words: 'Top choice' },
     { kind: 'truefalse-wall', sessionId: big.session.id, question: 'w12', first: '.split__slice--true', second: '.split__slice:not(.split__slice--true)', what: 'True (the answer not shown yet) against False (the tint)', wall: true },
   ];
   let opened = '';
   for (const pair of pairs) {
-    const hash = `#live-display/${pair.sessionId}${pair.wall ? '/wall' : ''}`;
-    if (opened !== hash) {
-      await page.evaluate((next) => { window.location.hash = next; }, hash);
-      await expect(page.locator('.result-card').first()).toBeVisible();
-      opened = hash;
+    // (Prompt 78: the admin view is Results'; the Live display is the wall, one question at a time.)
+    const at = `${pair.sessionId}${pair.wall ? '/wall' : ''}`;
+    if (opened !== at) {
+      if (pair.wall) {
+        await page.evaluate((next) => { window.location.hash = next; }, `#live-display/${at}`);
+        await expect(place(page)).toContainText('Question 1 of ');
+      } else await openResults(page, pair.sessionId);
+      opened = at;
     }
+    if (pair.wall) await goToQuestionId(page, pair.question);
     await page.mouse.move(0, 0);
     const card = page.locator(`.result-card[data-question="${pair.question}"]`);
     await card.scrollIntoViewIfNeeded();

@@ -12,6 +12,7 @@ import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
 import { pickTodaySession, plannedSession } from './today-support.js';
 import { localDate } from '../../migration/src/lib/admin/admin-today.js';
 import { clientRow } from './workspace-support.js';
+import { meta, openDownload, wallTitle } from './live-wall-support.js';
 import { REMOVE_VISIT } from '../../migration/src/lib/admin/admin-results.js';
 
 // Phase 9b, in the BUILT pages, in a browser, against the mocked SharePoint REST (scripts/sharepoint-fake.js; nothing here ran on the real
@@ -126,13 +127,14 @@ test('Results, the Live display, the exports and the leader report show the rest
   expect(csv.bytes.toString('utf8')).not.toContain('could not be read');
   expect(csv.bytes.toString('utf8').split('\r\n').filter(Boolean).length).toBeGreaterThan(4);
 
-  // The Live display: the notice is at the top; its own CSV export still works and holds the others' answers.
+  // The Live display is the wall (Prompt 78; a projector, in front of the client): its notice, at the top, says how many, and neither who nor anything for
+  // the admin to do (Phase 12, F-04); who it is and what to mend are on Results, above. Its summary CSV still works and holds the others' answers.
   await page.goto(`${pageUrl('admin.html')}#live-display/${session.id}`);
-  await expect(page.getByTestId('unreadable-notice')).toHaveText(NOTICE);
-  await expect(page.locator('.live__meta')).toContainText('answers from 2 iPads');
-  const live = await download(page, 'Download CSV');
+  await expect(page.getByTestId('unreadable-notice')).toHaveText("1 participant's answers could not be counted.");
+  await expect(meta(page)).toContainText('answers from 2 iPads');
+  const live = await download(page, 'Summary by activity (CSV)', await openDownload(page));
   expect(live.bytes.toString('utf8')).toContain('Great Western Tea co.');
-  // The wall (a projector, in front of the client) says how many, and nothing for the admin to do (Phase 12, F-04).
+  // The same at the address a second screen opens.
   await page.goto(`${pageUrl('admin.html')}#live-display/${session.id}/wall`);
   await expect(page.getByTestId('unreadable-notice')).toHaveText("1 participant's answers could not be counted.");
   await page.goto(`${pageUrl('admin.html')}#live-display/${session.id}`);
@@ -407,7 +409,7 @@ test('a site seeded before Phase 9b: Kroger shows its name in type, not the draw
   await expect(page.getByTestId('sample-notice')).toBeVisible();
   // The Live display: no logo chip.
   await page.goto(`${pageUrl('admin.html')}#live-display/${session.id}`);
-  await expect(page.locator('.live__client')).toHaveText('Kroger');
+  await expect(wallTitle(page)).toHaveText('Kroger'); // (Prompt 78: the wall's heading is the client's name for a session with no title)
   await expect(page.locator('.live__logo')).toHaveCount(0);
 });
 

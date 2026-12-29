@@ -13,6 +13,7 @@ import { after, describe, it } from 'node:test';
 import { bootParticipant } from '../migration/src/lib/participant/boot.js';
 import { samplePack } from '../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../migration/src/lib/setup/seed.js';
+import { REPORT_LIBRARY } from '../migration/src/lib/schema/pms-schema.js';
 import { schemaSpecs } from '../migration/src/lib/setup/setup-checks.js';
 import { dataLayerSource } from './data-layer-source.js';
 import { NODE_SUITES, differences, readBaseline, recordSuite } from './request-baseline.js';
@@ -193,7 +194,12 @@ describe('what the app says names the list a person will find on the site', () =
     }
     assert.equal([...source.matchAll(/LISTS\[\w+\]\.title/g)].length, 1, 'one place reads a usual title (from the schema file): the function every title comes from');
     // (Three until Phase 10c-1: the third was the older upload with no name, which left with the legacy admin.)
-    assert.equal([...source.matchAll(/getbytitle\(/g)].length, 2, 'two addresses name a list or the library by title: every list\'s, and the picture library\'s folder');
+    // (Three again since Prompt 75: the report library's folder, PMSReportFiles, whose title is worked out from the users list's title on this site.)
+    assert.deepEqual([...source.matchAll(/getbytitle\(\$\{(.*?)\}\)/g)].map((match) => match[1]).sort(), ['spLiteral(library)', 'spLiteral(reportLibraryTitle())', 'spLiteral(spTitle(list))'],
+      'three addresses name a list or a library by title: every list\'s, the picture library\'s folder and the report library\'s, each through the function that knows this site\'s title');
+    assert.equal([...source.matchAll(/getbytitle\(/g)].length, 3, 'and no other');
+    assert.match(source, /const library = spLibraryIn\(sharePoint\);/);
+    assert.match(source, /reportLibraryTitle = \(settings = sharePoint\) => reportTitleOf\(spTitleIn\(settings, 'users'\)\);/);
     assert.equal([...source.matchAll(/\$\{LIBRARY\}/g)].length, 1, 'and one place reads the library\'s usual title');
     assert.equal([...(await readFile(path.join(ROOT, 'migration/src/lib/schema/pms-schema.js'), 'utf8')).matchAll(new RegExp(`'${TITLE.logoLibrary}'`, 'g'))].length, 1, 'which the schema file holds');
   });
@@ -244,7 +250,11 @@ describe(`every mocked suite a second time, on ${OTHER_PREFIX} lists`, () => {
   const unprefixed = (recording) => {
     const plain = new Map();
     for (const [entry, count] of recording) {
-      const key = entry.replaceAll(`getbytitle('${OTHER_PREFIX}`, "getbytitle('").replaceAll(`/${OTHER_PREFIX}${TITLE.logoLibrary}`, `/${TITLE.logoLibrary}`).replaceAll(`%2F${OTHER_PREFIX}${TITLE.logoLibrary}`, `%2F${TITLE.logoLibrary}`);
+      // (The two libraries are also named by their folder's path: the pictures', and since Prompt 75 the reports'.)
+      const key = [TITLE.logoLibrary, REPORT_LIBRARY].reduce(
+        (text, library) => text.replaceAll(`/${OTHER_PREFIX}${library}`, `/${library}`).replaceAll(`%2F${OTHER_PREFIX}${library}`, `%2F${library}`),
+        entry.replaceAll(`getbytitle('${OTHER_PREFIX}`, "getbytitle('"),
+      );
       plain.set(key, (plain.get(key) ?? 0) + count);
     }
     return plain;

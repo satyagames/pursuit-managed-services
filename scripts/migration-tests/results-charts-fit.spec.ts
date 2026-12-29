@@ -3,7 +3,8 @@ import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { ds, openAdmin, startLocal, stopLocal, type Local } from './admin-local.js';
 import { seedBigCharts, seedVine } from '../results-charts-fixtures.js';
-import { chartProblems, emptyRoom, fitProblems, scrollProblems, tipProblems, toNumbers } from './results-charts-support.js';
+import { eachQuestion, enterFullScreen, goToQuestionId, meta, place } from './live-wall-support.js';
+import { chartProblems, emptyRoom, fitProblems, layOutEveryCard, openResults, scrollProblems, tipProblems, toNumbers } from './results-charts-support.js';
 
 // Phase 11a-2, part B: the charts fit their card and their tooltips are never cut off. On the real site (16 Oct 2026, a Windows laptop in Chrome) a
 // confidence question in full screen had a scrollbar inside its chart, its tooltip ("2 people · 100%") cut off at the chart's bottom edge and lying over
@@ -72,18 +73,13 @@ async function settle(page: Page) {
 
 async function openDisplay(page: Page, sessionId: string, wall = false) {
   await page.evaluate((hash) => { window.location.hash = hash; }, `#live-display/${sessionId}${wall ? '/wall' : ''}`);
-  await expect(page.locator('.result-card').first()).toBeVisible();
+  await expect(place(page)).toContainText('Question 1 of ');
   await settle(page);
 }
 
 async function fullScreenAt(page: Page, questionId: string) {
-  await page.getByRole('button', { name: 'Full screen' }).click();
-  await expect(page.locator('section.live')).toHaveAttribute('data-presenting', 'true');
-  for (let step = 0; step < 16; step += 1) {
-    if ((await page.locator('section.live[data-presenting="true"] .result-card').getAttribute('data-question')) === questionId) break;
-    await page.getByRole('button', { name: 'Next question' }).click();
-  }
-  await expect(page.locator('section.live[data-presenting="true"] .result-card')).toHaveAttribute('data-question', questionId);
+  await enterFullScreen(page);
+  await goToQuestionId(page, questionId);
   await settle(page);
 }
 
@@ -152,18 +148,24 @@ for (const fixture of ['vine', 'big'] as const) {
     expect(problems).toEqual([]);
   });
 
-  test(`the wall page, ${fixture === 'vine' ? "VJR's run" : 'eight answers of 90 characters'}: at every size, nothing scrolls inside a card, no card stretches, every tooltip is whole and clear of its label`, async ({ browser, browserName }) => {
+  test(`the wall page, ${fixture === 'vine' ? "VJR's run" : 'eight answers of 90 characters'}: at every size, on every question, nothing scrolls inside a card, no card stretches, every tooltip is whole and clear of its label`, async ({ browser, browserName }) => {
     test.setTimeout(600_000);
     const problems: string[] = [];
     for (const size of SIZES) {
       const page = await pageAt(browser, size);
       await openDisplay(page, sessions[fixture], true);
-      const where = `${named(size)}, wall page`;
-      problems.push(...(await scrollProblems(page)).map((problem) => `${where}: ${problem}`));
-      problems.push(...(await emptyRoom(page)).map((problem) => `${where}: ${problem}`));
-      problems.push(...(await chartProblems(page)).map((problem) => `${where}: ${problem}`));
+      // (Prompt 78: one question at a time, so each is looked at in its turn.)
+      await eachQuestion(page, async () => {
+        await page.waitForTimeout(450); // the bars draw in once
+        const where = `${named(size)}, wall page`;
+        problems.push(...(await scrollProblems(page)).map((problem) => `${where}: ${problem}`));
+        problems.push(...(await emptyRoom(page)).map((problem) => `${where}: ${problem}`));
+        problems.push(...(await chartProblems(page)).map((problem) => `${where}: ${problem}`));
+      });
       for (const questionId of QUESTIONS[fixture]) {
-        problems.push(...(await everyTip(page, questionId)).map((problem) => `${where}, ${questionId}: ${problem}`));
+        await goToQuestionId(page, questionId);
+        await settle(page);
+        problems.push(...(await everyTip(page, questionId)).map((problem) => `${named(size)}, wall page, ${questionId}: ${problem}`));
         if (browserName === 'chromium' && PICTURED.has(named(size)) && questionId === 'v4') {
           const card = page.locator('.result-card[data-question="v4"]');
           await card.locator('[data-mark]').nth(1).hover();
@@ -183,7 +185,9 @@ test('the admin view: every tooltip of every chart is whole, seen at its corners
   const problems: string[] = [];
   for (const size of [{ width: 1280, height: 800, scale: 1 }, { width: 390, height: 844, scale: 1 }] as const) {
     const page = await pageAt(browser, size as unknown as Size);
-    await openDisplay(page, sessions.vine);
+    await openResults(page, sessions.vine); // (Prompt 78: the admin view of the charts is Results'; the Live display is the wall, above)
+    await layOutEveryCard(page);
+    await page.waitForTimeout(600);
     problems.push(...(await scrollProblems(page)).map((problem) => `${size.width}x${size.height}: ${problem}`));
     for (const questionId of ['v1', 'v2', 'v3', 'v4', 'v5']) problems.push(...(await everyTip(page, questionId)).map((problem) => `${size.width}x${size.height}, admin view, ${questionId}: ${problem}`));
     // Each numbers view, too: no box in it scrolls.
@@ -196,38 +200,25 @@ test('the admin view: every tooltip of every chart is whole, seen at its corners
   expect(problems).toEqual([]);
 });
 
-// (Prompt 39: on Results the cards of a row were one height. Prompt 59: a card is the whole row there, so the next card only moves down.)
-test('a card beside one with its names open keeps its own height on the Live display, and on Results the card under it only moves down', async ({ browser }) => {
+// (Prompt 39: on Results the cards of a row were one height. Prompt 59: a card is the whole row there, so the next card only moves down. Prompt 78: the
+// Live display shows one card, with no names to open, so nothing is beside it: that half of this test went with the row.)
+test('on Results a card with its names open only moves the card under it down, by what the names took', async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await pageAt(browser, { width: 1280, height: 900, scale: 1 });
-  await openDisplay(page, sessions.vine);
-  const box = (questionId: string, scope = 'section.live') => page.locator(`${scope} .result-card[data-question="${questionId}"]`).evaluate((element) => {
+  const card = await openResults(page, sessions.vine);
+  await page.waitForTimeout(600);
+  const box = (questionId: string) => card.locator(`.result-card[data-question="${questionId}"]`).evaluate((element) => {
     const rect = element.getBoundingClientRect();
     return { top: Math.round(rect.top + window.scrollY), height: Math.round(rect.height) };
   });
-  for (const scope of ['section.live', `article[data-session="${sessions.vine}"]`]) {
-    if (scope !== 'section.live') {
-      await page.getByRole('button', { name: 'Results', exact: true }).click();
-      await expect(page.locator(`${scope} details.tally`)).toHaveAttribute('open', ''); // (Prompt 34: the charts are open unless folded.)
-      await expect(page.locator(`${scope} .result-card`).first()).toBeVisible();
-      await settle(page);
-    }
-    // v1 and v2 share a row at this width on the Live display; on Results a card takes the whole row (Prompt 59, the design's page 49).
-    const [first, second] = [await box('v1', scope), await box('v2', scope)];
-    if (scope === 'section.live') expect(first.top, `${scope}: v1 and v2 are in one row`).toBe(second.top);
-    else expect(second.top, `${scope}: v2 is under v1`).toBeGreaterThanOrEqual(first.top + first.height);
-    await page.locator(`${scope} .result-card[data-question="v1"] [data-mark]`).first().click();
-    await expect(page.locator(`${scope} .result-card[data-question="v1"]`).getByTestId('names-panel')).toBeVisible();
-    const [opened, beside] = [await box('v1', scope), await box('v2', scope)];
-    expect(opened.height, `${scope}: the card with its names open is taller`).toBeGreaterThan(first.height + 40);
-    if (scope === 'section.live') {
-      expect(beside, `${scope}: the card beside it keeps its own place and height`).toEqual(second);
-      expect(await emptyRoom(page), `${scope}: no card has empty room under its last piece`).toEqual([]);
-    } else {
-      expect(beside, `${scope}: the card under it keeps its height and moves down by what the names took`).toEqual({ top: second.top + opened.height - first.height, height: second.height });
-    }
-    await page.keyboard.press('Escape');
-  }
+  const [first, second] = [await box('v1'), await box('v2')];
+  expect(second.top, 'v2 is under v1').toBeGreaterThanOrEqual(first.top + first.height);
+  await card.locator('.result-card[data-question="v1"] [data-mark]').first().click();
+  await expect(card.locator('.result-card[data-question="v1"]').getByTestId('names-panel')).toBeVisible();
+  const [opened, under] = [await box('v1'), await box('v2')];
+  expect(opened.height, 'the card with its names open is taller').toBeGreaterThan(first.height + 40);
+  expect(under, 'the card under it keeps its height and moves down by what the names took').toEqual({ top: second.top + opened.height - first.height, height: second.height });
+  expect(await emptyRoom(page), 'no card has empty room under its last piece').toEqual([]);
   await page.context().close();
 });
 
@@ -247,9 +238,9 @@ test('a refresh leaves full screen as it was: the type does not jump back to ful
     (window as unknown as { seen: string[] }).seen = seen;
     new MutationObserver(() => seen.push(`${getComputedStyle(element).getPropertyValue('--chart-scale')} ${element.className.replace(/\s*svelte-\w+/g, '')}`)).observe(element, { attributes: true, attributeFilter: ['style', 'class'] });
   });
-  const updated = await page.locator('.live__meta').textContent();
+  const updated = await meta(page).textContent();
   await page.waitForTimeout(6_000);
-  expect(await page.locator('.live__meta').textContent(), 'the display was refreshed meanwhile').not.toBe(updated);
+  expect(await meta(page).textContent(), 'the display was refreshed meanwhile').not.toBe(updated);
   expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen), 'no change to the size of type or to the page').toEqual([]);
   expect(await page.locator('section.live').evaluate((element) => ({ scale: getComputedStyle(element).getPropertyValue('--chart-scale'), top: element.scrollTop })), 'the same type and the same place').toEqual(before);
   await page.context().close();
@@ -310,4 +301,18 @@ test("in full screen a ranking's tooltips cover no other bar's figure, where the
     await page.context().close();
   }
   expect(problems).toEqual([]);
+});
+
+// A card's cell on Results has `content-visibility: auto` (AdminResults.svelte, `.tally__cell`, Prompt 59), which makes it the box a `position: fixed`
+// tooltip is placed in and cut off by: until Prompt 79 the tooltip was drawn the cell's own distance too far right and down, and mostly not seen. The
+// cell is laid out as any other while a tooltip is open in it. (Results as it is: the check above lays every card out first, which hid the fault.)
+test("Results as it is: a bar's tooltip is inside the window, seen, and clear of its label", async ({ browser }) => {
+  const page = await pageAt(browser, SIZES[5]);
+  try {
+    await openResults(page, sessions.vine);
+    await page.waitForTimeout(600);
+    expect(await everyTip(page, 'v1')).toEqual([]);
+  } finally {
+    await page.context().close();
+  }
 });

@@ -26,7 +26,7 @@ const styleOf = (source) => /<style>([\s\S]*?)<\/style>/.exec(source)?.[1] ?? ''
 const USERS = [
   [`${SRC}admin/MetricInfo.svelte`, 'the i beside every Leadership dashboard figure (and the Art of the Possible matrix)'],
   [`${SRC}admin/charts/ChartTip.svelte`, 'the tooltip of every Results chart mark: bars, the scale, the split bar, the ranking'],
-  [`${SRC}admin/LiveSteps.svelte`, "the Live display's Refresh: what it does"],
+  [`${SRC}admin/LiveDisplayOptions.svelte`, "the Live display's Refresh: what it does"],
   [`${SRC}admin/TodayReadiness.svelte`, "Today's passed checks: each check's detail"],
   [`${SRC}admin/BrandColours.svelte`, "Brand customization's preset swatches: each colour's name and hex"],
   [`${SRC}admin/IconButton.svelte`, 'the shared icon-only button\'s tip (no screen draws one today)'],

@@ -22,6 +22,7 @@
   import AsyncPanel from './ui/AsyncPanel.svelte';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import ReportExports from './ReportExports.svelte';
+  import { wallLink } from '../lib/admin/live-wall.js';
   import ConfidenceShift from './ConfidenceShift.svelte';
   import ResultCard from './charts/ResultCard.svelte';
   import { createResults, type ResultsProps, type TrackRow, type SessionCard, type Deleting } from '../lib/admin/results-state.svelte.js';
@@ -141,7 +142,7 @@
               <span class="muted chosen__day">{[sessionTitle(session), longDay(session.date) || (session.date ?? '')].filter(Boolean).join(' · ')}</span>
             </div>
             <span class="chip chosen__status" class:chip--ok={running} class:chip--idle={!running}>{#if running}<span class="chosen__dot" aria-hidden="true"></span>{/if}{liveWord(session, today, t.joined[session.id])}</span>
-            {#if t.may('results.live', session)}<button class="btn btn--small session__live" type="button" onclick={() => t.onLiveDisplay(session.id)}>Live display<Icon name="external" size={16} /></button>{/if}
+            {#if t.may('results.live', session)}<a class="btn btn--small session__live" href={wallLink(window.location.href, session.id)} target="_blank" rel="noopener">Live display<span class="sr-only"> (opens in a new tab)</span><Icon name="external" size={16} /></a>{/if}
           </header>
           <h3 class="chosen__glance" id={`glance-${session.id}`}>At a glance</h3>
           <ul class="glance" aria-labelledby={`glance-${session.id}`}>
@@ -425,6 +426,11 @@
     min-width: 0;
     content-visibility: auto;
     contain-intrinsic-size: auto 180px;
+  }
+
+  /* A card with a chart's tooltip open: `auto` makes the cell the box its fixed tooltip is placed in and cut off by, so the tooltip was hardly seen. */
+  .tally__cell:has(:global(.chart-tip)) {
+    content-visibility: visible;
   }
 
   /* On paper every card is drawn, whatever was near the window. */

@@ -4,10 +4,11 @@ import { samplePack } from '../../migration/src/lib/setup/sample-clients.js';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
 import { ds, openAdmin, startLocal, stopLocal, type Local } from './admin-local.js';
 import { seedVine } from '../results-charts-fixtures.js';
+import { openResults } from './results-charts-support.js';
 
 // Prompt 63, A6 (design page 62; the owner, 15 Dec 2026: one popover style everywhere). Two popovers on two screens of the BUILT admin page, a
-// Leadership dashboard figure's i (the mocked SharePoint) and a Results chart bar's tooltip on the Live display (the local server), draw the same
-// card: the same surface, edge, corners, shadow, padding and title. The figure's card has the green EXAMPLE row; the bar's names its option in
+// Leadership dashboard figure's i (the mocked SharePoint) and a Results chart bar's tooltip (the local server), draw the same
+// card, and so does the bar's on the Live display, its title in the wall's larger type (Prompt 78: the Live display is the wall): the same surface, edge, corners, shadow, padding and title. The figure's card has the green EXAMPLE row; the bar's names its option in
 // its title and says the count and share in words. Hover, focus and Escape still open and close each. The shell's rules are
 // scripts/test-info-popover.js.
 
@@ -62,28 +63,40 @@ test('a Leadership dashboard figure: the i shows the page 62 card, with its EXAM
   await expect(card).toHaveCount(0);
 });
 
-test('a Results chart bar on the Live display: its tooltip is the same card, named by its option, with the count and share', async ({ page }) => {
+test('a chart bar, in Results and on the Live display: its tooltip is the same card, named by its option, with the count and share', async ({ page }) => {
   test.setTimeout(120_000);
   let local: Local | undefined;
+  let wallScale = 1;
   try {
     local = await startLocal();
     const session = (await seedVine(ds)).session.id;
     await openAdmin(page, local);
+    /** The first bar's tooltip, looked at, then put away; and how many times larger than Results' the chart's type is. */
+    const lookAtTip = async (card: string) => {
+      const mark = page.locator(`${card} [data-mark]`).first();
+      await expect(mark).toBeVisible();
+      const scale = await page.locator(card).first().evaluate((node) => Number(getComputedStyle(node).getPropertyValue('--chart-scale') || 1));
+      await mark.hover();
+      const tip = page.locator('.chart-tip');
+      await expect(tip).toBeVisible();
+      await expect(tip).toHaveClass(/\binfo-pop\b/);
+      await expect(tip.locator('.info-pop__title')).not.toBeEmpty();
+      await expect(tip.locator('.info-pop__line').first()).toContainText(/%/);
+      looks.push(await lookOf(page, '.chart-tip'));
+      await page.mouse.move(1, 1);
+      await expect(tip).toHaveCount(0);
+      return scale;
+    };
+    await openResults(page, session);
+    expect(await lookAtTip(`article[data-session="${session}"] .result-card`), "Results' type is the page's").toBe(1);
     await page.evaluate((hash) => { window.location.hash = hash; }, `#live-display/${session}`);
-    const mark = page.locator('.result-card [data-mark]').first();
-    await expect(mark).toBeVisible();
-    await mark.hover();
-    const tip = page.locator('.chart-tip');
-    await expect(tip).toBeVisible();
-    await expect(tip).toHaveClass(/\binfo-pop\b/);
-    await expect(tip.locator('.info-pop__title')).not.toBeEmpty();
-    await expect(tip.locator('.info-pop__line').first()).toContainText(/%/);
-    looks.push(await lookOf(page, '.chart-tip'));
-    await page.mouse.move(1, 1);
-    await expect(tip).toHaveCount(0);
+    wallScale = await lookAtTip('section.live .result-card');
   } finally {
     await stopLocal(local);
   }
-  expect(looks).toHaveLength(2);
+  expect(looks).toHaveLength(3);
   expect(looks[1], 'one popover style everywhere').toEqual(looks[0]);
+  expect(wallScale, "the wall's type is larger").toBeGreaterThan(1);
+  const [size, ...rest] = looks[0].title.split(' ');
+  expect(looks[2], "and on the wall, the title in the wall's type").toEqual({ ...looks[0], title: [`${Number((Number.parseFloat(size) * wallScale).toFixed(2))}px`, ...rest].join(' ') });
 });

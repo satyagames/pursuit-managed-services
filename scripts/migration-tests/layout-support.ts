@@ -67,8 +67,17 @@ export async function layoutProblems(page: Page, { touch = false, insets = null,
     if (safe) {
       const controlsOnScreen = [...document.querySelectorAll<HTMLElement>(`${controls}, h1, h2`)].filter(shown);
       for (const element of controlsOnScreen) {
-        const rect = element.getBoundingClientRect();
+        const { top, bottom, ...across } = element.getBoundingClientRect().toJSON() as DOMRect;
+        const rect = { top, bottom, left: across.left, right: across.right };
         if (rect.bottom <= 0 || rect.top >= high) continue;
+        // Inside a box that scrolls sideways (the Clients table) a control is only ever drawn within that box: it is held at the box's edge, where it
+        // comes into view, and not at the place it has while it is scrolled out of sight.
+        for (let up = element.parentElement; up && up !== document.body; up = up.parentElement) {
+          if (!/auto|scroll/.test(getComputedStyle(up).overflowX) || up.scrollWidth <= up.clientWidth) continue;
+          const box = up.getBoundingClientRect();
+          rect.left = Math.min(Math.max(rect.left, box.left), box.right);
+          rect.right = Math.max(Math.min(rect.right, box.right), box.left);
+        }
         if (safe.left && rect.left < safe.left - 0.5) problems.push(`${nameOf(element)} starts ${Math.round(rect.left)} px from the left edge, inside the ${safe.left} px safe area`);
         if (safe.right && rect.right > wide - safe.right + 0.5) problems.push(`${nameOf(element)} ends ${Math.round(wide - rect.right)} px from the right edge, inside the ${safe.right} px safe area`);
         if (safe.top && window.scrollY === 0 && rect.top < safe.top - 0.5) problems.push(`${nameOf(element)} is ${Math.round(rect.top)} px from the top edge, under the ${safe.top} px notch`);

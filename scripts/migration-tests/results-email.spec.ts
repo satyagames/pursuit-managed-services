@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ds, openAdmin, startLocal, stopLocal, type Local } from './admin-local.js';
+import { openDownload } from './live-wall-support.js';
 import { HARBOUR_MOVED, HARBOUR_PEOPLE, harbourContent, seedSession } from '../leader-report-fixtures.js';
 
 // Prompt 75, Phase 6: the results email step in the BUILT admin page, on the REAL local server (its SendEmail stand-in, server/send-email.js, and
@@ -213,6 +214,26 @@ test('the draft with the names left out has the three files that name nobody; wi
   await page.locator('.results-actions').getByRole('button', { name: 'Download' }).click();
   expect(await attached(() => opener.click())).toEqual(['pdf', 'pdf', 'pptx', 'csv', 'csv']);
   await expect(dialog(page).getByRole('alertdialog')).toHaveCount(0);
+});
+
+test('the Live display opens the same dialog; its files never name a guest, so its draft does not ask, and Send by email turns to the same step', async ({ page }) => {
+  test.setTimeout(120_000);
+  const { session } = await seedSession(ds, harbour());
+  await openAdmin(page, local, 'Results');
+  await expect(page.locator(`[data-session="${session.id}"]`)).toBeVisible();
+  await page.evaluate((id) => { window.location.hash = `#live-display/${id}/wall`; }, session.id);
+  await openDownload(page);
+  const opener = dialog(page).getByRole('button', { name: 'Open as Outlook draft' });
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 90_000 }), opener.click()]);
+  await expect(dialog(page).getByRole('alertdialog')).toHaveCount(0);
+  const eml = (await readFile((await file.path())!)).toString('latin1');
+  expect(eml.match(/Content-Disposition: attachment;/g)).toHaveLength(5);
+  await expect(opener).toBeEnabled();
+  await dialog(page).getByRole('button', { name: 'Send by email' }).click();
+  await expect(step(page).locator('.results-email__file')).toHaveCount(5);
+  await expect(step(page)).not.toContainText('Includes names');
+  await dialog(page).getByRole('button', { name: 'Back to downloads' }).click();
+  await expect(dialog(page).getByRole('button', { name: 'Download all' })).toBeVisible();
 });
 
 test('a draft whose files cannot be made says so in the Download dialog, and the buttons work again', async ({ page }) => {

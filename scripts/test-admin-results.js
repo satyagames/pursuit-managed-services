@@ -191,15 +191,18 @@ describe('Results: the session page (Prompt 34)', () => {
   });
 
   it('Downloads holds every file in three groups, and the packs are made by the one maker the Live display uses', async () => {
-    // (Prompt 51, Phase D: the Live display's exports are in its state, lib/admin/live-state.svelte.ts.)
-    const [exportsBox, live] = await Promise.all(['admin/ReportExports.svelte', 'lib/admin/live-state.svelte.ts'].map((file) => readFile(path.join(ROOT, 'migration/src', file), 'utf8')));
+    // (Prompt 78: the Live display's Download is this same dialog, so its files are made where Results' are.)
+    const [exportsBox, live, liveState] = await Promise.all(['admin/ReportExports.svelte', 'admin/LiveDisplay.svelte', 'lib/admin/live-state.svelte.ts'].map((file) => readFile(path.join(ROOT, 'migration/src', file), 'utf8')));
     for (const words of ['For leaders', 'For the room', 'Data', 'Leader report (PDF)', 'PDF pack', 'PowerPoint pack', 'Summary by activity (CSV)', 'All answers (CSV)', 'Download all']) assert.ok(exportsBox.includes(words), words);
     assert.match(exportsBox, /<LookChoice /, 'the packs\' Light or Dark');
     // (Prompt 75, Phase 1: the dialog's files are made by lib/exports/session-files.ts, which the email step uses too; it makes the packs through the
     // same one maker.)
     const files = await readFile(path.join(ROOT, 'migration/src/lib/exports/session-files.ts'), 'utf8');
     assert.match(exportsBox, /from '\.\.\/lib\/exports\/session-files\.js'/, 'the dialog makes its files through session-files.ts');
-    for (const source of [files, live]) assert.match(source, /from '\.\.\/(?:lib\/|\.\.\/)?(?:exports\/)?pack-download\.js'|from '\.\/pack-download\.js'/, 'one maker of the packs');
+    assert.match(files, /import \{ packFile \} from '\.\/pack-download\.js';/, 'one maker of the packs');
+    assert.match(live, /import ReportExports from '\.\/ReportExports\.svelte';/, 'the Live display opens the same dialog');
+    assert.match(live, /<ReportExports [^>]*sessionId=\{t\.structure\.session\.id\}[^>]* hideNames /, 'for the session it shows, with names hidden (rule 7)');
+    for (const source of [live, liveState]) assert.doesNotMatch(source, /pack-download|downloadCsv|session-files/, 'and makes no file of its own');
   });
 });
 
