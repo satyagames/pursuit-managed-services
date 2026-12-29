@@ -115,6 +115,9 @@
 54. Items **671 to 682** (Prompt 77: the restored people into the site groups. The plan for the 36 people, the adds, a group the account cannot
    change, a person not in the directory, Copy emails, Re-check after, the PIN screen gone, Compare, the count on the Overview, Refresh summaries).
    At the end of this file. Items 671 and 672 first, as a site owner.
+55. Items **683 to 689** (Prompt 78: the Live display in a new tab as the wall, in the client's brand; Display options and Download in their popups;
+   the readability from the back of a room, full screen in Edge and Chrome, the second screen past the pop-up blocker, the Download dialog's email).
+   At the end of this file. Item 683 first: it needs a projector and an iPad.
 17. Every other item marked *(Still to see.)*: 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
    160, 161, 164, 165, 166, 167, 168, 169, 170.
 
@@ -287,6 +290,8 @@ with a finger (44×44 pt minimum). Run the console audit in section 6 on each sc
       **Numbers** (of the card's "Chart, Numbers" switch; "View as table" on the wall) shows the same numbers, and on the facilitator's
       view a bar opens **who picked it** under its card; **Names shown** hides every name. **Open in a new tab** opens the wall display
       (`#live-display/<id>/wall`): no names anywhere, and **Show answer** on each quiz question.
+      *(Prompt 78: the page is the wall alone, with no names and no Names shown switch; Results → Sessions → Live display opens the wall
+      in a new tab, and the step cards are two popups: items 683 to 689.)*
 - [ ] Export CSV / PDF / PPT each produce a file that opens (on an iPad: Safari's download prompt).
 - [ ] **Full screen** (see "Projecting the Live display" in section 10): large type, no tabs or buttons, ONE question at a time with the whole card
       on the screen (nothing to scroll), **Previous / Next** and the left and right arrow keys, an **Auto-advance** switch (off by default), and a way
@@ -2948,3 +2953,24 @@ groups (Prompt 77)"). The calls are those PCOE answered on 3 and 4 Nov 2026; man
      the Overview to say how many people wait for site access, and Open Site groups to lead to the card.
 682. **Refresh summaries.** *(Still to do.)* On the restore card, Refresh summaries, and confirm. **Expect** "Refreshed N of N summaries", then the
      dashboard's guests for one ended session equal to that session's own Results. Only PMSSessionSummary has a new Modified date.
+
+## Prompt 78: the Live display is the wall, in a new tab (23 Dec 2026)
+
+Pass these on a real site and on real hardware. Each needs a person: the automated checks cannot see a projector, a pop-up blocker or a sent email.
+
+683. **The wall from the back of the room.** *(Still to do.)* On a projector, with three real client brands: one dark, one very light, one low-contrast.
+     Full screen in Dark and in Light. **Expect** the question, its figures and the footer readable from the back of the room; the brand's ground
+     and its accent in every one of the three. **Record** which brand needed the contrast guard and what Display options said it did.
+684. **Full screen in Edge and Chrome.** *(Still to do.)* Results → Sessions → Live display opens the wall in a new tab; Display options → Show the
+     wall full screen. **Expect** the window to cover the screen, no toolbar, and Escape to bring the page back. Repeat in Chrome. **Record** any
+     browser that does not take the whole screen (the page then covers the window only).
+685. **The second screen past the pop-up blocker.** *(Still to do.)* On the real SharePoint site, Results → Sessions → Live display, and Display
+     options → Open the wall on a second screen. **Expect** the new tab to open, with the wall and no names. If the browser blocks it, **record** what it showed.
+686. **The Download dialog sends an email.** *(Still to do.)* On the Live display, Download → Send by email → the recipients, a message and the files;
+     and the same from Results. **Expect** the same dialog and the same mail in both places, and no name in the Live display's files.
+687. **An iPad.** *(Still to do.)* The wall in both looks on an iPad (landscape), Display options, Copy the wall link, and Download all. **Expect** the
+     Copy button to copy or to say why not, and the files to save through Safari's own prompt.
+688. **Figma pages 56 and 57.** *(Still to do.)* Put the wall and the Download dialog beside Figma pages 56 and 57 (the Dec 15 PDF). **Expect** the
+     same order of parts; the frame-level match could not be checked in the build. **Record** every difference.
+689. **Names.** *(Still to do.)* On the wall, in a session with named guests, and on the Live display's files. **Expect** no name anywhere, with
+     Hide names off on Results too.

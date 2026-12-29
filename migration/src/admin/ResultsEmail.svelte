@@ -222,7 +222,7 @@
     {#each choices as choice (choice.key)}
       <label class="choice results-email__file">
         <input type="checkbox" checked={chosen.includes(choice.key)} onchange={(event) => tickFile(choice, event.currentTarget.checked, event.currentTarget)} />
-        <span>{choice.label}{#if choice.line}<span class="results-email__note"> {choice.line}</span>{/if}</span>
+        <span class="results-email__words"><span class="results-email__name">{choice.label}</span>{#if choice.line}<span class="results-email__note">{choice.line}</span>{/if}</span>
         {#if choice.names}<span class="chip chip--warn">{RESULTS_WORDS.namesTag}</span>{/if}
       </label>
     {/each}
@@ -374,11 +374,26 @@
     border: 0;
   }
 
+  /* (Prompt 78, Phase 3B) The file's name over its line, not run together; the box level with the name's first line. */
   .results-email__file {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--adm-s2);
-    align-items: center;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--adm-s2) var(--adm-s3);
+  }
+
+  .results-email__file > input {
+    margin-top: 0.3em;
+  }
+
+  .results-email__words {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .results-email__name {
+    color: var(--adm-ink);
   }
 
   .results-email__ask {

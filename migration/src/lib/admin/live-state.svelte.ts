@@ -4,33 +4,35 @@
 
 import { onMount, tick } from 'svelte';
 import * as dataService from '../data/dataService.js';
-import { downloadCsv, liveSections } from '../exports/resultsExport.js';
-import { downloadPack } from '../exports/pack-download.js';
+import { liveSections } from '../exports/resultsExport.js';
 import { APP_NAME } from '../common/app-name.js';
-import { getSessionResults, type SessionResults } from './adminData.js';
+import type { SessionResults } from './adminData.js';
 import { loadLiveStructure, readLive, type LiveRead, type LiveStructure } from './live-session.js';
 import { createPageWatcher, type PageWatcher } from '../common/page-watch.js';
 import { adminDelay } from '../common/poll-schedule.js';
-import { heldNameSources, leadFigures, resultRows } from './admin-results.js';
+import { leadFigures, resultRows } from './admin-results.js';
 import { wallAddress } from './live-wall.js';
 import {
-  LIVE_WORDS, crumbLabelOf, csvClientName, exportFailedText, liveBrand, metaLineOf, pagerStep, SEVERAL_LIVE, liveChoice, pickerMessage, presentScaleFor, sectionTitleOf,
+  LIVE_WORDS, crumbLabelOf, liveBrand, metaLineOf, pagerStep, SEVERAL_LIVE, liveChoice, pickerMessage, presentScaleFor, sectionTitleOf,
   shownIndex, stepFrom, unreadableText as unreadableTextOf,
 } from './live-view.js';
 import { nextFit, scaleOf } from '../results/present-fit.js';
-import { answerCounts, answersOf, chartsOf, namesFor } from '../results/results-chart-model.js';
+import { answerCounts, chartsOf } from '../results/results-chart-model.js';
+import { wallTokens } from '../brand/wall-brand.js';
 
 export type Session = { id: string; clientId: string; date?: string; status?: string };
 export type Client = { id: string; name: string };
 export type Phase = 'loading' | 'picker' | 'display' | 'missing' | 'error';
-/** The wall's look and the packs' (Prompt 34): the pack maker's own. */
-export type Look = Parameters<typeof downloadPack>[2];
+/** The wall's look (Prompt 34): Dark, or Light for a bright room. */
+export type Look = 'dark' | 'light';
 
 export type LiveProps = {
   /** The session to show; '' is the one that is live now (the picker when none is). */
   sessionId: string;
-  /** The page "Open in a new tab" opens: the wall display, with no names. */
+  /** The page "Open in a new tab" opens: the wall display, with no names (the page is the wall now; the address still says so). */
   wallPage?: boolean;
+  /** The signed-in person's access: the Download dialog offers Send by email to whom it is shown (lib/access). */
+  access?: any;
   onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
   /** A session was picked (the address follows it). */
   onOpen: (sessionId: string) => void;
@@ -40,23 +42,20 @@ export type LiveProps = {
 export function createLive(props: LiveProps) {
   const sessionId = $derived(props.sessionId);
   const wallPage = $derived(props.wallPage ?? false);
-  const onToast = $derived(props.onToast);
   const onOpen = $derived(props.onOpen);
   const onBack = $derived(props.onBack);
   // The facilitator's live results display (it was the participant page's Master screen until Phase 7): a live tally for each
   // question of the session, the number of answers and of iPads, in the client's own colours, and a Full screen view for projecting
   // it. It reads ONE request every 12 s on SharePoint (lib/admin/live-session.ts) and nothing while the tab is hidden. The CSV, PDF and
-  // PowerPoint exports are here too, and read through getSessionResults() (lib/results/session-results.js, the same arithmetic as the display's own).
   // An answer item that cannot be read is left out of the tally and said so at the top (Phase 9b, DI-6), here and in the exports' own message.
   // In full screen it shows ONE question at a time, sized so the whole card is on the screen (a projector has no scroll wheel and the
   // pointer is hidden): Previous and Next, the arrow keys, and an Auto-advance switch. None of that reads anything.
   //
   // Since Phase 11a each question is a chart of its own kind (admin/charts/, its numbers from lib/results/results-chart-model.js), in Deloitte's colours.
-  // There are two views. The ADMIN view (this page as the facilitator opens it) names people: a bar opens who picked it, and a Names shown switch
-  // hides them. The WALL (full screen, and the page "Open in a new tab" opens, `#live-display/<id>/wall`) has no participant's name anywhere in
-  // the page: its charts are made from a model given no names, and a graded question's answer is marked only when the presenter presses Show answer.
-  // The names are lib/results/participant-names.js's, from what this page already reads (the visits carry a guest's QR name; a staff sign-in name is
-  // known when Results has read it in this tab): no request was added.
+  // Since Prompt 78 the page is the wall alone: one question at a time (full screen or not), its charts made from a model given no names (rule 7),
+  // and a graded question's answer marked only when the presenter presses Show answer. The toolbar's Display options and Download are popups
+  // (admin/LiveDisplayOptions.svelte, admin/ReportExports.svelte); the wall's colours are lib/brand/wall-brand.js's.
+  //
 
   let phase = $state<Phase>('loading');
   let message = $state(LIVE_WORDS.loading);
@@ -65,8 +64,6 @@ export function createLive(props: LiveProps) {
   let updated = $state('');
   let sessions = $state<Session[]>([]);
   let clients = $state<Client[]>([]);
-  let exportMessage = $state('');
-  let exporting = $state('');
   let presenting = $state(false);
   /** In full screen, after a few seconds with no pointer, key or touch, the way out fades and the pointer hides: a projector shows the results and nothing else. */
   let idle = $state(false);
@@ -95,9 +92,6 @@ export function createLive(props: LiveProps) {
   let failedLogo = $state('');
   /** Prompt 34: the wall's look (dark for a projector, light for a bright room) and the packs' (light prints well). In memory for this visit only. */
   let wallLook = $state<Look>('dark');
-  let fileLook = $state<Look>('light');
-  /** The admin view's switch: names on the charts, on until the facilitator hides them. */
-  let namesShown = $state(true);
   /** Each question's open answer (its names) or chosen word, by question id: a refresh keeps them. In memory only. */
   let selected = $state<Record<string, string | null>>({});
   /** The questions whose answer the presenter has shown on the wall, by question id. In memory only. */
@@ -112,14 +106,14 @@ export function createLive(props: LiveProps) {
   /** "N answers from M iPads": the visits that answered (Phase 11a-2), over the questions on the display. */
   const answered = $derived(answerCounts(questions));
   const count = $derived(questions.length);
-  /** The wall: full screen, or the page "Open in a new tab" opens. Nobody's name is in the page. */
-  const wall = $derived(presenting || wallPage);
-  const withNames = $derived(!wall && namesShown);
-  // Who is who, for the admin view's names (lib/results/participant-names.js, as on the Results rows); none at all on the wall, or with names hidden.
-  const names = $derived(results && withNames ? namesFor({ tracks: results.tracks, answers: answersOf(results), ...(heldNameSources(results.session.id) ?? {}) }) : null);
-  const chartSections = $derived(results ? chartsOf({ sections }, { names }) : []);
+  /** The page is the wall (Prompt 78): no participant's name is in it, in full screen or not. */
+  const wall = true;
+  const chartSections = $derived(results ? chartsOf({ sections }, { names: null }) : []);
+  /** The wall's colours in the client's brand, with the contrast guard (lib/brand/wall-brand.js); the note is the first move it made, if any. */
+  const wallColours = $derived(wallTokens({ primary: brand.primary, secondary: brand.secondary }, wallLook));
+  const contrastNote = $derived(wallColours.adjustments.map((each) => each.reason).join(' '));
   const charts = $derived(new Map(chartSections.flatMap((section) => section.charts.map((chart) => [chart.id, chart]))));
-  // Who, if some saved answers could not be read: by the name on their visit, else the visit id. On the wall, how many and nothing else.
+  // Who, if some saved answers could not be read: on the wall, how many and nothing else.
   const unreadableText = $derived(unreadableTextOf(results, wall));
   const at = $derived(shownIndex(questions, shownId, shownAt));
   const current = $derived(questions[at]);
@@ -418,32 +412,7 @@ export function createLive(props: LiveProps) {
     return () => window.removeEventListener('resize', noteScroll);
   });
 
-  // ---- Exports (as the Master screen had them) -------------------------------------------------------------------
-
-  async function exportCurrent(kind: 'csv' | 'pdf' | 'pptx') {
-    const id = structure?.session.id;
-    if (!id || exporting) return;
-    exporting = kind;
-    exportMessage = '';
-    try {
-      // A fresh read through the one reader of answers (both storage shapes; a damaged item is left out and was named at the top).
-      const current = await getSessionResults(id);
-      if (!active) return;
-      if (!current) throw new Error('That session no longer exists.');
-      let fileName: string;
-      // The summary by activity (Phase 13): the client's name is the one this display already holds, so the file costs no read of its own.
-      if (kind === 'csv') fileName = downloadCsv(current, { name: csvClientName(structure?.client) });
-      // The pack (lib/exports/pack-download.js, the maker Results' Downloads uses too): the client's brand, the libraries, the look chosen.
-      else fileName = await downloadPack(kind, current, fileLook);
-      exportMessage = `Saved ${fileName}`;
-      onToast(`Saved ${fileName}`, 'success');
-    } catch (cause) {
-      console.error(cause);
-      exportMessage = exportFailedText(cause);
-    } finally {
-      exporting = '';
-    }
-  }
+  // The session files are made by the one dialog (admin/ReportExports.svelte): Download in the toolbar, as Results has it.
 
   const newTabAddress = $derived(structure ? wallAddress(window.location.href, structure.session.id) : '#');
   /** "48 answers from 6 iPads · updated 11:59:18", or what the page is doing. */
@@ -464,20 +433,20 @@ export function createLive(props: LiveProps) {
   // What the markup reads (and sets), and the actions it calls.
   return {
     get phase() { return phase; }, get message() { return message; }, get structure() { return structure; }, get results() { return results; },
-    get sessions() { return sessions; }, get clients() { return clients; }, get exportMessage() { return exportMessage; },
-    get exporting() { return exporting; }, get presenting() { return presenting; }, get idle() { return idle; },
+    get sessions() { return sessions; }, get clients() { return clients; },
+    get presenting() { return presenting; }, get idle() { return idle; },
     get autoAdvance() { return autoAdvance; }, set autoAdvance(value) { autoAdvance = value; }, get spill() { return spill; },
     get atEnd() { return atEnd; }, get footHeight() { return footHeight; }, set footHeight(value) { footHeight = value; },
     get stage() { return stage; }, set stage(value) { stage = value; }, get root() { return root; }, set root(value) { root = value; },
     get failedLogo() { return failedLogo; }, set failedLogo(value) { failedLogo = value; },
     get wallLook() { return wallLook; }, set wallLook(value) { wallLook = value; },
-    get fileLook() { return fileLook; }, set fileLook(value) { fileLook = value; },
-    get namesShown() { return namesShown; }, set namesShown(value) { namesShown = value; }, get selected() { return selected; },
+    get selected() { return selected; },
     get revealed() { return revealed; }, get brand() { return brand; }, get questions() { return questions; }, get answered() { return answered; },
-    get count() { return count; }, get wall() { return wall; }, get withNames() { return withNames; }, get chartSections() { return chartSections; },
+    get count() { return count; }, get wall() { return wall; }, get chartSections() { return chartSections; },
+    get wallTokens() { return wallColours.tokens; }, get contrastNote() { return contrastNote; },
     get unreadableText() { return unreadableText; }, get at() { return at; }, get current() { return current; },
     get currentChart() { return currentChart; }, get currentTitle() { return currentTitle; }, get scale() { return scale; }, refreshStructure,
-    wake, go, enter, leave, onKeydown, noteScroll, exportCurrent, get newTabAddress() { return newTabAddress; }, get metaLine() { return metaLine; }, get figures() { return figures; },
+    wake, go, enter, leave, onKeydown, noteScroll, get newTabAddress() { return newTabAddress; }, get metaLine() { return metaLine; }, get figures() { return figures; },
     get crumbLabel() { return crumbLabel; }, select, toggleAnswer, get wallPage() { return wallPage; }, get onOpen() { return onOpen; },
     get onBack() { return onBack; },
   };
