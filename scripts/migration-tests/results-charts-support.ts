@@ -1,4 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { chooseTab, openAdmin, type Local } from './admin-local.js';
+import { eachQuestion, openOptions, questionCount } from './live-wall-support.js';
 
 // What the Results charts' specs share (Phase 11a): the wall's check. On the wall display (full screen, and the page "Open in a new tab" opens) no
 // participant's name may be anywhere in the page: not shown, not hidden by CSS, not in a tooltip, an aria-label, a title, the numbers view, a data-
@@ -19,8 +21,9 @@ export const namesInPage = (page: Page) => page.evaluate((names) => {
 }, [...NAMES_IN_THE_WALL]);
 
 /**
- * Walks a wall display the way a presenter might, and returns every name found in the page on the way ("<where>: <name>"): each card (in full screen,
- * each question in turn), a pointer over each mark (its tooltip), each mark pressed, each word chosen, Show answer, and the numbers view.
+ * Walks a wall display the way a presenter might, and returns every name found in the page on the way ("<where>: <name>"): each question in turn (since
+ * Prompt 78 the page shows one at a time, as full screen does), a pointer over each mark (its tooltip), each mark pressed, each word chosen, Show answer,
+ * and the numbers view; and on the page, its Display options.
  */
 export async function walkTheWall(page: Page, label: string) {
   const found: string[] = [];
@@ -50,22 +53,44 @@ export async function walkTheWall(page: Page, label: string) {
 
   const live = page.locator('section.live');
   await expect(live).toBeVisible();
-  if ((await live.getAttribute('data-presenting')) === 'true') {
-    const total = Number(/Question \d+ of (\d+)/.exec((await page.locator('.live__eyebrow').textContent()) ?? '')?.[1]);
-    expect(total, 'the questions in full screen').toBeGreaterThan(0);
-    for (let index = 0; index < total; index += 1) {
-      await expect(page.locator('.live__eyebrow')).toContainText(`Question ${index + 1} of ${total}`);
-      await lookAtCard(page.locator('section.live[data-presenting="true"] .result-card'), `question ${index + 1}`);
-      await page.getByRole('button', { name: 'Next question' }).click();
-    }
-  } else {
-    const cards = page.locator('.result-card');
-    await expect(cards.first()).toBeVisible();
-    expect(await cards.count(), 'the cards of the wall page').toBeGreaterThan(0);
-    for (let index = 0; index < await cards.count(); index += 1) await lookAtCard(cards.nth(index), `card ${index + 1}`);
+  const total = await questionCount(page);
+  expect(total, 'the questions of the wall').toBeGreaterThan(0);
+  const walked: string[] = [];
+  await eachQuestion(page, async (at) => {
+    const card = live.locator('.result-card');
+    await expect(card, 'one question at a time').toHaveCount(1);
+    walked.push((await card.getAttribute('data-question')) ?? '');
+    await lookAtCard(card, `question ${at}`);
+  });
+  expect(new Set(walked).size, 'every question was walked, each once').toBe(total);
+  if ((await live.getAttribute('data-presenting')) !== 'true') {
+    const options = await openOptions(page);
+    await look('Display options open');
+    await options.getByRole('button', { name: 'Close' }).last().click();
+    await expect(options).toHaveCount(0);
   }
   return found;
 }
+
+/**
+ * Opens Results on the session `id`, and hands back its card with its charts drawn. The facilitator's view of the charts, all of a session's at once and
+ * with names, is here alone since Prompt 78: the Live display is the wall.
+ */
+export async function openResults(page: Page, id: string, local?: Local): Promise<Locator> {
+  if (local) await openAdmin(page, local);
+  await chooseTab(page, 'Results');
+  await page.locator(`[data-open-session="${id}"]`).click();
+  const card = page.locator(`article[data-session="${id}"]`);
+  await expect(card.locator('details.tally')).toHaveAttribute('open', ''); // (Prompt 34: the charts are open unless folded.)
+  await expect(card.locator('.result-card').first()).toBeVisible();
+  return card;
+}
+
+/**
+ * Results leaves a card far from the window without a layout until it comes near (`content-visibility: auto`, Prompt 59), so one that nobody can
+ * see measures as it was last drawn, at another width. For a check that measures every card at once: all of them laid out, as on paper.
+ */
+export const layOutEveryCard = (page: Page) => page.addStyleTag({ content: '.tally__cell { content-visibility: visible !important; }' });
 
 // ---- Alignment and readability (Phase 11a, part E) ------------------------------------------------------------------------------------------
 

@@ -562,9 +562,11 @@
     line-height: var(--adm-lh-title);
   }
 
-  /* (Its line of words on one line, as drawn.) */
-  :global(.shell__body .panel__head.dash__head > div:first-child > p.page-desc) {
-    max-width: none;
+  /* (Its line of words on one line, as drawn. Five buttons leave it too little room beside them: it goes below them, as layout.css says.) */
+  @media (min-width: 768px) {
+    :global(.admin .dash__head .page-desc) {
+      white-space: nowrap;
+    }
   }
 
   .dash__actions {

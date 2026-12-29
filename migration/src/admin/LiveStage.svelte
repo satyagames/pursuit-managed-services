@@ -9,8 +9,12 @@
 
   let {
     stage = $bindable(), footHeight = $bindable(), current, currentChart, currentTitle, at, count, revealed, selected, scale, spill, atEnd, autoAdvance,
-    figures = [], onToggleAnswer, onSelect, onGo, onToggleAuto,
+    figures = [], updated = '', presenting = false, onToggleAnswer, onSelect, onGo, onToggleAuto,
   }: {
+    /** The time the results were last read ("8:20:22 AM"), for the wall's footer; '' before they are. */
+    updated?: string;
+    /** Full screen: the card takes the room it is given. On the page it is as tall as it needs. */
+    presenting?: boolean;
     /** The session's three lead figures (counts and a percentage, never a name), drawn at the right of the place. */
     figures?: { key: string; figure: string; label: string }[];
     stage?: HTMLElement;
@@ -42,7 +46,7 @@
     {#if figures.length}<LiveFigures {figures} />{/if}
     <p class="live__eyebrow"><span>{currentTitle ? `${currentTitle} · ` : ''}Question {at + 1} of {count}</span></p>
     {#key current.id}
-      {#if currentChart}<ResultCard chart={currentChart} wall marked={!!revealed[currentChart.id]} onToggleAnswer={() => onToggleAnswer(current.id)} selected={selected[current.id] ?? null} onSelect={(id) => onSelect(current.id, id)} {scale} fit {spill} level={3} />{/if}
+      {#if currentChart}<ResultCard chart={currentChart} wall marked={!!revealed[currentChart.id]} onToggleAnswer={() => onToggleAnswer(current.id)} selected={selected[current.id] ?? null} onSelect={(id) => onSelect(current.id, id)} {scale} fit grows={!presenting} {spill} level={3} />{/if}
     {/key}
   {:else}
     <p class="live__status">This session has no live questions yet.</p>
@@ -50,11 +54,14 @@
 </div>
 {#if count > 0}
   <div class="live__foot" bind:clientHeight={footHeight}>
-    <!-- (Prompt 56, design page 55: that no name is ever on it, in the corner of the controls' row. It floats there and takes no room. Whose
-         display it is, "Deloitte. / Live display", is over the heading since Prompt 60, as page 57 draws it: LiveHead.svelte.) -->
-    <p class="live__corner live__never" data-testid="wall-no-names">Names are never shown on the room display.</p>
     <!-- (It floats over the page just above the controls and takes no room, so nothing moves under the pointer when it goes.) -->
     {#if spill}<p class="live__more" data-testid="more-below" style:visibility={atEnd ? 'hidden' : null}>More below <span aria-hidden="true">↓</span></p>{/if}
+    <!-- (Design page 57: the footer line under the card: the place, that no name is ever on the wall, and when the results were read.) -->
+    <div class="live__footer" data-testid="wall-footer">
+      <p>Question {at + 1} of {count} · <span data-testid="wall-no-names">Names are never shown on the room display.</span></p>
+      {#if updated}<p data-testid="wall-updated">Updated {updated}</p>{/if}
+    </div>
+    <!-- (Prompt 79: the controls are a row of their own.) -->
     <div class="live__pager" role="group" aria-label="Question controls">
       <button class="btn" type="button" aria-label="Previous question" onclick={() => onGo(-1)} disabled={count < 2}>← Previous</button>
       <button class="btn" type="button" aria-label="Next question" onclick={() => onGo(1)} disabled={count < 2}>Next →</button>
@@ -67,6 +74,7 @@
   .live__status {
     margin: 0;
     padding: 0.75rem 1rem;
+    color: var(--adm-ink);
     background: var(--adm-card);
     border: 1px solid var(--adm-line);
     border-radius: 0.5rem;
@@ -78,13 +86,18 @@
     transition: opacity 160ms ease;
   }
 
-  /* The room for the card: what is left between the heading and the controls. */
+  /* The stage is as tall as its figures, question and card need, on the page (Prompt 79: it took "what is left" with a basis of 0, which in a column
+     that has no height of its own is nothing, so the figures and the card were drawn over the controls). Full screen gives it what is left. */
   .live__stage {
     display: flex;
-    flex: 1 1 0;
+    flex: 0 0 auto;
     flex-direction: column;
     gap: calc(0.3rem * var(--chart-scale, 1));
     min-height: 0;
+  }
+
+  :global(.live--present) .live__stage {
+    flex: 1 1 0;
   }
 
   /* The activity and the place, as the wall's small upper-case label (Prompt 34), over the card in the wall's lime (the primary in Light),
@@ -100,39 +113,32 @@
     text-transform: uppercase;
   }
 
-  /* (Prompt 60: the corner is the right column of the controls' row, so it can never run under them; it wraps inside that column and is never
-     taller than the controls, so it takes no height of its own.) */
-  .live__corner {
-    grid-row: 1;
-    align-self: end;
-    margin: 0;
+  /* The foot follows the stage in the wall's column: the footer line, then the controls, each a row of its own (Prompt 79). */
+  .live__foot {
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: calc(0.5rem * var(--chart-scale, 1));
+  }
+
+  .live__footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1.5rem;
     color: var(--wall-ink);
-    font-size: calc(0.75rem * var(--chart-scale, 1));
+    font-size: max(1rem, calc(0.75rem * var(--chart-scale, 1)));
     line-height: 1.3;
   }
 
-  .live__never {
-    grid-column: 3;
-    justify-self: end;
-    text-align: right;
+  .live__footer p {
+    margin: 0;
   }
 
-  /* (Where the controls take the row's width, or wrap, the corners are not drawn; nor while the screen scrolls as one page.) */
-  @media (max-width: 1099px) {
-    .live__corner { display: none; }
-  }
-
-  :global(.live--spill) .live__corner {
+  /* (While the screen scrolls as one page the foot stays in view: the controls only.) */
+  :global(.live--spill) .live__footer {
     display: none;
-  }
-
-  .live__foot {
-    position: relative;
-    display: grid;
-    flex: 0 0 auto;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    column-gap: 0.75rem;
   }
 
   /* A question too long for the screen: the screen scrolls as one page, the controls stay at its foot, and "More below" says there is more. */
@@ -169,8 +175,6 @@
   }
 
   .live__pager {
-    grid-row: 1;
-    grid-column: 2;
     display: flex;
     flex: 0 0 auto;
     flex-wrap: wrap;
@@ -195,7 +199,6 @@
   }
 
   :global(.live--present) .live__status {
-    color: var(--adm-ink);
     font-size: calc(1rem * var(--chart-scale, 1));
   }
 

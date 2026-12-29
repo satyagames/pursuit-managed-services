@@ -161,9 +161,12 @@ describe('the oracle’s own tools', () => {
     const source = await readFile(new URL('../migration/src/lib/admin/adminData.ts', import.meta.url), 'utf8');
     assert.match(source, /export const getSessionResults = readSessionResults as unknown as \(sessionId: string\) => Promise<SessionResults \| null>;/);
     assert.match(source, /import \{ readSessionResults \} from '\.\.\/results\/session-results\.js';/);
-    // (Prompt 51, Phase D: Results and the Live display read through their state, lib/admin/results-state.svelte.ts and live-state.svelte.ts.)
-    const callers = await Promise.all(['lib/admin/results-state.svelte.ts', 'lib/admin/live-state.svelte.ts'].map((file) => readFile(new URL(`../migration/src/${file}`, import.meta.url), 'utf8')));
-    for (const text of callers) assert.match(text, /import \{[^}]*\bgetSessionResults\b[^}]*\} from '(?:\.\.\/lib\/admin|\.)\/adminData\.js'/);
+    // (Prompt 51, Phase D: Results reads through its state, lib/admin/results-state.svelte.ts. Prompt 78: the Live display's files are the Download dialog's,
+    // made by lib/exports/session-files.ts, which reads through the same function.)
+    const src = (file) => readFile(new URL(`../migration/src/${file}`, import.meta.url), 'utf8');
+    for (const file of ['lib/admin/results-state.svelte.ts', 'lib/exports/session-files.ts']) assert.match(await src(file), /import \{[^}]*\bgetSessionResults\b[^}]*\} from '(?:\.\.\/admin|\.)\/adminData\.js'/, file);
+    // What the wall draws is tallied by the function getSessionResults tallies with.
+    for (const file of ['results/session-results.js', 'admin/live-session.js']) assert.match(await src(`lib/${file}`), /import \{[^}]*\bbuildResults\b[^}]*\} from '(?:\.\.\/results|\.)\/results-tally\.js'/, file);
   });
 
   it('the same seed makes the same session, and the stored rows are raw', () => {

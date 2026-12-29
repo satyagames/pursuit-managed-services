@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { seedPack } from '../../migration/src/lib/setup/seed.js';
 import { PIN, activityRow, adminUrl, chooseTab, ds, openAdmin, startLocal, stopLocal, tabNamed, today, useServer, type Local } from './admin-local.js';
+import { enterFullScreen, openDownload, openOptions, place } from './live-wall-support.js';
 import { a11yPack, axeCheck, describeFindings, notLivePage, openParticipant, themedSite, THEMES, THEME_KEYS, walkParticipant, type Finding } from './a11y-support.js';
 import { newFake, pageUrl, serveSharePoint } from './sharepoint.js';
 import { sharePointFolderPath } from '../deployment-config.js';
@@ -271,11 +272,18 @@ test.describe('admin', () => {
     // (Each client's session by its address, #live-display/<session>: the display paints the client's own colours.)
     for (const theme of THEME_KEYS) {
       await page.evaluate((hash) => { location.hash = hash; }, `#live-display/${sessions[theme].id}`);
-      await expect(page.getByRole('heading', { name: 'Live results' })).toBeVisible();
+      await expect(place(page)).toContainText('Question 1 of ');
       await expect(page.locator('.result-card').first()).toBeVisible();
       findings.push(...await check(page, `Live display, ${theme} look`));
-      await page.getByRole('button', { name: 'Full screen' }).click();
-      await expect(page.locator('section.live')).toHaveAttribute('data-presenting', 'true');
+      // (Prompt 78: the controls that were on the page are in its two popups.)
+      const options = await openOptions(page);
+      findings.push(...await check(page, `Live display, Display options, ${theme} look`));
+      await options.getByRole('button', { name: 'Close' }).last().click();
+      const downloads = await openDownload(page);
+      findings.push(...await check(page, `Live display, Download, ${theme} look`));
+      await downloads.getByRole('button', { name: 'Close' }).last().click();
+      await expect(downloads).toHaveCount(0);
+      await enterFullScreen(page);
       findings.push(...await check(page, `Live display, full screen, ${theme} look`));
       await page.keyboard.press('Escape');
       await expect(page.locator('section.live')).toHaveAttribute('data-presenting', 'false');

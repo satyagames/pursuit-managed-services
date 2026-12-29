@@ -18,7 +18,7 @@ import {
 } from './live-view.js';
 import { nextFit, scaleOf } from '../results/present-fit.js';
 import { answerCounts, chartsOf } from '../results/results-chart-model.js';
-import { wallTokens } from '../brand/wall-brand.js';
+import { wallBrandOf, wallTokens } from '../brand/wall-brand.js';
 
 export type Session = { id: string; clientId: string; date?: string; status?: string };
 export type Client = { id: string; name: string };
@@ -49,7 +49,7 @@ export function createLive(props: LiveProps) {
   // it. It reads ONE request every 12 s on SharePoint (lib/admin/live-session.ts) and nothing while the tab is hidden. The CSV, PDF and
   // An answer item that cannot be read is left out of the tally and said so at the top (Phase 9b, DI-6), here and in the exports' own message.
   // In full screen it shows ONE question at a time, sized so the whole card is on the screen (a projector has no scroll wheel and the
-  // pointer is hidden): Previous and Next, the arrow keys, and an Auto-advance switch. None of that reads anything.
+  // pointer is hidden): Previous and Next, and an Auto-advance switch (the page has them too), and the arrow keys. None of that reads anything.
   //
   // Since Phase 11a each question is a chart of its own kind (admin/charts/, its numbers from lib/results/results-chart-model.js), in Deloitte's colours.
   // Since Prompt 78 the page is the wall alone: one question at a time (full screen or not), its charts made from a model given no names (rule 7),
@@ -110,7 +110,8 @@ export function createLive(props: LiveProps) {
   const wall = true;
   const chartSections = $derived(results ? chartsOf({ sections }, { names: null }) : []);
   /** The wall's colours in the client's brand, with the contrast guard (lib/brand/wall-brand.js); the note is the first move it made, if any. */
-  const wallColours = $derived(wallTokens({ primary: brand.primary, secondary: brand.secondary }, wallLook));
+  // (Prompt 79: a client with no colour of its own is drawn in the Deloitte dark green, lib/brand/wall-brand.js's wallBrandOf.)
+  const wallColours = $derived(wallTokens(wallBrandOf(structure?.client ?? null), wallLook));
   const contrastNote = $derived(wallColours.adjustments.map((each) => each.reason).join(' '));
   const charts = $derived(new Map(chartSections.flatMap((section) => section.charts.map((chart) => [chart.id, chart]))));
   // Who, if some saved answers could not be read: on the wall, how many and nothing else.
@@ -124,7 +125,8 @@ export function createLive(props: LiveProps) {
   const currentTitle = $derived(sectionTitleOf(sections, current?.id));
   // The type, and the steps that make it smaller for a card that does not fit, are lib/results/present-fit.js (Phase 11a-3): never below SMALLEST, and past
   // it the card spills.
-  const scale = $derived(presenting ? scaleOf(presentScale, fitFactor) : 1);
+  // (Prompt 79: the page is the wall, so its type is the room's too: the same size by the window's width, and the fit only in full screen.)
+  const scale = $derived(presenting ? scaleOf(presentScale, fitFactor) : presentScale);
 
   // ---- Opening ----------------------------------------------------------------------------------------------------
 
@@ -316,8 +318,7 @@ export function createLive(props: LiveProps) {
   });
 
   $effect(() => {
-    if (!presenting) return;
-    // Larger type for a projector: 1.2 on a laptop, up to 2.4 on a wide screen.
+    // Larger type for a projector: 1.2 on a laptop, up to 2.4 on a wide screen. The page is the wall too (Prompt 79), so it is measured always.
     const measure = () => {
       presentScale = presentScaleFor(window.innerWidth);
       viewHeight = window.innerHeight;
@@ -327,10 +328,11 @@ export function createLive(props: LiveProps) {
     return () => window.removeEventListener('resize', measure);
   });
 
-  // Auto-advance: the next question every 15 seconds, and round again. It waits while the tab is hidden and starts a fresh 15 seconds when
+  // Auto-advance: the next question every 15 seconds, and round again, in full screen or not (the page is the wall, and a second screen may show it as
+  // a plain tab). Entering or leaving full screen turns it off. It waits while the tab is hidden and starts a fresh 15 seconds when
   // the tab is shown, and a move by hand (Previous, Next, a key) starts the 15 seconds again, so the question you went to is not taken away.
   $effect(() => {
-    if (!presenting || !autoAdvance || count < 2) return;
+    if (!autoAdvance || count < 2) return;
     void at;
     let timer: number | undefined;
     const arm = () => {
@@ -448,6 +450,7 @@ export function createLive(props: LiveProps) {
     get currentChart() { return currentChart; }, get currentTitle() { return currentTitle; }, get scale() { return scale; }, refreshStructure,
     wake, go, enter, leave, onKeydown, noteScroll, get newTabAddress() { return newTabAddress; }, get metaLine() { return metaLine; }, get figures() { return figures; },
     get crumbLabel() { return crumbLabel; }, select, toggleAnswer, get wallPage() { return wallPage; }, get onOpen() { return onOpen; },
+    get updated() { return updated; },
     get onBack() { return onBack; },
   };
 }

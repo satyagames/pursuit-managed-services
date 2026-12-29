@@ -168,7 +168,7 @@ test('Prompt 56 (design page 59): the head, the period\'s snapshot, the key figu
   await expect(head.locator('.page-eyebrow')).toHaveCount(0);
   await expect(head).toContainText('Based on summaries from ended sessions. Saved views last only while this page is open.');
   const actions = await head.getByRole('button').allTextContents();
-  expect(actions.map((each) => each.trim())).toEqual(['Save this view', 'Reset', 'Export report (CSV)']);
+  expect(actions.map((each) => each.trim())).toEqual(['Save this view', 'Reset', 'Send by email', 'Export report (CSV)']); // (Prompt 75: Send by email beside Export report)
   await expect(head.getByRole('button', { name: 'Export report (CSV)' })).toHaveClass(/btn--primary/);
   await expect(page.locator('.dash__snapshot .page-eyebrow')).toHaveText('FY27 Q2 snapshot');
   await expect(page.locator('.dash__snapshot .dash__headline')).toContainText('2 sessions with 24 guests at 2 clients in FY27 Q2.');

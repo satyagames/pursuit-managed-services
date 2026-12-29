@@ -5,6 +5,7 @@
 // stylesheet's own look is the fallback only. Only lib/admin/ uses it: the participant page does not carry it.
 
 import { contrastRatio, normalizeHex } from './theme.js';
+import { masterColours } from './legacy-colours.js';
 
 /** The wall's custom properties, the names the wall's stylesheet reads (admin/LiveDisplay.svelte). */
 export const WALL_TOKEN_NAMES = Object.freeze(['--wall-ground', '--wall-band', '--wall-ink', '--wall-figure', '--wall-line']);
@@ -85,8 +86,9 @@ export function wallTokens(brand, look = 'dark') {
     if (contrastRatio(ink, wash) >= WALL_MIN_CONTRAST) band = wash;
   }
 
-  // The figures, the headings and the outlines: the brand's accent, lightened (dark) or darkened (light) until it reads on the ground.
-  const figure = nearestPassing(accent, light ? BLACK : WHITE, (candidate) => contrastRatio(candidate, ground) >= WALL_MIN_CONTRAST);
+  // The figures, the headings and the outlines: the brand's accent, lightened (dark) or darkened (light) until it reads
+  // on the ground and on the band, where the three figures are (Prompt 79: the band was not checked).
+  const figure = nearestPassing(accent, light ? BLACK : WHITE, (candidate) => Math.min(contrastRatio(candidate, ground), contrastRatio(candidate, band)) >= WALL_MIN_CONTRAST);
   if (figure !== accent) {
     adjustments.push({
       token: '--wall-figure', from: accent, to: figure,
@@ -104,4 +106,22 @@ export function wallTokens(brand, look = 'dark') {
     },
     adjustments,
   };
+}
+
+/**
+ * The wall's default colours, for a client with no primary colour of its own (Prompt 79): the Deloitte dark green of the design's wall (page 57,
+ * the admin bar's #12251E) with its lime for the figures and the lines. Never the admin page's grey ground.
+ */
+export const WALL_DEFAULT_BRAND = Object.freeze({ primary: '#12251E', secondary: '#A9E36A' });
+
+/**
+ * The brand a client's wall is drawn in: the client's own primary colour (and its secondary, else the primary), or the Deloitte dark green when it
+ * has none. The contrast guard is wallTokens', applied to whichever this returns.
+ * @param {Record<string, unknown> | null} client the client's stored row, or null before a session is read
+ * @returns {{ primary: string, secondary: string }}
+ */
+export function wallBrandOf(client) {
+  const colours = masterColours(client);
+  if (!colours.primaryColor) return { ...WALL_DEFAULT_BRAND };
+  return { primary: colours.primaryColor, secondary: colours.secondaryColor ?? colours.primaryColor };
 }

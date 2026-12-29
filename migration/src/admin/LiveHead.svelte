@@ -64,8 +64,8 @@
   .live__logo img {
     display: block;
     width: auto;
-    max-width: 12rem;
-    height: 2.5rem;
+    max-width: calc(12rem * var(--chart-scale, 1));
+    height: calc(2.5rem * var(--chart-scale, 1));
     object-fit: contain;
   }
 
@@ -80,7 +80,10 @@
     align-items: center;
     gap: 0.5rem;
     margin: 0;
-    font-size: 1.4rem;
+    color: inherit;
+    font-size: calc(1.5rem * var(--chart-scale, 1));
+    font-weight: 700;
+    line-height: 1.1;
   }
 
   .live__title h2 > :global(.icon) {
@@ -92,6 +95,7 @@
   .live__meta {
     margin: 0.15rem 0 0;
     color: inherit;
+    font-size: max(1rem, calc(0.75rem * var(--chart-scale, 1)));
   }
 
 
@@ -112,22 +116,11 @@
     opacity: 0;
   }
 
-  :global(.live--present) .live__logo img {
-    height: calc(2.5rem * var(--chart-scale, 1));
-    max-width: calc(12rem * var(--chart-scale, 1));
-  }
-
-  :global(.live--present) .live__title h2 {
-    font-size: calc(1.5rem * var(--chart-scale, 1));
-    font-weight: 700;
-    line-height: 1.1;
-  }
-
   /* (Design page 57) Over the heading, the small capitals in the wall's lime (the primary in Light). */
   .live__wall-eyebrow {
     margin: 0;
     color: var(--wall-line);
-    font-size: calc(0.75rem * var(--chart-scale, 1));
+    font-size: max(1rem, calc(0.75rem * var(--chart-scale, 1)));
     font-weight: 700;
     letter-spacing: 0.06em;
     line-height: 1.2;
@@ -144,11 +137,6 @@
     color: var(--wall-ink);
     font-size: calc(1rem * var(--chart-scale, 1));
     line-height: 1.15;
-  }
-
-  :global(.live--present) .live__meta {
-    color: var(--wall-ink);
-    font-size: calc(0.75rem * var(--chart-scale, 1));
   }
 
   /* (Design page 55) The Live chip, beside the way out. */

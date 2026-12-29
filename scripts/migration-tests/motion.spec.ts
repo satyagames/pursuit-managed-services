@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { ds, openAdmin, startLocal, stopLocal, today, type Local } from './admin-local.js';
+import { enterFullScreen } from './live-wall-support.js';
 import { onSite, openParticipant, themedSite, THEMES, walkParticipant } from './a11y-support.js';
 
 // Phase 8, part C: prefers-reduced-motion. With the setting on:
@@ -106,8 +107,7 @@ test.describe('the Live display, Auto-advance, with reduced motion', () => {
     await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
     const cards = page.locator('.result-card');
     await expect(cards.first()).toBeVisible();
-    await page.getByRole('button', { name: 'Full screen' }).click();
-    await expect(page.locator('section.live')).toHaveAttribute('data-presenting', 'true');
+    await enterFullScreen(page);
     const place = async () => Number(((await page.locator('.live__eyebrow').textContent()) ?? '').match(/Question (\d+) of/)?.[1]);
     const run = async (ms: number) => { for (let done = 0; done < ms; done += 1000) { await page.clock.runFor(Math.min(1000, ms - done)); await page.waitForTimeout(30); } };
     await page.getByRole('switch', { name: 'Auto-advance every 15 s' }).click();

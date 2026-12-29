@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { addActivity, ds, openAdmin, startLocal, stopLocal, today, useServer, adminUrl, PIN, type Local } from './admin-local.js';
+import { enterFullScreen, goToQuestion, meta, openDownload, wallTitle } from './live-wall-support.js';
 import { copyIdFor } from '../../migration/src/lib/data/content-copy.js';
 // (Prompt 52, Phase 3: a session made by Go live answers its own copy of the client's template, each id `<template id>~<session id>`.)
 const own = (id: string, sessionId = `kroger-${today}`) => copyIdFor(id, sessionId);
@@ -30,14 +31,14 @@ test('smoke: the Live display shows the tally, goes full screen and leaves it, a
   await page.setViewportSize({ width: 1280, height: 720 }); // (before full screen: Chromium will not resize a window that is in the browser's own full screen)
   await openAdmin(page, local);
   await page.getByRole('button', { name: 'Live display in Results' }).click(); // (Prompt 72: by its whole name; the Live now card has a "Live display" of its own)
-  await expect(page.getByRole('heading', { name: 'Live results' })).toBeVisible();
-  await expect(page.locator('.live__meta')).toContainText('3 answers from 1 iPad ');
+  await expect(wallTitle(page)).toHaveText('Kroger');
+  await expect(meta(page)).toContainText('3 answers from 1 iPad ');
   await expect(page.locator('.result-card .bars').first()).toBeVisible();
+  await goToQuestion(page, 'Say something'); // (Prompt 78: one question at a time, on the page too)
   await expect(page.locator('.words__text')).toContainText(['Lovely day']);
 
   // Full screen: the display covers the window and leaves again (the browser's own full screen is taken where it is offered, and not needed).
-  await page.getByRole('button', { name: 'Full screen' }).click();
-  await expect(page.locator('section.live')).toHaveAttribute('data-presenting', 'true');
+  await enterFullScreen(page);
   expect(await page.locator('section.live').evaluate((element) => getComputedStyle(element).position)).toBe('fixed');
   // One question at a time, and the whole card is on the screen (Phase 7c): the arrow keys move, and the card stays inside the window in this engine too.
   await expect(page.locator('.result-card')).toHaveCount(1);
@@ -48,26 +49,29 @@ test('smoke: the Live display shows the tally, goes full screen and leaves it, a
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('.live__eyebrow')).toContainText(/Question 2 of \d+/);
   await page.getByRole('button', { name: 'Next question' }).click();
-  await page.getByRole('button', { name: 'Next question' }).click();
+  await expect(page.locator('.live__eyebrow')).toContainText(/Question 3 of \d+/);
+  await goToQuestion(page, 'Say something');
   await page.waitForTimeout(900);
   expect(await whole(), 'and the written answers do too').toBe(true);
   await page.keyboard.press('Escape');
   await expect(page.locator('section.live')).toHaveAttribute('data-presenting', 'false');
 
-  // The three exports.
+  // The three exports, in the Download dialog (Prompt 78).
+  const files = await openDownload(page);
   const csv = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download CSV' }).click();
+  await files.getByRole('button', { name: 'Summary by activity (CSV)' }).click();
   expect((await readFile((await (await csv).path())!, 'utf8'))).toContain('Lovely day');
   const pdf = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download PDF pack' }).click();
+  await files.getByRole('button', { name: 'PDF pack', exact: true }).click();
   const pdfBytes = await readFile((await (await pdf).path())!);
   expect(pdfBytes.subarray(0, 5).toString()).toBe('%PDF-');
   expect(pdfBytes.toString('latin1')).toContain('Kroger');
   const ppt = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download PowerPoint pack' }).click();
+  await files.getByRole('button', { name: 'PowerPoint pack', exact: true }).click();
   const archive = await JSZip.loadAsync(await readFile((await (await ppt).path())!));
   expect(await archive.file('ppt/slides/slide1.xml')!.async('string')).toContain('Kroger');
-  await expect(page.locator('.live__status[role="alert"]')).toHaveCount(0);
+  await expect(files.getByRole('status')).toHaveText(/^Saved results-.*\.pptx$/);
+  await expect(page.getByRole('alert'), 'no file failed').toHaveCount(0);
 });
 
 test('smoke: the old participant address is a notice with a link to the admin page in the same folder, and the link works', async ({ page }) => {
@@ -78,5 +82,5 @@ test('smoke: the old participant address is a notice with a link to the admin pa
   await page.getByRole('link', { name: 'Open the live display' }).click();
   await page.getByRole('textbox', { name: 'PIN' }).fill(PIN);
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await expect(page.getByRole('heading', { name: 'Live results' })).toBeVisible();
+  await expect(wallTitle(page)).toHaveText('Kroger');
 });

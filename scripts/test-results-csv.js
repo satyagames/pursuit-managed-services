@@ -115,11 +115,13 @@ describe('Summary by activity (CSV)', () => {
     assert.deepEqual(takeaways, report.questions.map((question) => question.chart.headline));
   });
 
-  it('is the Live display\'s Export CSV, and "All answers (CSV)" keeps the participant file\'s columns', async () => {
+  it('is the Download dialog\'s, on Results and on the Live display, and "All answers (CSV)" keeps the participant file\'s columns', async () => {
     assert.deepEqual([...CSV_COLUMNS], ['Client', 'Date', 'Participant', 'Activity', 'Question', 'First answer', 'Final answer', 'Correct', 'Correct on first try', 'Attempts', 'Answered at']);
-    // (Prompt 51, Phase D: the Live display's exports are in its state, lib/admin/live-state.svelte.ts.)
-    const live = await readFile(new URL('../migration/src/lib/admin/live-state.svelte.ts', import.meta.url), 'utf8');
-    assert.match(live, /downloadCsv\(current, \{ name: /, 'the Live display hands the client\'s name to the summary CSV');
+    // (Prompt 78: the Live display's Export CSV became the Download dialog's row, admin/ReportExports.svelte; lib/exports/session-files.ts makes it.)
+    const files = await readFile(new URL('../migration/src/lib/exports/session-files.ts', import.meta.url), 'utf8');
+    assert.match(files, /summaryFile\(results, \{ name: clientName \}, /, 'the dialog hands the client\'s name to the summary CSV');
+    const live = await readFile(new URL('../migration/src/admin/LiveDisplay.svelte', import.meta.url), 'utf8');
+    assert.match(live, /<ReportExports [^>]*clientName=\{t\.structure\.client\?\.name \?\? ''\}/, 'and the Live display hands it to the dialog');
     const buttons = await readFile(new URL('../migration/src/admin/ReportExports.svelte', import.meta.url), 'utf8');
     const labels = [...buttons.matchAll(/'(Leader report \(PDF\)|Summary by activity \(CSV\)|All answers \(CSV\))'/g)].map((match) => match[1]);
     assert.deepEqual([...new Set(labels)], ['Leader report (PDF)', 'Summary by activity (CSV)', 'All answers (CSV)'], 'the three buttons, in this order');

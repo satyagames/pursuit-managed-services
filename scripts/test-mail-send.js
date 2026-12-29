@@ -17,7 +17,7 @@ import { ACCESS_EMAIL_DETAIL, accessMessage, htmlOf } from '../migration/src/lib
 import { writeGuard } from '../migration/src/lib/access/guard.js';
 import * as mail from '../migration/src/lib/access/mail-send.js';
 import { auditWords } from '../migration/src/lib/access/people-ops.js';
-import { createSharePointFake } from './sharepoint-fake.js';
+import { createSharePointFake, plainTitles } from './sharepoint-fake.js';
 
 const NOW = new Date('2026-12-17T10:00:00Z');
 const at = (seconds) => new Date(NOW.getTime() + seconds * 1000);
@@ -323,7 +323,8 @@ describe('what a send costs on the mocked SharePoint', () => {
     const result = await mail.sendMail(ds, ADMIN, input(), { now: NOW, memory });
     assert.deepEqual([result.status, result.logged], ['Sent', true]);
     const listed = () => fake.requests.filter((entry) => !entry.path.endsWith('/contextinfo')).map((entry) => `${entry.method} ${entry.path.replace(/^.*\/_api/, '')}`);
-    assert.deepEqual(listed(), ['POST /$batch', 'POST /$batch', 'POST /SP.Utilities.Utility.SendEmail', "GET /web/lists/getbytitle('PMSMailOutbox')/fields", "POST /web/lists/getbytitle('PMSMailOutbox')/items"]);
+    // (The titles without the prefix: this suite also runs on Test lists, scripts/test-list-namespace.js.)
+    assert.deepEqual(plainTitles(listed()), ['POST /$batch', 'POST /$batch', 'POST /SP.Utilities.Utility.SendEmail', "GET /web/lists/getbytitle('PMSMailOutbox')/fields", "POST /web/lists/getbytitle('PMSMailOutbox')/items"]);
     assert.match(fake.requests[1].parts[0].query, /\$select=Id,AppId,RequestId,ToEmail,Kind,Subject,Status,RequestedAt,SentAt,Error/);
     assert.equal(fake.mail.sent.length, 1);
     assert.equal(fake.item('mailoutbox', 'mail-r-1').Status, 'Sent');

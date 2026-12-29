@@ -17,7 +17,7 @@ import { describe, it } from 'node:test';
 import { ID, LISTS, VERSION } from '../migration/src/lib/schema/pms-schema.js';
 import { META, columnsOf } from '../migration/src/lib/schema/pms-schema-meta.js';
 import { BUSY_LISTS, MADE_BY, SETTINGS_PENDING, create, definition, makePlan, planLines, readSite, showPlan, siteApi } from '../migration/src/lib/setup/provision.js';
-import { ACCESS_DENIED, ALL_TRAPS, STRAYS, TITLE, UNINDEXED, createSharePointFake } from './sharepoint-fake.js';
+import { ACCESS_DENIED, ALL_TRAPS, STRAYS, TITLE, UNINDEXED, createSharePointFake, plainTitles } from './sharepoint-fake.js';
 
 /** Every list of the schema and the picture library, by key: `without` all of them is a site with nothing of the app on it. */
 const EVERYTHING = [...Object.keys(LISTS), 'logoLibrary'];
@@ -422,7 +422,7 @@ describe('Create: when SharePoint makes something else, refuses, or fails part-w
     const first = await createNow(broken);
     assert.equal(first.result.ok, false);
     assert.match(first.result.failure.words, /^Create stopped at: create the column \w+ of \w+\. SharePoint said: Something went wrong\. \(an injected failure\)$/);
-    assert.match(first.result.failure.words, /create the column AppId of PMSActivityQuestions\./, 'the same column as before each list was added');
+    assert.match(plainTitles(first.result.failure.words), /create the column AppId of PMSActivityQuestions\./, 'the same column as before each list was added');
     assert.match(first.result.failure.created, /Press Show the plan, then Create, to carry on from there\.$/);
     const second = await createNow(broken);
     assert.equal(second.result.ok, true, second.result.failure?.words);
